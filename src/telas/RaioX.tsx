@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
+import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { raioX } from '../dominio/raiox'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
@@ -34,6 +35,10 @@ export function RaioX() {
           <h1>Raio-X</h1>
         </div>
       </header>
+      <IntroTela id="raiox" titulo="Acerto tópico por tópico">
+        <p>Cada linha é um tópico do Log. Vermelho está abaixo da meta. A coluna Variação compara a última semana com a anterior. Toque em <b>+ Revisão</b> para mandar o tópico para a fila de teoria.</p>
+      </IntroTela>
+
 
       <section className="cartao filtros">
         <label className="campo">

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
+import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { LIMITES_ERROS, errosPorMateria, errosPorTopico, type LeituraPeso, type Situacao } from '../dominio/erros'
 import { fmtPct } from '../dominio/log'
@@ -56,6 +57,10 @@ export function Erros() {
           <h1>Caderno de erros</h1>
         </div>
       </header>
+      <IntroTela id="erros" titulo="O caderno de erros do Tec">
+        <p>Fotografia do seu caderno de erros na última leitura do Tec: quantas erradas estão guardadas, quantas você já refez e quais erros se repetem. Refazer os recorrentes primeiro rende mais.</p>
+      </IntroTela>
+
 
       <section className="kpis" aria-label="Resumo do caderno de erros">
         <div className="kpi">

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Hoje } from './telas/Hoje'
 import { Giro } from './telas/Giro'
@@ -11,51 +11,125 @@ import { Erros } from './telas/Erros'
 import { Edital } from './telas/Edital'
 import { Historico } from './telas/Historico'
 import { Configuracao } from './telas/Configuracao'
-import { IconeConta, IconeGiro, IconeHoje, IconeMais, IconePainel, IconeRaioX, IconeRegistrar, IconeRevisao, IconeErros, IconeEdital, IconeHistorico, IconeConfig } from './componentes/Icones'
+import {
+  IconeAjuda,
+  IconeConfig,
+  IconeConta,
+  IconeEdital,
+  IconeErros,
+  IconeGiro,
+  IconeHistorico,
+  IconeHoje,
+  IconeMais,
+  IconePainel,
+  IconeRaioX,
+  IconeRegistrar,
+  IconeRevisao,
+  IconeSomar,
+} from './componentes/Icones'
+import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
+import { BoasVindas } from './componentes/BoasVindas'
+import { gravarFlag, lerFlag } from './componentes/Ajuda'
+
+type Grupo = 'Estudar' | 'Acompanhar' | 'Ajustes'
 
 interface Tela {
   rota: string
   nome: string
+  descricao: string
+  grupo: Grupo
   icone: ReactNode
   elemento: ReactNode
-  principal?: boolean // aparece direto na barra do celular
+  naBarra?: boolean // aparece direto na barra do celular
 }
 
 const TELAS: Tela[] = [
-  { rota: '/', nome: 'Hoje', icone: <IconeHoje />, elemento: <Hoje />, principal: true },
-  { rota: '/giro', nome: 'Giro', icone: <IconeGiro />, elemento: <Giro />, principal: true },
-  { rota: '/registrar', nome: 'Registrar', icone: <IconeRegistrar />, elemento: <Registrar />, principal: true },
-  { rota: '/painel', nome: 'Painel', icone: <IconePainel />, elemento: <Painel />, principal: true },
-  { rota: '/raio-x', nome: 'Raio-X', icone: <IconeRaioX />, elemento: <RaioX /> },
-  { rota: '/revisao', nome: 'Revisão', icone: <IconeRevisao />, elemento: <Revisao /> },
-  { rota: '/erros', nome: 'Erros', icone: <IconeErros />, elemento: <Erros /> },
-  { rota: '/edital', nome: 'Edital', icone: <IconeEdital />, elemento: <Edital /> },
-  { rota: '/historico', nome: 'Histórico', icone: <IconeHistorico />, elemento: <Historico /> },
-  { rota: '/configuracao', nome: 'Configuração', icone: <IconeConfig />, elemento: <Configuracao /> },
-  { rota: '/conta', nome: 'Conta', icone: <IconeConta />, elemento: <Conta /> },
+  { rota: '/', nome: 'Hoje', descricao: 'O plano do dia', grupo: 'Estudar', icone: <IconeHoje />, elemento: <Hoje />, naBarra: true },
+  { rota: '/giro', nome: 'Giro', descricao: 'A semana, matéria por matéria', grupo: 'Estudar', icone: <IconeGiro />, elemento: <Giro />, naBarra: true },
+  { rota: '/registrar', nome: 'Questões', descricao: 'Log de questões resolvidas', grupo: 'Estudar', icone: <IconeRegistrar />, elemento: <Registrar /> },
+  { rota: '/revisao', nome: 'Revisão', descricao: 'Fila de teoria para revisar', grupo: 'Estudar', icone: <IconeRevisao />, elemento: <Revisao /> },
+  { rota: '/erros', nome: 'Erros', descricao: 'Caderno de erros do Tec', grupo: 'Estudar', icone: <IconeErros />, elemento: <Erros /> },
+  { rota: '/painel', nome: 'Painel', descricao: 'Gráficos de questões e acerto', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Painel />, naBarra: true },
+  { rota: '/raio-x', nome: 'Raio-X', descricao: 'Acerto tópico por tópico', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
+  { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
+  { rota: '/historico', nome: 'Histórico', descricao: 'Giros já fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
+  { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
+  { rota: '/conta', nome: 'Conta', descricao: 'Login e sincronização', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
 ]
+const GRUPOS: Grupo[] = ['Estudar', 'Acompanhar', 'Ajustes']
+const CHAVE_TOUR = 'buda:tour:v1'
 
 export function App() {
+  return (
+    <ProvedorSessao>
+      <Casca />
+    </ProvedorSessao>
+  )
+}
+
+function Casca() {
   const [maisAberto, setMaisAberto] = useState(false)
+  const [tour, setTour] = useState(() => !lerFlag(CHAVE_TOUR))
+  const { abrir } = useRegistrarSessao()
   const local = useLocation()
-  useEffect(() => setMaisAberto(false), [local.pathname])
+  useEffect(() => {
+    setMaisAberto(false)
+    window.scrollTo?.(0, 0)
+  }, [local.pathname])
+  const fecharTour = useCallback(() => {
+    gravarFlag(CHAVE_TOUR, true)
+    setTour(false)
+  }, [])
   const classe = ({ isActive }: { isActive: boolean }) => (isActive ? 'ativo' : '')
-  const secundarias = TELAS.filter((t) => !t.principal)
-  const emSecundaria = secundarias.some((t) => t.rota === local.pathname)
+  const foraDaBarra = TELAS.filter((t) => !t.naBarra)
+  const emOutra = foraDaBarra.some((t) => t.rota === local.pathname)
+  const barra = TELAS.filter((t) => t.naBarra)
 
   return (
     <div className="casca">
-      <nav className="nav" aria-label="Principal">
+      {/* Computador: barra lateral com grupos */}
+      <nav className="lateral" aria-label="Principal">
         <a className="marca" href="/">
           <img src="/icone.svg" alt="" /> O Buda Concurseiro
         </a>
-        {TELAS.map((t) => (
-          <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={(s) => `${classe(s)}${t.principal ? '' : ' so-largo'}`}>
+        <button type="button" className="botao registrar-lateral" onClick={() => abrir()}>
+          <IconeSomar /> Registrar estudo
+        </button>
+        {GRUPOS.map((g) => (
+          <div key={g} className="grupo-nav">
+            <div className="grupo-titulo">{g}</div>
+            {TELAS.filter((t) => t.grupo === g).map((t) => (
+              <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={classe} title={t.descricao}>
+                {t.icone} {t.nome}
+              </NavLink>
+            ))}
+          </div>
+        ))}
+        <button type="button" className="como-usar" onClick={() => setTour(true)}>
+          <IconeAjuda /> Como usar o app
+        </button>
+      </nav>
+
+      {/* Celular: barra de baixo com o botão de registrar no meio */}
+      <nav className="nav" aria-label="Principal no celular">
+        {barra.slice(0, 2).map((t) => (
+          <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={classe}>
+            {t.icone} {t.nome}
+          </NavLink>
+        ))}
+        <button type="button" className="fab" onClick={() => abrir()} aria-label="Registrar estudo">
+          <span className="fab-circulo">
+            <IconeSomar />
+          </span>
+          Registrar
+        </button>
+        {barra.slice(2).map((t) => (
+          <NavLink key={t.rota} to={t.rota} className={classe}>
             {t.icone} {t.nome}
           </NavLink>
         ))}
         <button
-          className={`mais so-estreito${emSecundaria || maisAberto ? ' ativo' : ''}`}
+          className={`mais${emOutra || maisAberto ? ' ativo' : ''}`}
           aria-expanded={maisAberto}
           aria-controls="menu-mais"
           onClick={() => setMaisAberto((v) => !v)}
@@ -68,11 +142,35 @@ export function App() {
         <>
           <div className="veu" onClick={() => setMaisAberto(false)} />
           <div id="menu-mais" className="menu-mais" role="menu">
-            {secundarias.map((t) => (
-              <NavLink key={t.rota} to={t.rota} className={classe} role="menuitem">
-                {t.icone} {t.nome}
-              </NavLink>
-            ))}
+            {GRUPOS.map((g) => {
+              const itens = foraDaBarra.filter((t) => t.grupo === g)
+              if (!itens.length) return null
+              return (
+                <div key={g} className="grupo-nav">
+                  <div className="grupo-titulo">{g}</div>
+                  {itens.map((t) => (
+                    <NavLink key={t.rota} to={t.rota} className={classe} role="menuitem">
+                      {t.icone}
+                      <span className="item-texto">
+                        {t.nome}
+                        <small>{t.descricao}</small>
+                      </span>
+                    </NavLink>
+                  ))}
+                </div>
+              )
+            })}
+            <button
+              type="button"
+              className="como-usar"
+              role="menuitem"
+              onClick={() => {
+                setMaisAberto(false)
+                setTour(true)
+              }}
+            >
+              <IconeAjuda /> Como usar o app
+            </button>
           </div>
         </>
       )}
@@ -85,6 +183,8 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+
+      {tour && <BoasVindas fechar={fecharTour} />}
     </div>
   )
 }

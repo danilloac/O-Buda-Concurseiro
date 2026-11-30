@@ -73,3 +73,14 @@ export const IconeConfig = () => (
     <circle cx="10" cy="17" r="2" />
   </svg>
 )
+export const IconeSomar = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+export const IconeAjuda = () => (
+  <svg {...base} aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.8M12 17h.01" />
+  </svg>
+)

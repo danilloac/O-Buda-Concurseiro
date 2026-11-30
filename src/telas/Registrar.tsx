@@ -1,5 +1,6 @@
 import { sugestoesDeTopico } from '../dominio/edital'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import {
@@ -17,7 +18,7 @@ import {
 } from '../dominio/log'
 import { resumoDoGiro } from '../dominio/giro'
 
-const DIAS_POR_PAGINA = 7
+const DIAS_POR_PAGINA = 3
 
 interface Campos {
   data: string
@@ -142,10 +143,14 @@ export function Registrar() {
     <>
       <header className="topo">
         <div>
-          <div className="sobre">Logs de questões</div>
-          <h1>Registrar questões</h1>
+          <div className="sobre">Log de questões</div>
+          <h1>Questões</h1>
         </div>
       </header>
+      <IntroTela id="registrar" titulo="Questões resolvidas (Log)">
+        <p>Aqui fica cada bloco de questões: matéria, tópico do Tec, quantas resolveu e quantas acertou. É daqui que saem o Painel, o Raio-X e a fila de revisão. A leitura do Tec lança sozinha; use o formulário para o que fez fora dele. Para somar <b>minutos</b> no giro, use o botão <b>Registrar</b>.</p>
+      </IntroTela>
+
 
       <section className="kpis" aria-label="Resumo do Log">
         {[
@@ -164,7 +169,7 @@ export function Registrar() {
       <div className="grade duas">
         <form ref={formRef} className="cartao formulario" onSubmit={enviar} noValidate>
           <div className="secao-titulo">
-            <h2>{editandoId ? 'Editar registro' : 'Novo registro'}</h2>
+            <h2>{editandoId ? 'Editar registro' : 'Lançar questões'}</h2>
             {editandoId && (
               <button type="button" className="botao secundario pequeno" onClick={cancelarEdicao}>
                 Cancelar
@@ -259,7 +264,7 @@ export function Registrar() {
           )}
           <div className="acoes-form">
             <button type="submit" className="botao">
-              {editandoId ? 'Salvar alteração' : 'Registrar'}
+              {editandoId ? 'Salvar alteração' : 'Lançar no Log'}
             </button>
             {aviso && (
               <span className="aviso-ok" role="status">
@@ -271,7 +276,7 @@ export function Registrar() {
 
         <section className="cartao">
           <div className="secao-titulo">
-            <h2>Histórico</h2>
+            <h2>Já lançadas</h2>
             <select
               id="log-filtro"
               className="filtro"
@@ -293,7 +298,7 @@ export function Registrar() {
             </select>
           </div>
 
-          {visiveis.length === 0 && <p className="vazio">Nenhum registro ainda.</p>}
+          {visiveis.length === 0 && <p className="vazio">Nenhuma questão lançada ainda. Use o formulário ao lado ou rode a leitura do Tec.</p>}
           <div className="dias">
             {visiveis.map((d) => (
               <div key={d.data} className="dia">
