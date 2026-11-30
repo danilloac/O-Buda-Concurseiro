@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
-import { semanasPorGiro } from '../dominio/giro'
+import { tempoDoGiro } from '../dominio/giro'
 
 const TEXTO_SYNC = {
   local: 'Salvo só neste aparelho',
@@ -15,7 +15,8 @@ export function Conta() {
   const { estado, sessao, sync, restaurarInicial } = useEstado()
   const [confirmar, setConfirmar] = useState(false)
   const p = estado.parametros
-  const semanas = semanasPorGiro(estado)
+  const tempo = tempoDoGiro(p)
+  const dias = p.horasSemana.filter((h) => h > 0).length
 
   return (
     <>
@@ -55,8 +56,8 @@ export function Conta() {
         <p>{p.concurso}</p>
         <div className="resumo">
           <div>
-            <b>{p.horasPorDia}h</b>
-            <span>por dia, {p.diasPorSemana} dias/semana</span>
+            <b>{String(Math.round((tempo.total / 60) * 10) / 10).replace('.', ',')}h</b>
+            <span>por semana, em {dias} dias</span>
           </div>
           <div>
             <b>{p.nivel}</b>
@@ -67,8 +68,8 @@ export function Conta() {
             <span>meta de acerto</span>
           </div>
           <div>
-            <b>≈ {semanas.toFixed(1).replace('.', ',')}</b>
-            <span>semanas por giro</span>
+            <b>{tempo.ineditas}</b>
+            <span>min de inéditas por giro</span>
           </div>
         </div>
         <p className="discreto">

@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { contagemRegressiva, dataPorExtenso, hojeISO } from '../dominio/datas'
-import { linhasDoGiro, planoDoDia, resumoDoGiro } from '../dominio/giro'
+import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
+import { OQueFazer } from '../componentes/OQueFazer'
 import { doDia, fmtPct, totais } from '../dominio/log'
 import { Anel } from '../componentes/Anel'
 
 const ATALHOS = [1, 2, 3, 4, 5]
+const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
 
 function saudacao(h = new Date().getHours()) {
   if (h < 12) return 'Bom dia'
@@ -18,10 +20,15 @@ const fmtHoras = (h: number) => (Number.isInteger(h) ? `${h}h` : `${String(h).re
 export function Hoje() {
   const { estado, atualizar } = useEstado()
   const hoje = hojeISO()
-  const horas = estado.horasHoje?.data === hoje ? estado.horasHoje.horas : estado.parametros.horasPorDia
+  const daRotina = horasDoDia(estado.parametros, hoje)
+  const ajustado = estado.horasHoje?.data === hoje
+  const horas = ajustado ? estado.horasHoje!.horas : daRotina
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
-  const plano = planoDoDia(estado, horas, resumo)
+  const plano = planoDoDia(estado, horas, linhas)
+  const urgencias = oQueFazerAgora(estado, linhas, resumo)
+  const [a, mes, d] = hoje.split('-').map(Number)
+  const diaSemana = DIAS[(new Date(Date.UTC(a, mes - 1, d)).getUTCDay() + 6) % 7]
   const proxima = linhas.find((l) => l.materia.id === resumo.proxima?.id)
   const logHoje = totais(doDia(estado.log, hoje))
 
@@ -84,21 +91,27 @@ export function Hoje() {
               </div>
             </div>
 
+            <p className="discreto" style={{ margin: '8px 0 0' }}>
+              {ajustado
+                ? `Ajustado para hoje. Na rotina de ${diaSemana}: ${fmtHoras(daRotina)}.`
+                : `Da sua rotina de ${diaSemana}. Mude aqui só para hoje.`}
+            </p>
+
             <ul className="plano" aria-label="Plano de hoje">
               <li>
                 <span className="icone erros" aria-hidden="true">✍️</span>
                 <div>
                   <h3>Caderno de erros</h3>
-                  <div className="detalhe">Comece por aqui · fixo por dia</div>
+                  <div className="detalhe">
+                    Todas as matérias juntas · ≈ {plano.questoesErros} questões · {resumo.errosMin} de {resumo.errosMeta} min na semana
+                  </div>
                 </div>
-                <span className="num">{plano.erros}</span>
+                <span className="num">{plano.erros}′</span>
               </li>
               <li>
                 <span className="icone revisao" aria-hidden="true">📖</span>
                 <div>
-                  <h3>
-                    Revisão de teoria · {plano.revisoes} × {estado.parametros.minPorRevisao} min
-                  </h3>
+                  <h3>Revisão de teoria</h3>
                   {plano.topicos.length > 0 ? (
                     <ul className="topicos">
                       {plano.topicos.map((t) => (
@@ -109,21 +122,33 @@ export function Hoje() {
                       ))}
                     </ul>
                   ) : (
-                    <div className="detalhe">Fila de revisão vazia</div>
+                    <div className="detalhe">{plano.revisao ? 'Fila de revisão vazia' : 'Sem revisão hoje'}</div>
                   )}
                 </div>
-                <span className="num">{plano.minutosRevisao}′</span>
+                <span className="num">{plano.revisao}′</span>
               </li>
               <li>
                 <span className="icone ineditas" aria-hidden="true">🎯</span>
                 <div>
                   <h3>Questões inéditas</h3>
-                  <div className="detalhe">
-                    {plano.blocos} {plano.blocos === 1 ? 'bloco' : 'blocos'}
-                    {plano.comecarPor ? ` · começando por ${plano.comecarPor.nome}` : resumo.totalMaterias ? ' · giro concluído' : ''}
-                  </div>
+                  {plano.materias.length > 0 ? (
+                    <ul className="topicos plano-materias">
+                      {plano.materias.map((m) => (
+                        <li key={m.materia.id}>
+                          <b>{m.materia.nome}</b>
+                          {' — '}
+                          {m.materia.temCauda ? `núcleo ${m.nucleo} min${m.cauda ? ` · cauda ${m.cauda} min` : ''}` : `${m.minutos} min`}
+                          <small> (≈ {m.questoes} q)</small>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="detalhe">
+                      {resumo.totalMaterias === 0 ? 'Nenhuma matéria no giro' : plano.ineditas ? 'Giro todo no máximo' : 'Sem tempo de inéditas hoje'}
+                    </div>
+                  )}
                 </div>
-                <span className="num">{plano.ineditas}</span>
+                <span className="num">{plano.ineditas}′</span>
               </li>
             </ul>
             <div className="atalho-log">
@@ -140,6 +165,8 @@ export function Hoje() {
         </div>
 
         <div>
+          <OQueFazer itens={urgencias} />
+
           <section className="cartao">
             <div className="secao-titulo">
               <h2>Giro {resumo.numero}</h2>
@@ -148,14 +175,14 @@ export function Hoje() {
               </Link>
             </div>
             <div className="anel">
-              <Anel valor={resumo.feitas} total={resumo.meta} />
+              <Anel valor={resumo.minutos} total={resumo.meta} />
               <div>
                 <div className="grande">
                   {resumo.concluidas} de {resumo.totalMaterias}
                 </div>
                 <div className="discreto">matérias concluídas</div>
                 <div className="discreto">
-                  {resumo.feitas} de {resumo.meta} questões
+                  {resumo.minutos} de {resumo.meta} min estudados
                 </div>
               </div>
             </div>
@@ -165,11 +192,11 @@ export function Hoje() {
                   <div className="discreto">Próxima matéria</div>
                   <strong>{proxima.materia.nome}</strong>
                   <div className="discreto">
-                    Meta {proxima.metas.minimo} a {proxima.metas.ideal} questões
+                    Faltam {Math.max(0, proxima.metas.minimo - proxima.minutos)} min para o mínimo ({proxima.metas.minimo} a {proxima.metas.ideal} min)
                   </div>
                 </div>
                 <Link to="/giro" className="botao">
-                  Marcar blocos
+                  Marcar minutos
                 </Link>
               </div>
             ) : resumo.totalMaterias === 0 ? (

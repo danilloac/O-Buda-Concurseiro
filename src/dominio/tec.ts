@@ -1,4 +1,4 @@
-import { idDoNome } from './config'
+import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
 import type { ErrosTec, EstadoApp, LogQuestao, Materia } from './tipos'
 
@@ -84,7 +84,7 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec): { estado: Estado
     if (m) return m.id
     const id = idDoNome(nome, materias.map((x) => x.id))
     // Matéria que só existe no Tec: entra fora do giro, para não perder o registro.
-    materias.push({ id, nome: nome.trim(), entraNoGiro: false, nivel: 'Dificuldade', minimo: 0, ideal: 0, maximo: 0, caudaNoIdeal: 0, extraVaiPara: 'Núcleo' })
+    materias.push(materiaNova(id, nome.trim(), false))
     novas.push(nome.trim())
     return id
   }

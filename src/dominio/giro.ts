@@ -1,69 +1,163 @@
-import type {
-  EstadoApp,
-  GiroAtual,
-  GiroFechado,
-  MarcacaoMateria,
-  Materia,
-  NivelExperiencia,
-  Parametros,
-  TopicoRevisao,
-} from './tipos'
+import type { EstadoApp, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
 
-export const MULTIPLICADOR_NIVEL: Record<NivelExperiencia, number> = {
-  Iniciante: 1.3,
-  Intermediário: 1,
-  Avançado: 0.75,
-}
+// Regras do Diário da planilha (versão de 27/11/2026): as metas de cada matéria
+// são em MINUTOS por giro (um giro = uma semana), repartidos pelo peso no edital
+// e pela dificuldade. Caderno de erros e revisão têm cota semanal própria.
+
+/** Arredonda para o múltiplo mais próximo (MROUND do Sheets, metade para cima). */
+export const arred = (v: number, multiplo = 5) => (multiplo <= 0 ? v : Math.round(v / multiplo) * multiplo)
+
+/** Acerto a partir do qual a matéria vira "Facilidade" no nível automático. */
+export const CORTE_FACILIDADE = 0.7
 
 export interface Metas {
   minimo: number
   ideal: number
   maximo: number
-  cauda: number
+  /** Parte de núcleo e de cauda dentro do mínimo e do máximo (só com temCauda). */
+  nucleoMin: number
+  nucleoIdeal: number
+  nucleoMax: number
+  caudaMin: number
+  caudaIdeal: number
+  caudaMax: number
 }
 
-/** Ajusta as metas base pelo nível, arredondando para blocos inteiros. */
-export function metasDaMateria(m: Materia, p: Parametros): Metas {
-  const mult = MULTIPLICADOR_NIVEL[p.nivel]
-  const b = p.tamanhoBloco
-  const ajusta = (v: number) => (v <= 0 ? 0 : Math.max(b, Math.round((v * mult) / b) * b))
-  const minimo = ajusta(m.minimo)
-  const ideal = Math.max(minimo, ajusta(m.ideal))
-  const maximo = Math.max(ideal, ajusta(m.maximo))
-  const cauda = Math.min(ideal, m.caudaNoIdeal <= 0 ? 0 : ajusta(m.caudaNoIdeal))
-  return { minimo, ideal, maximo, cauda }
+/** Nível em uso: o manual, ou o automático pelo acerto no Log (sem questões = Facilidade). */
+export function nivelDaMateria(m: Materia, log: EstadoApp['log']): NivelMateria {
+  if (!m.nivelAuto || m.nivel === 'Lei seca') return m.nivel
+  let r = 0
+  let a = 0
+  for (const l of log) {
+    if (l.materiaId !== m.id) continue
+    r += l.resolvidas
+    a += l.acertos
+  }
+  if (!r) return 'Facilidade'
+  return a / r >= CORTE_FACILIDADE ? 'Facilidade' : 'Dificuldade'
 }
 
-export function quantidadeDeBlocos(metas: Metas, tamanhoBloco: number): number {
-  return Math.ceil(metas.maximo / tamanhoBloco)
+export function multiplicadorDoNivel(n: NivelMateria, p: Parametros): number {
+  if (n === 'Facilidade') return p.multFacilidade
+  if (n === 'Dificuldade') return p.multDificuldade
+  return 1
 }
 
-export function marcacaoVazia(nBlocos: number): MarcacaoMateria {
-  return { blocos: Array(nBlocos).fill(false), erros: false, revisao: false }
+/** Peso bruto: questões na prova (ou itens do edital) × peso do bloco. */
+export const pesoBruto = (m: Materia) => (m.questoesProva ?? m.itensEdital) * m.pesoBloco
+
+/** Tempo do giro e a divisão entre inéditas, revisão e caderno de erros (Formulário inicial). */
+export interface TempoDoGiro {
+  semanalAuto: number
+  total: number
+  ineditas: number
+  revisao: number
+  erros: number
 }
 
-export function questoesFeitas(marc: MarcacaoMateria | undefined, metas: Metas, tamanhoBloco: number): number {
-  if (!marc) return 0
-  const marcados = marc.blocos.filter(Boolean).length
-  return Math.min(marcados * tamanhoBloco, metas.maximo)
+export function tempoDoGiro(p: Parametros): TempoDoGiro {
+  const semanalAuto = Math.round(p.horasSemana.reduce((s, h) => s + (h || 0), 0) * 60)
+  const total = p.tempoGiroManual ?? semanalAuto
+  return {
+    semanalAuto,
+    total,
+    ineditas: Math.round(total * p.pctIneditas),
+    revisao: Math.round(total * p.pctRevisao),
+    erros: Math.round(total * p.pctErros),
+  }
+}
+
+export interface PesoMateria {
+  bruto: number
+  baseMin: number
+  baseIdeal: number
+  baseMax: number
+  nivel: NivelMateria
+  multiplicador: number
+  ajustado: number
+}
+
+/**
+ * Configuração inicial, colunas N a W: o peso bruto vira um peso base de 6 a 24
+ * (escala entre a menor e a maior matéria do giro), com mínimo = 60% e máximo = 140%;
+ * o peso ajustado é o base × o multiplicador da dificuldade.
+ */
+export function pesosDoGiro(estado: EstadoApp): Map<string, PesoMateria> {
+  const doGiro = estado.materias.filter((m) => m.entraNoGiro)
+  const brutos = doGiro.map(pesoBruto)
+  const menor = Math.min(...brutos)
+  const maior = Math.max(...brutos)
+  const out = new Map<string, PesoMateria>()
+  for (const m of doGiro) {
+    const bruto = pesoBruto(m)
+    const baseIdeal = maior > menor ? Math.round(6 + ((bruto - menor) / (maior - menor)) * 18) : 15
+    const nivel = nivelDaMateria(m, estado.log)
+    const multiplicador = multiplicadorDoNivel(nivel, estado.parametros)
+    out.set(m.id, {
+      bruto,
+      baseMin: Math.round(baseIdeal * 0.6),
+      baseIdeal,
+      baseMax: Math.round(baseIdeal * 1.4),
+      nivel,
+      multiplicador,
+      ajustado: baseIdeal * multiplicador,
+    })
+  }
+  return out
+}
+
+/** Metas de todas as matérias do giro, em minutos (Configuração inicial, colunas D a F). */
+export function metasDoGiro(estado: EstadoApp, pesos = pesosDoGiro(estado)): Map<string, Metas> {
+  const p = estado.parametros
+  const tempo = tempoDoGiro(p)
+  let soma = 0
+  for (const w of pesos.values()) soma += w.ajustado
+  const out = new Map<string, Metas>()
+  for (const m of estado.materias) {
+    const w = pesos.get(m.id)
+    if (!w) continue
+    const ideal = soma > 0 ? arred(tempo.ineditas * (w.ajustado / soma)) : 0
+    const minimo = w.baseIdeal ? arred(ideal * (w.baseMin / w.baseIdeal)) : 0
+    const maximo = w.baseIdeal ? arred(ideal * (w.baseMax / w.baseIdeal)) : 0
+    out.set(m.id, metasComDivisao(minimo, ideal, maximo, m.temCauda, p.pctNucleo))
+  }
+  return out
+}
+
+export function metasComDivisao(minimo: number, ideal: number, maximo: number, temCauda: boolean, pctNucleo: number): Metas {
+  const nucleoMin = temCauda ? arred(minimo * pctNucleo) : minimo
+  const nucleoIdeal = temCauda ? arred(ideal * pctNucleo) : ideal
+  const nucleoMax = temCauda ? arred(maximo * pctNucleo) : maximo
+  return {
+    minimo,
+    ideal,
+    maximo,
+    nucleoMin,
+    nucleoIdeal,
+    nucleoMax,
+    caudaMin: minimo - nucleoMin,
+    caudaIdeal: ideal - nucleoIdeal,
+    caudaMax: maximo - nucleoMax,
+  }
 }
 
 export type StatusMateria = 'a-fazer' | 'andamento' | 'minimo' | 'ideal' | 'maximo'
 
-export function statusDaMateria(feitas: number, metas: Metas): StatusMateria {
-  if (feitas <= 0) return 'a-fazer'
-  if (feitas >= metas.maximo) return 'maximo'
-  if (feitas >= metas.ideal) return 'ideal'
-  if (feitas >= metas.minimo) return 'minimo'
-  return 'andamento'
+/** Coluna Status do Diário. */
+export function statusDaMateria(minutos: number, metas: Metas): StatusMateria {
+  if (minutos <= 0) return 'a-fazer'
+  if (minutos < metas.minimo) return 'andamento'
+  if (minutos < metas.ideal) return 'minimo'
+  if (minutos < metas.maximo) return 'ideal'
+  return 'maximo'
 }
 
-export function rotuloStatus(status: StatusMateria, feitas: number, metas: Metas): string {
+export function rotuloStatus(status: StatusMateria, minutos: number, metas: Metas): string {
   switch (status) {
     case 'a-fazer':
       return 'A fazer'
     case 'andamento':
-      return `${feitas} de ${metas.minimo}`
+      return `${minutos} de ${metas.minimo} min`
     case 'minimo':
       return 'Concluída · mínimo'
     case 'ideal':
@@ -75,17 +169,6 @@ export function rotuloStatus(status: StatusMateria, feitas: number, metas: Metas
 
 export const concluida = (s: StatusMateria) => s === 'minimo' || s === 'ideal' || s === 'maximo'
 
-export type FaixaBloco = 'minimo' | 'ideal' | 'cauda' | 'extra'
-
-/** Em que faixa da meta cai o bloco i (0-based), para colorir. */
-export function faixaDoBloco(i: number, metas: Metas, tamanhoBloco: number): FaixaBloco {
-  const fim = (i + 1) * tamanhoBloco
-  if (fim <= metas.minimo) return 'minimo'
-  if (fim <= metas.ideal - metas.cauda) return 'ideal'
-  if (fim <= metas.ideal) return 'cauda'
-  return 'extra'
-}
-
 /** Matéria a revisar: a que está N posições antes no ciclo (com volta). */
 export function materiaDaRevisao(ordem: string[], indice: number, espacamento: number): string | undefined {
   const n = ordem.length
@@ -93,38 +176,47 @@ export function materiaDaRevisao(ordem: string[], indice: number, espacamento: n
   return ordem[(((indice - espacamento) % n) + n) % n]
 }
 
+export const marcacaoVazia = (): MarcacaoMateria => ({ nucleo: 0, cauda: 0, revisao: 0 })
+
 export interface LinhaGiro {
   materia: Materia
+  nivel: NivelMateria
   metas: Metas
   marcacao: MarcacaoMateria
-  feitas: number
+  minutos: number // núcleo + cauda
   status: StatusMateria
   revisarMateria: Materia | undefined
+  /** A matéria tem tópicos na fila de revisão (só então conta minutos de revisão). */
+  naFilaDeRevisao: boolean
 }
 
 export function linhasDoGiro(estado: EstadoApp): LinhaGiro[] {
   const { giro, materias, parametros: p } = estado
   const porId = new Map(materias.map((m) => [m.id, m]))
   const ordem = giro.ordem.filter((id) => porId.get(id)?.entraNoGiro)
+  const pesos = pesosDoGiro(estado)
+  const metas = metasDoGiro(estado, pesos)
+  const naFila = new Set(estado.revisao.filter((t) => t.status !== 'Compreendido').map((t) => t.materia))
   return ordem.map((id, i) => {
     const materia = porId.get(id)!
-    const metas = metasDaMateria(materia, p)
-    const nBlocos = quantidadeDeBlocos(metas, p.tamanhoBloco)
+    const m = metas.get(id)!
     const salvo = giro.marcacoes[id]
     const marcacao: MarcacaoMateria = {
-      blocos: Array.from({ length: nBlocos }, (_, b) => salvo?.blocos[b] ?? false),
-      erros: salvo?.erros ?? false,
-      revisao: salvo?.revisao ?? false,
+      nucleo: salvo?.nucleo ?? 0,
+      cauda: materia.temCauda ? (salvo?.cauda ?? 0) : 0,
+      revisao: salvo?.revisao ?? 0,
     }
-    const feitas = questoesFeitas(marcacao, metas, p.tamanhoBloco)
+    const minutos = marcacao.nucleo + marcacao.cauda
     const revisarId = materiaDaRevisao(ordem, i, p.espacamentoRevisao)
     return {
       materia,
-      metas,
+      nivel: pesos.get(id)!.nivel,
+      metas: m,
       marcacao,
-      feitas,
-      status: statusDaMateria(feitas, metas),
+      minutos,
+      status: statusDaMateria(minutos, m),
       revisarMateria: revisarId ? porId.get(revisarId) : undefined,
+      naFilaDeRevisao: naFila.has(materia.nome),
     }
   })
 }
@@ -135,73 +227,153 @@ export interface ResumoGiro {
   totalMaterias: number
   concluidas: number
   proxima: Materia | undefined
-  feitas: number
-  meta: number
-  comErros: number
-  comRevisao: number
+  minutos: number
+  meta: number // soma dos ideais
+  errosMin: number
+  errosMeta: number
+  revisaoMin: number
+  revisaoMeta: number
   podeFechar: boolean
 }
 
 export function resumoDoGiro(estado: EstadoApp, linhas = linhasDoGiro(estado)): ResumoGiro {
   const concluidas = linhas.filter((l) => concluida(l.status)).length
+  const tempo = tempoDoGiro(estado.parametros)
   return {
     numero: estado.giro.numero,
     inicio: estado.giro.inicio,
     totalMaterias: linhas.length,
     concluidas,
     proxima: linhas.find((l) => !concluida(l.status))?.materia,
-    feitas: linhas.reduce((s, l) => s + l.feitas, 0),
+    minutos: linhas.reduce((s, l) => s + l.minutos, 0),
     meta: linhas.reduce((s, l) => s + l.metas.ideal, 0),
-    comErros: linhas.filter((l) => l.marcacao.erros).length,
-    comRevisao: linhas.filter((l) => l.marcacao.revisao).length,
+    errosMin: estado.giro.errosMin ?? 0,
+    errosMeta: tempo.erros,
+    revisaoMin: linhas.reduce((s, l) => s + l.marcacao.revisao, 0),
+    revisaoMeta: tempo.revisao,
     podeFechar: linhas.length > 0 && concluidas === linhas.length,
   }
 }
 
-export interface PlanoDoDia {
-  horas: number
-  revisoes: number
-  minutosRevisao: number
-  ineditas: number
-  blocos: number
-  erros: number
-  comecarPor: Materia | undefined
-  topicos: TopicoRevisao[]
+export type TipoUrgencia = 'nucleo' | 'cauda' | 'questoes' | 'erros' | 'revisao'
+export interface ItemUrgencia {
+  tipo: TipoUrgencia
+  materia?: Materia
+  rotulo: string
+  faltam: number // minutos
 }
 
 /**
- * "Programe seu dia" do Diário:
- * revisões = teto(horas ÷ ritmo); inéditas = o tempo que sobra depois de erros
- * e revisões, dividido pelo tempo por inédita, arredondado para baixo em blocos.
+ * "🎯 O que fazer agora" do Diário: o que falta para o mínimo de cada frente
+ * (núcleo e cauda de cada matéria, caderno de erros e revisão da semana),
+ * da maior falta para a menor. Sem ordem fixa: escolha pela energia do momento.
  */
-export function planoDoDia(estado: EstadoApp, horas: number, resumo = resumoDoGiro(estado)): PlanoDoDia {
-  const p = estado.parametros
-  const h = Math.max(0, horas)
-  const revisoes = h > 0 ? Math.ceil(h / p.ritmoRevisaoHoras) : 0
-  const minutosRevisao = revisoes * p.minPorRevisao
-  const erros = h > 0 ? p.errosPorDia : 0
-  const livre = h * 60 - erros * p.minPorErro - minutosRevisao
-  const brutas = Math.max(0, Math.floor(livre / p.minPorInedita))
-  const ineditas = Math.floor(brutas / p.tamanhoBloco) * p.tamanhoBloco
-  const topicos = estado.revisao.filter((t) => t.status !== 'Compreendido').slice(0, revisoes)
-  return {
-    horas: h,
-    revisoes,
-    minutosRevisao,
-    ineditas,
-    blocos: ineditas / p.tamanhoBloco,
-    erros,
-    comecarPor: resumo.proxima,
-    topicos,
+export function oQueFazerAgora(estado: EstadoApp, linhas = linhasDoGiro(estado), resumo = resumoDoGiro(estado, linhas)): ItemUrgencia[] {
+  const itens: ItemUrgencia[] = []
+  for (const l of linhas) {
+    if (concluida(l.status)) continue
+    if (l.materia.temCauda) {
+      itens.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — núcleo`, faltam: Math.max(0, l.metas.nucleoMin - l.marcacao.nucleo) })
+      itens.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — cauda`, faltam: Math.max(0, l.metas.caudaMin - l.marcacao.cauda) })
+    } else {
+      itens.push({ tipo: 'questoes', materia: l.materia, rotulo: `${l.materia.nome} — questões`, faltam: Math.max(0, l.metas.minimo - l.minutos) })
+    }
   }
+  itens.push({ tipo: 'erros', rotulo: 'Caderno de erros', faltam: Math.max(0, resumo.errosMeta - resumo.errosMin) })
+  itens.push({ tipo: 'revisao', rotulo: 'Revisão', faltam: Math.max(0, resumo.revisaoMeta - resumo.revisaoMin) })
+  // Ordem estável: maior falta primeiro; empate fica na ordem do ciclo.
+  return itens
+    .map((x, i) => [x, i] as const)
+    .filter(([x]) => x.faltam > 0)
+    .sort((a, b) => b[0].faltam - a[0].faltam || a[1] - b[1])
+    .map(([x]) => x)
 }
 
-/** Ritmo estimado do Formulário inicial: semanas para fechar 1 giro. */
-export function semanasPorGiro(estado: EstadoApp, resumo = resumoDoGiro(estado)): number {
+export interface PlanoMateria {
+  materia: Materia
+  minutos: number
+  nucleo: number
+  cauda: number
+  questoes: number // estimativa: minutos ÷ tempo por inédita
+}
+
+export interface PlanoDoDia {
+  horas: number
+  minutosTotais: number
+  erros: number // min
+  questoesErros: number
+  revisao: number // min
+  ineditas: number // min
+  materias: PlanoMateria[]
+  sobra: number // inéditas sem matéria para receber (giro todo no máximo)
+  topicos: TopicoRevisao[]
+}
+
+/** Horas do dia da semana no Formulário inicial (segunda = 0). */
+export function horasDoDia(p: Parametros, iso: string): number {
+  const [a, m, d] = iso.split('-').map(Number)
+  const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay() // 0 = domingo
+  return p.horasSemana[(dow + 6) % 7] ?? 0
+}
+
+/**
+ * "Programe seu dia" do Diário: caderno de erros e revisão levam a % do tempo do
+ * dia; o resto vai para inéditas, distribuídas na ordem do ciclo entre as matérias
+ * ainda não concluídas: primeiro até o mínimo, depois até o ideal, depois até o máximo.
+ */
+export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGiro(estado)): PlanoDoDia {
   const p = estado.parametros
-  const horasSemana = p.horasPorDia * p.diasPorSemana
-  if (horasSemana <= 0) return Infinity
-  return (resumo.meta * p.minPorInedita) / 60 / horasSemana
+  const h = Math.max(0, horas)
+  const total = h * 60
+  const erros = Math.max(0, arred(total * p.pctErros))
+  const revisao = Math.max(0, arred(total * p.pctRevisao))
+  const ineditas = Math.max(0, total - erros - revisao)
+
+  const abertas = linhas.filter((l) => !concluida(l.status))
+  const dado = new Map<string, number>()
+  let resta = ineditas
+  const passo = (alvo: (l: LinhaGiro) => number) => {
+    for (const l of abertas) {
+      if (resta <= 0) return
+      const ja = dado.get(l.materia.id) ?? 0
+      const falta = Math.max(0, alvo(l) - l.minutos - ja)
+      const v = Math.min(falta, resta)
+      if (v > 0) {
+        dado.set(l.materia.id, ja + v)
+        resta -= v
+      }
+    }
+  }
+  passo((l) => l.metas.minimo)
+  passo((l) => l.metas.ideal)
+  passo((l) => l.metas.maximo)
+
+  const materias: PlanoMateria[] = abertas
+    .filter((l) => (dado.get(l.materia.id) ?? 0) > 0)
+    .map((l) => {
+      const minutos = dado.get(l.materia.id)!
+      const nucleo = l.materia.temCauda ? Math.min(minutos, arred(minutos * p.pctNucleo)) : minutos
+      return {
+        materia: l.materia,
+        minutos,
+        nucleo,
+        cauda: minutos - nucleo,
+        questoes: Math.max(1, Math.round(minutos / p.minPorInedita)),
+      }
+    })
+
+  const sessoes = revisao > 0 ? Math.max(1, Math.floor(revisao / Math.max(1, p.minPorRevisao))) : 0
+  return {
+    horas: h,
+    minutosTotais: total,
+    erros,
+    questoesErros: p.minPorErro > 0 ? Math.round(erros / p.minPorErro) : 0,
+    revisao,
+    ineditas,
+    materias,
+    sobra: Math.max(0, resta),
+    topicos: estado.revisao.filter((t) => t.status !== 'Compreendido').slice(0, sessoes),
+  }
 }
 
 export function fecharGiro(estado: EstadoApp, hoje: string): EstadoApp {
@@ -211,46 +383,37 @@ export function fecharGiro(estado: EstadoApp, hoje: string): EstadoApp {
     numero: resumo.numero,
     inicio: resumo.inicio,
     fechamento: hoje,
-    feitas: resumo.feitas,
-    meta: resumo.meta,
-    materiasComErros: resumo.comErros,
-    materiasComRevisao: resumo.comRevisao,
     totalMaterias: resumo.totalMaterias,
     concluidas: resumo.concluidas,
+    minutos: resumo.minutos,
+    metaMinutos: resumo.meta,
+    errosMin: resumo.errosMin,
+    revisaoMin: resumo.revisaoMin,
   }
   const novo: GiroAtual = {
     numero: resumo.numero + 1,
     inicio: hoje,
     ordem: estado.giro.ordem,
     marcacoes: {},
+    errosMin: 0,
   }
   return { ...estado, giro: novo, historico: [...estado.historico, fechado] }
 }
 
-export function alternarBloco(estado: EstadoApp, materiaId: string, indice: number): EstadoApp {
-  const linha = linhasDoGiro(estado).find((l) => l.materia.id === materiaId)
-  if (!linha) return estado
-  const blocos = [...linha.marcacao.blocos]
-  // Marcar um bloco marca os anteriores; desmarcar desmarca os seguintes.
-  const marcar = !blocos[indice]
-  for (let i = 0; i < blocos.length; i++) {
-    if (marcar && i <= indice) blocos[i] = true
-    if (!marcar && i >= indice) blocos[i] = false
-  }
-  return comMarcacao(estado, materiaId, { ...linha.marcacao, blocos })
+/** Grava os minutos de núcleo, cauda ou revisão de uma matéria (de 5 em 5, nunca negativo). */
+export function definirMinutos(estado: EstadoApp, materiaId: string, campo: keyof MarcacaoMateria, minutos: number): EstadoApp {
+  const atual = estado.giro.marcacoes[materiaId] ?? marcacaoVazia()
+  const marc = { ...marcacaoVazia(), ...atual, [campo]: Math.max(0, Math.round(minutos)) }
+  return { ...estado, giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [materiaId]: marc } } }
 }
 
-export function alternarCheck(estado: EstadoApp, materiaId: string, campo: 'erros' | 'revisao'): EstadoApp {
-  const linha = linhasDoGiro(estado).find((l) => l.materia.id === materiaId)
-  if (!linha) return estado
-  return comMarcacao(estado, materiaId, { ...linha.marcacao, [campo]: !linha.marcacao[campo] })
+export function somarMinutos(estado: EstadoApp, materiaId: string, campo: keyof MarcacaoMateria, delta: number): EstadoApp {
+  const atual = estado.giro.marcacoes[materiaId]?.[campo] ?? 0
+  return definirMinutos(estado, materiaId, campo, atual + delta)
 }
 
-function comMarcacao(estado: EstadoApp, materiaId: string, marc: MarcacaoMateria): EstadoApp {
-  return {
-    ...estado,
-    giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [materiaId]: marc } },
-  }
+export function definirErros(estado: EstadoApp, minutos: number): EstadoApp {
+  return { ...estado, giro: { ...estado.giro, errosMin: Math.max(0, Math.round(minutos)) } }
 }
 
 export function moverNaOrdem(estado: EstadoApp, materiaId: string, delta: -1 | 1): EstadoApp {
@@ -260,4 +423,12 @@ export function moverNaOrdem(estado: EstadoApp, materiaId: string, delta: -1 | 1
   if (i < 0 || j < 0 || j >= ordem.length) return estado
   ;[ordem[i], ordem[j]] = [ordem[j], ordem[i]]
   return { ...estado, giro: { ...estado.giro, ordem } }
+}
+
+/** "1 giro = 1 semana — 15h (900 min totais) — …" do Formulário inicial. */
+export function ritmoEstimado(estado: EstadoApp): string {
+  const t = tempoDoGiro(estado.parametros)
+  const n = estado.materias.filter((m) => m.entraNoGiro).length
+  const horas = String(Math.round((t.total / 60) * 10) / 10).replace('.', ',')
+  return `1 giro = 1 semana · ${horas}h (${t.total} min): ${t.ineditas} min de inéditas entre ${n} matérias, ${t.revisao} min de revisão e ${t.erros} min de caderno de erros`
 }

@@ -10,16 +10,16 @@ import {
   removerLembrete,
   removerProva,
   salvarProva,
-  validarMetas,
+  validarDivisao,
 } from '../dominio/config'
 import { estadoInicial } from '../dados/inicial'
 import { hojeISO } from '../dominio/datas'
-import { MULTIPLICADOR_NIVEL, metasDaMateria, resumoDoGiro, semanasPorGiro } from '../dominio/giro'
-import type { DestinoExtra, Materia, NivelExperiencia, NivelMateria, Parametros } from '../dominio/tipos'
+import { CORTE_FACILIDADE, metasDoGiro, pesosDoGiro, ritmoEstimado, tempoDoGiro } from '../dominio/giro'
+import type { Materia, NivelExperiencia, NivelMateria, Parametros } from '../dominio/tipos'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
 const NIVEIS_MATERIA: NivelMateria[] = ['Facilidade', 'Dificuldade', 'Lei seca']
-const DESTINOS: DestinoExtra[] = ['Núcleo', 'Cauda', 'Caderno único']
+const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const virgula = (v: number, casas = 1) => String(Math.round(v * 10 ** casas) / 10 ** casas).replace('.', ',')
 
 /** Campo numérico que aceita apagar e redigitar: só grava quando o valor é válido. */
@@ -58,19 +58,42 @@ function Numero({ rotulo, valor, onValor, min = 0, max, passo = 1, sufixo }: {
   )
 }
 
+/** Como o Numero, mas vazio = null (ex.: questões na prova ainda desconhecidas). */
+function NumeroOpcional({ rotulo, valor, onValor, dica }: { rotulo: string; valor: number | null; onValor: (v: number | null) => void; dica?: string }) {
+  const [texto, setTexto] = useState(valor === null ? '' : String(valor))
+  useEffect(() => setTexto(valor === null ? '' : String(valor)), [valor])
+  return (
+    <label className="campo">
+      <span>{rotulo}</span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        value={texto}
+        placeholder={dica}
+        onChange={(ev) => {
+          setTexto(ev.target.value)
+          if (ev.target.value === '') return onValor(null)
+          const n = Number(ev.target.value)
+          if (Number.isFinite(n) && n >= 0) onValor(n)
+        }}
+      />
+    </label>
+  )
+}
+
 function CartaoMateria({ m }: { m: Materia }) {
   const { estado, atualizar } = useEstado()
   const muda = (patch: Partial<Omit<Materia, 'id'>>) => atualizar((e) => alterarMateria(e, m.id, patch))
-  const metas = metasDaMateria(m, estado.parametros)
-  const erro = validarMetas(m)
+  const peso = pesosDoGiro(estado).get(m.id)
+  const metas = metasDoGiro(estado).get(m.id)
+  const nivelSel = m.nivelAuto && m.nivel !== 'Lei seca' ? 'auto' : m.nivel
   return (
     <details className="cfg-materia">
       <summary>
         <span className="cfg-nome">{m.nome}</span>
-        <span className="cfg-metas discreto">
-          {m.entraNoGiro ? `${metas.minimo} · ${metas.ideal} · ${metas.maximo}` : 'fora do giro'}
-        </span>
-        <span className="chip">{m.nivel}</span>
+        <span className="cfg-metas discreto">{metas ? `${metas.minimo} · ${metas.ideal} · ${metas.maximo} min` : 'fora do giro'}</span>
+        <span className="chip">{peso?.nivel ?? m.nivel}</span>
       </summary>
       <div className="cfg-corpo">
         <div className="linha-campos">
@@ -80,42 +103,56 @@ function CartaoMateria({ m }: { m: Materia }) {
           </label>
           <label className="campo">
             <span>Nível</span>
-            <select value={m.nivel} onChange={(ev) => muda({ nivel: ev.target.value as NivelMateria })}>
+            <select
+              value={nivelSel}
+              onChange={(ev) =>
+                ev.target.value === 'auto'
+                  ? muda({ nivelAuto: true, nivel: m.nivel === 'Lei seca' ? 'Dificuldade' : m.nivel })
+                  : muda({ nivelAuto: false, nivel: ev.target.value as NivelMateria })
+              }
+            >
+              <option value="auto">Automático (pelo acerto)</option>
               {NIVEIS_MATERIA.map((n) => (
                 <option key={n}>{n}</option>
               ))}
             </select>
           </label>
         </div>
-        <button className={`check${m.entraNoGiro ? ' feito' : ''}`} aria-pressed={m.entraNoGiro} onClick={() => muda({ entraNoGiro: !m.entraNoGiro })}>
-          <span className="caixa">{m.entraNoGiro ? '✓' : ''}</span> Entra no giro
-        </button>
-        {m.entraNoGiro && (
-          <>
-            <div className="linha-campos cfg-metas-campos">
-              <Numero rotulo="Mínimo" valor={m.minimo} onValor={(v) => muda({ minimo: v })} />
-              <Numero rotulo="Ideal" valor={m.ideal} onValor={(v) => muda({ ideal: v })} />
-              <Numero rotulo="Máximo" valor={m.maximo} onValor={(v) => muda({ maximo: v })} />
-              <Numero rotulo="Cauda no ideal" valor={m.caudaNoIdeal} onValor={(v) => muda({ caudaNoIdeal: v })} />
+        <div className="checks">
+          <button className={`check${m.entraNoGiro ? ' feito' : ''}`} aria-pressed={m.entraNoGiro} onClick={() => muda({ entraNoGiro: !m.entraNoGiro })}>
+            <span className="caixa">{m.entraNoGiro ? '✓' : ''}</span> Entra no giro
+          </button>
+          <button className={`check${m.temCauda ? ' feito' : ''}`} aria-pressed={m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })}>
+            <span className="caixa">{m.temCauda ? '✓' : ''}</span> Núcleo + cauda (cadernos separados)
+          </button>
+        </div>
+        <div className="linha-campos cfg-metas-campos">
+          <Numero rotulo="Itens no edital" valor={m.itensEdital} onValor={(v) => muda({ itensEdital: v })} />
+          <NumeroOpcional rotulo="Questões na prova" valor={m.questoesProva} dica="se souber" onValor={(v) => muda({ questoesProva: v })} />
+          <div className="campo">
+            <span id={`bloco-${m.id}`}>Bloco</span>
+            <div className="segmentado" role="radiogroup" aria-labelledby={`bloco-${m.id}`}>
+              {[
+                [1, 'Gerais'],
+                [2, 'Específicos'],
+              ].map(([v, t]) => (
+                <button key={v} role="radio" aria-checked={m.pesoBloco === v} className={m.pesoBloco === v ? 'ativo' : ''} onClick={() => muda({ pesoBloco: v as number })}>
+                  {t}
+                </button>
+              ))}
             </div>
-            <label className="campo">
-              <span>Questões além do ideal vão para</span>
-              <select value={m.extraVaiPara} onChange={(ev) => muda({ extraVaiPara: ev.target.value as DestinoExtra })}>
-                {DESTINOS.map((d) => (
-                  <option key={d}>{d}</option>
-                ))}
-              </select>
-            </label>
-            {erro ? (
-              <p className="erro">{erro}</p>
-            ) : (
-              <p className="discreto cfg-nota">
-                Metas base do nível Intermediário. Com o nível {estado.parametros.nivel} (×{virgula(MULTIPLICADOR_NIVEL[estado.parametros.nivel], 2)}) e blocos de{' '}
-                {estado.parametros.tamanhoBloco}, o giro pede {metas.minimo} · {metas.ideal} · {metas.maximo}
-                {metas.cauda ? `, cauda ${metas.cauda}` : ''}.
-              </p>
-            )}
-          </>
+          </div>
+        </div>
+        {m.entraNoGiro && peso && metas ? (
+          <p className="discreto cfg-nota">
+            Peso {peso.bruto} ({m.questoesProva !== null ? `${m.questoesProva} questões` : `${m.itensEdital} itens`} × bloco {m.pesoBloco}) → base {peso.baseIdeal}, ×
+            {virgula(peso.multiplicador, 2)} por {peso.nivel}
+            {m.nivelAuto && m.nivel !== 'Lei seca' ? ` (automático: acerto ${peso.nivel === 'Facilidade' ? '≥' : '<'} ${Math.round(CORTE_FACILIDADE * 100)}% no Log)` : ''}. O giro pede{' '}
+            {metas.minimo} · {metas.ideal} · {metas.maximo} min
+            {m.temCauda ? `, com núcleo ${metas.nucleoIdeal} + cauda ${metas.caudaIdeal} no ideal` : ''}.
+          </p>
+        ) : (
+          <p className="discreto cfg-nota">Fora do giro: estude por fora (audioaula, leitura) e registre as questões no Log se fizer.</p>
         )}
       </div>
     </details>
@@ -183,8 +220,8 @@ export function Configuracao() {
   const { estado, atualizar } = useEstado()
   const p = estado.parametros
   const par = (patch: Partial<Parametros>) => atualizar((e) => alterarParametros(e, patch))
-  const resumo = resumoDoGiro(estado)
-  const semanas = semanasPorGiro(estado, resumo)
+  const tempo = tempoDoGiro(p)
+  const erroDivisao = validarDivisao(p)
   const [novaMat, setNovaMat] = useState('')
   const [prova, setProva] = useState({ nome: '', banca: '', data: '' })
   const [lembrete, setLembrete] = useState({ nome: '', nota: '' })
@@ -192,6 +229,9 @@ export function Configuracao() {
 
   const doGiro = estado.giro.ordem.map((id) => estado.materias.find((m) => m.id === id)).filter((m): m is Materia => !!m)
   const fora = estado.materias.filter((m) => !m.entraNoGiro)
+  const pct = (chave: 'pctErros' | 'pctIneditas' | 'pctRevisao' | 'pctNucleo', rotulo: string) => (
+    <Numero rotulo={rotulo} valor={Math.round(p[chave] * 100)} max={100} onValor={(v) => par({ [chave]: v / 100 })} sufixo="%" />
+  )
 
   const addProva = (ev: FormEvent) => {
     ev.preventDefault()
@@ -207,7 +247,7 @@ export function Configuracao() {
           <div className="sobre">Formulário e configuração inicial</div>
           <h1>Configuração</h1>
         </div>
-        <span className="chip primaria">≈ {virgula(semanas)} semanas por giro</span>
+        <span className="chip primaria">1 giro = 1 semana · {virgula(tempo.total / 60)}h</span>
       </header>
 
       <div className="grade duas cfg-grade">
@@ -217,9 +257,20 @@ export function Configuracao() {
             <span>Concurso</span>
             <input value={p.concurso} onChange={(ev) => par({ concurso: ev.target.value })} />
           </label>
-          <div className="linha-campos">
-            <Numero rotulo="Horas por dia" valor={p.horasPorDia} passo={0.5} max={16} onValor={(v) => par({ horasPorDia: v })} sufixo="h" />
-            <Numero rotulo="Dias por semana" valor={p.diasPorSemana} min={1} max={7} onValor={(v) => par({ diasPorSemana: v })} />
+          <div className="campo">
+            <span>Horas disponíveis em cada dia</span>
+            <div className="dias-semana">
+              {DIAS.map((d, i) => (
+                <Numero
+                  key={d}
+                  rotulo={d}
+                  valor={p.horasSemana[i] ?? 0}
+                  passo={0.5}
+                  max={16}
+                  onValor={(v) => par({ horasSemana: p.horasSemana.map((h, j) => (j === i ? v : h)) })}
+                />
+              ))}
+            </div>
           </div>
           <div className="campo">
             <span id="cfg-nivel">Nível em questões</span>
@@ -231,38 +282,57 @@ export function Configuracao() {
               ))}
             </div>
           </div>
-          <div className="linha-campos">
-            <Numero rotulo="Meta de acerto" valor={Math.round(p.metaAcerto * 100)} max={100} onValor={(v) => par({ metaAcerto: v / 100 })} sufixo="%" />
-            <Numero rotulo="Erros por dia" valor={p.errosPorDia} onValor={(v) => par({ errosPorDia: v })} />
-          </div>
-          <p className="discreto cfg-nota">
-            O giro tem {resumo.totalMaterias} matérias e {resumo.meta} inéditas no ideal. Com {p.horasPorDia}h por dia em {p.diasPorSemana} dias, fecha em
-            cerca de {virgula(semanas)} semanas.
-          </p>
+          <Numero rotulo="Meta de acerto" valor={Math.round(p.metaAcerto * 100)} max={100} onValor={(v) => par({ metaAcerto: v / 100 })} sufixo="%" />
+          <p className="discreto cfg-nota">{ritmoEstimado(estado)}.</p>
         </section>
 
         <section className="cartao formulario">
-          <h2>Tempos e regras</h2>
+          <h2>Divisão do tempo</h2>
           <div className="linha-campos">
-            <Numero rotulo="Por inédita" valor={p.minPorInedita} passo={0.5} min={0.5} onValor={(v) => par({ minPorInedita: v })} sufixo="min" />
-            <Numero rotulo="Por erro" valor={p.minPorErro} passo={0.5} onValor={(v) => par({ minPorErro: v })} sufixo="min" />
+            {pct('pctIneditas', 'Inéditas')}
+            {pct('pctRevisao', 'Revisão')}
+            {pct('pctErros', 'Caderno de erros')}
           </div>
+          {erroDivisao && <p className="erro">{erroDivisao}</p>}
           <div className="linha-campos">
-            <Numero rotulo="Por revisão" valor={p.minPorRevisao} onValor={(v) => par({ minPorRevisao: v })} sufixo="min" />
-            <Numero rotulo="Uma revisão a cada" valor={p.ritmoRevisaoHoras} passo={0.5} min={0.5} onValor={(v) => par({ ritmoRevisaoHoras: v })} sufixo="h" />
+            {pct('pctNucleo', 'Núcleo nas inéditas')}
+            <Numero rotulo="Facilidade ×" valor={p.multFacilidade} passo={0.05} onValor={(v) => par({ multFacilidade: v })} />
+            <Numero rotulo="Dificuldade ×" valor={p.multDificuldade} passo={0.05} onValor={(v) => par({ multDificuldade: v })} />
           </div>
-          <div className="linha-campos">
-            <Numero rotulo="Bloco de questões" valor={p.tamanhoBloco} min={1} max={10} onValor={(v) => par({ tamanhoBloco: v })} />
-            <Numero rotulo="Revisa a matéria de" valor={p.espacamentoRevisao} min={1} max={20} onValor={(v) => par({ espacamentoRevisao: v })} sufixo="atrás" />
-          </div>
-          <p className="discreto cfg-nota">Os tempos montam o plano de Hoje. A revisão do dia é da matéria que ficou essa quantidade de posições atrás no ciclo.</p>
+          <button
+            className={`check${p.tempoGiroManual !== null ? ' feito' : ''}`}
+            aria-pressed={p.tempoGiroManual !== null}
+            onClick={() => par({ tempoGiroManual: p.tempoGiroManual === null ? tempo.semanalAuto : null })}
+          >
+            <span className="caixa">{p.tempoGiroManual !== null ? '✓' : ''}</span> Ajustar o tempo do giro à mão
+          </button>
+          {p.tempoGiroManual !== null && (
+            <Numero rotulo="Tempo total do giro" valor={p.tempoGiroManual} passo={30} onValor={(v) => par({ tempoGiroManual: v })} sufixo="min" />
+          )}
+          <p className="discreto cfg-nota">
+            Por giro: {tempo.ineditas} min de inéditas (repartidos pelo peso e pela dificuldade de cada matéria), {tempo.revisao} min de revisão e {tempo.erros} min de
+            caderno de erros. No dia, a mesma divisão vale para as horas de hoje.
+          </p>
         </section>
       </div>
+
+      <section className="cartao formulario" style={{ marginTop: 14 }}>
+        <h2>Tempos e regras</h2>
+        <div className="linha-campos">
+          <Numero rotulo="Por inédita" valor={p.minPorInedita} passo={0.5} min={0.5} onValor={(v) => par({ minPorInedita: v })} sufixo="min" />
+          <Numero rotulo="Por erro" valor={p.minPorErro} passo={0.5} onValor={(v) => par({ minPorErro: v })} sufixo="min" />
+          <Numero rotulo="Sessão de revisão" valor={p.minPorRevisao} min={5} onValor={(v) => par({ minPorRevisao: v })} sufixo="min" />
+          <Numero rotulo="Revisa a matéria de" valor={p.espacamentoRevisao} min={1} max={20} onValor={(v) => par({ espacamentoRevisao: v })} sufixo="atrás" />
+        </div>
+        <p className="discreto cfg-nota">
+          O tempo por inédita só estima quantas questões cabem nos minutos. A revisão espaçada aponta a matéria que ficou essa quantidade de posições atrás no ciclo.
+        </p>
+      </section>
 
       <section className="cartao" style={{ marginTop: 14 }}>
         <div className="secao-titulo">
           <h2>Matérias</h2>
-          <span className="discreto">mín · ideal · máx por giro</span>
+          <span className="discreto">mín · ideal · máx em minutos por giro</span>
         </div>
         <h3 className="cfg-sub">No giro, na ordem do ciclo</h3>
         {doGiro.map((m) => (
@@ -286,7 +356,9 @@ export function Configuracao() {
           </button>
         </form>
         {estado.materias.length === 0 && <p className="vazio">Nenhuma matéria ainda. Adicione as do novo edital aqui.</p>}
-        <p className="discreto cfg-nota">A ordem do ciclo muda na tela do Giro. Uma matéria nova entra no fim do ciclo.</p>
+        <p className="discreto cfg-nota">
+          As metas saem sozinhas do peso no edital (questões na prova, ou itens do edital, vezes o peso do bloco) e da dificuldade. A ordem do ciclo muda na tela do Giro.
+        </p>
       </section>
 
       <div className="grade duas" style={{ marginTop: 14 }}>

@@ -1,5 +1,5 @@
-import type { EstadoApp } from '../dominio/tipos'
-import { MATERIAS, historicoInicial, logInicial } from './inicial'
+import type { EstadoApp, GiroAtual, Materia, Parametros } from '../dominio/tipos'
+import { MATERIAS, PESOS_PLANILHA, giroInicial, historicoInicial, lembretesIniciais, logInicial, parametrosIniciais } from './inicial'
 import { errosIniciais } from './erros-inicial'
 import { EDITAL } from './edital'
 
@@ -39,5 +39,83 @@ export function migrar(bruto: unknown): EstadoApp {
     // v6 não recebia a leitura do Tec direto no app.
     e = { ...e, versao: 7, importacoes: e.importacoes ?? [] }
   }
+  if (e.versao! < 8) e = paraMinutos(e as unknown as EstadoV7)
   return e as EstadoApp
+}
+
+type EstadoV7 = Omit<EstadoApp, 'versao' | 'parametros' | 'materias' | 'giro'> & {
+  versao: 7
+  parametros: Partial<Parametros> & Record<string, unknown>
+  materias: (Partial<Materia> & { id: string; nome: string; entraNoGiro: boolean; nivel: Materia['nivel'] })[]
+  giro: { numero: number; inicio: string; ordem: string[]; marcacoes: Record<string, unknown> }
+}
+
+/** Lembretes que viraram matérias do giro na planilha em 27/11/2026. */
+const LEMBRETES_QUE_VIRARAM_MATERIA = new Set(['dir-const', 'dir-adm', 'dir-humanos', 'sustentabilidade', 'pcd', 'cnj'])
+
+/**
+ * v7 → v8: a planilha passou de questões em blocos para minutos por giro (27/11/2026).
+ * Matérias ganham o peso no edital, os parâmetros viram a rotina por dia da semana e
+ * a divisão do tempo, e o giro passa a guardar minutos. Quem ainda estava no Giro 6
+ * (o último fechado na planilha) já entra no Giro 7, como na planilha.
+ */
+function paraMinutos(e: EstadoV7): EstadoApp {
+  const padrao = parametrosIniciais()
+  const velho = e.parametros ?? {}
+  const parametros: Parametros = {
+    ...padrao,
+    concurso: typeof velho.concurso === 'string' ? velho.concurso : padrao.concurso,
+    nivel: (velho.nivel as Parametros['nivel']) ?? padrao.nivel,
+    minPorInedita: Number(velho.minPorInedita) || padrao.minPorInedita,
+    minPorErro: Number(velho.minPorErro) || padrao.minPorErro,
+    minPorRevisao: Number(velho.minPorRevisao) || padrao.minPorRevisao,
+    metaAcerto: Number(velho.metaAcerto) || padrao.metaAcerto,
+    tamanhoBloco: Number(velho.tamanhoBloco) || padrao.tamanhoBloco,
+    espacamentoRevisao: Number(velho.espacamentoRevisao) || padrao.espacamentoRevisao,
+  }
+
+  const itensPorMateria = new Map<string, number>()
+  for (const i of e.editalItens ?? []) itensPorMateria.set(i.materiaId, (itensPorMateria.get(i.materiaId) ?? 0) + 1)
+  const materias: Materia[] = (e.materias ?? []).map((m) => {
+    const p = PESOS_PLANILHA.get(m.id)
+    if (p) return { ...p, nome: m.nome }
+    return {
+      id: m.id,
+      nome: m.nome,
+      entraNoGiro: m.entraNoGiro,
+      nivel: m.nivel,
+      nivelAuto: m.nivel !== 'Lei seca',
+      temCauda: false,
+      itensEdital: itensPorMateria.get(m.id) ?? 1,
+      pesoBloco: 2,
+      questoesProva: null,
+    }
+  })
+  for (const p of MATERIAS) if (p.entraNoGiro && !materias.some((m) => m.id === p.id)) materias.push(p)
+
+  const noGiro = new Set(materias.filter((m) => m.entraNoGiro).map((m) => m.id))
+  const ordemPlanilha = MATERIAS.filter((m) => m.entraNoGiro).map((m) => m.id)
+  const ordem = [
+    ...ordemPlanilha.filter((id) => noGiro.has(id)),
+    ...(e.giro?.ordem ?? []).filter((id) => noGiro.has(id) && !ordemPlanilha.includes(id)),
+    ...[...noGiro].filter((id) => !ordemPlanilha.includes(id) && !(e.giro?.ordem ?? []).includes(id)),
+  ]
+
+  let historico = e.historico ?? []
+  let giro: GiroAtual
+  if ((e.giro?.numero ?? 0) <= 6) {
+    const g6 = historicoInicial().find((g) => g.numero === 6)!
+    if (!historico.some((g) => g.numero === 6)) historico = [...historico, g6].sort((a, b) => a.numero - b.numero)
+    giro = { ...giroInicial(), ordem }
+  } else {
+    giro = { numero: e.giro.numero, inicio: e.giro.inicio, ordem, marcacoes: {}, errosMin: 0 }
+  }
+
+  const ids = new Set((e.lembretes ?? []).map((l) => l.id))
+  const lembretes = [
+    ...(e.lembretes ?? []).filter((l) => !LEMBRETES_QUE_VIRARAM_MATERIA.has(l.id)),
+    ...lembretesIniciais().filter((l) => !ids.has(l.id)),
+  ]
+
+  return { ...(e as unknown as EstadoApp), versao: 8, parametros, materias, giro, historico, lembretes }
 }

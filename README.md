@@ -1,6 +1,6 @@
 # O Buda Concurseiro
 
-App de estudos para concursos (PWA) baseado na planilha do Método do Buda: estudo por **giro**, questões em **blocos de 3** com metas mínimo / ideal / máximo, caderno de erros e revisão espaçada.
+App de estudos para concursos (PWA) baseado na planilha do Método do Buda: estudo por **giro** (uma semana), metas **em minutos** por matéria (mínimo / ideal / máximo, repartidas pelo peso no edital e pela dificuldade), núcleo × cauda, caderno de erros e revisão com cota semanal.
 
 Funciona no celular (instala pela tela inicial), no tablet e no computador. Os dados ficam salvos no aparelho e, com login Google, sincronizam pelo Supabase.
 

@@ -37,8 +37,8 @@ describe('Log copiado da planilha', () => {
     expect(Math.round(t.pct! * 100)).toBe(67)
   })
 
-  it('bate com o Diário: 154 questões desde o início do giro', () => {
-    expect(totais(desde(log, giro.inicio)).resolvidas).toBe(154)
+  it('bate com o Diário: 0 questões desde o início do giro 7 (27/11)', () => {
+    expect(totais(desde(log, giro.inicio)).resolvidas).toBe(0)
   })
 
   it('soma o dia e a semana', () => {
@@ -93,10 +93,10 @@ describe('regras do Log', () => {
   it('migra um estado salvo sem Log', () => {
     const { log: _sem, ...v1 } = { ...estadoInicial(), versao: 1 }
     const e = migrar(v1)
-    expect(e.versao).toBe(7)
+    expect(e.versao).toBe(8)
     expect(e.importacoes).toEqual([])
     expect(e.editalItens).toHaveLength(239)
-    expect(e.historico.map((g) => g.numero)).toEqual([1, 2, 3, 4, 5])
+    expect(e.historico.map((g) => g.numero)).toEqual([1, 2, 3, 4, 5, 6])
     expect(e.edital).toEqual({})
     expect(e.materias.some((m) => m.id === 'redacao')).toBe(true)
     expect(e.errosTec.materias).toHaveLength(9)

@@ -136,8 +136,9 @@ export function Historico() {
           </table>
         </div>
         <p className="discreto legenda-meta">
-          Os giros 1 a 5 vêm da aba Histórico da planilha, que conta dias com caderno de erros e com revisão. Os próximos giros
-          fechados no app contam matérias. O Log começa em 21/10, por isso o giro 1 não tem questões.
+          Os giros 1 a 6 vêm da aba Histórico da planilha, que conta dias com caderno de erros e com revisão. Desde o giro 7 as metas são em
+          minutos, e os giros fechados no app guardam os minutos de caderno de erros e de revisão. O Log começa em 21/10, por isso o giro 1 não tem
+          questões.
         </p>
       </section>
     </>

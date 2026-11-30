@@ -11,24 +11,26 @@ import {
   removerProva,
   salvarProva,
   novoConcurso,
-  validarMetas,
+  validarDivisao,
 } from './config'
-import { metasDaMateria, resumoDoGiro } from './giro'
+import { metasDoGiro, resumoDoGiro } from './giro'
 
 describe('Configuração', () => {
-  it('muda parâmetros e as metas acompanham o nível', () => {
-    const e = alterarParametros(estadoInicial(), { nivel: 'Iniciante' })
-    const dev = e.materias.find((m) => m.id === 'dev-sistemas')!
-    expect(metasDaMateria(dev, e.parametros).ideal).toBe(27) // 21 × 1,3 = 27,3 → bloco de 3
+  it('mais horas na semana aumentam as metas em minutos', () => {
+    const antes = metasDoGiro(estadoInicial()).get('dev-sistemas')!.ideal
+    const e = alterarParametros(estadoInicial(), { horasSemana: [3, 3, 3, 3, 3, 3, 0] })
+    expect(metasDoGiro(e).get('dev-sistemas')!.ideal).toBeGreaterThan(antes)
+    const manual = alterarParametros(estadoInicial(), { tempoGiroManual: 1800 })
+    expect(metasDoGiro(manual).get('dev-sistemas')!.ideal).toBe(190)
   })
 
   it('tirar e pôr matéria no giro ajusta a ordem', () => {
     let e = alterarMateria(estadoInicial(), 'rlm', { entraNoGiro: false })
     expect(e.giro.ordem).not.toContain('rlm')
-    expect(resumoDoGiro(e).totalMaterias).toBe(10)
-    e = alterarMateria(e, 'rlm', { entraNoGiro: true, ideal: 9 })
+    expect(resumoDoGiro(e).totalMaterias).toBe(15)
+    e = alterarMateria(e, 'rlm', { entraNoGiro: true, questoesProva: 8 })
     expect(e.giro.ordem.at(-1)).toBe('rlm')
-    expect(e.materias.find((m) => m.id === 'rlm')!.ideal).toBe(9)
+    expect(e.materias.find((m) => m.id === 'rlm')!.questoesProva).toBe(8)
   })
 
   it('cria matéria com id único', () => {
@@ -39,10 +41,9 @@ describe('Configuração', () => {
     expect(novaMateria(e, '  ')).toBe(e)
   })
 
-  it('valida metas', () => {
-    expect(validarMetas({ minimo: 9, ideal: 15, maximo: 21, caudaNoIdeal: 3 })).toBeNull()
-    expect(validarMetas({ minimo: 18, ideal: 15, maximo: 21, caudaNoIdeal: 0 })).toMatch(/mínimo/)
-    expect(validarMetas({ minimo: 9, ideal: 15, maximo: 12, caudaNoIdeal: 0 })).toMatch(/máximo/)
+  it('valida a divisão do tempo', () => {
+    expect(validarDivisao({ pctErros: 0.1, pctIneditas: 0.7, pctRevisao: 0.2 })).toBeNull()
+    expect(validarDivisao({ pctErros: 0.1, pctIneditas: 0.8, pctRevisao: 0.2 })).toMatch(/110%/)
   })
 
   it('provas ficam em ordem de data', () => {
@@ -67,8 +68,8 @@ describe('Começar novo concurso', () => {
   it('zera tudo e mantém o que foi pedido', () => {
     const e = novoConcurso(estadoInicial(), { nome: 'TRF 1', manterMaterias: true, manterParametros: true, manterProvas: false }, '2026-12-01', padrao)
     expect(e).toMatchObject({ log: [], revisao: [], historico: [], provas: [], edital: {}, editalItens: [], horasHoje: null })
-    expect(e.giro).toMatchObject({ numero: 1, inicio: '2026-12-01', marcacoes: {} })
-    expect(e.giro.ordem).toHaveLength(11)
+    expect(e.giro).toMatchObject({ numero: 1, inicio: '2026-12-01', marcacoes: {}, errosMin: 0 })
+    expect(e.giro.ordem).toHaveLength(16)
     expect(e.parametros.concurso).toBe('TRF 1')
     expect(e.errosTec.materias).toHaveLength(0)
     expect(e.lembretes.every((l) => !l.feito)).toBe(true)

@@ -12,7 +12,7 @@ export interface LinhaHistorico {
   totalMaterias: number
   questoes: number
   acerto: number | null
-  erros: string // "11 dias" (planilha) ou "9/11 matérias" (app)
+  erros: string // "11 dias" (planilha), "9/11 matérias" (app até a v7) ou "85 min" (app)
   revisao: string
 }
 
@@ -22,6 +22,13 @@ export function logDoGiro(log: LogQuestao[], inicio: string, fim: string | null)
 }
 
 const contaDias = (n: number) => `${n} dia${n === 1 ? '' : 's'}`
+
+/** Planilha: dias; app até a v7: matérias marcadas; app a partir da v8: minutos. */
+function resumoFrente(dias: number | undefined, minutos: number | undefined, materias: number | undefined, total: number): string {
+  if (dias !== undefined) return contaDias(dias)
+  if (minutos !== undefined) return `${minutos} min`
+  return `${materias ?? 0}/${total} matérias`
+}
 
 export function linhasDoHistorico(estado: EstadoApp, hoje: string, concluidasAgora: number, totalAgora: number): LinhaHistorico[] {
   const fechados = estado.historico.map((g): LinhaHistorico => {
@@ -36,8 +43,8 @@ export function linhasDoHistorico(estado: EstadoApp, hoje: string, concluidasAgo
       totalMaterias: g.totalMaterias,
       questoes: t.resolvidas,
       acerto: t.pct,
-      erros: g.diasErros !== undefined ? contaDias(g.diasErros) : `${g.materiasComErros ?? 0}/${g.totalMaterias} matérias`,
-      revisao: g.diasRevisao !== undefined ? contaDias(g.diasRevisao) : `${g.materiasComRevisao ?? 0}/${g.totalMaterias} matérias`,
+      erros: resumoFrente(g.diasErros, g.errosMin, g.materiasComErros, g.totalMaterias),
+      revisao: resumoFrente(g.diasRevisao, g.revisaoMin, g.materiasComRevisao, g.totalMaterias),
     }
   })
   const t = totais(logDoGiro(estado.log, estado.giro.inicio, null))
@@ -51,8 +58,8 @@ export function linhasDoHistorico(estado: EstadoApp, hoje: string, concluidasAgo
     totalMaterias: totalAgora,
     questoes: t.resolvidas,
     acerto: t.pct,
-    erros: '—',
-    revisao: '—',
+    erros: `${estado.giro.errosMin ?? 0} min`,
+    revisao: `${Object.values(estado.giro.marcacoes).reduce((soma, m) => soma + (m?.revisao ?? 0), 0)} min`,
   }
   return [...fechados, atual]
 }
