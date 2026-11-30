@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { IconeLampada } from './Icones'
 
 /** Explicações curtas dos termos do Método do Buda, usadas nas dicas "?" de todas as telas. */
 export const GLOSSARIO = {
@@ -111,14 +112,14 @@ export function IntroTela({ id, titulo, children }: { id: string; titulo: string
           setFechada(false)
         }}
       >
-        <span aria-hidden="true">💡</span> Como funciona esta tela?
+        <IconeLampada /> Como funciona esta tela?
       </button>
     )
   }
   return (
     <aside className="intro" aria-label={titulo}>
       <span className="intro-ic" aria-hidden="true">
-        💡
+        <IconeLampada />
       </span>
       <div className="intro-txt">
         <strong>{titulo}</strong>

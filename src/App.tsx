@@ -30,6 +30,7 @@ import {
 import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
 import { BoasVindas } from './componentes/BoasVindas'
 import { gravarFlag, lerFlag } from './componentes/Ajuda'
+import { BotaoTema, useTema } from './componentes/Tema'
 
 type Grupo = 'Estudar' | 'Acompanhar' | 'Ajustes'
 
@@ -71,6 +72,7 @@ function Casca() {
   const [maisAberto, setMaisAberto] = useState(false)
   const [tour, setTour] = useState(() => !lerFlag(CHAVE_TOUR))
   const { abrir } = useRegistrarSessao()
+  useTema() // aplica o tema salvo neste aparelho
   const local = useLocation()
   useEffect(() => {
     setMaisAberto(false)
@@ -105,9 +107,12 @@ function Casca() {
             ))}
           </div>
         ))}
-        <button type="button" className="como-usar" onClick={() => setTour(true)}>
-          <IconeAjuda /> Como usar o app
-        </button>
+        <div className="lateral-rodape">
+          <BotaoTema />
+          <button type="button" className="como-usar" onClick={() => setTour(true)}>
+            <IconeAjuda /> Como usar o app
+          </button>
+        </div>
       </nav>
 
       {/* Celular: barra de baixo com o botão de registrar no meio */}
@@ -171,6 +176,7 @@ function Casca() {
             >
               <IconeAjuda /> Como usar o app
             </button>
+            <BotaoTema className="como-usar tema-mais" />
           </div>
         </>
       )}

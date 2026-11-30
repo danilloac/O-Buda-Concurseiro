@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
+import { EscolhaTema } from '../componentes/Tema'
 
 const TEXTO_SYNC = {
   local: 'Salvo só neste aparelho',
@@ -49,6 +50,12 @@ export function Conta() {
               </button>
             ))}
         </div>
+      </section>
+
+      <section className="cartao conta">
+        <h2>Aparência</h2>
+        <p>Automático segue o modo claro ou escuro do aparelho. A escolha fica salva neste aparelho.</p>
+        <EscolhaTema />
       </section>
 
       <section className="cartao conta">

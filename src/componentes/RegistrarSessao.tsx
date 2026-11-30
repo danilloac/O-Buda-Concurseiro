@@ -182,7 +182,7 @@ function Folha({ preset, fechar, salvo }: { preset: Preset; fechar: () => void; 
               setErro(null)
             }}
           >
-            <option value="erros">✍️ Caderno de erros (todas as matérias)</option>
+            <option value="erros">Caderno de erros (todas as matérias)</option>
             <optgroup label="Matérias do giro">
               {linhas.map((l) => (
                 <option key={l.materia.id} value={l.materia.id}>

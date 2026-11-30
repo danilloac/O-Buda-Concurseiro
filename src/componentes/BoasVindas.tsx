@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
+import { IconeFolha, IconeGiro, IconeHoje, IconeSomar } from './Icones'
 
 const PASSOS = [
   {
-    ic: '🧘',
+    ic: <IconeFolha />,
     titulo: 'Bem-vindo ao seu método',
     texto: 'O app organiza seus estudos pelo Método do Buda. Cada semana é um giro: você passa por todas as matérias, cada uma com uma faixa de minutos (mínimo, ideal e máximo).',
   },
   {
-    ic: '☀️',
+    ic: <IconeHoje />,
     titulo: 'Hoje diz o que estudar',
     texto: 'Abra a tela Hoje, diga quanto tempo você tem e o app monta o plano do dia: questões inéditas matéria por matéria, caderno de erros e revisão de teoria.',
   },
   {
-    ic: '➕',
+    ic: <IconeSomar />,
     titulo: 'Registre cada sessão',
     texto: 'Terminou um bloco de estudo? Toque em Registrar e some os minutos. É isso que move o giro. As questões do Tec chegam pela leitura automática, ou você lança em Questões.',
   },
   {
-    ic: '🔁',
+    ic: <IconeGiro />,
     titulo: 'Feche o giro no fim da semana',
     texto: 'Quando todas as matérias chegam ao mínimo, feche o giro na tela Giro e comece o próximo. Painel, Raio-X e Histórico mostram a sua evolução.',
   },
