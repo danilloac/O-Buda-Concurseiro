@@ -32,26 +32,19 @@ export function novaMateria(e: EstadoApp, nome: string): EstadoApp {
   const limpo = nome.trim()
   if (!limpo) return e
   const id = idDoNome(limpo, e.materias.map((m) => m.id))
-  const m: Materia = {
-    id,
-    nome: limpo,
-    entraNoGiro: true,
-    nivel: 'Dificuldade',
-    minimo: 6,
-    ideal: 9,
-    maximo: 15,
-    caudaNoIdeal: 0,
-    extraVaiPara: 'Núcleo',
-  }
+  const m = materiaNova(id, limpo, true)
   return { ...e, materias: [...e.materias, m], giro: { ...e.giro, ordem: [...e.giro.ordem, id] } }
 }
 
-/** Mínimo ≤ ideal ≤ máximo e cauda dentro do ideal. Devolve a mensagem do primeiro problema. */
-export function validarMetas(m: Pick<Materia, 'minimo' | 'ideal' | 'maximo' | 'caudaNoIdeal'>): string | null {
-  if ([m.minimo, m.ideal, m.maximo, m.caudaNoIdeal].some((v) => v < 0)) return 'Use números a partir de zero.'
-  if (m.minimo > m.ideal) return 'O mínimo passa do ideal.'
-  if (m.ideal > m.maximo) return 'O ideal passa do máximo.'
-  if (m.caudaNoIdeal > m.ideal) return 'A cauda passa do ideal.'
+/** Matéria com peso padrão (1 item do edital, bloco de Específicos), nível automático. */
+export function materiaNova(id: string, nome: string, entraNoGiro: boolean, itensEdital = 1): Materia {
+  return { id, nome, entraNoGiro, nivel: 'Dificuldade', nivelAuto: true, temCauda: false, itensEdital, pesoBloco: 2, questoesProva: null }
+}
+
+/** Divisão do tempo: as três partes precisam somar 100%. Devolve a mensagem do problema. */
+export function validarDivisao(p: Pick<Parametros, 'pctErros' | 'pctIneditas' | 'pctRevisao'>): string | null {
+  const soma = Math.round((p.pctErros + p.pctIneditas + p.pctRevisao) * 100)
+  if (soma !== 100) return `Erros, inéditas e revisão somam ${soma}%. Ajuste para dar 100%.`
   return null
 }
 
@@ -98,7 +91,7 @@ export function novoConcurso(e: EstadoApp, o: OpcoesNovoConcurso, hoje: string, 
     parametros: { ...base, concurso: nome || base.concurso },
     provas: o.manterProvas ? e.provas : [],
     materias,
-    giro: { numero: 1, inicio: hoje, ordem: materias.filter((m) => m.entraNoGiro).map((m) => m.id), marcacoes: {} },
+    giro: { numero: 1, inicio: hoje, ordem: materias.filter((m) => m.entraNoGiro).map((m) => m.id), marcacoes: {}, errosMin: 0 },
     historico: [],
     revisao: [],
     lembretes: e.lembretes.map((l) => ({ ...l, feito: false })),

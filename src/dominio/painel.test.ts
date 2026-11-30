@@ -34,7 +34,7 @@ describe('painel com o Log da planilha', () => {
     const r = resumoGeral(estado)
     expect(r.resolvidas).toBe(979)
     expect(Math.round(r.pct! * 100)).toBe(67)
-    expect(r.girosCompletos).toBe(5)
+    expect(r.girosCompletos).toBe(6)
     expect(r.diasEstudados).toBe(24)
   })
 

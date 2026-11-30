@@ -23,7 +23,7 @@ describe('fila de revisão', () => {
     const id = e.revisao[0].id
     e = mudarStatus(e, id, 'Compreendido', '2026-11-27')
     const t = e.revisao.find((x) => x.id === id)!
-    expect(t).toMatchObject({ status: 'Compreendido', concluidoEm: '2026-11-27', concluidoNoGiro: 6 })
+    expect(t).toMatchObject({ status: 'Compreendido', concluidoEm: '2026-11-27', concluidoNoGiro: 7 })
     expect(estaNaRevisao(e.revisao, t.materia, t.topico)).toBe(false)
   })
 

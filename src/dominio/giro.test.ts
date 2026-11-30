@@ -1,116 +1,172 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import {
-  alternarBloco,
-  faixaDoBloco,
+  arred,
+  definirErros,
   fecharGiro,
+  horasDoDia,
   linhasDoGiro,
   materiaDaRevisao,
-  metasDaMateria,
+  metasComDivisao,
+  metasDoGiro,
+  oQueFazerAgora,
+  pesosDoGiro,
   planoDoDia,
   resumoDoGiro,
-  semanasPorGiro,
+  somarMinutos,
   statusDaMateria,
+  tempoDoGiro,
 } from './giro'
 import { contagemRegressiva } from './datas'
 
-// Os valores esperados são os que a planilha mostra no Diário em 26/11/2026.
+// Os valores esperados são os que a planilha mostra em 30/11/2026
+// (Formulário inicial, Configuração inicial e Diário, já com metas em minutos).
 
-describe('giro com os dados da planilha', () => {
+describe('metas em minutos, como na planilha', () => {
+  const estado = estadoInicial()
+
+  it('divide o tempo da semana: 900 min = 630 inéditas + 180 revisão + 90 erros', () => {
+    expect(tempoDoGiro(estado.parametros)).toEqual({ semanalAuto: 900, total: 900, ineditas: 630, revisao: 180, erros: 90 })
+  })
+
+  it('calcula o peso base de 6 a 24 pelo peso no edital', () => {
+    const w = pesosDoGiro(estado)
+    expect(w.get('dev-sistemas')).toMatchObject({ bruto: 18, baseMin: 14, baseIdeal: 24, baseMax: 34 })
+    expect(w.get('portugues')).toMatchObject({ bruto: 12, baseMin: 10, baseIdeal: 17, baseMax: 24 })
+    expect(w.get('governanca')).toMatchObject({ bruto: 6, baseIdeal: 11 })
+    expect(w.get('ingles')).toMatchObject({ bruto: 2, baseMin: 4, baseIdeal: 6, baseMax: 8 })
+  })
+
+  it('nível automático pelo acerto no Log (≥ 70% = Facilidade; sem questões = Facilidade)', () => {
+    const w = pesosDoGiro(estado)
+    expect(w.get('portugues')!.nivel).toBe('Dificuldade')
+    expect(w.get('governanca')!.nivel).toBe('Facilidade')
+    expect(w.get('sistemas-op')!.nivel).toBe('Dificuldade')
+    expect(w.get('dir-adm')!.nivel).toBe('Facilidade')
+  })
+
+  it('dá o mesmo mínimo · ideal · máximo da Configuração inicial', () => {
+    const m = metasDoGiro(estado)
+    const trio = (id: string) => {
+      const x = m.get(id)!
+      return [x.minimo, x.ideal, x.maximo]
+    }
+    expect(trio('portugues')).toEqual([40, 70, 100])
+    expect(trio('eng-software')).toEqual([25, 45, 65])
+    expect(trio('dev-sistemas')).toEqual([55, 95, 135])
+    expect(trio('governanca')).toEqual([20, 30, 40])
+    expect(trio('redes')).toEqual([40, 70, 100])
+    expect(trio('ingles')).toEqual([15, 25, 35])
+    expect(trio('rlm')).toEqual([15, 25, 35])
+    expect(trio('sistemas-op')).toEqual([30, 45, 60])
+    expect(trio('seguranca')).toEqual([35, 60, 85])
+    expect(trio('dir-const')).toEqual([15, 20, 30])
+    expect(trio('dir-adm')).toEqual([25, 45, 65])
+    expect(trio('sustentabilidade')).toEqual([10, 15, 20])
+  })
+
+  it('divide núcleo e cauda (67%) como o texto "Como estudar"', () => {
+    const dev = metasDoGiro(estado).get('dev-sistemas')!
+    expect([dev.nucleoIdeal, dev.caudaIdeal]).toEqual([65, 30])
+    expect([dev.nucleoMin, dev.caudaMin]).toEqual([35, 20])
+    expect([dev.nucleoMax, dev.caudaMax]).toEqual([90, 45])
+    const port = metasDoGiro(estado).get('portugues')!
+    expect(port.caudaMax).toBe(0)
+  })
+})
+
+describe('Diário do giro', () => {
   const estado = estadoInicial()
   const linhas = linhasDoGiro(estado)
-  const porNome = Object.fromEntries(linhas.map((l) => [l.materia.nome, l]))
+  const porId = Object.fromEntries(linhas.map((l) => [l.materia.id, l]))
 
-  it('calcula blocos e questões feitas', () => {
-    expect(porNome['Português'].marcacao.blocos).toHaveLength(7)
-    expect(porNome['Dev. Sistemas'].marcacao.blocos).toHaveLength(10)
-    expect(porNome['Redes'].feitas).toBe(15)
-    expect(porNome['Sistemas Operacionais'].feitas).toBe(6)
+  it('soma núcleo e cauda e dá o status da coluna G', () => {
+    expect(porId['portugues'].minutos).toBe(30)
+    expect(porId['portugues'].status).toBe('andamento')
+    expect(porId['eng-software'].minutos).toBe(35)
+    expect(porId['eng-software'].status).toBe('minimo')
+    expect(porId['dev-sistemas'].status).toBe('a-fazer')
   })
 
-  it('dá o mesmo status da coluna Status', () => {
-    expect(porNome['Português'].status).toBe('maximo')
-    expect(porNome['Redes'].status).toBe('ideal')
-    expect(porNome['Sistemas Operacionais'].status).toBe('minimo')
-    expect(porNome['Ciência de Dados & IA'].status).toBe('ideal')
-    expect(porNome['Banco de Dados'].status).toBe('a-fazer')
-  })
-
-  it('aponta a matéria da revisão 5 posições antes', () => {
-    expect(porNome['Português'].revisarMateria?.nome).toBe('RLM')
-    expect(porNome['Engenharia de Software'].revisarMateria?.nome).toBe('Sistemas Operacionais')
-    expect(porNome['Segurança da Informação'].revisarMateria?.nome).toBe('Inglês Técnico')
+  it('aponta a matéria da revisão espaçada 5 posições antes', () => {
+    expect(porId['portugues'].revisarMateria?.nome).toBe('Direito Constitucional')
+    expect(porId['eng-software'].revisarMateria?.nome).toBe('Direito Administrativo')
+    expect(porId['dev-sistemas'].revisarMateria?.nome).toBe('Direitos Humanos')
     expect(materiaDaRevisao(['a', 'b', 'c'], 0, 5)).toBe('b')
   })
 
-  it('resume o giro como o bloco "Giro"', () => {
+  it('resume o giro como o painel do Diário', () => {
     const r = resumoDoGiro(estado)
-    expect(r.concluidas).toBe(9)
-    expect(r.totalMaterias).toBe(11)
-    expect(r.proxima?.nome).toBe('Banco de Dados')
-    expect(r.feitas).toBe(141)
-    expect(r.meta).toBe(144)
-    expect(r.comErros).toBe(7)
-    expect(r.comRevisao).toBe(11)
+    expect(r.numero).toBe(7)
+    expect(r.concluidas).toBe(1)
+    expect(r.totalMaterias).toBe(16)
+    expect(r.proxima?.nome).toBe('Português')
+    expect(r.minutos).toBe(65)
+    expect(r.meta).toBe(645)
+    expect([r.errosMin, r.errosMeta, r.revisaoMin, r.revisaoMeta]).toEqual([0, 90, 0, 180])
     expect(r.podeFechar).toBe(false)
   })
 
-  it('programa o dia com 3 horas', () => {
-    const p = planoDoDia(estado, 3)
-    expect(p.revisoes).toBe(2)
-    expect(p.minutosRevisao).toBe(60)
-    expect(p.ineditas).toBe(15)
-    expect(p.blocos).toBe(5)
-    expect(p.erros).toBe(10)
-    expect(p.comecarPor?.nome).toBe('Banco de Dados')
-    expect(p.topicos.map((t) => t.topico)).toEqual([
-      'Unix e Linux',
-      'Windows Powershell e Prompt de Comando',
+  it('"O que fazer agora" em ordem de urgência', () => {
+    const top = oQueFazerAgora(estado).slice(0, 4).map((x) => [x.rotulo, x.faltam])
+    expect(top).toEqual([
+      ['Revisão', 180],
+      ['Caderno de erros', 90],
+      ['Dev. Sistemas — núcleo', 35],
+      ['Redes — núcleo', 25],
     ])
   })
 
-  it('estima ≈ 1,4 semanas por giro', () => {
-    expect(semanasPorGiro(estado)).toBeCloseTo(1.4, 1)
+  it('programa o dia com 3 horas como o "Plano de hoje"', () => {
+    const p = planoDoDia(estado, 3)
+    expect([p.erros, p.revisao, p.ineditas]).toEqual([20, 35, 125])
+    expect(p.materias.map((m) => [m.materia.nome, m.nucleo, m.cauda])).toEqual([
+      ['Português', 10, 0],
+      ['Dev. Sistemas', 35, 20],
+      ['Governança de TI', 15, 5],
+      ['Redes', 25, 15],
+    ])
+    expect(p.questoesErros).toBe(13)
+    expect(p.topicos).toHaveLength(1)
+  })
+
+  it('horas do dia vêm da rotina da semana', () => {
+    expect(horasDoDia(estado.parametros, '2026-11-30')).toBe(3) // segunda
+    expect(horasDoDia(estado.parametros, '2026-12-05')).toBe(0) // sábado
   })
 })
 
 describe('regras isoladas', () => {
-  const metas = { minimo: 9, ideal: 15, maximo: 21, cauda: 3 }
+  const metas = metasComDivisao(20, 30, 40, true, 0.67)
 
   it('status por faixa', () => {
     expect(statusDaMateria(0, metas)).toBe('a-fazer')
-    expect(statusDaMateria(6, metas)).toBe('andamento')
-    expect(statusDaMateria(9, metas)).toBe('minimo')
-    expect(statusDaMateria(15, metas)).toBe('ideal')
-    expect(statusDaMateria(21, metas)).toBe('maximo')
+    expect(statusDaMateria(15, metas)).toBe('andamento')
+    expect(statusDaMateria(20, metas)).toBe('minimo')
+    expect(statusDaMateria(30, metas)).toBe('ideal')
+    expect(statusDaMateria(40, metas)).toBe('maximo')
   })
 
-  it('cor de cada bloco', () => {
-    expect([0, 1, 2, 3, 4, 5, 6].map((i) => faixaDoBloco(i, metas, 3))).toEqual([
-      'minimo', 'minimo', 'minimo', 'ideal', 'cauda', 'extra', 'extra',
-    ])
+  it('MROUND de 5 em 5', () => {
+    expect(arred(36.85)).toBe(35)
+    expect(arred(37.5)).toBe(40)
+    expect(arred(13.4)).toBe(15)
   })
 
-  it('nível Iniciante aumenta metas em blocos inteiros', () => {
-    const e = estadoInicial()
-    e.parametros.nivel = 'Iniciante'
-    const bd = e.materias.find((x) => x.id === 'banco-dados')!
-    expect(metasDaMateria(bd, e.parametros)).toEqual({ minimo: 12, ideal: 21, maximo: 27, cauda: 3 })
+  it('soma minutos sem ficar negativo e grava o caderno de erros', () => {
+    let e = somarMinutos(estadoInicial(), 'banco-dados', 'nucleo', 15)
+    e = somarMinutos(e, 'banco-dados', 'cauda', 5)
+    e = somarMinutos(e, 'banco-dados', 'cauda', -10)
+    expect(e.giro.marcacoes['banco-dados']).toEqual({ nucleo: 15, cauda: 0, revisao: 0 })
+    e = definirErros(e, 45)
+    expect(resumoDoGiro(e).errosMin).toBe(45)
   })
 
-  it('marcar um bloco marca os anteriores', () => {
-    const e = alternarBloco(estadoInicial(), 'banco-dados', 2)
-    expect(e.giro.marcacoes['banco-dados'].blocos.slice(0, 4)).toEqual([true, true, true, false])
-    const d = alternarBloco(e, 'banco-dados', 1)
-    expect(d.giro.marcacoes['banco-dados'].blocos.slice(0, 3)).toEqual([true, false, false])
-  })
-
-  it('fechar o giro grava o histórico e zera as marcações', () => {
-    const e = fecharGiro(estadoInicial(), '2026-11-28')
-    expect(e.giro.numero).toBe(7)
-    expect(e.giro.inicio).toBe('2026-11-28')
-    expect(e.historico.at(-1)).toMatchObject({ numero: 6, feitas: 141, meta: 144 })
-    expect(resumoDoGiro(e).feitas).toBe(0)
+  it('fechar o giro grava o histórico em minutos e zera tudo', () => {
+    const e = fecharGiro(definirErros(estadoInicial(), 30), '2026-12-04')
+    expect(e.giro).toMatchObject({ numero: 8, inicio: '2026-12-04', marcacoes: {}, errosMin: 0 })
+    expect(e.historico.at(-1)).toMatchObject({ numero: 7, minutos: 65, metaMinutos: 645, errosMin: 30, concluidas: 1, totalMaterias: 16 })
+    expect(resumoDoGiro(e).minutos).toBe(0)
   })
 
   it('contagem regressiva', () => {

@@ -1,5 +1,5 @@
 import type { EstadoApp, ItemEdital, LogQuestao, Materia, StatusEdital } from './tipos'
-import { idDoNome } from './config'
+import { idDoNome, materiaNova } from './config'
 import { topicosDaMateria, totais } from './log'
 
 /** 'todos' ou o nome de um concurso (ex.: 'TRT 8'). */
@@ -219,17 +219,7 @@ export function aplicarEdital(e: EstadoApp, itens: ItemLido[], o: { substituir: 
     const m = materiaPeloNome(materias, nome)
     if (m) return m.id
     const id = idDoNome(nome, materias.map((x) => x.id))
-    materias.push({
-      id,
-      nome: nome.trim(),
-      entraNoGiro: o.novasNoGiro,
-      nivel: 'Dificuldade',
-      minimo: o.novasNoGiro ? 6 : 0,
-      ideal: o.novasNoGiro ? 9 : 0,
-      maximo: o.novasNoGiro ? 15 : 0,
-      caudaNoIdeal: 0,
-      extraVaiPara: 'Núcleo',
-    })
+    materias.push(materiaNova(id, nome.trim(), o.novasNoGiro, itens.filter((i) => i.materia.trim() === nome.trim()).length || 1))
     if (o.novasNoGiro) ordem.push(id)
     return id
   }

@@ -7,13 +7,13 @@ import { duracaoMedia, linhasDoHistorico } from './historico'
 describe('Histórico dos giros', () => {
   const e = estadoInicial()
   const r = resumoDoGiro(e)
-  const linhas = linhasDoHistorico(e, '2026-11-26', r.concluidas, r.totalMaterias)
+  const linhas = linhasDoHistorico(e, '2026-11-30', r.concluidas, r.totalMaterias)
 
-  it('traz os 5 giros da planilha e o giro 6 em andamento', () => {
-    expect(linhas.map((l) => l.numero)).toEqual([1, 2, 3, 4, 5, 6])
+  it('traz os 6 giros da planilha e o giro 7 em andamento', () => {
+    expect(linhas.map((l) => l.numero)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(linhas[2]).toMatchObject({ dias: 12, concluidas: 11, erros: '9 dias', revisao: '11 dias' })
     expect(linhas[0].dias).toBeNull()
-    expect(linhas[5]).toMatchObject({ emAndamento: true, questoes: 154, concluidas: 9, totalMaterias: 11 })
+    expect(linhas[6]).toMatchObject({ emAndamento: true, concluidas: 1, totalMaterias: 16, erros: '0 min', revisao: '0 min' })
   })
 
   it('cada questão do Log cai em um só giro', () => {
@@ -21,12 +21,14 @@ describe('Histórico dos giros', () => {
   })
 
   it('duração média dos giros fechados com início conhecido', () => {
-    expect(duracaoMedia(linhas)).toBeCloseTo((7 + 12 + 6 + 8) / 4)
+    expect(duracaoMedia(linhas)).toBeCloseTo((7 + 12 + 6 + 8 + 6) / 5)
   })
 
-  it('fechar o giro guarda as matérias concluídas', () => {
-    const f = fecharGiro(e, '2026-11-26')
-    expect(f.historico.at(-1)).toMatchObject({ numero: 6, concluidas: 9, totalMaterias: 11, feitas: 141 })
-    expect(f.giro.numero).toBe(7)
+  it('fechar o giro guarda as matérias concluídas e os minutos', () => {
+    const f = fecharGiro(e, '2026-12-04')
+    expect(f.historico.at(-1)).toMatchObject({ numero: 7, concluidas: 1, totalMaterias: 16, minutos: 65 })
+    expect(f.giro.numero).toBe(8)
+    const l = linhasDoHistorico(f, '2026-12-04', 0, 16)
+    expect(l.at(-2)).toMatchObject({ erros: '0 min', revisao: '0 min' })
   })
 })

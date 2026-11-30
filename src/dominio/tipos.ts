@@ -4,7 +4,6 @@
 
 export type NivelExperiencia = 'Iniciante' | 'Intermediário' | 'Avançado'
 export type NivelMateria = 'Facilidade' | 'Dificuldade' | 'Lei seca'
-export type DestinoExtra = 'Núcleo' | 'Cauda' | 'Caderno único'
 export type Incidencia = 'Altíssima' | 'Alta' | 'Moderada' | 'Baixa' | 'Baixíssima' | ''
 export type StatusTopico = 'Não compreendido' | 'Parcialmente compreendido' | 'Compreendido'
 
@@ -17,16 +16,25 @@ export interface Prova {
 
 export interface Parametros {
   concurso: string
-  horasPorDia: number
-  diasPorSemana: number
+  /** Horas disponíveis em cada dia da semana, de segunda (0) a domingo (6). */
+  horasSemana: number[]
   nivel: NivelExperiencia
-  minPorRevisao: number
-  ritmoRevisaoHoras: number // 1 revisão a cada N horas
   minPorInedita: number
   minPorErro: number
+  minPorRevisao: number // duração de uma sessão de teoria (para contar tópicos)
   metaAcerto: number // 0 a 1
-  errosPorDia: number
-  tamanhoBloco: number
+  /** Multiplicadores de dedicação por nível da matéria. */
+  multFacilidade: number
+  multDificuldade: number
+  /** Tempo total do giro (min). null = automático (horas da semana × 60). */
+  tempoGiroManual: number | null
+  /** Divisão do tempo (0 a 1): as três somam 1. */
+  pctErros: number
+  pctIneditas: number
+  pctRevisao: number
+  /** Parte do tempo de inéditas que vai para o núcleo (o resto é cauda). */
+  pctNucleo: number
+  tamanhoBloco: number // só para estimar questões a partir dos minutos
   espacamentoRevisao: number // posições no ciclo
 }
 
@@ -34,19 +42,22 @@ export interface Materia {
   id: string
   nome: string
   entraNoGiro: boolean
+  /** Nível manual. Com nivelAuto, o app usa o acerto no Log (≥ 70% = Facilidade). */
   nivel: NivelMateria
-  // Metas base (nível Intermediário). O multiplicador do nível ajusta.
-  minimo: number
-  ideal: number
-  maximo: number
-  caudaNoIdeal: number
-  extraVaiPara: DestinoExtra
+  nivelAuto: boolean
+  /** Núcleo + cauda (cadernos separados) ou caderno único. */
+  temCauda: boolean
+  /** Peso no edital: questões na prova (se souber) ou itens do edital, vezes o peso do bloco. */
+  itensEdital: number
+  pesoBloco: number // Conhecimentos Gerais = 1, Específicos = 2
+  questoesProva: number | null
 }
 
+/** Minutos estudados numa matéria no giro atual. */
 export interface MarcacaoMateria {
-  blocos: boolean[]
-  erros: boolean
-  revisao: boolean
+  nucleo: number
+  cauda: number
+  revisao: number
 }
 
 export interface GiroAtual {
@@ -54,6 +65,7 @@ export interface GiroAtual {
   inicio: string // AAAA-MM-DD
   ordem: string[] // ids de matéria, na ordem do ciclo
   marcacoes: Record<string, MarcacaoMateria>
+  errosMin: number // caderno de erros, minutos no giro (semana)
 }
 
 export interface GiroFechado {
@@ -62,11 +74,16 @@ export interface GiroFechado {
   fechamento: string
   totalMaterias: number
   concluidas?: number // matérias com as inéditas do giro feitas
-  // Fechados pelo app: questões marcadas no giro e matérias com caderno/revisão.
+  // Fechados pelo app até a v7 (metas em questões).
   feitas?: number
   meta?: number
   materiasComErros?: number
   materiasComRevisao?: number
+  // Fechados pelo app a partir da v8 (metas em minutos).
+  minutos?: number
+  metaMinutos?: number
+  errosMin?: number
+  revisaoMin?: number
   // Vindos da aba Histórico da planilha: dias com caderno de erros e com revisão.
   diasErros?: number
   diasRevisao?: number
@@ -137,7 +154,7 @@ export interface ItemEdital {
 export type StatusEdital = 'Não visto' | 'Teoria' | 'Questões' | 'Revisado'
 
 export interface EstadoApp {
-  versao: 7
+  versao: 8
   atualizadoEm: string // ISO
   parametros: Parametros
   provas: Prova[]
