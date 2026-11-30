@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
+import { IntroTela } from '../componentes/Ajuda'
 import { ImportarEdital } from '../componentes/ImportarEdital'
 import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRecorte, pctVisto, porMateria, proximoStatus, statusDe, type Contagem, type Recorte } from '../dominio/edital'
 import { fmtPct } from '../dominio/log'
@@ -51,6 +52,10 @@ export function Edital() {
           </button>
         )}
       </header>
+      <IntroTela id="edital" titulo="O edital, item por item">
+        <p>Marque o status de cada item do edital conforme estuda. O peso de cada matéria no edital ajuda a calcular as metas do giro.</p>
+      </IntroTela>
+
 
       {(importando || EDITAL.length === 0) && <ImportarEdital aoFechar={EDITAL.length ? () => setImportando(false) : undefined} />}
       {EDITAL.length > 0 && (

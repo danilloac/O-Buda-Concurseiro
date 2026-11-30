@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { GraficoColunas, GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { hojeISO } from '../dominio/datas'
@@ -54,6 +55,10 @@ export function Historico() {
           <h1>Histórico dos giros</h1>
         </div>
       </header>
+      <IntroTela id="historico" titulo="Os giros que você já fechou">
+        <p>Cada linha é uma semana: quantas matérias chegaram ao mínimo e quantos minutos foram feitos. Bom para ver se o ritmo está subindo.</p>
+      </IntroTela>
+
 
       <section className="kpis" aria-label="Resumo dos giros">
         <div className="kpi">

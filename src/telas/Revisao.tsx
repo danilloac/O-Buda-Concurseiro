@@ -1,5 +1,6 @@
 import { sugestoesDeTopico } from '../dominio/edital'
 import { useMemo, useState, type FormEvent } from 'react'
+import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 
@@ -137,11 +138,14 @@ export function Revisao() {
         <span className="chip primaria">{fila.length} na fila</span>
       </header>
 
-      <p className="discreto regras">
+      <IntroTela id="revisao" titulo="A fila de teoria">
+        <p>Tópicos com acerto baixo, para voltar à teoria. Marque Não, Parcial ou Compreendido conforme revisa.</p>
+        <p>
         Entra quem fica abaixo de {Math.round(REGRAS_REVISAO.metaSaida * 100)}% com {REGRAS_REVISAO.minimoQuestoes}+ questões, ou
         abaixo de {Math.round(REGRAS_REVISAO.pctCritico * 100)}% já com {REGRAS_REVISAO.minimoCritico}. Sai ao marcar Compreendido e
         só volta depois de {REGRAS_REVISAO.girosParaVoltar} giros. Os primeiros da fila entram no plano de Hoje.
       </p>
+      </IntroTela>
 
       <div className="grade duas">
         <div className="lista-revisao">

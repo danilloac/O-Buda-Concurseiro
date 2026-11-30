@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useEstado } from '../dados/Estado'
+import { IntroTela } from '../componentes/Ajuda'
 import {
   alterarLembrete,
   alterarMateria,
@@ -249,6 +250,10 @@ export function Configuracao() {
         </div>
         <span className="chip primaria">1 giro = 1 semana · {virgula(tempo.total / 60)}h</span>
       </header>
+      <IntroTela id="configuracao" titulo="O que alimenta as metas">
+        <p>Horas por dia da semana, matérias do giro, divisão do tempo e provas. Tudo que você muda aqui recalcula as metas do giro e o plano de Hoje.</p>
+      </IntroTela>
+
 
       <div className="grade duas cfg-grade">
         <section className="cartao formulario">

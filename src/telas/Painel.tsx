@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
+import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { porMateria, porSemana, resumoGeral } from '../dominio/painel'
 import { GraficoColunas, GraficoLinha, Minilinha, type Ponto } from '../componentes/Graficos'
@@ -24,7 +25,7 @@ export function Painel() {
         <section className="cartao">
           <p className="vazio">Os gráficos aparecem quando houver questões no Log.</p>
           <Link to="/registrar" className="botao">
-            Registrar questões
+            Lançar questões
           </Link>
         </section>
       </>
@@ -62,6 +63,10 @@ export function Painel() {
           <h1>Painel</h1>
         </div>
       </header>
+      <IntroTela id="painel" titulo="Sua evolução em números">
+        <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo giro.</p>
+      </IntroTela>
+
 
       <section className="kpis quatro" aria-label="Resumo geral">
         <div className="kpi">
