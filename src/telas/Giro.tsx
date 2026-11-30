@@ -198,7 +198,7 @@ export function Giro() {
       </div>
 
       {visiveis.length === 0 && (
-        <p className="vazio cartao">{filtroEfetivo === 'pendentes' ? '🎉 Todas as matérias chegaram ao mínimo.' : 'Nenhuma matéria no mínimo ainda.'}</p>
+        <p className="vazio cartao">{filtroEfetivo === 'pendentes' ? 'Todas as matérias chegaram ao mínimo. Bom trabalho!' : 'Nenhuma matéria no mínimo ainda.'}</p>
       )}
 
       <div className="materias">

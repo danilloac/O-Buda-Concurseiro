@@ -84,3 +84,56 @@ export const IconeAjuda = () => (
     <path d="M9.5 9a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.8M12 17h.01" />
   </svg>
 )
+export const IconeSol = () => (
+  <svg {...base} aria-hidden="true">
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1 1M17.4 17.4l1 1M5.6 18.4l1-1M17.4 6.6l1-1" />
+  </svg>
+)
+export const IconeLua = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+  </svg>
+)
+export const IconeAuto = () => (
+  <svg {...base} aria-hidden="true">
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none" />
+  </svg>
+)
+export const IconeLampada = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M9 18h6M10 21h4" />
+    <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z" />
+  </svg>
+)
+export const IconeAlvo = () => (
+  <svg {...base} aria-hidden="true">
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4.5" />
+    <circle cx="12" cy="12" r="0.8" fill="currentColor" />
+  </svg>
+)
+export const IconePeca = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M10 4h4v2.2a1.8 1.8 0 1 0 3.6 0V4H20v6h-2.2a1.8 1.8 0 1 0 0 3.6H20V20h-6v-2.2a1.8 1.8 0 1 0-3.6 0V20H4v-6h2.2a1.8 1.8 0 1 0 0-3.6H4V4h6z" />
+  </svg>
+)
+export const IconeLapis = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
+    <path d="M13.5 6.5l4 4" />
+  </svg>
+)
+export const IconeCheck = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+)
+export const IconeFolha = () => (
+  <svg {...base} aria-hidden="true">
+    <circle cx="12" cy="8" r="3" />
+    <path d="M5 20c.5-4 3.3-6.5 7-6.5s6.5 2.5 7 6.5" />
+    <path d="M3 13.5c2 .2 3.3 1 4 2.3M21 13.5c-2 .2-3.3 1-4 2.3" />
+  </svg>
+)

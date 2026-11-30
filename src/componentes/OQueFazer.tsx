@@ -1,13 +1,15 @@
 import type { ItemUrgencia } from '../dominio/giro'
 import { Dica } from './Ajuda'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
+import { IconeAlvo, IconeCheck, IconeLapis, IconePeca, IconeRevisao, IconeSomar } from './Icones'
+import type { ReactNode } from 'react'
 
-const ICONE: Record<ItemUrgencia['tipo'], string> = {
-  revisao: '📖',
-  erros: '✍️',
-  nucleo: '🎯',
-  cauda: '🧩',
-  questoes: '🎯',
+const ICONE: Record<ItemUrgencia['tipo'], ReactNode> = {
+  revisao: <IconeRevisao />,
+  erros: <IconeLapis />,
+  nucleo: <IconeAlvo />,
+  cauda: <IconePeca />,
+  questoes: <IconeAlvo />,
 }
 
 const sugestao = (faltam: number) => Math.max(5, Math.min(30, Math.round(faltam / 5) * 5))
@@ -30,8 +32,8 @@ export function OQueFazer({ itens, limite = 4 }: { itens: ItemUrgencia[]; limite
       </div>
       <p className="discreto subtitulo">O que está mais longe do mínimo da semana. Escolha pela energia e toque para registrar.</p>
       {itens.length === 0 ? (
-        <p className="aviso-ok" style={{ margin: 0 }}>
-          🎉 Giro completo: tudo no mínimo. Hora de fechar o giro.
+        <p className="aviso-ok com-icone" style={{ margin: 0 }}>
+          <IconeCheck /> Giro completo: tudo no mínimo. Hora de fechar o giro.
         </p>
       ) : (
         <ol className="urgencias">
@@ -44,7 +46,7 @@ export function OQueFazer({ itens, limite = 4 }: { itens: ItemUrgencia[]; limite
                 <span className="urg-txt">{x.rotulo}</span>
                 <span className="urg-min">faltam {x.faltam} min</span>
                 <span className="urg-mais" aria-hidden="true">
-                  +
+                  <IconeSomar />
                 </span>
               </button>
             </li>

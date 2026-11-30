@@ -7,6 +7,7 @@ import { doDia, fmtPct, totais } from '../dominio/log'
 import { Anel } from '../componentes/Anel'
 import { Dica } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
+import { IconeSomar } from '../componentes/Icones'
 
 const ATALHOS = [1, 2, 3, 4, 5]
 const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
@@ -130,7 +131,7 @@ export function Hoje() {
                                 ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
                                 : `${m.minutos} min`}
                             </span>
-                            <span className="pm-mais" aria-hidden="true">+</span>
+                            <span className="pm-mais" aria-hidden="true"><IconeSomar /></span>
                           </button>
                         </li>
                       ))}
