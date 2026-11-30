@@ -9,7 +9,7 @@ const PASSOS = [
   {
     ic: '☀️',
     titulo: 'Hoje diz o que estudar',
-    texto: 'Abra a tela Hoje, diga quanto tempo você tem e o app monta o plano do dia: caderno de erros, revisão de teoria e questões inéditas, matéria por matéria.',
+    texto: 'Abra a tela Hoje, diga quanto tempo você tem e o app monta o plano do dia: questões inéditas matéria por matéria, caderno de erros e revisão de teoria.',
   },
   {
     ic: '➕',

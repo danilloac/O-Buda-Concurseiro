@@ -107,7 +107,44 @@ export function Hoje() {
 
           <ol className="plano" aria-label="Plano de hoje">
             <li>
-              <span className="passo-n erros" aria-hidden="true">1</span>
+              <span className="passo-n ineditas" aria-hidden="true">1</span>
+              <div className="plano-corpo">
+                <div className="plano-linha">
+                  <h3>Questões inéditas</h3>
+                  <span className="num">{plano.ineditas} min</span>
+                </div>
+                {plano.materias.length > 0 ? (
+                  <>
+                    <div className="detalhe">Na ordem do giro. Toque numa matéria quando terminar o bloco.</div>
+                    <ul className="plano-materias">
+                      {plano.materias.map((m) => (
+                        <li key={m.materia.id}>
+                          <button
+                            type="button"
+                            className="plano-materia"
+                            onClick={() => abrir({ alvo: m.materia.id, parte: m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda', minutos: m.nucleo || m.minutos })}
+                          >
+                            <span className="pm-nome">{m.materia.nome}</span>
+                            <span className="pm-detalhe">
+                              {m.materia.temCauda
+                                ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
+                                : `${m.minutos} min`}
+                            </span>
+                            <span className="pm-mais" aria-hidden="true">+</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="detalhe">
+                    {resumo.totalMaterias === 0 ? 'Nenhuma matéria no giro.' : plano.ineditas ? 'Todas as matérias já estão no máximo da semana.' : 'Sem tempo de inéditas hoje.'}
+                  </div>
+                )}
+              </div>
+            </li>
+            <li>
+              <span className="passo-n erros" aria-hidden="true">2</span>
               <div className="plano-corpo">
                 <div className="plano-linha">
                   <h3>
@@ -116,7 +153,7 @@ export function Hoje() {
                   <span className="num">{plano.erros} min</span>
                 </div>
                 <div className="detalhe">
-                  Refaça ≈ {plano.questoesErros} questões erradas, de todas as matérias · semana: {resumo.errosMin} de {resumo.errosMeta} min
+                  Questões erradas de todas as matérias · semana: {resumo.errosMin} de {resumo.errosMeta} min
                 </div>
                 {plano.erros > 0 && (
                   <button className="botao secundario pequeno" onClick={() => abrir({ alvo: 'erros', minutos: plano.erros })}>
@@ -126,7 +163,7 @@ export function Hoje() {
               </div>
             </li>
             <li>
-              <span className="passo-n revisao" aria-hidden="true">2</span>
+              <span className="passo-n revisao" aria-hidden="true">3</span>
               <div className="plano-corpo">
                 <div className="plano-linha">
                   <h3>
@@ -155,44 +192,6 @@ export function Hoje() {
                       Ver a fila
                     </Link>
                   </span>
-                )}
-              </div>
-            </li>
-            <li>
-              <span className="passo-n ineditas" aria-hidden="true">3</span>
-              <div className="plano-corpo">
-                <div className="plano-linha">
-                  <h3>Questões inéditas</h3>
-                  <span className="num">{plano.ineditas} min</span>
-                </div>
-                {plano.materias.length > 0 ? (
-                  <>
-                    <div className="detalhe">Na ordem do giro. Toque numa matéria quando terminar o bloco.</div>
-                    <ul className="plano-materias">
-                      {plano.materias.map((m) => (
-                        <li key={m.materia.id}>
-                          <button
-                            type="button"
-                            className="plano-materia"
-                            onClick={() => abrir({ alvo: m.materia.id, parte: m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda', minutos: m.nucleo || m.minutos })}
-                          >
-                            <span className="pm-nome">{m.materia.nome}</span>
-                            <span className="pm-detalhe">
-                              {m.materia.temCauda
-                                ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
-                                : `${m.minutos} min`}{' '}
-                              · ≈ {m.questoes} questões
-                            </span>
-                            <span className="pm-mais" aria-hidden="true">+</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <div className="detalhe">
-                    {resumo.totalMaterias === 0 ? 'Nenhuma matéria no giro.' : plano.ineditas ? 'Todas as matérias já estão no máximo da semana.' : 'Sem tempo de inéditas hoje.'}
-                  </div>
                 )}
               </div>
             </li>
