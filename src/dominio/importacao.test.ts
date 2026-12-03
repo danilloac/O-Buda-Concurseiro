@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest'
+import { estadoInicial } from '../dados/inicial'
+import { metasDoGiro } from './giro'
+import {
+  aplicarContagens,
+  aplicarQuadro,
+  aplicarRascunho,
+  arvoreParaTexto,
+  faixas,
+  inicioProvavel,
+  lerConteudo,
+  lerContagens,
+  limparPaginas,
+  promptParaIA,
+  quebrarItens,
+  rascunhoDoEstado,
+  repartir,
+  sugerirQuadro,
+  textoParaArvore,
+  type MateriaRascunho,
+  vinculos,
+} from './importacao'
+
+const CEBRASPE = `CONHECIMENTOS BÁSICOS
+LÍNGUA PORTUGUESA: 1 Compreensão e interpretação de textos de gêneros variados. 2 Reconhecimento de tipos e gêneros
+textuais. 3 Domínio da ortografia oficial. 4 Domínio dos mecanismos de coesão textual. 4.1 Emprego de elementos de referenciação.
+4.2 Emprego de tempos e modos verbais.
+NOÇÕES DE DIREITO ADMINISTRATIVO: 1 Estado, governo e administração pública. 2 Ato administrativo. 3 Lei nº 8.112/1990.
+CONHECIMENTOS ESPECÍFICOS
+BANCO DE DADOS: 1 Modelagem de dados. 2 SQL. 3 PostgreSQL.`
+
+const FCC = `CONHECIMENTOS GERAIS
+Língua Portuguesa: Ortografia oficial. Acentuação gráfica. Flexão nominal e verbal. Emprego do sinal indicativo de crase.
+Noções de Direito Constitucional: Dos Direitos e Garantias Fundamentais. Da Organização do Estado.
+CONHECIMENTOS ESPECÍFICOS
+Engenharia de Software: Processos de desenvolvimento: Scrum, Kanban. Requisitos. Testes de software.`
+
+describe('Leitura do conteúdo programático', () => {
+  it('Cebraspe: matérias em maiúsculas, itens numerados e subitens', () => {
+    const m = lerConteudo(CEBRASPE)
+    expect(m.map((x) => x.nome)).toEqual(['Língua Portuguesa', 'Noções de Direito Administrativo', 'Banco de Dados'])
+    expect(m[0].bloco).toBe('Conhecimentos Básicos')
+    expect(m[0].itens.map((i) => [i.texto, i.nivel])).toEqual([
+      ['Compreensão e interpretação de textos de gêneros variados', 1],
+      ['Reconhecimento de tipos e gêneros textuais', 1],
+      ['Domínio da ortografia oficial', 1],
+      ['Domínio dos mecanismos de coesão textual', 1],
+      ['Emprego de elementos de referenciação', 2],
+      ['Emprego de tempos e modos verbais', 2],
+    ])
+    expect(m[1].itens.map((i) => i.texto)).toContain('Lei nº 8.112/1990')
+    expect(m[2].bloco).toBe('Conhecimentos Específicos')
+    expect(m[2].peso).toBe(2)
+    expect(m[0].peso).toBe(1)
+  })
+
+  it('FCC: matéria em título com dois pontos e itens separados por ponto', () => {
+    const m = lerConteudo(FCC)
+    expect(m.map((x) => x.nome)).toEqual(['Língua Portuguesa', 'Noções de Direito Constitucional', 'Engenharia de Software'])
+    expect(m[0].itens.map((i) => i.texto)).toEqual(['Ortografia oficial', 'Acentuação gráfica', 'Flexão nominal e verbal', 'Emprego do sinal indicativo de crase'])
+    // "Processos de desenvolvimento: Scrum" não vira matéria
+    expect(m[2].itens[0].texto).toBe('Processos de desenvolvimento: Scrum, Kanban')
+  })
+
+  it('cabeçalho no meio do texto corrido do PDF', () => {
+    const m = lerConteudo('LÍNGUA PORTUGUESA: 1 Crase. 2 Pontuação. RACIOCÍNIO LÓGICO: 1 Proposições. 2 Tabela-verdade.')
+    expect(m.map((x) => [x.nome, x.itens.length])).toEqual([
+      ['Língua Portuguesa', 2],
+      ['Raciocínio Lógico', 2],
+    ])
+  })
+
+  it('não confunde números de lei com numeração', () => {
+    expect(quebrarItens('1 Lei 8.112 de 1990. 2 Decreto 1.171 de 1994.').map((i) => i.texto)).toEqual(['Lei 8.112 de 1990', 'Decreto 1.171 de 1994'])
+  })
+
+  it('tira cabeçalho e rodapé repetidos e números de página', () => {
+    const p = (k: number) => ['TRIBUNAL REGIONAL DO TRABALHO', `conteúdo ${k}`, `Página ${k} de 3`]
+    expect(limparPaginas([p(1), p(2), p(3)])).toBe('conteúdo 1\nconteúdo 2\nconteúdo 3')
+  })
+
+  it('acha o anexo do conteúdo programático', () => {
+    const t = 'Sumário: ANEXO II – CONTEÚDO PROGRAMÁTICO ... corpo ... ANEXO II\nCONTEÚDO PROGRAMÁTICO\nLÍNGUA PORTUGUESA: 1 Crase.'
+    expect(t.slice(inicioProvavel(t)).startsWith('CONTEÚDO PROGRAMÁTICO\nLÍNGUA')).toBe(true)
+  })
+})
+
+describe('Árvore como texto', () => {
+  it('ida e volta, com relevância [n] e subitens', () => {
+    const m = lerConteudo(CEBRASPE)
+    m[0].itens[0].relev = 5
+    const texto = arvoreParaTexto(m)
+    expect(texto).toContain('## Conhecimentos Básicos\n# Língua Portuguesa\nCompreensão e interpretação de textos de gêneros variados [5]')
+    expect(texto).toContain('\n  Emprego de elementos de referenciação')
+    const volta = textoParaArvore(texto, m)
+    expect(volta.materias).toEqual(m)
+  })
+
+  it('linha antes da primeira matéria é contada como solta', () => {
+    expect(textoParaArvore('item solto\n# A\nx').soltas).toBe(1)
+  })
+})
+
+describe('Quadro de provas', () => {
+  const m = lerConteudo(CEBRASPE)
+  it('sugere questões e peso pelas linhas do quadro', () => {
+    const quadro = sugerirQuadro('Língua Portuguesa 10 1\nNoções de Direito Administrativo 10 1\nConhecimentos Específicos 40 2', m)
+    const aplicado = aplicarQuadro(m, quadro)
+    expect(aplicado.map((x) => [x.nome, x.questoes, x.peso])).toEqual([
+      ['Língua Portuguesa', 10, 1],
+      ['Noções de Direito Administrativo', 10, 1],
+      ['Banco de Dados', 40, 2],
+    ])
+  })
+
+  it('reparte o bloco pela incidência, somando exatamente o total', () => {
+    const base: MateriaRascunho[] = ['A', 'B', 'C'].map((nome, k) => ({
+      nome,
+      bloco: 'E',
+      peso: 2,
+      questoes: null,
+      itens: [{ texto: 'x', nivel: 1, relev: null, incid: [50, 30, 20][k] }],
+    }))
+    const r = repartir(base, ['A', 'B', 'C'], 7)
+    expect(r.map((x) => x.questoes)).toEqual([4, 2, 1])
+    expect(r.reduce((s, x) => s + (x.questoes ?? 0), 0)).toBe(7)
+  })
+})
+
+describe('Incidência', () => {
+  it('lê a árvore do Tec e a resposta da IA', () => {
+    const c = lerContagens('# Língua Portuguesa\nCrase (35)\nPontuação\t12\n1.3: 4\n2.1 - 2\nlixo sem número')
+    expect(c.porTexto).toEqual([
+      { materia: 'Língua Portuguesa', texto: 'Crase', questoes: 35 },
+      { materia: 'Língua Portuguesa', texto: 'Pontuação', questoes: 12 },
+    ])
+    expect([...c.porCodigo]).toEqual([
+      ['1.3', 4],
+      ['2.1', 2],
+    ])
+  })
+
+  it('liga contagens aos itens e marca núcleo e cauda', () => {
+    const m = lerConteudo(FCC)
+    const c = lerContagens('# Língua Portuguesa\nEmprego da crase (40)\nOrtografia (2)\nAcentuação (58)\nAssunto que não existe (9)\n1.3: 0\n3.2: 5')
+    const r = aplicarContagens(m, c, false)
+    expect(r.materias[0].itens.map((i) => i.incid)).toEqual([2, 58, 0, 40])
+    expect(r.soltas.map((s) => s.texto)).toEqual(['Assunto que não existe'])
+    expect(faixas(r.materias[0])).toEqual(['cauda', 'núcleo', 'fora', 'núcleo'])
+    expect(r.materias[2].itens[1].incid).toBe(5)
+  })
+
+  it('o prompt lista os itens com código', () => {
+    const p = promptParaIA(lerConteudo(FCC), 'provas', 'FCC')
+    expect(p).toContain('1.4 Emprego do sinal indicativo de crase')
+    expect(p).toContain('código: quantidade')
+  })
+})
+
+describe('Gravar no app', () => {
+  it('substituir: cria matérias, pesos, itens e a prova; o giro recalcula', () => {
+    const e0 = estadoInicial()
+    let m = aplicarQuadro(lerConteudo(CEBRASPE), sugerirQuadro('Língua Portuguesa 10 1\nNoções de Direito Administrativo 10 1\nBanco de Dados 40 2', lerConteudo(CEBRASPE)))
+    m = aplicarContagens(m, lerContagens('3.2: 30\n3.1: 1\n3.3: 9'), false).materias
+    const e = aplicarRascunho(e0, { concurso: 'TRT 9', banca: 'FCC', data: '2027-03-01', materias: m }, { modo: 'substituir', novasNoGiro: true })
+    expect(e.editalItens).toHaveLength(12)
+    expect(e.parametros.concurso).toBe('TRT 9')
+    expect(e.provas.some((p) => p.nome === 'TRT 9' && p.banca === 'FCC')).toBe(true)
+    const bd = e.materias.find((x) => x.nome === 'Banco de Dados')!
+    expect([bd.questoesProva, bd.pesoBloco, bd.temCauda]).toEqual([40, 2, true])
+    const sql = e.editalItens.find((i) => i.item === 'SQL')!
+    expect(sql.pct).toBeCloseTo(0.75)
+    expect(metasDoGiro(e).get(bd.id)!.ideal).toBeGreaterThan(0)
+  })
+
+  it('acrescentar outro concurso: item igual vira Ambos, novo fica "Só X"', () => {
+    let e = aplicarRascunho(estadoInicial(), { concurso: 'A', banca: '', data: '', materias: lerConteudo('BANCO DE DADOS: 1 Modelagem de dados. 2 SQL.') }, { modo: 'substituir', novasNoGiro: true })
+    e = { ...e, editalItens: e.editalItens.map((i) => ({ ...i, edital: 'Só A' })) }
+    e = aplicarRascunho(e, { concurso: 'B', banca: '', data: '', materias: lerConteudo('BANCO DE DADOS: 1 Modelagem de dados. 2 NoSQL.') }, { modo: 'acrescentar', novasNoGiro: true })
+    expect(e.editalItens.map((i) => [i.item, i.edital])).toEqual([
+      ['Modelagem de dados', 'Ambos'],
+      ['SQL', 'Só A'],
+      ['NoSQL', 'Só B'],
+    ])
+  })
+
+  it('atualizar mantém número e status do item', () => {
+    let e = estadoInicial()
+    e = { ...e, edital: { 1: 'Teoria' } }
+    const r = rascunhoDoEstado(e)
+    expect(r.materias.reduce((s, m) => s + m.itens.length, 0)).toBe(e.editalItens.length)
+    r.materias[0].itens[0].relev = 5
+    const depois = aplicarRascunho(e, r, { modo: 'atualizar', novasNoGiro: true })
+    expect(depois.editalItens).toHaveLength(e.editalItens.length)
+    expect(depois.edital).toEqual({ 1: 'Teoria' })
+    const primeiro = depois.editalItens.find((i) => i.item === r.materias[0].itens[0].texto && i.materiaId === depois.materias.find((m) => m.nome === r.materias[0].nome)!.id)!
+    expect(primeiro.relev).toBe(5)
+  })
+})
+
+describe('Casos do PDF de teste', () => {
+  it('"Bancos NoSQL:" no meio do texto não vira matéria e sigla antes do ponto quebra item', () => {
+    const m = lerConteudo('Banco de Dados: Normalização. Data Warehouse e OLAP. Bancos NoSQL: MongoDB e Redis.\nRedes de Computadores: Modelo OSI e TCP/IP. Protocolos HTTP, DNS, SMTP. Roteamento e comutação.')
+    expect(m.map((x) => x.nome)).toEqual(['Banco de Dados', 'Redes de Computadores'])
+    expect(m[0].itens.map((i) => i.texto)).toEqual(['Normalização', 'Data Warehouse e OLAP', 'Bancos NoSQL: MongoDB e Redis'])
+    expect(m[1].itens.map((i) => i.texto)).toEqual(['Modelo OSI e TCP/IP', 'Protocolos HTTP, DNS, SMTP', 'Roteamento e comutação'])
+  })
+
+  it('linha quebrada no meio da frase não abre matéria', () => {
+    const m = lerConteudo('Direito Administrativo: Atos administrativos e\nLicitações: modalidades. Contratos.')
+    expect(m.map((x) => x.nome)).toEqual(['Direito Administrativo'])
+  })
+})
+
+describe('Ligar matérias do edital às do app', () => {
+  it('sugere pelo nome parecido, sem repetir', () => {
+    const app = [
+      { id: 'portugues', nome: 'Português' },
+      { id: 'redes', nome: 'Redes' },
+      { id: 'rlm', nome: 'RLM' },
+    ]
+    const r = lerConteudo('LÍNGUA PORTUGUESA: 1 Crase. 2 Vírgula.\nREDES DE COMPUTADORES: 1 OSI. 2 TCP.\nRACIOCÍNIO LÓGICO: 1 Proposições. 2 Tabelas.')
+    expect(vinculos(app, r)).toEqual(['portugues', 'redes', ''])
+    r[2].vinculo = 'rlm'
+    expect(vinculos(app, r)).toEqual(['portugues', 'redes', 'rlm'])
+  })
+
+  it('grava na matéria ligada e, ao trocar, tira do giro o que não está no edital', () => {
+    const e0 = estadoInicial()
+    const port = e0.materias.find((m) => /portugu/i.test(m.nome))!
+    const r = lerConteudo('LÍNGUA PORTUGUESA: 1 Crase. 2 Vírgula.')
+    r[0].questoes = 10
+    const e = aplicarRascunho(e0, { concurso: 'X', banca: '', data: '', materias: r }, { modo: 'substituir', novasNoGiro: true, tirarForaDoEdital: true })
+    expect(e.materias).toHaveLength(e0.materias.length)
+    expect(e.materias.find((m) => m.id === port.id)!.questoesProva).toBe(10)
+    expect(e.giro.ordem).toEqual(e0.giro.ordem.includes(port.id) ? [port.id] : [])
+    expect(e.editalItens.every((i) => i.materiaId === port.id)).toBe(true)
+  })
+})

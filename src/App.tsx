@@ -11,6 +11,7 @@ import { Erros } from './telas/Erros'
 import { Edital } from './telas/Edital'
 import { Historico } from './telas/Historico'
 import { Configuracao } from './telas/Configuracao'
+import { ImportarAssistente } from './telas/ImportarAssistente'
 import {
   IconeAjuda,
   IconeConfig,
@@ -186,6 +187,7 @@ function Casca() {
           {TELAS.map((t) => (
             <Route key={t.rota} path={t.rota} element={t.elemento} />
           ))}
+          <Route path="/importar" element={<ImportarAssistente />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

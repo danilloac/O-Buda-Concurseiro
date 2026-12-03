@@ -150,6 +150,11 @@ export interface ItemEdital {
   materiaId: string
   item: string
   edital: ConcursoEdital
+  /** Vindos do assistente de importação (opcionais nos editais antigos). */
+  nivel?: number // 1 = tópico, 2 = subtópico
+  relev?: number | null // relevância 0 a 5
+  incid?: number // questões contadas nas provas anteriores / no Tec
+  pct?: number // parte do item na matéria (0 a 1)
 }
 export type StatusEdital = 'Não visto' | 'Teoria' | 'Questões' | 'Revisado'
 

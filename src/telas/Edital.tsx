@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
-import { ImportarEdital } from '../componentes/ImportarEdital'
+import { Link } from 'react-router-dom'
 import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRecorte, pctVisto, porMateria, proximoStatus, statusDe, type Contagem, type Recorte } from '../dominio/edital'
 import { fmtPct } from '../dominio/log'
-import type { StatusEdital } from '../dominio/tipos'
+import type { ItemEdital, StatusEdital } from '../dominio/tipos'
+import { CORTE_NUCLEO } from '../dominio/importacao'
 
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
 const AVANCO: StatusEdital[] = ['Teoria', 'Questões', 'Revisado']
+
+/** Núcleo, cauda ou fora, pela incidência gravada no item (editais importados pelo assistente). */
+function faixaDoItemEdital(i: ItemEdital): string | null {
+  if (i.incid !== undefined && i.incid > 0) return (i.pct ?? 0) >= CORTE_NUCLEO ? 'núcleo' : 'cauda'
+  if (i.relev !== undefined && i.relev !== null) return i.relev === 0 ? 'fora' : i.relev >= 3 ? 'núcleo' : 'cauda'
+  return null
+}
 
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -25,7 +33,6 @@ function Trilho({ c, total }: { c: Contagem; total: number }) {
 export function Edital() {
   const { estado, atualizar } = useEstado()
   const [recorte, setRecorte] = useState<Recorte>('todos')
-  const [importando, setImportando] = useState(false)
   const EDITAL = estado.editalItens
   const concursos = useMemo(() => concursosDoEdital(EDITAL), [EDITAL])
   const recortes: { valor: Recorte; nome: string }[] = [{ valor: 'todos', nome: concursos.length === 2 ? 'Os dois' : 'Todos' }, ...concursos.map((c) => ({ valor: c, nome: c }))]
@@ -46,18 +53,26 @@ export function Edital() {
           <div className="sobre">{estado.parametros.concurso}</div>
           <h1>Edital verticalizado</h1>
         </div>
-        {EDITAL.length > 0 && !importando && (
-          <button className="botao secundario pequeno" onClick={() => setImportando(true)}>
-            Importar edital
-          </button>
+        {EDITAL.length > 0 && (
+          <Link className="botao secundario pequeno" to="/importar">
+            Importar ou revisar edital
+          </Link>
         )}
       </header>
       <IntroTela id="edital" titulo="O edital, item por item">
-        <p>Marque o status de cada item do edital conforme estuda. O peso de cada matéria no edital ajuda a calcular as metas do giro.</p>
+        <p>Marque o status de cada item do edital conforme estuda. O peso de cada matéria no edital ajuda a calcular as metas do giro, e a incidência marca o que é núcleo e o que é cauda.</p>
       </IntroTela>
 
 
-      {(importando || EDITAL.length === 0) && <ImportarEdital aoFechar={EDITAL.length ? () => setImportando(false) : undefined} />}
+      {EDITAL.length === 0 && (
+        <section className="cartao vazio-edital">
+          <h2>Comece pelo edital</h2>
+          <p className="discreto">Suba o PDF do edital e, se quiser, as últimas provas. O app monta as matérias e os itens e balanceia o tempo do giro.</p>
+          <Link className="botao" to="/importar">
+            Importar edital
+          </Link>
+        </section>
+      )}
       {EDITAL.length > 0 && (
         <>
 
@@ -136,6 +151,12 @@ export function Edital() {
                         <span className="eg-texto">
                           {i.item}
                           {concursoDoItem(i) && <span className="chip eg-so">só {concursoDoItem(i)}</span>}
+                          {faixaDoItemEdital(i) && (
+                            <span className={`chip faixa-${faixaDoItemEdital(i) === 'núcleo' ? 'nucleo' : faixaDoItemEdital(i)}`} title="Incidência do item na matéria">
+                              {faixaDoItemEdital(i) === 'fora' ? 'sem questões' : faixaDoItemEdital(i)}
+                              {i.pct ? ` ${fmtPct(i.pct)}` : ''}
+                            </span>
+                          )}
                         </span>
                         <button
                           className={`eg-status ${CLASSE[s]}`}
@@ -153,8 +174,7 @@ export function Edital() {
           })}
         </div>
         <p className="discreto legenda-meta">
-          O acerto vem do Log da matéria inteira. O acerto por item depende do mapa tópico → item do edital, que ainda não veio da
-          planilha.
+          O acerto vem do Log da matéria inteira. Núcleo e cauda vêm da incidência (Importar ou revisar edital → Incidência).
         </p>
       </section>
         </>

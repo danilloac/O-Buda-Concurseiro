@@ -1,0 +1,792 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useEstado } from '../dados/Estado'
+import { linhasDoPdf } from '../dados/pdf'
+import { classificarComIA } from '../dados/ia'
+import { metasDoGiro } from '../dominio/giro'
+import {
+  aplicarContagens,
+  aplicarQuadro,
+  aplicarRascunho,
+  arvoreParaTexto,
+  faixas,
+  forcaDaMateria,
+  inicioProvavel,
+  lerConteudo,
+  lerContagens,
+  limparPaginas,
+  listaParaIA,
+  ocorrencias,
+  pctDosItens,
+  promptParaIA,
+  rascunhoDoEstado,
+  repartir,
+  sugerirQuadro,
+  textoParaArvore,
+  trechoAPartirDe,
+  type Contagem,
+  type MateriaRascunho,
+  type OpcoesAplicar,
+  type Rascunho,
+  type TipoPrompt,
+  vinculos,
+} from '../dominio/importacao'
+import { fmtPct } from '../dominio/log'
+
+/** 95 → "1h35"; 40 → "40 min". */
+const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`)
+
+const PASSOS = ['Concurso', 'Edital', 'Incidência', 'Quadro de provas', 'Prévia'] as const
+const CHAVE = 'buda:importar:v1'
+
+interface Salvo {
+  passo: number
+  r: Rascunho
+  modo: OpcoesAplicar['modo']
+  fonte: string
+  arvore: string
+}
+
+function lerSalvo(): Salvo | null {
+  try {
+    const t = localStorage.getItem(CHAVE)
+    return t ? (JSON.parse(t) as Salvo) : null
+  } catch {
+    return null
+  }
+}
+function gravarSalvo(s: Salvo | null) {
+  try {
+    if (s) localStorage.setItem(CHAVE, JSON.stringify(s))
+    else localStorage.removeItem(CHAVE)
+  } catch {
+    /* sem armazenamento: o rascunho só vive nesta aba */
+  }
+}
+
+const VAZIO: Rascunho = { concurso: '', banca: '', data: '', materias: [] }
+
+/** Assistente de 5 passos: concurso, edital (PDF ou texto), quadro de provas, incidência e prévia do balanceamento. */
+export function ImportarAssistente() {
+  const { estado, atualizar } = useEstado()
+  const navegar = useNavigate()
+  const salvo = useMemo(lerSalvo, [])
+  const temEdital = estado.editalItens.length > 0
+  const [passo, setPasso] = useState(salvo?.passo ?? 0)
+  const [r, setR] = useState<Rascunho>(salvo?.r ?? { ...VAZIO, banca: estado.provas[0]?.banca ?? '' })
+  const [modo, setModo] = useState<OpcoesAplicar['modo']>(salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir'))
+  const [fonte, setFonte] = useState(salvo?.fonte ?? '') // texto inteiro do edital (para o quadro)
+  const [arvore, setArvore] = useState(salvo?.arvore ?? '')
+  const [novasNoGiro, setNovasNoGiro] = useState(true)
+  const [tirar, setTirar] = useState(true)
+
+  useEffect(() => gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore }), [passo, r, modo, fonte, arvore])
+
+  const mudarArvore = (texto: string) => {
+    setArvore(texto)
+    setR((x) => ({ ...x, materias: textoParaArvore(texto, x.materias).materias }))
+  }
+  const mudarMaterias = (materias: MateriaRascunho[]) => {
+    setR((x) => ({ ...x, materias }))
+    setArvore(arvoreParaTexto(materias))
+  }
+
+  const podeAvancar = [
+    r.concurso.trim().length > 0,
+    r.materias.some((m) => m.itens.length),
+    true,
+    true,
+    true,
+  ][passo]
+
+  const recomecar = () => {
+    gravarSalvo(null)
+    setPasso(0)
+    setR({ ...VAZIO })
+    setFonte('')
+    setArvore('')
+    setModo(temEdital ? 'acrescentar' : 'substituir')
+  }
+
+  const revisarAtual = () => {
+    const atual = rascunhoDoEstado(estado)
+    setR(atual)
+    setArvore(arvoreParaTexto(atual.materias))
+    setFonte('')
+    setModo('atualizar')
+    setPasso(2)
+  }
+
+  const salvar = () => {
+    atualizar((e) => aplicarRascunho(e, r, { modo, novasNoGiro, tirarForaDoEdital: tirar }))
+    gravarSalvo(null)
+    navegar('/giro')
+  }
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre">Edital</div>
+          <h1>Importar edital</h1>
+        </div>
+        <div className="acoes-form">
+          {(r.materias.length > 0 || r.concurso) && (
+            <button className="botao secundario pequeno" onClick={recomecar}>
+              Recomeçar
+            </button>
+          )}
+          <button className="botao secundario pequeno" onClick={() => navegar('/edital')}>
+            Fechar
+          </button>
+        </div>
+      </header>
+
+      <ol className="passos" aria-label="Passos">
+        {PASSOS.map((p, k) => (
+          <li key={p} className={k === passo ? 'atual' : k < passo ? 'feito' : ''}>
+            <button type="button" disabled={k > passo && !podeAvancar} onClick={() => setPasso(k)} aria-current={k === passo ? 'step' : undefined}>
+              <span className="passo-n">{k < passo ? '✓' : k + 1}</span>
+              <span className="passo-nome">{p}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {passo === 0 && <PassoConcurso r={r} setR={setR} modo={modo} setModo={setModo} temEdital={temEdital} revisarAtual={revisarAtual} />}
+      {passo === 1 && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
+      {passo === 3 && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
+      {passo === 2 && <PassoIncidencia r={r} mudar={mudarMaterias} />}
+      {passo === 4 && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
+
+      <div className="assistente-rodape">
+        <button className="botao secundario" disabled={passo === 0} onClick={() => setPasso(passo - 1)}>
+          Voltar
+        </button>
+        <span className="discreto">
+          {r.materias.length} matérias · {r.materias.reduce((s, m) => s + m.itens.length, 0)} itens
+        </span>
+        {passo < PASSOS.length - 1 ? (
+          <button className="botao" disabled={!podeAvancar} onClick={() => setPasso(passo + 1)}>
+            Continuar
+          </button>
+        ) : (
+          <button className="botao" disabled={!r.materias.length} onClick={salvar}>
+            Salvar e ir para o giro
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------- 1. Concurso
+
+function PassoConcurso(p: {
+  r: Rascunho
+  setR: (f: (r: Rascunho) => Rascunho) => void
+  modo: OpcoesAplicar['modo']
+  setModo: (m: OpcoesAplicar['modo']) => void
+  temEdital: boolean
+  revisarAtual: () => void
+}) {
+  const { r, setR } = p
+  return (
+    <section className="cartao formulario">
+      <h2>Para qual concurso?</h2>
+      <p className="discreto">O nome aparece nas telas e, se você somar outro concurso, marca os itens que só caem nele.</p>
+      <div className="grade-campos">
+        <label className="campo">
+          <span>Concurso (cargo)</span>
+          <input value={r.concurso} onChange={(e) => setR((x) => ({ ...x, concurso: e.target.value }))} placeholder="Ex.: TRT 9 – Analista de TI" />
+        </label>
+        <label className="campo">
+          <span>Banca</span>
+          <input value={r.banca} onChange={(e) => setR((x) => ({ ...x, banca: e.target.value }))} placeholder="Ex.: FCC" />
+        </label>
+        <label className="campo">
+          <span>Data da prova (opcional)</span>
+          <input type="date" value={r.data} onChange={(e) => setR((x) => ({ ...x, data: e.target.value }))} />
+        </label>
+      </div>
+      {p.temEdital && p.modo !== 'atualizar' && (
+        <>
+          <h3>E o edital que já está no app?</h3>
+          <div className="segmentado" role="radiogroup" aria-label="O que fazer com o edital atual">
+            <button role="radio" aria-checked={p.modo === 'acrescentar'} onClick={() => p.setModo('acrescentar')}>
+              Somar este concurso
+            </button>
+            <button role="radio" aria-checked={p.modo === 'substituir'} onClick={() => p.setModo('substituir')}>
+              Trocar pelo novo
+            </button>
+          </div>
+          <p className="discreto">
+            {p.modo === 'acrescentar'
+              ? 'Itens parecidos com os que você já tem viram “Ambos”; os outros ficam “Só ' + (r.concurso.trim() || 'este concurso') + '”. Seu progresso fica.'
+              : 'O edital atual sai e o status dos itens volta a “Não visto”. Matérias, Log e giro ficam.'}
+          </p>
+          <button className="botao secundario pequeno" onClick={p.revisarAtual}>
+            Só refazer pesos e incidência do edital atual
+          </button>
+        </>
+      )}
+      {p.modo === 'atualizar' && <p className="aviso-ok">Revisando o edital atual: os itens e o status deles ficam; você ajusta quadro e incidência.</p>}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------- 2. Edital
+
+function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) => void; fonte: string; setFonte: (t: string) => void; conhecidas: string[] }) {
+  const [lendo, setLendo] = useState('')
+  const [erro, setErro] = useState('')
+  const [busca, setBusca] = useState('')
+  const [inicio, setInicio] = useState<number | null>(null)
+  const [colado, setColado] = useState('')
+  const achados = useMemo(() => ocorrencias(p.fonte, busca), [p.fonte, busca])
+  const soltas = useMemo(() => textoParaArvore(p.arvore).soltas, [p.arvore])
+
+  const ler = (texto: string, de: number) => {
+    setInicio(de)
+    p.mudarArvore(arvoreParaTexto(lerConteudo(trechoAPartirDe(texto, de), p.conhecidas)))
+  }
+
+  const abrir = async (arquivo: File | undefined) => {
+    if (!arquivo) return
+    setErro('')
+    try {
+      let texto: string
+      if (/\.pdf$/i.test(arquivo.name) || arquivo.type === 'application/pdf') {
+        const paginas = await linhasDoPdf(arquivo, (a, t) => setLendo(`Lendo página ${a} de ${t}…`))
+        texto = limparPaginas(paginas)
+      } else texto = await arquivo.text()
+      setLendo('')
+      if (texto.trim().length < 50) {
+        setErro('Não achei texto neste arquivo. Se o PDF é escaneado (imagem), copie o conteúdo programático e cole abaixo.')
+        return
+      }
+      p.setFonte(texto)
+      ler(texto, inicioProvavel(texto))
+    } catch {
+      setLendo('')
+      setErro('Não consegui abrir este arquivo. Tente outro PDF ou cole o texto.')
+    }
+  }
+
+  return (
+    <>
+      <section className="cartao formulario">
+        <h2>O edital</h2>
+        <p className="discreto">
+          Suba o PDF do edital: o app acha o conteúdo programático e monta as matérias e os itens. Você confere e corrige logo abaixo. Também dá para
+          colar só o texto do conteúdo programático na caixa da árvore.
+        </p>
+        <label className="botao arquivo">
+          Escolher o PDF do edital
+          <input type="file" accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => abrir(e.target.files?.[0])} />
+        </label>
+        <details className="colar-edital">
+          <summary>Ou cole o texto do edital</summary>
+          <textarea rows={6} value={colado} onChange={(e) => setColado(e.target.value)} placeholder="Cole aqui o edital inteiro ou só o conteúdo programático" aria-label="Texto do edital" />
+          <button
+            className="botao secundario pequeno"
+            disabled={colado.trim().length < 20}
+            onClick={() => {
+              p.setFonte(colado)
+              ler(colado, inicioProvavel(colado))
+              setColado('')
+            }}
+          >
+            Ler o texto
+          </button>
+        </details>
+        {lendo && <p className="discreto" aria-live="polite">{lendo}</p>}
+        {erro && <p className="erro">{erro}</p>}
+
+        {p.fonte && (
+          <div className="recorte-edital">
+            <p className="discreto">
+              Li {p.fonte.length.toLocaleString('pt-BR')} caracteres.{' '}
+              {inicio !== null && inicio > 0 ? 'Comecei no último “Conteúdo programático”.' : 'Comecei do início do texto.'} Se o edital tem vários
+              cargos, procure o nome do seu cargo (ou da primeira matéria) e escolha onde começa:
+            </p>
+            <input className="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: Analista Judiciário – Tecnologia" aria-label="Procurar no edital" />
+            {busca.trim().length >= 3 && (
+              <ul className="ocorrencias">
+                {achados.length === 0 && <li className="discreto">Nada encontrado.</li>}
+                {achados.map((o) => (
+                  <li key={o.pos}>
+                    <button type="button" className={inicio === o.pos ? 'ativo' : ''} onClick={() => ler(p.fonte, o.pos)}>
+                      …{o.trecho}…
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="cartao formulario">
+        <div className="secao-titulo">
+          <h2>Árvore do edital</h2>
+          <span className="discreto">uma linha por item</span>
+        </div>
+        <p className="discreto">
+          <b># Matéria</b> abre uma matéria, <b>## Bloco</b> (Conhecimentos Gerais, Específicos…) agrupa matérias, e cada linha depois é um item. Dois
+          espaços no começo fazem um subitem. Um <b>[4]</b> no fim do item é a relevância dele, de 0 a 5. Apague o que não cai e junte o que for
+          muito parecido.
+        </p>
+        <textarea
+          className="arvore-texto"
+          rows={16}
+          value={p.arvore}
+          spellCheck={false}
+          onChange={(e) => p.mudarArvore(e.target.value)}
+          placeholder={'## Conhecimentos Gerais\n# Língua Portuguesa\nCompreensão de textos\nOrtografia oficial [2]\n  Acentuação gráfica\n# Raciocínio Lógico\nProposições'}
+        />
+        {soltas > 0 && <p className="erro">{soltas} linha(s) antes da primeira “# Matéria” ficam de fora.</p>}
+        <Resumo materias={p.r.materias} />
+      </section>
+    </>
+  )
+}
+
+function Resumo({ materias }: { materias: MateriaRascunho[] }) {
+  if (!materias.length) return null
+  return (
+    <div className="previa-importacao" aria-live="polite">
+      <strong>
+        {materias.reduce((s, m) => s + m.itens.length, 0)} itens em {materias.length} matérias
+      </strong>
+      <ul>
+        {materias.map((m) => (
+          <li key={m.nome}>
+            {m.nome} <span className="discreto">{m.itens.length}</span>
+            {m.bloco && <span className="chip">{m.bloco.replace(/^Conhecimentos\s+/i, '')}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 3. Quadro de provas
+
+function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascunho[]; mudar: (m: MateriaRascunho[]) => void; fonte: string; doApp: { id: string; nome: string }[] }) {
+  const vinc = vinculos(doApp, materias)
+  const sugestao = useMemo(() => (fonte ? sugerirQuadro(fonte, materias) : new Map()), [fonte, materias])
+  const blocos = [...new Set(materias.map((m) => m.bloco).filter(Boolean))]
+  const [bloco, setBloco] = useState(blocos[0] ?? '')
+  const [total, setTotal] = useState('')
+  const semNumero = materias.filter((m) => m.questoes === null).length
+  const totalProva = materias.reduce((s, m) => s + (m.questoes ?? 0), 0)
+
+  // Na primeira vez, preenche com o que achou no quadro do edital.
+  useEffect(() => {
+    if (sugestao.size && materias.every((m) => m.questoes === null)) mudar(aplicarQuadro(materias, sugestao))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const muda = (nome: string, patch: Partial<MateriaRascunho>) => mudar(materias.map((m) => (m.nome === nome ? { ...m, ...patch } : m)))
+
+  return (
+    <section className="cartao formulario">
+      <h2>Quantas questões tem cada matéria?</h2>
+      <p className="discreto">
+        Está no quadro de provas do edital e é o que mais pesa no tempo de cada matéria. Quando o edital dá um número só para um bloco
+        (“Conhecimentos Específicos: 40 questões”), reparta abaixo: o app divide pela incidência de cada matéria ou, sem ela, pelo nº de itens.
+      </p>
+      <p className="discreto">
+        Embaixo de cada nome está a matéria do app que vai recebê-la. Nomes parecidos já vêm ligados (Língua Portuguesa → Português), e o que
+        você já estudou nela continua valendo.
+      </p>
+      {sugestao.size > 0 && <p className="aviso-ok">Preenchi {sugestao.size} número(s) a partir do quadro do edital. Confira.</p>}
+
+      {blocos.length > 0 && (
+        <div className="repartir">
+          <label className="campo">
+            <span>Bloco</span>
+            <select value={bloco} onChange={(e) => setBloco(e.target.value)}>
+              {blocos.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+          </label>
+          <label className="campo">
+            <span>Questões do bloco</span>
+            <input type="number" min={1} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} />
+          </label>
+          <button
+            className="botao secundario"
+            disabled={!Number(total)}
+            onClick={() =>
+              mudar(
+                repartir(
+                  materias,
+                  materias.filter((m) => m.bloco === bloco).map((m) => m.nome),
+                  Number(total),
+                ),
+              )
+            }
+          >
+            Repartir
+          </button>
+        </div>
+      )}
+
+      <div className="tabela-quadro" role="table" aria-label="Quadro de provas">
+        <div role="row" className="tq-cab">
+          <span role="columnheader">Matéria</span>
+          <span role="columnheader">Questões</span>
+          <span role="columnheader">Peso</span>
+        </div>
+        {materias.map((m, mi) => (
+          <div role="row" key={m.nome} className="tq-linha">
+            <span role="cell" className="tq-nome">
+              {m.nome}
+              <span className="discreto">
+                {m.itens.length} itens{m.bloco ? ` · ${m.bloco}` : ''}
+              </span>
+              {doApp.length > 0 && (
+                <select
+                  className={`tq-vinculo${vinc[mi] ? '' : ' nova'}`}
+                  aria-label={`Matéria do app para ${m.nome}`}
+                  value={vinc[mi]}
+                  onChange={(e) => muda(m.nome, { vinculo: e.target.value })}
+                >
+                  <option value="">+ Nova matéria</option>
+                  {doApp.map((x) => (
+                    <option key={x.id} value={x.id} disabled={x.id !== vinc[mi] && vinc.includes(x.id)}>
+                      = {x.nome}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </span>
+            <span role="cell">
+              <input
+                type="number"
+                min={0}
+                inputMode="numeric"
+                aria-label={`Questões de ${m.nome}`}
+                value={m.questoes ?? ''}
+                placeholder="?"
+                onChange={(e) => muda(m.nome, { questoes: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) })}
+              />
+            </span>
+            <span role="cell" className="segmentado mini" aria-label={`Peso de ${m.nome}`}>
+              {[1, 2, 3].map((v) => (
+                <button key={v} role="radio" aria-checked={m.peso === v} onClick={() => muda(m.nome, { peso: v })}>
+                  {v}
+                </button>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="discreto">
+        {totalProva} questões no total
+        {semNumero ? ` · ${semNumero} matéria(s) sem número usam o nº de itens do edital como peso` : ''}.
+      </p>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------- 4. Incidência
+
+function PassoIncidencia({ r, mudar }: { r: Rascunho; mudar: (m: MateriaRascunho[]) => void }) {
+  const [material, setMaterial] = useState('')
+  const [nomes, setNomes] = useState<string[]>([])
+  const [ocupado, setOcupado] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [erro, setErro] = useState('')
+  const [tipo, setTipo] = useState<TipoPrompt>('provas')
+  const [resposta, setResposta] = useState('')
+  const [tec, setTec] = useState('')
+  const [soltas, setSoltas] = useState<Contagem[]>([])
+  const [copiado, setCopiado] = useState(false)
+  const materias = r.materias
+  const total = materias.reduce((s, m) => s + m.itens.reduce((t, i) => t + i.incid, 0), 0)
+
+  const aplicar = (texto: string, origem: string) => {
+    const c = lerContagens(texto)
+    const res = aplicarContagens(materias, c, true)
+    mudar(res.materias)
+    setSoltas(res.soltas)
+    const somadas = [...c.porCodigo.values()].reduce((s, v) => s + v, 0) + c.porTexto.reduce((s, v) => s + v.questoes, 0)
+    setAviso(res.ligadas ? `${origem}: ${somadas} questões em ${res.ligadas} item(ns) do edital.` : `${origem}: nada foi ligado a itens do edital.`)
+  }
+
+  const abrirProvas = async (arquivos: FileList | null) => {
+    if (!arquivos?.length) return
+    setErro('')
+    const textos: string[] = []
+    for (const a of Array.from(arquivos)) {
+      try {
+        if (/\.pdf$/i.test(a.name) || a.type === 'application/pdf') {
+          const paginas = await linhasDoPdf(a, (pg, t) => setOcupado(`${a.name}: página ${pg} de ${t}…`))
+          textos.push(`=== ${a.name} ===\n${limparPaginas(paginas)}`)
+        } else textos.push(`=== ${a.name} ===\n${await a.text()}`)
+      } catch {
+        setErro(`Não consegui abrir ${a.name}.`)
+      }
+    }
+    setOcupado('')
+    const juntos = textos.join('\n\n')
+    if (juntos.replace(/===.*===/g, '').trim().length < 200) setErro('Quase não há texto nestas provas. Se o PDF é escaneado (imagem), use o prompt para copiar e mande o PDF direto na sua IA.')
+    setMaterial((m) => (m ? `${m}\n\n${juntos}` : juntos))
+    setNomes((n) => [...n, ...Array.from(arquivos).map((a) => a.name)])
+  }
+
+  const classificar = async () => {
+    setErro('')
+    setOcupado('A IA está lendo as questões. Leva de meio minuto a uns minutos…')
+    try {
+      const texto = await classificarComIA('provas', r.banca, listaParaIA(materias), material)
+      aplicar(texto, 'IA')
+      setMaterial('')
+      setNomes([])
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'A IA não respondeu.')
+    }
+    setOcupado('')
+  }
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(promptParaIA(materias, tipo, r.banca))
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2500)
+    } catch {
+      setErro('Não consegui copiar. Selecione o texto do prompt à mão.')
+    }
+  }
+
+  return (
+    <>
+      <section className="cartao formulario">
+        <h2>O que mais cai</h2>
+        <p className="discreto">
+          A incidência diz quanto cada item pesa dentro da matéria. Item com 3% ou mais das questões é <b>núcleo</b>, abaixo disso é <b>cauda</b>,
+          como na planilha. Use uma fonte ou várias: as contagens se somam. Sem nenhuma, vale a relevância [0 a 5] da árvore.
+        </p>
+        {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
+        {erro && <p className="erro">{erro}</p>}
+        {ocupado && <p className="discreto" aria-live="polite">{ocupado}</p>}
+      </section>
+
+      <div className="grade-fontes">
+        <section className="cartao formulario">
+          <h3>Provas anteriores, com IA</h3>
+          <p className="discreto">Suba as últimas provas da banca em PDF. A IA liga cada questão a um item do edital.</p>
+          <label className="botao secundario arquivo">
+            Escolher provas (PDF)
+            <input type="file" multiple accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => abrirProvas(e.target.files)} />
+          </label>
+          {nomes.length > 0 && (
+            <p className="discreto">
+              {nomes.join(', ')} · {Math.round(material.length / 1000)} mil caracteres
+            </p>
+          )}
+          <button className="botao" disabled={!material || !!ocupado} onClick={classificar}>
+            Classificar com IA
+          </button>
+        </section>
+
+        <section className="cartao formulario">
+          <h3>Na sua IA (grátis)</h3>
+          <div className="segmentado mini" role="radiogroup" aria-label="Material">
+            <button role="radio" aria-checked={tipo === 'provas'} onClick={() => setTipo('provas')}>
+              Provas
+            </button>
+            <button role="radio" aria-checked={tipo === 'tec'} onClick={() => setTipo('tec')}>
+              Árvore do Tec
+            </button>
+          </div>
+          <p className="discreto">Copie o prompt, cole no ChatGPT, Claude ou Gemini junto com {tipo === 'provas' ? 'as provas' : 'a árvore do Tec'} e cole a resposta aqui.</p>
+          <button className="botao secundario" onClick={copiar} disabled={!materias.length}>
+            {copiado ? 'Prompt copiado' : 'Copiar prompt'}
+          </button>
+          <textarea rows={4} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder={'1.3: 4\n2.10: 1'} aria-label="Resposta da IA" />
+          <button className="botao" disabled={!resposta.trim()} onClick={() => (aplicar(resposta, 'Resposta da IA'), setResposta(''))}>
+            Usar a resposta
+          </button>
+        </section>
+
+        <section className="cartao formulario">
+          <h3>Árvore do Tec</h3>
+          <p className="discreto">
+            Cole os assuntos com o nº de questões da banca, um por linha (“Crase (35)”). Pode agrupar com “# Matéria”. O app liga cada assunto ao item
+            mais parecido.
+          </p>
+          <textarea rows={4} value={tec} onChange={(e) => setTec(e.target.value)} placeholder={'# Língua Portuguesa\nCrase (35)\nPontuação (28)'} aria-label="Árvore do Tec" />
+          <button className="botao" disabled={!tec.trim()} onClick={() => (aplicar(tec, 'Tec'), setTec(''))}>
+            Ligar ao edital
+          </button>
+        </section>
+      </div>
+
+      {soltas.length > 0 && (
+        <section className="cartao">
+          <h3>Ficaram sem item ({soltas.length})</h3>
+          <p className="discreto">Não achei item parecido. Se forem do edital, use o prompt da IA, que liga melhor.</p>
+          <ul className="soltas">
+            {soltas.slice(0, 30).map((s, k) => (
+              <li key={k}>
+                {s.materia && <span className="discreto">{s.materia} · </span>}
+                {s.texto} <b>{s.questoes}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="cartao">
+        <div className="secao-titulo">
+          <h2>Por matéria</h2>
+          {total > 0 && (
+            <button className="botao secundario pequeno" onClick={() => (mudar(materias.map((m) => ({ ...m, itens: m.itens.map((i) => ({ ...i, incid: 0 })) }))), setAviso(''), setSoltas([]))}>
+              Zerar contagens
+            </button>
+          )}
+        </div>
+        <div className="edital">
+          {materias.map((m) => (
+            <MateriaIncidencia key={m.nome} m={m} total={total} />
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}
+
+function MateriaIncidencia({ m, total }: { m: MateriaRascunho; total: number }) {
+  const pct = pctDosItens(m)
+  const fx = faixas(m)
+  const incid = m.itens.reduce((s, i) => s + i.incid, 0)
+  const nucleo = fx.filter((f) => f === 'núcleo').length
+  const cauda = fx.filter((f) => f === 'cauda').length
+  const ordem = m.itens.map((i, k) => ({ i, k })).sort((a, b) => pct[b.k] - pct[a.k])
+  return (
+    <details className="eg">
+      <summary>
+        <span className="eg-nome">{m.nome}</span>
+        <span className="eg-conta">{incid ? `${incid} q.` : forcaDaMateria(m).fonte === 'relevancia' ? 'relevância' : 'sem dado'}</span>
+        <span className="eg-log discreto">
+          {total > 0 && incid ? `${fmtPct(incid / total)} das questões · ` : ''}
+          {nucleo || cauda ? `${nucleo} núcleo, ${cauda} cauda` : 'sem incidência'}
+        </span>
+      </summary>
+      <ol className="eg-itens">
+        {ordem.map(({ i, k }) => (
+          <li key={k}>
+            <span className="eg-n">{i.incid || (i.relev !== null ? `[${i.relev}]` : '')}</span>
+            <span className="eg-texto" style={{ paddingLeft: (i.nivel - 1) * 12 }}>
+              {i.texto}
+            </span>
+            {fx[k] && (
+              <span className={`chip faixa-${fx[k] === 'núcleo' ? 'nucleo' : fx[k]}`}>
+                {fx[k] === 'fora' ? 'sem questões' : fx[k]}
+                {pct[k] ? ` ${fmtPct(pct[k])}` : ''}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
+// ---------------------------------------------------------------- 5. Prévia
+
+function PassoPrevia(p: {
+  r: Rascunho
+  mudar: (m: MateriaRascunho[]) => void
+  modo: OpcoesAplicar['modo']
+  novasNoGiro: boolean
+  setNovasNoGiro: (v: boolean) => void
+  tirar: boolean
+  setTirar: (v: boolean) => void
+}) {
+  const { estado } = useEstado()
+  const depois = useMemo(
+    () => aplicarRascunho(estado, p.r, { modo: p.modo, novasNoGiro: p.novasNoGiro, tirarForaDoEdital: p.tirar }),
+    [estado, p.r, p.modo, p.novasNoGiro, p.tirar],
+  )
+  const metasAntes = useMemo(() => metasDoGiro(estado), [estado])
+  const metasDepois = useMemo(() => metasDoGiro(depois), [depois])
+  const muda = (nome: string, delta: number) =>
+    p.mudar(p.r.materias.map((m) => (m.nome === nome ? { ...m, questoes: Math.max(0, (m.questoes ?? m.itens.length) + delta) } : m)))
+
+  const vinc = vinculos(estado.materias, p.r.materias)
+  const doRascunho = (id: string, nome: string) => p.r.materias.find((x, k) => vinc[k] === id || x.nome === nome)
+  const linhas = depois.materias
+    .filter((m) => m.entraNoGiro)
+    .map((m) => ({ m, antes: metasAntes.get(m.id), novo: metasDepois.get(m.id), daqui: doRascunho(m.id, m.nome) }))
+    .sort((a, b) => (b.novo?.ideal ?? 0) - (a.novo?.ideal ?? 0))
+
+  return (
+    <section className="cartao formulario">
+      <h2>Como fica o seu giro</h2>
+      <p className="discreto">
+        Minutos de inéditas por giro (semana), no ideal. Saem das questões × peso de cada matéria e do seu nível nela (o acerto no Log). Use − e + para
+        dar mais ou menos peso a uma matéria antes de salvar.
+      </p>
+      {p.modo !== 'atualizar' && (
+        <div className="checks">
+          <button type="button" className={`check${p.novasNoGiro ? ' feito' : ''}`} aria-pressed={p.novasNoGiro} onClick={() => p.setNovasNoGiro(!p.novasNoGiro)}>
+            <span className="caixa">{p.novasNoGiro ? '✓' : ''}</span> Matérias novas entram no giro
+          </button>
+          {p.modo === 'substituir' && (
+            <button type="button" className={`check${p.tirar ? ' feito' : ''}`} aria-pressed={p.tirar} onClick={() => p.setTirar(!p.tirar)}>
+              <span className="caixa">{p.tirar ? '✓' : ''}</span> Tirar do giro as matérias que não estão neste edital
+            </button>
+          )}
+        </div>
+      )}
+      <div className="tabela-previa" role="table" aria-label="Prévia do balanceamento">
+        <div role="row" className="tp-cab">
+          <span role="columnheader">Matéria</span>
+          <span role="columnheader">Peso</span>
+          <span role="columnheader">Hoje</span>
+          <span role="columnheader">Novo</span>
+        </div>
+        {linhas.map(({ m, antes, novo, daqui }) => {
+          const fx = daqui ? faixas(daqui) : []
+          return (
+            <div role="row" key={m.id} className="tp-linha">
+              <span role="cell" className="tq-nome">
+                {m.nome}
+                <span className="discreto">
+                  {m.questoesProva ?? `${m.itensEdital} itens`}
+                  {m.questoesProva !== null ? ' questões' : ''} × {m.pesoBloco}
+                  {fx.includes('cauda') ? ` · ${fx.filter((f) => f === 'núcleo').length} núcleo / ${fx.filter((f) => f === 'cauda').length} cauda` : ''}
+                  {!daqui ? ' · fora deste edital' : ''}
+                </span>
+              </span>
+              <span role="cell" className="tp-ajuste">
+                {daqui && (
+                  <>
+                    <button className="botao secundario pequeno" aria-label={`Menos peso em ${m.nome}`} onClick={() => muda(daqui.nome, -1)}>
+                      −
+                    </button>
+                    <button className="botao secundario pequeno" aria-label={`Mais peso em ${m.nome}`} onClick={() => muda(daqui.nome, 1)}>
+                      +
+                    </button>
+                  </>
+                )}
+              </span>
+              <span role="cell" className="discreto">
+                {antes ? horas(antes.ideal) : '–'}
+              </span>
+              <span role="cell">
+                <b>{novo ? horas(novo.ideal) : '–'}</b>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
