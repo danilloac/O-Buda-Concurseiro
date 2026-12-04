@@ -9,7 +9,7 @@ import { marcarItem, proximoStatus, statusDe } from '../dominio/edital'
 import { fmtMin } from '../dominio/evolucao'
 import { acertoDaMateria, metasDoGiro, pesosDoGiro } from '../dominio/giro'
 import { fmtPct, totais } from '../dominio/log'
-import { alterarTopico, moverTopico, novoTopico, removerMateria, removerTopico, topicosDe, usoDaMateria } from '../dominio/materias'
+import { acertoPorItem, alterarTopico, moverTopico, type AcertoTopicos, novoTopico, removerMateria, removerTopico, topicosDe, usoDaMateria } from '../dominio/materias'
 import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/tipos'
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
@@ -171,17 +171,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const linhas = estado.log.filter((l) => l.materiaId === m.id).sort((a, b) => (a.data < b.data ? 1 : -1))
   const [verTodasSessoes, setVerTodasSessoes] = useState(false)
   const [verTodasLinhas, setVerTodasLinhas] = useState(false)
-  const porTopicoTec = useMemo(() => {
-    const g = new Map<string, { r: number; a: number }>()
-    for (const l of linhas) {
-      const k = l.topico || '(sem tópico)'
-      const x = g.get(k) ?? { r: 0, a: 0 }
-      x.r += l.resolvidas
-      x.a += l.acertos
-      g.set(k, x)
-    }
-    return [...g].sort((a, b) => b[1].r - a[1].r)
-  }, [linhas])
+  const acertos = useMemo(() => acertoPorItem(itens, linhas), [itens, linhas])
 
   return (
     <>
@@ -227,7 +217,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             <CamposMateria m={m} />
           </section>
 
-          <Topicos m={m} itens={itens} />
+          <Topicos m={m} itens={itens} acertos={acertos.porItem} />
         </div>
 
         <div>
@@ -269,18 +259,18 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             )}
           </section>
 
-          {porTopicoTec.length > 0 && (
+          {acertos.soltos.length > 0 && (
             <section className="cartao">
               <div className="secao-titulo">
-                <h2>Acerto por tópico</h2>
-                <span className="discreto">como no Tec / Log</span>
+                <h2>Tópicos do Tec fora do edital</h2>
+                <span className="discreto">sem item parecido</span>
               </div>
               <ul className="acerto-topicos">
-                {porTopicoTec.slice(0, 15).map(([t, x]) => (
-                  <li key={t}>
-                    <span>{t}</span>
-                    <span className="discreto">{x.r} q</span>
-                    <b className={x.a / x.r >= estado.parametros.metaAcerto ? 'ok' : 'baixo'}>{fmtPct(x.a / x.r)}</b>
+                {acertos.soltos.slice(0, 15).map((x) => (
+                  <li key={x.topico}>
+                    <span>{x.topico}</span>
+                    <span className="discreto">{x.resolvidas} q</span>
+                    <b className={x.acertos / x.resolvidas >= estado.parametros.metaAcerto ? 'ok' : 'baixo'}>{fmtPct(x.acertos / x.resolvidas)}</b>
                   </li>
                 ))}
               </ul>
@@ -305,7 +295,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   )
 }
 
-function Topicos({ m, itens }: { m: Materia; itens: ItemEdital[] }) {
+function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acertos: AcertoTopicos['porItem'] }) {
   const { estado, atualizar } = useEstado()
   const [novo, setNovo] = useState('')
   const [editando, setEditando] = useState<number | null>(null)
@@ -391,6 +381,20 @@ function Topicos({ m, itens }: { m: Materia; itens: ItemEdital[] }) {
                   >
                     {i.item}
                   </button>
+                  {(() => {
+                    const x = acertos.get(i.n)
+                    if (!x) return null
+                    const pct = x.acertos / x.resolvidas
+                    return (
+                      <span
+                        className={`topico-acerto ${pct >= estado.parametros.metaAcerto ? 'ok' : 'baixo'}`}
+                        title={`${x.acertos} de ${x.resolvidas} questões · tópicos do Tec: ${x.topicos.join('; ')}`}
+                      >
+                        <b>{fmtPct(pct)}</b>
+                        <small>{x.resolvidas} q</small>
+                      </span>
+                    )
+                  })()}
                   <button
                     className={`eg-status ${CLASSE[s]}`}
                     aria-label={`${i.item}: ${s}. Mudar para ${proximoStatus(s)}`}
@@ -417,7 +421,7 @@ function Topicos({ m, itens }: { m: Materia; itens: ItemEdital[] }) {
           Adicionar
         </button>
       </form>
-      <p className="discreto cfg-nota">Toque no texto para editar, mover ou apagar; toque no status para avançar (Teoria → Questões → Revisado).</p>
+      <p className="discreto cfg-nota">Toque no texto para editar, mover ou apagar; toque no status para avançar (Teoria → Questões → Revisado). O acerto ao lado vem dos tópicos do Tec com nome parecido.</p>
     </section>
   )
 }

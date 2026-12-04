@@ -1404,3 +1404,8 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .opcao-radio small { font-weight: 400; }
 .segmentado.mini button { white-space: nowrap; }
 .tec-pop .link-discreto { align-self: flex-start; }
+.topico-acerto { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; min-width: 44px; font-variant-numeric: tabular-nums; }
+.topico-acerto b { font-size: var(--t-sm); }
+.topico-acerto small { font-size: 11px; color: var(--texto-3); }
+.topico-acerto.ok b { color: var(--ideal); }
+.topico-acerto.baixo b { color: var(--perigo-tx); }

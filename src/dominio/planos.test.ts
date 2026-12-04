@@ -100,3 +100,18 @@ describe('Tec em outros planos', () => {
     expect(r.estado.materias).toHaveLength(1)
   })
 })
+
+describe('acerto por item do edital', () => {
+  it('liga o tópico do Tec ao item parecido', async () => {
+    const { acertoPorItem } = await import('./materias')
+    const itens = [
+      { n: 1, bloco: '', materiaId: 'pt', item: 'Concordância nominal e verbal', edital: '' },
+      { n: 2, bloco: '', materiaId: 'pt', item: 'Vozes do verbo', edital: '' },
+    ]
+    const l = (topico: string, r: number, a: number) => ({ id: topico, data: '2026-12-01', materiaId: 'pt', topico, resolvidas: r, acertos: a, obs: '' })
+    const x = acertoPorItem(itens, [l('Concordância (Verbal e Nominal)', 6, 2), l('Vozes Verbais', 6, 5), l('Conjunção', 9, 6)])
+    expect(x.porItem.get(1)).toMatchObject({ resolvidas: 6, acertos: 2 })
+    expect(x.porItem.get(2)).toMatchObject({ resolvidas: 6, acertos: 5 })
+    expect(x.soltos.map((s) => s.topico)).toEqual(['Conjunção'])
+  })
+})

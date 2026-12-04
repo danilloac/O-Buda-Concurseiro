@@ -1,4 +1,5 @@
-import type { EstadoApp, ItemEdital } from './tipos'
+import { parecenca } from './importacao'
+import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
 
 // Aba Matérias: tudo de uma matéria num lugar só, com os tópicos (itens do edital).
 
@@ -115,4 +116,46 @@ export function moverTopico(e: EstadoApp, n: number, direcao: -1 | 1): EstadoApp
   const b = lista.indexOf(outro)
   ;[lista[a], lista[b]] = [lista[b], lista[a]]
   return { ...e, editalItens: lista }
+}
+
+export interface AcertoTopicos {
+  /** nº do item do edital → questões e acertos dos tópicos do Tec/Log ligados a ele. */
+  porItem: Map<number, { resolvidas: number; acertos: number; topicos: string[] }>
+  /** Tópicos do Log que não parecem com nenhum item do edital. */
+  soltos: { topico: string; resolvidas: number; acertos: number }[]
+}
+
+/**
+ * Liga cada tópico do Log (nome do filtro do Tec) ao item do edital mais parecido da
+ * mesma matéria, para mostrar o acerto ao lado do item. Sem parecença suficiente, fica solto.
+ */
+export function acertoPorItem(itens: ItemEdital[], linhas: LogQuestao[], corte = 0.5): AcertoTopicos {
+  const porTopico = new Map<string, { resolvidas: number; acertos: number }>()
+  for (const l of linhas) {
+    const k = l.topico.trim() || '(sem tópico)'
+    const x = porTopico.get(k) ?? { resolvidas: 0, acertos: 0 }
+    x.resolvidas += l.resolvidas
+    x.acertos += l.acertos
+    porTopico.set(k, x)
+  }
+  const porItem: AcertoTopicos['porItem'] = new Map()
+  const soltos: AcertoTopicos['soltos'] = []
+  for (const [topico, x] of porTopico) {
+    let melhor: { n: number; nota: number } | null = null
+    for (const i of itens) {
+      const nota = parecenca(topico, i.item)
+      if (nota >= corte && (!melhor || nota > melhor.nota)) melhor = { n: i.n, nota }
+    }
+    if (!melhor) {
+      soltos.push({ topico, ...x })
+      continue
+    }
+    const g = porItem.get(melhor.n) ?? { resolvidas: 0, acertos: 0, topicos: [] }
+    g.resolvidas += x.resolvidas
+    g.acertos += x.acertos
+    g.topicos.push(topico)
+    porItem.set(melhor.n, g)
+  }
+  soltos.sort((a, b) => b.resolvidas - a.resolvidas)
+  return { porItem, soltos }
 }
