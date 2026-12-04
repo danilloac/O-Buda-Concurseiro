@@ -377,7 +377,7 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
                     }}
                   />
                   <span>
-                    <b>{s.bloco || 'Sem bloco'}</b> {s.secao ? `— ${s.secao.replace(/[\s:]+$/, '')}` : '— para todos'}
+                    <b>{s.bloco || 'Sem bloco'}</b> {s.secao ? `— ${curto(s.secao.replace(/[\s:]+$/, ''))}` : '— para todos'}
                     <span className="discreto">
                       {' '}
                       · {s.materias} matéria(s), {s.itens} itens
@@ -414,6 +414,8 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
     </>
   )
 }
+
+const curto = (t: string, max = 200) => (t.length > max ? `${t.slice(0, max).replace(/\s+\S*$/, '')}…` : t)
 
 function Resumo({ materias }: { materias: MateriaRascunho[] }) {
   if (!materias.length) return null
