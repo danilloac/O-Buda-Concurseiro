@@ -101,5 +101,6 @@ export function novoConcurso(e: EstadoApp, o: OpcoesNovoConcurso, hoje: string, 
     edital: {},
     importacoes: [],
     horasHoje: null,
+    notaSimulada: undefined,
   }
 }

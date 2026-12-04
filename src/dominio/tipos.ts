@@ -212,6 +212,26 @@ export interface EstadoApp {
   agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)
   simulados: Simulado[] // desde a v9
   anotacoes: Record<string, string> // 'geral' ou id da matéria → texto (desde a v9)
+  /** Regras de pontuação do edital para a Nota simulada (ausente = padrão). */
+  notaSimulada?: RegrasNota
+}
+
+/** Regras de um bloco da prova objetiva (null = automático / sem mínimo). */
+export interface RegraBloco {
+  questoes: number | null
+  peso: number | null
+  minimo: number | null // nota mínima do bloco, 0–10
+}
+
+/** Regras de pontuação do edital, para projetar a nota da prova objetiva. */
+export interface RegrasNota {
+  /** blocos: nota de cada bloco (0–10) e média pelo peso (FCC). pontos: soma de acertos × peso. */
+  formula: 'blocos' | 'pontos'
+  anulaErrada: boolean // uma errada anula uma certa (Cebraspe)
+  notaMinima: number | null // corte da ampla concorrência, 0–10
+  cota: { nome: string; nota: number } | null // corte próprio (PcD, negros…)
+  blocos: Record<string, RegraBloco> // pelo nome do bloco
+  periodo: number // dias do Log usados no acerto; 0 = tudo
 }
 
 /** Revisão com data marcada, criada ao registrar um estudo (1, 7, 30, 60 dias depois). */

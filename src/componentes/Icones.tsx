@@ -176,6 +176,13 @@ export const IconeSimulado = () => (
     <path d="M9 4V3h6v1M8.5 12l2 2 4-4.5M9 17.5h6" />
   </svg>
 )
+export const IconeNotaSimulada = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M4 19a8 8 0 0 1 16 0" />
+    <path d="M12 19l4-5" />
+    <path d="M4 19h16" />
+  </svg>
+)
 export const IconeNota = () => (
   <svg {...base} aria-hidden="true">
     <path d="M5 4h14v11l-5 5H5z" />
