@@ -9,7 +9,7 @@ import { Dica } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RevisoesDoDia } from './Agendadas'
-import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
+import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias, TempoDaSemana } from '../componentes/Ritmo'
 import { IconeSomar } from '../componentes/Icones'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
@@ -291,6 +291,8 @@ export function Hoje() {
               </div>
             ) : null}
           </section>
+
+          <TempoDaSemana hoje={hoje} />
 
           <RegistradoHoje hoje={hoje} />
 

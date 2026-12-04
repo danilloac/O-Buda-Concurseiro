@@ -1409,3 +1409,18 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .topico-acerto small { font-size: 11px; color: var(--texto-3); }
 .topico-acerto.ok b { color: var(--ideal); }
 .topico-acerto.baixo b { color: var(--perigo-tx); }
+
+/* Tempo estudado esta semana (como na planilha) */
+.tempo-semana ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tempo-semana li { display: grid; grid-template-columns: 72px 1fr 64px 48px; gap: var(--e2); align-items: center; font-size: var(--t-md); }
+.tempo-semana li.hoje .ts-dia { font-weight: 700; }
+.ts-trilho { height: 8px; border-radius: 99px; background: var(--superficie-2); overflow: hidden; }
+.ts-trilho > span { display: block; height: 100%; border-radius: 99px; background: var(--primaria); }
+.ts-min { text-align: right; font-variant-numeric: tabular-nums; color: var(--texto-2); font-size: var(--t-sm); }
+.ts-pct { text-align: right; font-variant-numeric: tabular-nums; }
+.tempo-semana .batida .ts-trilho > span { background: var(--ideal); }
+.tempo-semana .batida .ts-pct { color: var(--ideal); }
+.tempo-semana .pouco .ts-pct { color: var(--perigo-tx); }
+.tempo-semana .pouco .ts-trilho > span { background: var(--perigo); }
+.tempo-semana .meio .ts-trilho > span { background: var(--acento); }
+.tempo-semana .folga .ts-pct { color: var(--texto-3); font-weight: 500; }
