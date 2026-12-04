@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import { fmtMin, NOME_FRENTE } from '../dominio/evolucao'
-import { editarSessao, removerSessao } from '../dominio/sessoes'
 import type { FrenteSessao, SessaoEstudo } from '../dominio/tipos'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
-import { IconeRelogio, IconeSomar } from '../componentes/Icones'
+import { IconeSomar } from '../componentes/Icones'
+import { ListaSessoes } from '../componentes/ListaSessoes'
 
 const diaPorExtenso = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number)
@@ -15,11 +15,10 @@ const diaPorExtenso = (iso: string) => {
 
 /** Aba "Dia a dia" do Histórico: as sessões registradas, agrupadas por dia, com filtros e correção. */
 export function HistoricoDias() {
-  const { estado, atualizar } = useEstado()
+  const { estado } = useEstado()
   const { abrir } = useRegistrarSessao()
   const [materia, setMateria] = useState('')
   const [frente, setFrente] = useState<FrenteSessao | ''>('')
-  const [editando, setEditando] = useState<string | null>(null)
   const hoje = hojeISO()
   const nome = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const sessoes = estado.sessoes ?? []
@@ -109,131 +108,9 @@ export function HistoricoDias() {
             <h2>{data === hoje ? 'Hoje' : diaPorExtenso(data)}</h2>
             <span className="dia-total">{fmtMin(lista.reduce((a, s) => a + s.minutos, 0))}</span>
           </div>
-          <ul className="sessoes">
-            {lista.map((s) =>
-              editando === s.id ? (
-                <EditarSessao
-                  key={s.id}
-                  s={s}
-                  titulo={s.materiaId ? (nome.get(s.materiaId) ?? s.materiaId) : 'Caderno de erros'}
-                  fechar={() => setEditando(null)}
-                  salvar={(m) => {
-                    atualizar((e) => editarSessao(e, s.id, m))
-                    setEditando(null)
-                  }}
-                  apagar={() => {
-                    atualizar((e) => removerSessao(e, s.id))
-                    setEditando(null)
-                  }}
-                />
-              ) : (
-                <li key={s.id}>
-                  <button type="button" className="sessao" onClick={() => setEditando(s.id)} aria-label={`Corrigir sessão de ${s.materiaId ? nome.get(s.materiaId) : 'caderno de erros'}`}>
-                    <span className={`sessao-ponto ${s.frente}`} aria-hidden="true" />
-                    <span className="sessao-txt">
-                      <b>{s.materiaId ? (nome.get(s.materiaId) ?? s.materiaId) : 'Caderno de erros'}</b>
-                      <small>
-                        {NOME_FRENTE[s.frente]}
-                        {s.topico ? ` · ${s.topico}` : ''}
-                      </small>
-                      {s.obs && <small className="sessao-obs">“{s.obs}”</small>}
-                    </span>
-                    {s.origem === 'foco' && (
-                      <span className="sessao-foco" title="Cronometrado no modo foco">
-                        <IconeRelogio />
-                      </span>
-                    )}
-                    <span className="sessao-min">{fmtMin(s.minutos)}</span>
-                    {s.giro === 0 && <span className="chip">fora do giro</span>}
-                  </button>
-                </li>
-              ),
-            )}
-          </ul>
+          <ListaSessoes sessoes={lista} />
         </section>
       ))}
     </>
-  )
-}
-
-function EditarSessao({
-  s,
-  titulo,
-  fechar,
-  salvar,
-  apagar,
-}: {
-  s: SessaoEstudo
-  titulo: string
-  fechar: () => void
-  salvar: (m: { minutos: number; data: string; topico: string; obs: string }) => void
-  apagar: () => void
-}) {
-  const [minutos, setMinutos] = useState(s.minutos)
-  const [data, setData] = useState(s.data)
-  const [topico, setTopico] = useState(s.topico)
-  const [obs, setObs] = useState(s.obs)
-  const [confirmar, setConfirmar] = useState(false)
-  return (
-    <li className="sessao-edicao">
-      <strong>{titulo}</strong>
-      <div className="linha-campos">
-        <div className="campo">
-          <span>Minutos</span>
-          <div className="passo">
-            <button type="button" aria-label="Menos 5 minutos" onClick={() => setMinutos((m) => Math.max(0, m - 5))}>
-              −
-            </button>
-            <output>{minutos}</output>
-            <button type="button" aria-label="Mais 5 minutos" onClick={() => setMinutos((m) => m + 5)}>
-              +
-            </button>
-          </div>
-        </div>
-        <label className="campo">
-          <span>Data</span>
-          <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} />
-        </label>
-      </div>
-      {s.frente !== 'erros' && (
-        <label className="campo">
-          <span>Tópico</span>
-          <input value={topico} onChange={(e) => setTopico(e.target.value)} />
-        </label>
-      )}
-      <label className="campo">
-        <span>Comentário</span>
-        <textarea rows={2} value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)} />
-      </label>
-      <p className="discreto" style={{ margin: 0 }}>
-        Mudar os minutos ou a data acerta o giro atual sozinho.
-      </p>
-      <div className="sessao-acoes">
-        {confirmar ? (
-          <>
-            <span>Apagar esta sessão?</span>
-            <button type="button" className="botao secundario pequeno" onClick={() => setConfirmar(false)}>
-              Não
-            </button>
-            <button type="button" className="botao perigo pequeno" onClick={apagar}>
-              Apagar
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="link-discreto perigo-link" onClick={() => setConfirmar(true)}>
-              Apagar
-            </button>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="botao secundario pequeno" onClick={fechar}>
-              Cancelar
-            </button>
-            <button type="button" className="botao pequeno" disabled={!data} onClick={() => salvar({ minutos, data, topico, obs })}>
-              Salvar
-            </button>
-          </>
-        )}
-      </div>
-    </li>
   )
 }

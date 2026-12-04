@@ -122,7 +122,7 @@ export function removerSessao(e: EstadoApp, id: string): EstadoApp {
 }
 
 /** Corrige uma sessão (minutos, data, tópico, comentário), acertando o giro. */
-export function editarSessao(e: EstadoApp, id: string, m: Partial<Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs'>>): EstadoApp {
+export function editarSessao(e: EstadoApp, id: string, m: Partial<Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs' | 'materiaId' | 'frente'>>): EstadoApp {
   const s = (e.sessoes ?? []).find((x) => x.id === id)
   if (!s) return e
   const sem = removerSessao(e, id)

@@ -70,7 +70,11 @@ function materiasDosErros(topicos: ErrosTec['topicos'], antes: ErrosTec['materia
   }))
 }
 
-export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec): { estado: EstadoApp; resumo: ResumoImportacao } {
+/**
+ * Aplica a leitura no plano. Com criarMaterias false (os outros planos), linhas de matérias
+ * que o plano não tem ficam de fora, em vez de criar matérias fora do giro.
+ */
+export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = true): { estado: EstadoApp; resumo: ResumoImportacao } {
   const vazio: ResumoImportacao = { ok: false, questoes: 0, resolvidas: 0, acertos: 0, topicosErros: 0, materiasNovas: [] }
   const erro = validarLeituraTec(d)
   if (erro) return { estado: e, resumo: { ...vazio, erro } }
@@ -79,9 +83,10 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec): { estado: Estado
 
   const materias: Materia[] = [...e.materias]
   const novas: string[] = []
-  const idDe = (nome: string) => {
+  const idDe = (nome: string): string | null => {
     const m = materiaPeloNome(materias, nome)
     if (m) return m.id
+    if (!criarMaterias) return null
     const id = idDoNome(nome, materias.map((x) => x.id))
     // Matéria que só existe no Tec: entra fora do giro, para não perder o registro.
     materias.push(materiaNova(id, nome.trim(), false))
@@ -89,27 +94,32 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec): { estado: Estado
     return id
   }
 
-  const linhas: LogQuestao[] = (d.questoes ?? []).map((q, i) => {
+  const linhas: LogQuestao[] = []
+  for (const [i, q] of (d.questoes ?? []).entries()) {
     const o = Array.isArray(q) ? { materia: q[0], topico: q[1], resolvidas: q[2], acertos: q[3] } : q
-    return {
+    const materiaId = idDe(o.materia)
+    if (!materiaId) continue
+    linhas.push({
       id: `tec-${d.lote}-${i + 1}`,
       data: ('data' in o && o.data) || d.leitura,
-      materiaId: idDe(o.materia),
+      materiaId,
       topico: o.topico.trim(),
       resolvidas: o.resolvidas,
       acertos: o.acertos,
       obs: 'Tec',
-    }
-  })
+    })
+  }
 
   let errosTec = e.errosTec
   if (d.erros) {
     const incidencia = new Map(e.errosTec.topicos.map((t) => [`${t.materiaId}|${t.topico}`, t.incidencia]))
-    const novos = d.erros.linhas.map(([materia, topico, noCaderno, refeitasAcertos, refeitasErros, recorrentes]) => {
+    const novos: ErrosTec['topicos'] = []
+    for (const [materia, topico, noCaderno, refeitasAcertos, refeitasErros, recorrentes] of d.erros.linhas) {
       const materiaId = idDe(materia)
+      if (!materiaId) continue
       const nome = topico.replace(/\s+/g, ' ').trim()
-      return { materiaId, topico: nome, noCaderno, refeitasAcertos, refeitasErros, recorrentes, incidencia: incidencia.get(`${materiaId}|${nome}`) ?? '' }
-    })
+      novos.push({ materiaId, topico: nome, noCaderno, refeitasAcertos, refeitasErros, recorrentes, incidencia: incidencia.get(`${materiaId}|${nome}`) ?? '' })
+    }
     const topicos = d.erros.substituir === false ? [...e.errosTec.topicos, ...novos] : novos
     errosTec = { leitura: d.leitura, topicos, materias: materiasDosErros(topicos, e.errosTec.materias) }
   }

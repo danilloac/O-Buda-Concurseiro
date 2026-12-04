@@ -30,7 +30,7 @@ export async function baixarEstado(userId: string): Promise<EstadoApp | null> {
   return (data?.dados as EstadoApp | undefined) ?? null
 }
 
-export async function enviarEstado(userId: string, estado: EstadoApp) {
+export async function enviarEstado(userId: string, estado: EstadoApp & { outrosPlanos?: EstadoApp[] }) {
   if (!supabase) return
   const { error } = await supabase
     .from('estado_app')

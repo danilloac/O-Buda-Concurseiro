@@ -13,6 +13,9 @@ import { Historico } from './telas/Historico'
 import { Configuracao } from './telas/Configuracao'
 import { ImportarAssistente } from './telas/ImportarAssistente'
 import { Simulados } from './telas/Simulados'
+import { Materias } from './telas/Materias'
+import { Planos } from './telas/Planos'
+import { SeletorPlano } from './componentes/SeletorPlano'
 import {
   IconeAjuda,
   IconeConfig,
@@ -30,6 +33,8 @@ import {
   IconeSomar,
   IconeSimulado,
   IconeNota,
+  IconeMaterias,
+  IconePlanos,
 } from './componentes/Icones'
 import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
 import { BoasVindas } from './componentes/BoasVindas'
@@ -51,6 +56,7 @@ interface Tela {
 const TELAS: Tela[] = [
   { rota: '/', nome: 'Hoje', descricao: 'O plano do dia', grupo: 'Estudar', icone: <IconeHoje />, elemento: <Hoje />, naBarra: true },
   { rota: '/giro', nome: 'Giro', descricao: 'A semana, matéria por matéria', grupo: 'Estudar', icone: <IconeGiro />, elemento: <Giro />, naBarra: true },
+  { rota: '/materias', nome: 'Matérias', descricao: 'Matérias, tópicos e registros', grupo: 'Estudar', icone: <IconeMaterias />, elemento: <Materias /> },
   { rota: '/registrar', nome: 'Questões', descricao: 'Log de questões resolvidas', grupo: 'Estudar', icone: <IconeRegistrar />, elemento: <Registrar /> },
   { rota: '/revisao', nome: 'Revisão', descricao: 'Fila de teoria para revisar', grupo: 'Estudar', icone: <IconeRevisao />, elemento: <Revisao /> },
   { rota: '/erros', nome: 'Erros', descricao: 'Caderno de erros do Tec', grupo: 'Estudar', icone: <IconeErros />, elemento: <Erros /> },
@@ -59,6 +65,7 @@ const TELAS: Tela[] = [
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
+  { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
   { rota: '/conta', nome: 'Conta', descricao: 'Login e sincronização', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
 ]
@@ -99,6 +106,7 @@ function Casca() {
         <a className="marca" href="/">
           <img src="/icone.svg" alt="" /> O Buda Concurseiro
         </a>
+        <SeletorPlano />
         <button type="button" className="botao registrar-lateral" onClick={() => abrir()}>
           <IconeSomar /> Registrar estudo
         </button>
@@ -155,6 +163,7 @@ function Casca() {
         <>
           <div className="veu" onClick={() => setMaisAberto(false)} />
           <div id="menu-mais" className="menu-mais" role="menu">
+            <SeletorPlano />
             {GRUPOS.map((g) => {
               const itens = foraDaBarra.filter((t) => t.grupo === g)
               if (!itens.length) return null

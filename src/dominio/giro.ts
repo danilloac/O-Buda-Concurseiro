@@ -1,4 +1,4 @@
-import type { EstadoApp, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
+import type { BaseHistorica, EstadoApp, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
 
 // Regras do Diário da planilha (versão de 27/11/2026): as metas de cada matéria
 // são em MINUTOS por giro (um giro = uma semana), repartidos pelo peso no edital
@@ -23,16 +23,29 @@ export interface Metas {
   caudaMax: number
 }
 
-/** Nível em uso: o manual, ou o automático pelo acerto no Log (sem questões = Facilidade). */
-export function nivelDaMateria(m: Materia, log: EstadoApp['log']): NivelMateria {
-  if (!m.nivelAuto || m.nivel === 'Lei seca') return m.nivel
+const normal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+
+/** Questões e acertos de uma matéria: o Log mais o histórico trazido de outro plano (pelo nome). */
+export function acertoDaMateria(m: Materia, log: EstadoApp['log'], base: BaseHistorica[] = []): { resolvidas: number; acertos: number } {
   let r = 0
   let a = 0
+  const b = base.find((x) => normal(x.materia) === normal(m.nome))
+  if (b) {
+    r += b.resolvidas
+    a += b.acertos
+  }
   for (const l of log) {
     if (l.materiaId !== m.id) continue
     r += l.resolvidas
     a += l.acertos
   }
+  return { resolvidas: r, acertos: a }
+}
+
+/** Nível em uso: o manual, ou o automático pelo acerto no Log e no histórico (sem questões = Facilidade). */
+export function nivelDaMateria(m: Materia, log: EstadoApp['log'], base: BaseHistorica[] = []): NivelMateria {
+  if (!m.nivelAuto || m.nivel === 'Lei seca') return m.nivel
+  const { resolvidas: r, acertos: a } = acertoDaMateria(m, log, base)
   if (!r) return 'Facilidade'
   return a / r >= CORTE_FACILIDADE ? 'Facilidade' : 'Dificuldade'
 }
@@ -91,7 +104,7 @@ export function pesosDoGiro(estado: EstadoApp): Map<string, PesoMateria> {
   for (const m of doGiro) {
     const bruto = pesoBruto(m)
     const baseIdeal = maior > menor ? Math.round(6 + ((bruto - menor) / (maior - menor)) * 18) : 15
-    const nivel = nivelDaMateria(m, estado.log)
+    const nivel = nivelDaMateria(m, estado.log, estado.historicoBase)
     const multiplicador = multiplicadorDoNivel(nivel, estado.parametros)
     out.set(m.id, {
       bruto,

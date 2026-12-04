@@ -11,6 +11,34 @@ import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RevisoesDoDia } from './Agendadas'
 import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
 import { IconeSomar } from '../componentes/Icones'
+import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
+import { fmtMin } from '../dominio/evolucao'
+
+/** O que já foi registrado hoje, com toque para corrigir ou apagar. */
+function RegistradoHoje({ hoje }: { hoje: string }) {
+  const { estado } = useEstado()
+  const sessoes = (estado.sessoes ?? []).filter((s) => s.data === hoje)
+  // Questões lançadas à mão hoje (as do Tec chegam pela leitura e se corrigem na tela Questões).
+  const questoes = estado.log.filter((l) => l.data === hoje && l.obs !== 'Tec')
+  if (!sessoes.length && !questoes.length) return null
+  return (
+    <section className="cartao registrado-hoje">
+      <div className="secao-titulo">
+        <h2>Registrado hoje</h2>
+        <span className="discreto">{fmtMin(sessoes.reduce((a, s) => a + s.minutos, 0))} · toque para corrigir</span>
+      </div>
+      {sessoes.length > 0 && <ListaSessoes sessoes={[...sessoes].reverse()} />}
+      {questoes.length > 0 && (
+        <div style={{ marginTop: sessoes.length ? 8 : 0 }}>
+          <ListaQuestoes linhas={[...questoes].reverse()} />
+        </div>
+      )}
+      <Link className="link-discreto" to="/historico" style={{ display: 'inline-block', marginTop: 10 }}>
+        Ver e corrigir dias anteriores
+      </Link>
+    </section>
+  )
+}
 
 const ATALHOS = [1, 2, 3, 4, 5]
 const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
@@ -24,7 +52,7 @@ function saudacao(h = new Date().getHours()) {
 const fmtHoras = (h: number) => (Number.isInteger(h) ? `${h}h` : `${String(h).replace('.', ',')}h`)
 
 export function Hoje() {
-  const { estado, atualizar } = useEstado()
+  const { estado, atualizar, cofre } = useEstado()
   const { abrir } = useRegistrarSessao()
   const hoje = hojeISO()
   const daRotina = horasDoDia(estado.parametros, hoje)
@@ -53,8 +81,15 @@ export function Hoje() {
           <div className="sobre data">{dataPorExtenso()}</div>
           <h1>{saudacao()}! Bora girar.</h1>
         </div>
-        <span className="chip primaria">
-          Giro {resumo.numero} <Dica termo="giro" />
+        <span className="topo-chips">
+          {cofre.outros.length > 0 && (
+            <Link className="chip" to="/planos" title="Trocar de plano">
+              {estado.parametros.concurso}
+            </Link>
+          )}
+          <span className="chip primaria">
+            Giro {resumo.numero} <Dica termo="giro" />
+          </span>
         </span>
       </header>
 
@@ -256,6 +291,8 @@ export function Hoje() {
               </div>
             ) : null}
           </section>
+
+          <RegistradoHoje hoje={hoje} />
 
           <RevisoesDoDia />
 

@@ -182,3 +182,16 @@ export const IconeNota = () => (
     <path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4" />
   </svg>
 )
+export const IconeMaterias = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M4 19V5a2 2 0 0 1 2-2h4v18H6a2 2 0 0 1-2-2Z" />
+    <path d="M10 3h4v18h-4" />
+    <path d="m15 4.5 3.8-1 2.7 16.3-3.8 1Z" />
+  </svg>
+)
+export const IconePlanos = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+    <path d="m3 13 9 5 9-5" />
+  </svg>
+)
