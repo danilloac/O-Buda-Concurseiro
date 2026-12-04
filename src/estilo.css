@@ -378,7 +378,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .com-sufixo input[type=number] { padding-right: 48px; -moz-appearance: textfield; appearance: textfield; }
 .com-sufixo input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .alternar { display: flex; gap: 10px; align-items: flex-start; font-size: var(--t-md); font-weight: 600; cursor: pointer; }
-.alternar input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primaria); }
+.alternar input { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; accent-color: var(--primaria); }
 
 /* Seletor de passos (−  3h  +) */
 .passo { display: inline-flex; align-items: stretch; border: 1px solid var(--borda); border-radius: var(--r-md); overflow: hidden; background: var(--superficie); }
@@ -1472,3 +1472,9 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .ns-hist-datas { display: block; font-weight: 400; font-size: 11px; }
 .ns-tabela-hist tr.atual { background: var(--primaria-suave); }
 .ns-historico .ns-cobertura { margin-top: var(--e3); }
+
+/* Zerar registros (Conta) */
+.zerar-form { display: flex; flex-direction: column; gap: var(--e3); }
+.zerar-form fieldset { border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.zerar-form legend { font-size: var(--t-sm); font-weight: 600; color: var(--texto-2); padding: 0 6px; }
+.zerar-form .campo input { max-width: 240px; letter-spacing: 0.08em; }

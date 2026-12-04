@@ -4,6 +4,8 @@ import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
 import { EscolhaTema } from '../componentes/Tema'
+import { hojeISO } from '../dominio/datas'
+import { contarRegistros, PARTES_ZERAR, zerarRegistros, type ParteZerar } from '../dominio/zerar'
 
 const TEXTO_SYNC = {
   local: 'Salvo só neste aparelho',
@@ -96,6 +98,8 @@ export function Conta() {
         </p>
       </section>
 
+      <ZerarRegistros />
+
       <section className="cartao conta">
         <h2>Dados</h2>
         <p>Volta para os dados copiados da planilha em 26/11/2026 (Giro 6).</p>
@@ -121,5 +125,86 @@ export function Conta() {
         )}
       </section>
     </>
+  )
+}
+
+const PALAVRA = 'ZERAR'
+
+function ZerarRegistros() {
+  const { estado, atualizar } = useEstado()
+  const [aberto, setAberto] = useState(false)
+  const [partes, setPartes] = useState<ParteZerar[]>(PARTES_ZERAR.filter((p) => p.padrao).map((p) => p.id))
+  const [texto, setTexto] = useState('')
+  const [feito, setFeito] = useState('')
+  const contagem = contarRegistros(estado)
+  const pode = partes.length > 0 && texto.trim().toUpperCase() === PALAVRA
+
+  const fechar = () => {
+    setAberto(false)
+    setTexto('')
+  }
+
+  return (
+    <section className="cartao conta zerar" id="zerar">
+      <h2>Zerar registros</h2>
+      <p>
+        Apaga os registros do plano <b>{estado.parametros.concurso || 'atual'}</b> para começar do zero. Matérias, edital, horas, provas,
+        lembretes e anotações continuam. Os outros planos não mudam.
+      </p>
+      {feito && !aberto && <p className="aviso-ok" role="status">{feito}</p>}
+      {!aberto ? (
+        <button
+          className="botao perigo"
+          onClick={() => {
+            setFeito('')
+            setAberto(true)
+          }}
+        >
+          Zerar registros…
+        </button>
+      ) : (
+        <div className="zerar-form">
+          <fieldset>
+            <legend>O que zerar</legend>
+            {PARTES_ZERAR.map((p) => (
+              <label key={p.id} className="alternar">
+                <input
+                  type="checkbox"
+                  checked={partes.includes(p.id)}
+                  onChange={(ev) => setPartes((a) => (ev.target.checked ? [...a, p.id] : a.filter((x) => x !== p.id)))}
+                />
+                <span>
+                  {p.nome} <span className="discreto">({contagem[p.id]})</span>
+                  <small className="discreto" style={{ display: 'block', fontWeight: 400 }}>
+                    {p.detalhe}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <label className="campo">
+            Não dá para desfazer. Digite {PALAVRA} para confirmar.
+            <input value={texto} onChange={(ev) => setTexto(ev.target.value)} placeholder={PALAVRA} autoComplete="off" autoCapitalize="characters" />
+          </label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="botao secundario" onClick={fechar}>
+              Cancelar
+            </button>
+            <button
+              className="botao perigo"
+              disabled={!pode}
+              onClick={() => {
+                atualizar((e) => zerarRegistros(e, partes, hojeISO()))
+                const nomes = PARTES_ZERAR.filter((p) => partes.includes(p.id)).map((p) => p.nome.toLowerCase())
+                setFeito(`Pronto: ${nomes.join(', ')} zerados.`)
+                fechar()
+              }}
+            >
+              Zerar agora
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

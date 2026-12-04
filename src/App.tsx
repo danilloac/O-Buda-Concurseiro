@@ -70,7 +70,7 @@ const TELAS: Tela[] = [
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
-  { rota: '/conta', nome: 'Conta', descricao: 'Login e sincronização', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
+  { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização e zerar registros', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
 ]
 const GRUPOS: Grupo[] = ['Estudar', 'Acompanhar', 'Ajustes']
 const CHAVE_TOUR = 'buda:tour:v1'
