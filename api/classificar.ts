@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js'
 import { montarPrompt, type ItemIA, type TipoPrompt } from '../src/dominio/promptIA.js'
 
 const MAX_MATERIAL = 600_000 // caracteres (~150 mil tokens)
-const MAX_ITENS = 1500
+const MAX_ITENS = 4000
 
 const json = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
@@ -47,29 +47,57 @@ export async function POST(request: Request): Promise<Response> {
 
   const limpos = itens.map((i) => ({ codigo: String(i.codigo).slice(0, 10), materia: String(i.materia).slice(0, 120), texto: String(i.texto).slice(0, 400) }))
   const client = new Anthropic()
-  try {
-    const resposta = await client.beta.messages.create({
+  const system =
+    'Você classifica questões de concursos públicos brasileiros nos itens do edital. Responda só no formato pedido, uma linha "código: quantidade" por item.'
+  const messages = [
+    {
+      role: 'user' as const,
+      content: `${montarPrompt(limpos, tipo, String(corpo.banca ?? '').slice(0, 60))}\n\n${tipo === 'provas' ? 'PROVAS' : 'ÁRVORE DO TEC'}:\n${material}`,
+    },
+  ]
+  // Primeiro com o fallback do servidor (beta); se a conta não aceitar o beta, de novo sem ele.
+  const comFallback = () =>
+    client.beta.messages.create({
       model: 'claude-opus-5-5',
       max_tokens: 16000,
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system:
-        'Você classifica questões de concursos públicos brasileiros nos itens do edital. Responda só no formato pedido, uma linha "código: quantidade" por item.',
-      messages: [
-        {
-          role: 'user',
-          content: `${montarPrompt(limpos, tipo, String(corpo.banca ?? '').slice(0, 60))}\n\n${tipo === 'provas' ? 'PROVAS' : 'ÁRVORE DO TEC'}:\n${material}`,
-        },
-      ],
+      system,
+      messages,
     })
+  const simples = () => client.messages.create({ model: 'claude-opus-5-5', max_tokens: 16000, output_config: { effort: 'medium' }, system, messages })
+
+  try {
+    let resposta: Awaited<ReturnType<typeof simples>> | Awaited<ReturnType<typeof comFallback>>
+    try {
+      resposta = await comFallback()
+    } catch (e) {
+      if (!(e instanceof Anthropic.BadRequestError) || semSaldo(e)) throw e
+      console.error('classificar: 400 com fallback, tentando sem:', mensagemDaApi(e))
+      resposta = await simples()
+    }
     if (resposta.stop_reason === 'refusal') return json(422, { erro: 'A IA recusou este material. Tente outro trecho ou use o prompt copiado.' })
+    if (resposta.stop_reason === 'max_tokens') console.error('classificar: resposta cortada em max_tokens')
     const texto = resposta.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n')
     return json(200, { texto, uso: { entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens } })
   } catch (e) {
+    console.error('classificar:', e instanceof Anthropic.APIError ? `${e.status} ${mensagemDaApi(e)}` : e)
+    if (e instanceof Anthropic.APIError && semSaldo(e))
+      return json(402, { erro: 'A conta da Anthropic está sem créditos. Adicione saldo em platform.claude.com → Billing e tente de novo.' })
     if (e instanceof Anthropic.AuthenticationError) return json(503, { erro: 'A chave ANTHROPIC_API_KEY da Vercel não é válida.' })
+    if (e instanceof Anthropic.PermissionDeniedError) return json(503, { erro: `A chave não tem acesso a este modelo: ${mensagemDaApi(e)}` })
     if (e instanceof Anthropic.RateLimitError) return json(429, { erro: 'Muitos pedidos seguidos. Espere um minuto e tente de novo.' })
-    if (e instanceof Anthropic.APIError) return json(502, { erro: `A IA respondeu com erro ${e.status}. Tente de novo.` })
+    if (e instanceof Anthropic.BadRequestError) return json(400, { erro: `A IA recusou o pedido: ${mensagemDaApi(e)}` })
+    if (e instanceof Anthropic.APIError) return json(502, { erro: `A IA respondeu com erro ${e.status}: ${mensagemDaApi(e)}` })
     return json(500, { erro: 'Não deu para falar com a IA. Tente de novo.' })
   }
 }
+
+/** Texto do erro que a API devolveu (ex.: "Your credit balance is too low…"). */
+function mensagemDaApi(e: InstanceType<typeof Anthropic.APIError>): string {
+  const corpo = e.error as { error?: { message?: string } } | undefined
+  return (corpo?.error?.message ?? e.message ?? '').slice(0, 300)
+}
+
+const semSaldo = (e: InstanceType<typeof Anthropic.APIError>) => /credit balance|billing|purchase credits/i.test(mensagemDaApi(e))
