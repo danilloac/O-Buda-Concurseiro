@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmtRelogio, minutosEstudados, mostrador, progresso, type ModoFoco, type Relogio } from '../dominio/foco'
-import { IconeMinimizar, IconePausa, IconePlay, IconeRelogio, IconeZerar } from './Icones'
+import { IconeNota, IconeMinimizar, IconePausa, IconePlay, IconeRelogio, IconeZerar } from './Icones'
 
 export interface TelaFoco {
   titulo: string
@@ -15,6 +15,7 @@ interface Props {
   zerar: () => void
   salvar: () => void
   minimizar: () => void
+  notas: () => void
   descartar: () => void
   trocarModo: (m: ModoFoco) => void
   ajustar: (campo: 'alvoMin' | 'focoMin' | 'pausaMin', delta: number) => void
@@ -28,7 +29,7 @@ const MODOS: { id: ModoFoco; nome: string }[] = [
 ]
 
 /** Modo foco em tela cheia: relógio grande, um botão principal e salvar no fim. */
-export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, descartar, trocarModo, ajustar, telaAcesa }: Props) {
+export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, descartar, trocarModo, ajustar, telaAcesa }: Props) {
   const r = foco.relogio
   const [confirmar, setConfirmar] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
@@ -86,6 +87,9 @@ export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, descartar,
             </button>
           ))}
         </div>
+        <button type="button" className="foco-icone foco-notas" onClick={notas} aria-label="Anotações" title="Anotações">
+          <IconeNota />
+        </button>
         <button
           type="button"
           className="foco-icone"

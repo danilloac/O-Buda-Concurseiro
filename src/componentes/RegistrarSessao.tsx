@@ -5,10 +5,12 @@ import { sugestoesDeTopico } from '../dominio/edital'
 import { linhasDoGiro, resumoDoGiro } from '../dominio/giro'
 import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
+import { agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
 import * as Rel from '../dominio/foco'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
 import { ModoFocoTela, PilulaFoco, type TelaFoco } from './Foco'
 import { IconePlay } from './Icones'
+import { PainelNotas } from './Notas'
 
 export type Parte = keyof MarcacaoMateria
 /** O que abrir já escolhido: uma matéria (e a parte), o caderno de erros ou "revisão" sem matéria. */
@@ -28,8 +30,10 @@ interface Ctx {
   iniciar: (p?: Preset) => void
   /** Há um relógio aberto (rodando ou pausado)? */
   focoAberto: boolean
+  /** Abre as anotações rápidas (de uma matéria ou a geral). */
+  abrirNotas: (materiaId?: string) => void
 }
-const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false })
+const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, abrirNotas: () => {} })
 export const useRegistrarSessao = () => useContext(SessaoCtx)
 
 const CHIPS = [15, 25, 30, 45, 60, 90]
@@ -113,6 +117,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [telaAcesa, setTelaAcesa] = useState(false)
   const { estado, atualizar } = useEstado()
   const abrir = useCallback((p: Preset = {}) => setPreset(p), [])
+  const [notas, setNotas] = useState<string | null>(null)
+  const abrirNotas = useCallback((m?: string) => setNotas(m ?? 'geral'), [])
 
   // Persistência do relógio: recarregar a página não perde o tempo.
   useEffect(() => gravarJSON(CHAVE_FOCO, foco), [foco])
@@ -214,7 +220,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const tela: TelaFoco | null = foco ? { ...descrever(estado, foco.preset), relogio: foco.relogio, aviso: alerta } : null
 
-  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco }), [abrir, iniciar, foco])
+  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas }), [abrir, iniciar, foco, abrirNotas])
 
   return (
     <SessaoCtx.Provider value={ctx}>
@@ -229,6 +235,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
             setAlerta(null)
             mudar(Rel.zerar)
           }}
+          notas={() => abrirNotas(foco.preset.alvo && foco.preset.alvo !== 'erros' && foco.preset.alvo !== 'revisao' ? foco.preset.alvo : 'geral')}
           trocarModo={(m) => mudar((r) => Rel.trocarModo(r, m, Date.now()))}
           ajustar={(campo, d) =>
             mudar((r) => {
@@ -266,6 +273,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           }}
         />
       )}
+      {notas && <PainelNotas key={notas} inicial={notas} fechar={() => setNotas(null)} />}
       {aviso && (
         <div className="toast" role="status">
           <span>✓ {aviso.texto}</span>
@@ -326,6 +334,8 @@ function Folha({
   const [resolvidas, setResolvidas] = useState('')
   const [acertos, setAcertos] = useState('')
   const [continuar, setContinuar] = useState(false)
+  const [agendar, setAgendar] = useState(false)
+  const [intervalos, setIntervalos] = useState<number[]>(() => estado.parametros.intervalosRevisao ?? [1, 7, 30, 60])
   const [erro, setErro] = useState<string | null>(null)
   const painel = useRef<HTMLDivElement>(null)
 
@@ -402,13 +412,21 @@ function Folha({
           origem: doFoco ? 'foco' : 'registro',
         })
       if (r) n = registrar(n, r)
+      if (!ehErros && linha) {
+        if (parteValida === 'revisao') n = concluirPelaSessao(n, linha.materia.id, topico, data)
+        if (agendar) n = agendarRevisoes(n, { materiaId: linha.materia.id, topico, estudadoEm: data, intervalos })
+      }
       return n
     })
     const onde = ehErros
       ? 'no caderno de erros'
       : `em ${linha?.materia.nome}${parteValida === 'revisao' ? ' (revisão)' : temCauda ? ` (${parteValida === 'cauda' ? 'cauda' : 'núcleo'})` : ''}`
     const dia = quando === 'hoje' ? '' : quando === 'ontem' ? ' ontem' : ` em ${dataCurta(data)}`
-    const partes = [minutos > 0 ? `${minutos} min ${onde}${dia}` : '', r ? `${r.resolvidas} questões no Log` : ''].filter(Boolean)
+    const partes = [
+      minutos > 0 ? `${minutos} min ${onde}${dia}` : '',
+      r ? `${r.resolvidas} questões no Log` : '',
+      agendar && !ehErros && intervalos.length ? `${intervalos.length} revisões agendadas` : '',
+    ].filter(Boolean)
     if (continuar) {
       setMinutos(30)
       setResolvidas('')
@@ -545,6 +563,32 @@ function Folha({
                   <span>Acerto</span>
                   <output className="pct grande">{fmtPct(previa)}</output>
                 </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!ehErros && linha && (
+          <div className="folha-agendar">
+            <label className="alternar">
+              <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} />
+              <span>
+                Agendar revisões <small className="discreto">(aparecem no Hoje na data certa)</small>
+              </span>
+            </label>
+            {agendar && (
+              <div className="atalhos" role="group" aria-label="Revisar depois de quantos dias">
+                {[1, 3, 7, 15, 30, 60, 120].map((d) => (
+                  <button
+                    type="button"
+                    key={d}
+                    aria-pressed={intervalos.includes(d)}
+                    className={intervalos.includes(d) ? 'ativo' : ''}
+                    onClick={() => setIntervalos((v) => (v.includes(d) ? v.filter((x) => x !== d) : [...v, d].sort((a, b) => a - b)))}
+                  >
+                    {d}d
+                  </button>
+                ))}
               </div>
             )}
           </div>

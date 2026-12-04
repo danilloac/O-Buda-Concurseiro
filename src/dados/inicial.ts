@@ -73,6 +73,7 @@ export function parametrosIniciais(): Parametros {
     tamanhoBloco: 3,
     espacamentoRevisao: 5,
     minConstancia: 20,
+    intervalosRevisao: [1, 7, 30, 60],
   }
 }
 
@@ -180,5 +181,8 @@ export function estadoInicial(): EstadoApp {
     importacoes: [],
     horasHoje: null,
     sessoes: [],
+    agendadas: [],
+    simulados: [],
+    anotacoes: {},
   }
 }

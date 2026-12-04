@@ -20,6 +20,7 @@ import { OQueFazer } from '../componentes/OQueFazer'
 import { Dica, IntroTela } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
+import { RoscaGiro } from '../componentes/Rosca'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 
 /** Régua de minutos: faixa até o mínimo, até o ideal e até o máximo, com o feito por cima. */
@@ -120,9 +121,7 @@ export function Giro() {
             <h2>Progresso da semana</h2>
             <span className="discreto">{pct}% do ideal</span>
           </div>
-          <div className="barra" aria-label={`${pct}% dos minutos ideais`}>
-            <span style={{ width: `${pct}%` }} />
-          </div>
+          <RoscaGiro linhas={linhas} pct={pct} />
           <div className="resumo">
             <div>
               <b>

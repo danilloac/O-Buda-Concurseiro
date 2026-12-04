@@ -8,7 +8,8 @@ import { Anel } from '../componentes/Anel'
 import { Dica } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
-import { Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
+import { RevisoesDoDia } from './Agendadas'
+import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
 import { IconeSomar } from '../componentes/Icones'
 
 const ATALHOS = [1, 2, 3, 4, 5]
@@ -78,6 +79,7 @@ export function Hoje() {
       <ProximoEstudo />
 
       <NumerosDoTopo hoje={hoje} />
+      <AvisoEdital hoje={hoje} />
       <Constancia hoje={hoje} />
 
       <div className="grade duas">
@@ -254,6 +256,8 @@ export function Hoje() {
               </div>
             ) : null}
           </section>
+
+          <RevisoesDoDia />
 
           <OQueFazer itens={urgencias} />
 

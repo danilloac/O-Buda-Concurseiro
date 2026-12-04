@@ -38,6 +38,8 @@ export interface Parametros {
   espacamentoRevisao: number // posições no ciclo
   /** Minutos para o dia contar na constância (desde a v9). */
   minConstancia: number
+  /** Dias depois do estudo para as revisões agendadas (desde a v9). */
+  intervalosRevisao: number[]
 }
 
 export interface Materia {
@@ -193,4 +195,35 @@ export interface EstadoApp {
   importacoes: string[] // lotes da leitura do Tec já aplicados (os mais recentes)
   horasHoje: { data: string; horas: number } | null
   sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
+  agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)
+  simulados: Simulado[] // desde a v9
+  anotacoes: Record<string, string> // 'geral' ou id da matéria → texto (desde a v9)
+}
+
+/** Revisão com data marcada, criada ao registrar um estudo (1, 7, 30, 60 dias depois). */
+export interface RevisaoAgendada {
+  id: string
+  materiaId: string
+  topico: string
+  estudadoEm: string // AAAA-MM-DD do estudo que gerou
+  data: string // quando revisar
+  intervalo: number // dias
+  status: 'pendente' | 'feita' | 'ignorada'
+  resolvidaEm?: string
+}
+
+export interface LinhaSimulado {
+  materiaId: string
+  peso: number
+  questoes: number
+  certas: number
+}
+
+export interface Simulado {
+  id: string
+  data: string
+  nome: string
+  banca: string
+  tempoMin: number
+  linhas: LinhaSimulado[]
 }

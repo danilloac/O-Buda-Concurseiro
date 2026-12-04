@@ -40,13 +40,20 @@ export function migrar(bruto: unknown): EstadoApp {
     e = { ...e, versao: 7, importacoes: e.importacoes ?? [] }
   }
   if (e.versao! < 8) e = paraMinutos(e as unknown as EstadoV7)
-  if (e.versao! < 9) {
+  if (e.versao! < 9 || !e.agendadas || !e.simulados || !e.anotacoes || !e.parametros?.intervalosRevisao) {
     // v8 não guardava as sessões com data: começa vazio (os minutos já somados ficam no giro).
     e = {
       ...e,
       versao: 9,
       sessoes: e.sessoes ?? [],
-      parametros: { ...e.parametros!, minConstancia: e.parametros?.minConstancia ?? 20 },
+      agendadas: e.agendadas ?? [],
+      simulados: e.simulados ?? [],
+      anotacoes: e.anotacoes ?? {},
+      parametros: {
+        ...e.parametros!,
+        minConstancia: e.parametros?.minConstancia ?? 20,
+        intervalosRevisao: e.parametros?.intervalosRevisao ?? [1, 7, 30, 60],
+      },
     }
   }
   return e as EstadoApp

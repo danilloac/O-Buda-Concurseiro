@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataCurta } from '../dominio/datas'
@@ -31,6 +32,46 @@ export function NumerosDoTopo({ hoje }: { hoje: string }) {
         </span>
       </Link>
     </section>
+  )
+}
+
+/** "Já estudou parte do edital?": aparece enquanto nenhum item foi marcado. */
+export function AvisoEdital({ hoje }: { hoje: string }) {
+  const { estado } = useEstado()
+  const [fechado, setFechado] = useState(() => {
+    try {
+      return localStorage.getItem('buda:aviso-edital') === '1'
+    } catch {
+      return false
+    }
+  })
+  const r = resumoTopo(estado, hoje)
+  if (fechado || r.editalTotal === 0 || r.editalVistos > 0) return null
+  return (
+    <div className="aviso-edital" role="note">
+      <div>
+        <strong>Já estudou parte do edital?</strong>
+        <span className="discreto">Marque os itens que você já viu para o progresso começar do lugar certo.</span>
+      </div>
+      <Link to="/edital" className="botao pequeno">
+        Marcar no edital
+      </Link>
+      <button
+        type="button"
+        className="fechar"
+        aria-label="Dispensar"
+        onClick={() => {
+          setFechado(true)
+          try {
+            localStorage.setItem('buda:aviso-edital', '1')
+          } catch {
+            /* ignora */
+          }
+        }}
+      >
+        ×
+      </button>
+    </div>
   )
 }
 

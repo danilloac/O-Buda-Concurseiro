@@ -170,3 +170,15 @@ export const IconePular = () => (
     <path d="M5 5l9 7-9 7V5zM18 5v14" />
   </svg>
 )
+export const IconeSimulado = () => (
+  <svg {...base} aria-hidden="true">
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4V3h6v1M8.5 12l2 2 4-4.5M9 17.5h6" />
+  </svg>
+)
+export const IconeNota = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M5 4h14v11l-5 5H5z" />
+    <path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4" />
+  </svg>
+)
