@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataCurta } from '../dominio/datas'
-import { diasDoGiro, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias } from '../dominio/evolucao'
-import { fmtPct } from '../dominio/log'
+import { diaDeEstudo, diasDoGiro, faixaConstancia, minutosPorDia, somarDias, fmtMin, giroAGiro, resumoTopo, sequencias } from '../dominio/evolucao'
+import { fmtPct, semanaDe } from '../dominio/log'
 import { IconeCheck } from './Icones'
 
 const curto = (iso: string) => dataCurta(iso).replace(/ \d{4}$/, '')
@@ -170,5 +170,51 @@ export function SemanaEmDias({ hoje }: { hoje: string }) {
         ))}
       </div>
     </div>
+  )
+}
+
+const DIA_EXTENSO = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+
+/** Como na planilha: tempo estudado em cada dia da semana até hoje e quanto isso é das horas da rotina daquele dia. */
+export function TempoDaSemana({ hoje }: { hoje: string }) {
+  const { estado } = useEstado()
+  // Semana de calendário, de segunda até hoje (como na planilha).
+  const mapa = minutosPorDia(estado)
+  const segunda = semanaDe(hoje)
+  const dias: { data: string; minutos: number }[] = []
+  for (let d = segunda; d <= hoje; d = somarDias(d, 1)) dias.push({ data: d, minutos: diaDeEstudo(mapa, d, 0).minutos })
+  const semana = (iso: string) => {
+    const [a, m, d] = iso.split('-').map(Number)
+    return new Date(Date.UTC(a, m - 1, d)).getUTCDay()
+  }
+  const total = dias.reduce((s, d) => s + d.minutos, 0)
+  const alvoTotal = dias.reduce((s, d) => s + (estado.parametros.horasSemana[(semana(d.data) + 6) % 7] ?? 0) * 60, 0)
+  return (
+    <section className="cartao tempo-semana">
+      <div className="secao-titulo">
+        <h2>Tempo estudado esta semana</h2>
+        <span className="discreto">
+          {fmtMin(total)}
+          {alvoTotal ? ` · ${Math.round((total / alvoTotal) * 100)}% da rotina` : ''}
+        </span>
+      </div>
+      <ul>
+        {dias.map((d) => {
+          const alvo = (estado.parametros.horasSemana[(semana(d.data) + 6) % 7] ?? 0) * 60
+          const pct = alvo ? d.minutos / alvo : null
+          const classe = pct === null ? 'folga' : pct >= 1 ? 'batida' : pct >= 0.5 ? 'meio' : 'pouco'
+          return (
+            <li key={d.data} className={`${classe}${d.data === hoje ? ' hoje' : ''}`}>
+              <span className="ts-dia">{d.data === hoje ? 'Hoje' : DIA_EXTENSO[semana(d.data)]}</span>
+              <span className="ts-trilho" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, (pct ?? 0) * 100)}%` }} />
+              </span>
+              <span className="ts-min">{d.minutos ? fmtMin(d.minutos) : '0min'}</span>
+              <b className="ts-pct">{pct === null ? (d.minutos ? 'extra' : 'folga') : `${Math.round(pct * 100)}%`}</b>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
