@@ -329,3 +329,59 @@ describe('Pedaços de item não viram matéria', () => {
     expect(m.map((x) => x.nome)).toEqual(['Direito do Trabalho'])
   })
 })
+
+// Formato do edital FCC do TRT 4 (2026): listas de cargos depois de "Conhecimentos Gerais para os Cargos:",
+// títulos "14 – Analista…" sem "CONHECIMENTOS ESPECÍFICOS" e o conteúdo do cargo em texto corrido.
+const TRT4 = `CONTEÚDO PROGRAMÁTICO
+Observações :
+1. Considerar-se-á a legislação vigente.
+Conhecimentos Gerais para os Cargos:
+01 – Analista Judiciário – Área Judiciária , 03 – Analista Judiciário – Área Administrativa e 18 – Analista
+Judiciário – Área Apoio Especializado – Especialidade Psicologia .
+Língua Portuguesa: Ortografia oficial. Acentuação gráfica. Crase.
+Noções de Informática: Windows 10 e 11. Redes de Computadores: Conceitos básicos de internet e intranet. Segurança da informação: Procedimentos de segurança.
+Conhecimentos Gerais para o Cargo: 14 – Analista Judiciário – Área Apoio Especializado – Especialidade
+Tecnologia da Informação.
+Língua Portuguesa: Ortografia oficial. Acentuação gráfica. Crase.
+Noções de Direitos Humanos: Declaração Universal dos Direitos Humanos.
+01 – Analista Judiciário – Área Judiciária
+Direito Civil: Pessoas naturais. Bens. Negócio jurídico.
+14 – Analista Judiciário – Área Apoio Especializado – Especialidade Tecnologia da Informação
+Processo de desenvolvimento de software : CMMI v3.0; Métodos Ágeis (Scrum, Kanban, XP etc.); Engenharia de requisitos. Gestão e Governança de TI: PMBOK 8ª Edição; ITIL Version 5; COBIT 2019. Banco de Dados: Modelo Entidade versus Relacionamento; Normalização de dados: conceitos; Comandos SQL: DML; DDL; DCL; Gerência de Transações; Linguagens SQL e PL/SQL; PostgreSQL versões 15, 16, 17 e 18; Oracle Database; índices, visões e procedimentos armazenados; tuning de consultas; backup e recuperação. Redes de computadores: Modelo OSI; TCP/IP; roteamento; switching; VLANs; protocolos de aplicação HTTP, DNS, DHCP, SMTP; endereçamento IPv4 e IPv6; balanceamento de carga; proxies reversos e firewalls de próxima geração. Redes sem fio (Wireless): padrões 802.11; WPA3.`
+
+describe('Edital FCC do TRT 4', () => {
+  const app = ['Banco de Dados', 'Redes', 'Governança de TI', 'Segurança da Informação']
+  const lidas = lerConteudo(TRT4, app)
+  const cargo = 'Analista Judiciário – Área Apoio Especializado – Especialidade Tecnologia da Informação'
+  const ficam = soDasSecoes(lidas, secoesDoCargo(secoesDoEdital(lidas), cargo))
+
+  it('fica só o que é do cargo de TI, com os blocos certos', () => {
+    expect(ficam.map((m) => [m.bloco, m.nome])).toEqual([
+      ['Conhecimentos Gerais', 'Língua Portuguesa'],
+      ['Conhecimentos Gerais', 'Noções de Direitos Humanos'],
+      ['Conhecimentos Específicos', 'Processo de desenvolvimento de software'],
+      ['Conhecimentos Específicos', 'Gestão e Governança de TI'],
+      ['Conhecimentos Específicos', 'Banco de Dados'],
+      ['Conhecimentos Específicos', 'Redes de computadores'],
+    ])
+  })
+
+  it('subtópicos ("Comandos SQL", "Redes sem fio") ficam como itens', () => {
+    const bd = ficam.find((m) => m.nome === 'Banco de Dados')!
+    expect(bd.itens.some((i) => i.texto.startsWith('Comandos SQL'))).toBe(true)
+    const redes = ficam.find((m) => m.nome === 'Redes de computadores')!
+    expect(redes.itens.some((i) => i.texto.startsWith('Redes sem fio'))).toBe(true)
+  })
+
+  it('a parte geral de outros cargos não divide "Noções de Informática"', () => {
+    expect(lidas.filter((m) => m.nome === 'Noções de Informática')).toHaveLength(1)
+  })
+
+  it('o PDF não perde conteúdo repetido no meio das páginas', () => {
+    const pag = (n: number) => ['TRIBUNAL REGIONAL DO TRABALHO', 'Edital 1/2026', `Língua Portuguesa: Crase ${n % 2}.`, 'Linha igual no meio', 'outra', 'mais uma', 'e outra', 'Rodapé do edital']
+    const t = limparPaginas([pag(1), pag(2), pag(3), pag(4)])
+    expect(t).not.toContain('TRIBUNAL REGIONAL')
+    expect(t).not.toContain('Rodapé')
+    expect(t.match(/Linha igual no meio/g)).toHaveLength(4)
+  })
+})

@@ -50,12 +50,21 @@ export const semAcento = (s: string) =>
  * repetidos (linhas iguais em 3 páginas ou mais) nem números de página.
  */
 export function limparPaginas(paginas: string[][]): string {
+  // Só as linhas da borda da página (3 de cima, 3 de baixo) podem ser cabeçalho ou rodapé. Conteúdo repetido no
+  // meio da página (a mesma lista de matérias para vários cargos) fica.
+  const BORDA = 3
+  const naBorda = (p: string[], i: number) => i < BORDA || i >= p.length - BORDA
   const vezes = new Map<string, number>()
-  for (const p of paginas) for (const l of new Set(p.map((x) => semAcento(x)))) vezes.set(l, (vezes.get(l) ?? 0) + 1)
-  const repetida = (l: string) => paginas.length >= 3 && (vezes.get(semAcento(l)) ?? 0) >= 3 && semAcento(l).length > 0
+  for (const p of paginas) {
+    const vistas = new Set<string>()
+    p.forEach((x, i) => naBorda(p, i) && vistas.add(semAcento(x)))
+    for (const l of vistas) vezes.set(l, (vezes.get(l) ?? 0) + 1)
+  }
+  const minimo = Math.max(3, Math.ceil(paginas.length * 0.2))
+  const repetida = (l: string) => paginas.length >= 3 && (vezes.get(semAcento(l)) ?? 0) >= minimo && semAcento(l).length > 0
   const lixo = (l: string) => /^\s*(p[aá]gina\s*)?\d{1,4}(\s*(de|\/)\s*\d{1,4})?\s*$/i.test(l)
   return paginas
-    .map((p) => p.filter((l) => l.trim() && !repetida(l) && !lixo(l)).join('\n'))
+    .map((p) => p.filter((l, i) => l.trim() && !(naBorda(p, i) && repetida(l)) && !lixo(l)).join('\n'))
     .join('\n')
 }
 
@@ -105,6 +114,8 @@ const PALAVRA_DE_CARGO = /\b(ANALISTA|T[ÉE]CNICO|AUXILIAR|OFICIAL|AGENTE|ESCRIV
 function tituloDeCargo(l: string): boolean {
   if (l.length > 220) return false
   if (/^[A-Z]\d{2}\s*[-–—]\s*\S/u.test(l)) return true
+  // "14 – Analista Judiciário – Área Apoio Especializado – Especialidade Tecnologia da Informação"
+  if (/^\d{1,3}\s*[-–—]\s*\p{Lu}/u.test(l) && NOMEIA_CARGO.test(l) && !/:/.test(l) && !/[.;,]$/.test(l)) return true
   if (/^CARGO\s*(\d+|[A-Z]\d*)?\s*[:–—-]/u.test(l) && ehMaiusculo(l)) return true
   return ehMaiusculo(l) && PALAVRA_DE_CARGO.test(l) && !/:\s*\S/.test(l) && !/[.;]$/.test(l)
 }
@@ -123,6 +134,8 @@ function pareceMateria(nome: string, conhecidas: string[]): boolean {
   // Pedaço de item quebrado na linha ("OIT);", "(arts. 1º a 5º)") ou sigla solta não é matéria.
   if (/[();,\[\]]/.test(n) || (!/\s/.test(n) && n.replace(/[^\p{L}]/gu, '').length <= 4 && !conhecidas.some((c) => semAcento(c) === semAcento(n)))) return false
   if (n.length < 3 || n.length > 90 || /\d/.test(n) || n.split(/\s+/).length > 10) return false
+  // Uma palavra só ("PMBOK", "IPSEC") só vale se for nome de matéria mesmo ("INFORMÁTICA", "CONTABILIDADE").
+  if (!/\s/.test(n.replace(/[.\s]+$/, ''))) return PALAVRAS_DE_MATERIA.test(n) || conhecidas.some((c) => semAcento(c) === semAcento(n))
   if (ehMaiusculo(n)) return true
   if (conhecidas.some((c) => semAcento(c) === semAcento(n))) return true
   return PALAVRAS_DE_MATERIA.test(n)
@@ -170,6 +183,53 @@ const limparItem = (s: string) =>
     .replace(/[\s.;,]+$/, '')
     .trim()
 
+const ROTULO = /(?:^|(?<=[.;]\s))(\p{Lu}[^.;:]{2,70}?)\s?:\s/gu
+
+/** O rótulo "Xxx:" no texto corrido de um cargo é matéria? 2 = bate com matéria do app, 1 = tem palavra de matéria, 0 = não. */
+function rotuloEhMateria(nome: string, conhecidas: string[]): 0 | 1 | 2 {
+  if (/\d/.test(nome) || nome.split(/\s+/).length > 10 || NAO_MATERIA.test(nome)) return 0
+  if (conhecidas.some((c) => parecencaDeNome(c, nome) >= 0.6)) return 2
+  return PALAVRAS_DE_MATERIA.test(nome) ? 1 : 0
+}
+
+/**
+ * Separa o texto corrido de um cargo pelas matérias rotuladas ("Banco de Dados: … Redes de computadores: …").
+ * Rótulo que parece subtópico de uma matéria já aberta ("Redes sem fio" depois de "Redes de computadores"), ou só
+ * com palavra de matéria e pouco texto, fica como item.
+ */
+export function dividirPorRotulos(nome: string, texto: string, conhecidas: string[] = []): { nome: string; texto: string }[] {
+  const t = texto.replace(/\s+/g, ' ').trim()
+  let cortes: { pos: number; fim: number; nome: string; forca: number }[] = []
+  for (const m of t.matchAll(ROTULO)) {
+    const rotulo = m[1].trim()
+    const pos = m.index! + m[0].indexOf(m[1])
+    const forca = rotuloEhMateria(rotulo, conhecidas)
+    if ((pos === 0 && !nome) || forca) cortes.push({ pos, fim: m.index! + m[0].length, nome: nomeDeMateria(rotulo), forca: pos === 0 ? 2 : forca })
+  }
+  // Tira os subtópicos (mesma palavra de uma matéria já aberta).
+  const vistas = new Set(raizesDeNome(nome))
+  cortes = cortes.filter((c) => {
+    const r = [...raizesDeNome(c.nome)]
+    const filho = r.some((w) => vistas.has(w))
+    r.forEach((w) => vistas.add(w))
+    return !filho || (c.pos === 0 && !nome)
+  })
+  // Só palavra de matéria e pouco texto até o próximo corte: fica como item.
+  cortes = cortes.filter((c, k) => c.forca === 2 || (k + 1 < cortes.length ? cortes[k + 1].pos : t.length) - c.fim >= 250)
+  const out: { nome: string; texto: string }[] = []
+  let atual = { nome: nome || 'Conhecimentos Específicos', texto: '' }
+  let ultimo = 0
+  for (const c of cortes) {
+    atual.texto += t.slice(ultimo, c.pos)
+    if (atual.texto.trim()) out.push(atual)
+    atual = { nome: c.nome, texto: '' }
+    ultimo = c.fim
+  }
+  atual.texto += t.slice(ultimo)
+  if (atual.texto.trim() || !out.length) out.push(atual)
+  return out
+}
+
 /**
  * Lê o conteúdo programático extraído do PDF (ou colado). Linhas de bloco
  * ("CONHECIMENTOS ESPECÍFICOS") mudam o bloco; "NOME DA MATÉRIA:" abre a matéria;
@@ -188,12 +248,18 @@ export function lerConteudo(texto: string, conhecidas: string[] = []): MateriaRa
   let secaoDeCargo = false // a seção veio de um título de cargo (vale também para os blocos abaixo dele)
   let completandoSecao = false // a lista de cargos continua na linha de baixo
   let atual: { nome: string; bloco: string; secao: string; partes: string[] } | null = null
+  const guardar = (nome: string, b: string, sec: string, texto: string) => {
+    const itens = quebrarItens(texto)
+    const igual = materias.find((m) => semAcento(m.nome) === semAcento(nome) && (m.secao ?? '') === sec && m.bloco === b)
+    if (igual) igual.itens.push(...itens)
+    else materias.push({ nome, bloco: b, itens, questoes: null, peso: 1, ...(sec ? { secao: sec } : {}) })
+  }
   const fechar = () => {
     if (atual) {
-      const itens = quebrarItens(atual.partes.join(' '))
-      const igual = materias.find((m) => semAcento(m.nome) === semAcento(atual!.nome) && (m.secao ?? '') === atual!.secao && m.bloco === atual!.bloco)
-      if (igual) igual.itens.push(...itens)
-      else materias.push({ nome: atual.nome, bloco: atual.bloco, itens, questoes: null, peso: 1, ...(atual.secao ? { secao: atual.secao } : {}) })
+      const texto = atual.partes.join(' ')
+      // Conteúdo de um cargo em texto corrido ("Banco de Dados: … Redes de computadores: …"): separa pelas matérias.
+      if (secaoDeCargo) for (const d of dividirPorRotulos(atual.nome, texto, conhecidas)) guardar(d.nome, atual.bloco, atual.secao, d.texto)
+      else guardar(atual.nome, atual.bloco, atual.secao, texto)
     }
     atual = null
   }
@@ -207,17 +273,20 @@ export function lerConteudo(texto: string, conhecidas: string[] = []): MateriaRa
       if (bc) {
         secao = bc[2].replace(/\s+/g, ' ').trim()
         secaoDeCargo = false
-        completandoSecao = !/[.:]$/.test(secao) || /cargos?\s*:$/i.test(secao)
+        completandoSecao = !/\.$/.test(secao)
       } else if (!secaoDeCargo) secao = ''
       fimDaFrase = true
       continue
     }
     if (!completandoSecao && tituloDeCargo(linha)) {
       fechar()
+      // Título de cargo depois das partes gerais sem "CONHECIMENTOS ESPECÍFICOS" no meio: começou o específico.
+      if (!secaoDeCargo && /gerais|b[áa]sicos/i.test(bloco)) bloco = 'Conhecimentos Específicos'
       secao = linha.replace(/\s+/g, ' ').trim()
       secaoDeCargo = true
       completandoSecao = false
       fimDaFrase = true
+      atual = { nome: '', bloco, secao, partes: [] } // o texto logo abaixo do cargo já é conteúdo
       continue
     }
     // Cabeçalhos podem estar no meio da linha (texto corrido do PDF): "… Crase. RACIOCÍNIO LÓGICO: 1 …".
@@ -290,10 +359,10 @@ export function pontuarSecao(secao: string, cargo: string, vocabulario?: Set<str
   let rc = [...raizes(expandirCargo(cargo))].filter((w) => !GENERICAS.has(w))
   if (vocabulario) rc = rc.filter((w) => vocabulario.has(w))
   if (!rc.length) return 0
-  const entradas = secao.split(/[,;]|\s+e\s+(?=[A-Z]\d{2}\b)|\s(?=[A-Z]\d{2}\s*[-–—])/u)
+  const entradas = secao.split(/[,;]|\s+e\s+(?=[A-Z]?\d{2}\s*[-–—])|\s(?=[A-Z]?\d{2}\s*[-–—]\s*\p{Lu})/u)
   let melhor = 0
   for (const e of entradas) {
-    const re = [...raizes(e)].filter((w) => !GENERICAS.has(w) && !/^[a-z]\d{2}$/.test(w))
+    const re = [...raizes(e)].filter((w) => !GENERICAS.has(w) && !/^[a-z]?\d+$/.test(w))
     const comuns = rc.filter((w) => re.includes(w)).length
     // Palavras a mais na entrada ("… Tecnologia da Informação" para quem é da Área Judiciária) tiram um pouco.
     melhor = Math.max(melhor, comuns / rc.length - 0.02 * (re.length - comuns))
@@ -403,7 +472,8 @@ export function sugerirQuadro(texto: string, materias: MateriaRascunho[]): Map<s
       const i = s.indexOf(alvo)
       if (i < 0) continue
       const depois = s.slice(i + alvo.length)
-      const m = depois.match(/^\s*[:\-–]?\s*(\d{1,3})(?:\s+quest[õo]es)?(?:\s+(\d(?:[.,]\d)?))?\b/)
+      // Número de quadro, não de item: "Língua Portuguesa: 3 Domínio da ortografia" não conta.
+      const m = depois.match(/^\s*[:\-–]?\s*(\d{1,3})(?:\s+quest[õo]es)?(?:\s+(\d(?:[.,]\d)?))?\b(?![.,]\d)(?!\s*[a-z])/)
       if (!m) continue
       const q = Number(m[1])
       if (q < 1 || q > 150) continue
