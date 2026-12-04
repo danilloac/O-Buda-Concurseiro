@@ -4,7 +4,7 @@
 // se EMAILS_PERMITIDOS estiver definida, só esses e-mails.
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@supabase/supabase-js'
-import { montarPrompt, type ItemIA, type TipoPrompt } from '../src/dominio/promptIA'
+import { montarPrompt, type ItemIA, type TipoPrompt } from '../src/dominio/promptIA.js'
 
 const MAX_MATERIAL = 600_000 // caracteres (~150 mil tokens)
 const MAX_ITENS = 1500
