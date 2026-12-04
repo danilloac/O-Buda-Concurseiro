@@ -1,0 +1,609 @@
+import type { EstadoApp, ItemEdital, Materia } from './tipos'
+import { idDoNome, materiaNova } from './config'
+import { materiaPeloNome, nomeDeMateria } from './edital'
+import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
+
+// Assistente "Importar edital": PDF ou texto do edital → árvore de matérias e itens
+// (editável como texto), quadro de provas (questões e peso), incidência por item
+// (provas anteriores, árvore do Tec ou nota 0 a 5) e a prévia do balanceamento.
+
+export const CORTE_NUCLEO = 0.03 // item com 3% ou mais da matéria é núcleo (como na planilha)
+
+export interface ItemRascunho {
+  texto: string
+  nivel: number // 1 = tópico, 2 = subtópico…
+  relev: number | null // nota 0 a 5 dada à mão (ou pela IA)
+  incid: number // questões contadas nas provas / no Tec
+}
+
+export interface MateriaRascunho {
+  nome: string
+  bloco: string // Conhecimentos Gerais, Específicos… ('' se o edital não diz)
+  itens: ItemRascunho[]
+  questoes: number | null // questões na prova (quadro de provas)
+  peso: number // peso da questão (1 ou 2…)
+  /** Matéria do app que recebe esta: id, '' = criar nova, ausente = automático (nome igual ou parecido). */
+  vinculo?: string
+}
+
+export interface Rascunho {
+  concurso: string
+  banca: string
+  data: string // AAAA-MM-DD ou ''
+  materias: MateriaRascunho[]
+}
+
+export const semAcento = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+
+// ---------------------------------------------------------------- texto do PDF
+
+/**
+ * Junta as linhas de cada página do PDF num texto só, sem cabeçalhos e rodapés
+ * repetidos (linhas iguais em 3 páginas ou mais) nem números de página.
+ */
+export function limparPaginas(paginas: string[][]): string {
+  const vezes = new Map<string, number>()
+  for (const p of paginas) for (const l of new Set(p.map((x) => semAcento(x)))) vezes.set(l, (vezes.get(l) ?? 0) + 1)
+  const repetida = (l: string) => paginas.length >= 3 && (vezes.get(semAcento(l)) ?? 0) >= 3 && semAcento(l).length > 0
+  const lixo = (l: string) => /^\s*(p[aá]gina\s*)?\d{1,4}(\s*(de|\/)\s*\d{1,4})?\s*$/i.test(l)
+  return paginas
+    .map((p) => p.filter((l) => l.trim() && !repetida(l) && !lixo(l)).join('\n'))
+    .join('\n')
+}
+
+/** Trecho do conteúdo programático: a partir da ocorrência escolhida até a próxima seção que não é conteúdo. */
+export function trechoAPartirDe(texto: string, inicio: number): string {
+  const resto = texto.slice(inicio)
+  const fim = resto.slice(200).search(/\n\s*(ANEXO\s+[IVX]+|CRONOGRAMA|MODELO DE|REQUERIMENTO|DECLARA[ÇC][ÃA]O)\b/)
+  return fim >= 0 ? resto.slice(0, fim + 200) : resto
+}
+
+export interface Ocorrencia {
+  pos: number
+  trecho: string
+}
+
+/** Onde o termo aparece no texto (para escolher onde começa o conteúdo do cargo). */
+export function ocorrencias(texto: string, termo: string, max = 12): Ocorrencia[] {
+  const alvo = semAcento(termo)
+  if (alvo.length < 3) return []
+  const base = texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const out: Ocorrencia[] = []
+  let i = base.indexOf(alvo)
+  while (i >= 0 && out.length < max) {
+    out.push({ pos: i, trecho: texto.slice(Math.max(0, i - 40), i + 160).replace(/\s+/g, ' ') })
+    i = base.indexOf(alvo, i + alvo.length)
+  }
+  return out
+}
+
+/** Começo provável do conteúdo programático (0 se não achar). */
+export function inicioProvavel(texto: string): number {
+  const marcas = [...texto.matchAll(/CONTE[ÚU]DO\s+PROGRAM[ÁA]TICO|CONTE[ÚU]DOS\s+PROGRAM[ÁA]TICOS/g)]
+  // A última costuma ser o anexo (as primeiras aparecem no sumário e no corpo do edital).
+  return marcas.length ? marcas[marcas.length - 1].index! : 0
+}
+
+// ---------------------------------------------------------------- leitura
+
+const PALAVRAS_DE_MATERIA =
+  /^(l[ií]ngua|no[çc][õo]es|direito|direitos|racioc[ií]nio|matem[áa]tica|inform[áa]tica|legisla[çc][ãa]o|conhecimentos|portugu[êe]s|ingl[êe]s|espanhol|arquivologia|administra[çc][ãa]o|contabilidade|economia|estat[íi]stica|atualidades|[ée]tica|regimento|realidade|hist[óo]ria|geografia|f[íi]sica|qu[íi]mica|biologia|auditoria|finan[çc]as|gest[ãa]o|governan[çc]a|seguran[çc]a|banco|bancos|engenharia|desenvolvimento|redes|sistemas|tecnologia|ci[êe]ncia|an[áa]lise|sustentabilidade|reda[çc][ãa]o|pol[íi]ticas|sa[úu]de|educa[çc][ãa]o|psicologia|servi[çc]o|arquitetura|infraestrutura|programa[çc][ãa]o|intelig[êe]ncia)\b/i
+
+const BLOCO = /^(CONHECIMENTOS\s+(GERAIS|B[ÁA]SICOS|ESPEC[ÍI]FICOS|COMPLEMENTARES)|M[ÓO]DULO\s+[IVX\d]+|PROVA\s+(OBJETIVA|DISCURSIVA)[^\n:]{0,40})\s*:?\s*$/i
+
+const ehMaiusculo = (s: string) => {
+  const letras = s.replace(/[^\p{L}]/gu, '')
+  return letras.length > 2 && letras.replace(/[^\p{Lu}]/gu, '').length / letras.length > 0.75
+}
+
+/** "LÍNGUA PORTUGUESA" ou "Noções de Direito Administrativo" valem como nome de matéria. */
+function pareceMateria(nome: string, conhecidas: string[]): boolean {
+  const n = nome.trim()
+  if (n.length < 3 || n.length > 90 || /\d/.test(n) || n.split(/\s+/).length > 10) return false
+  if (ehMaiusculo(n)) return true
+  if (conhecidas.some((c) => semAcento(c) === semAcento(n))) return true
+  return PALAVRAS_DE_MATERIA.test(n)
+}
+
+const NUM = /(?:^|\s)(\d{1,2}(?:\.\d{1,2}){0,3})[.)]?\s+(?=[\p{Lu}(“"])/gu
+
+/** Quebra o conteúdo de uma matéria em itens: numerados ("1 … 1.1 … 2 …") ou frases ("Crase. Pontuação."). */
+export function quebrarItens(conteudo: string): ItemRascunho[] {
+  const t = conteudo.replace(/\s+/g, ' ').trim()
+  if (!t) return []
+  const marcas = [...t.matchAll(NUM)].filter((m) => {
+    const partes = m[1].split('.').map(Number)
+    return partes.every((p) => p >= 1 && p <= 60)
+  })
+  // Numeração de verdade: começa em 1 e tem pelo menos 2 números de primeiro nível.
+  const primeiros = marcas.filter((m) => !m[1].includes('.')).map((m) => Number(m[1]))
+  if (primeiros.length >= 2 && primeiros[0] === 1) {
+    const out: ItemRascunho[] = []
+    const antes = t.slice(0, marcas[0].index).trim()
+    if (antes.length > 3) out.push(...porFrases(antes))
+    for (const [k, m] of marcas.entries()) {
+      const ini = m.index! + m[0].length
+      const fim = k + 1 < marcas.length ? marcas[k + 1].index! : t.length
+      const texto = limparItem(t.slice(ini, fim))
+      if (texto) out.push({ texto, nivel: m[1].split('.').length, relev: null, incid: 0 })
+    }
+    return out
+  }
+  return porFrases(t)
+}
+
+function porFrases(t: string): ItemRascunho[] {
+  return t
+    .split(/(?<=[\p{L}\d)”"])[.;]\s+(?=[\p{Lu}])/u)
+    .map(limparItem)
+    .filter((x) => x.length > 1)
+    .map((texto) => ({ texto, nivel: 1, relev: null, incid: 0 }))
+}
+
+const limparItem = (s: string) =>
+  s
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—•·:;,.]+/, '')
+    .replace(/[\s.;,]+$/, '')
+    .trim()
+
+/**
+ * Lê o conteúdo programático extraído do PDF (ou colado). Linhas de bloco
+ * ("CONHECIMENTOS ESPECÍFICOS") mudam o bloco; "NOME DA MATÉRIA:" abre a matéria;
+ * o resto do texto, junto, é quebrado em itens.
+ */
+export function lerConteudo(texto: string, conhecidas: string[] = []): MateriaRascunho[] {
+  const linhas = texto
+    .replace(/\r/g, '')
+    .replace(/(\p{L})-\n(\p{Ll})/gu, '$1$2') // palavra hifenizada na quebra de linha
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  const materias: MateriaRascunho[] = []
+  let bloco = ''
+  let atual: { nome: string; bloco: string; partes: string[] } | null = null
+  const fechar = () => {
+    if (atual) {
+      const itens = quebrarItens(atual.partes.join(' '))
+      const igual = materias.find((m) => semAcento(m.nome) === semAcento(atual!.nome))
+      if (igual) igual.itens.push(...itens)
+      else materias.push({ nome: atual.nome, bloco: atual.bloco, itens, questoes: null, peso: 1 })
+    }
+    atual = null
+  }
+  let fimDaFrase = true // a linha anterior terminou frase (ou foi título)?
+  for (const linha of linhas) {
+    const b = linha.match(BLOCO)
+    if (b) {
+      fechar()
+      bloco = nomeDeMateria(b[1].replace(/\s+/g, ' '))
+      fimDaFrase = true
+      continue
+    }
+    // Cabeçalhos podem estar no meio da linha (texto corrido do PDF): "… Crase. RACIOCÍNIO LÓGICO: 1 …".
+    // No meio da linha, só em MAIÚSCULAS; no começo, também "Noções de Direito:", se a linha de cima fechou a frase.
+    const pedacos = linha.split(/(?<=^|[.;]\s)(?=[^.;:]{3,90}:\s)/u)
+    for (const [k, p] of pedacos.entries()) {
+      const m = p.match(/^([^.;:]{3,90}):\s*(.*)$/u)
+      const podeTitulo = k === 0 ? fimDaFrase || ehMaiusculo(m?.[1] ?? '') : ehMaiusculo(m?.[1] ?? '')
+      const so = !m && k === 0 && ehMaiusculo(p) && pareceMateria(p, conhecidas) && p.length < 90 && !/[.;]$/.test(p)
+      if (m && podeTitulo && pareceMateria(m[1], conhecidas)) {
+        fechar()
+        atual = { nome: nomeDeMateria(m[1].replace(/\s+/g, ' ').trim()), bloco, partes: [m[2]] }
+      } else if (so) {
+        fechar()
+        atual = { nome: nomeDeMateria(p), bloco, partes: [] }
+      } else if (atual) atual.partes.push(p)
+    }
+    fimDaFrase = /[.;:!?)]$/.test(linha) || ehMaiusculo(linha)
+  }
+  fechar()
+  const peso = (b: string) => (/espec[íi]fic/i.test(b) ? 2 : 1)
+  return materias.filter((m) => m.itens.length).map((m) => ({ ...m, peso: peso(m.bloco) }))
+}
+
+// ---------------------------------------------------------------- árvore como texto
+
+/**
+ * Texto editável da árvore, no espírito do "criar em lote":
+ *   ## Conhecimentos Gerais        (bloco)
+ *   # Língua Portuguesa            (matéria)
+ *   Compreensão de textos [4]      (item; [4] = relevância 0 a 5)
+ *     Coesão                       (subitem: 2 espaços ou Tab por nível)
+ */
+export function arvoreParaTexto(materias: MateriaRascunho[]): string {
+  const out: string[] = []
+  let bloco: string | null = null
+  for (const m of materias) {
+    if (m.bloco !== bloco && m.bloco) out.push(`${out.length ? '\n' : ''}## ${m.bloco}`)
+    bloco = m.bloco
+    out.push(`# ${m.nome}`)
+    for (const i of m.itens) out.push(`${'  '.repeat(Math.max(0, i.nivel - 1))}${i.texto}${i.relev !== null ? ` [${i.relev}]` : ''}`)
+  }
+  return out.join('\n')
+}
+
+export function textoParaArvore(texto: string, anteriores: MateriaRascunho[] = []): { materias: MateriaRascunho[]; soltas: number } {
+  const materias: MateriaRascunho[] = []
+  let bloco = ''
+  let atual: MateriaRascunho | null = null
+  let soltas = 0
+  for (const bruta of texto.replace(/\r/g, '').split('\n')) {
+    if (!bruta.trim()) continue
+    const t = bruta.trim()
+    if (t.startsWith('##')) {
+      bloco = t.replace(/^#+\s*/, '').trim()
+      continue
+    }
+    if (t.startsWith('#')) {
+      const nome = t.replace(/^#+\s*/, '').trim()
+      const antes = anteriores.find((m) => semAcento(m.nome) === semAcento(nome))
+      atual = { nome, bloco, itens: [], questoes: antes?.questoes ?? null, peso: antes?.peso ?? (/espec[íi]fic/i.test(bloco) ? 2 : 1) }
+      if (antes?.vinculo !== undefined) atual.vinculo = antes.vinculo
+      materias.push(atual)
+      continue
+    }
+    if (!atual) {
+      soltas++
+      continue
+    }
+    const recuo = bruta.match(/^[\t ]*/)![0].replace(/\t/g, '  ').length
+    const r = t.match(/\s*\[([0-5])\]\s*$/)
+    const textoItem = (r ? t.slice(0, r.index) : t).replace(/^[-•*]\s+/, '').trim()
+    const antes = anteriores.find((m) => semAcento(m.nome) === semAcento(atual!.nome))?.itens.find((i) => i.texto === textoItem)
+    atual.itens.push({ texto: textoItem, nivel: 1 + Math.floor(recuo / 2), relev: r ? Number(r[1]) : null, incid: antes?.incid ?? 0 })
+  }
+  return { materias, soltas }
+}
+
+// ---------------------------------------------------------------- quadro de provas
+
+/**
+ * Procura no texto do edital o quadro de provas: uma linha com o nome da matéria
+ * (ou do bloco) seguida de números. O 1º número é o de questões; um 2º de 1 a 5, o peso.
+ */
+export function sugerirQuadro(texto: string, materias: MateriaRascunho[]): Map<string, { questoes: number; peso: number | null }> {
+  const linhas = texto.split('\n').map((l) => l.replace(/\s+/g, ' ').trim())
+  const out = new Map<string, { questoes: number; peso: number | null }>()
+  const nomes = [...materias.map((m) => m.nome), ...new Set(materias.map((m) => m.bloco).filter(Boolean))]
+  for (const nome of nomes) {
+    const alvo = semAcento(nome)
+    for (const l of linhas) {
+      const s = semAcento(l)
+      const i = s.indexOf(alvo)
+      if (i < 0) continue
+      const depois = s.slice(i + alvo.length)
+      const m = depois.match(/^\s*[:\-–]?\s*(\d{1,3})(?:\s+quest[õo]es)?(?:\s+(\d(?:[.,]\d)?))?\b/)
+      if (!m) continue
+      const q = Number(m[1])
+      if (q < 1 || q > 150) continue
+      const peso = m[2] ? Number(m[2].replace(',', '.')) : null
+      out.set(semAcento(nome), { questoes: q, peso: peso && peso <= 5 ? peso : null })
+      break
+    }
+  }
+  return out
+}
+
+/** Aplica o quadro sugerido: matéria com número próprio; senão, reparte o número do bloco. */
+export function aplicarQuadro(materias: MateriaRascunho[], quadro: Map<string, { questoes: number; peso: number | null }>): MateriaRascunho[] {
+  let out = materias.map((m) => {
+    const q = quadro.get(semAcento(m.nome))
+    return q ? { ...m, questoes: q.questoes, peso: q.peso ?? m.peso } : m
+  })
+  for (const bloco of new Set(out.map((m) => m.bloco).filter(Boolean))) {
+    const q = quadro.get(semAcento(bloco))
+    if (!q) continue
+    const doBloco = out.filter((m) => m.bloco === bloco && m.questoes === null).map((m) => m.nome)
+    if (doBloco.length) out = repartir(out, doBloco, q.questoes, q.peso ?? undefined)
+  }
+  return out
+}
+
+/** Peso relativo de cada matéria pela incidência (questões contadas) ou, sem ela, pelo nº de itens. */
+export function forcaDaMateria(m: MateriaRascunho): { valor: number; fonte: 'incidencia' | 'relevancia' | 'itens' } {
+  const incid = m.itens.reduce((s, i) => s + i.incid, 0)
+  if (incid > 0) return { valor: incid, fonte: 'incidencia' }
+  const relev = m.itens.reduce((s, i) => s + (i.relev ?? 0), 0)
+  if (m.itens.some((i) => i.relev !== null) && relev > 0) return { valor: relev, fonte: 'relevancia' }
+  return { valor: m.itens.length, fonte: 'itens' }
+}
+
+/**
+ * Reparte N questões de um bloco ("Conhecimentos Específicos: 40") entre as matérias
+ * escolhidas, na proporção da incidência delas (ou do nº de itens, sem incidência).
+ * Usa o maior resto, para a soma dar exatamente N.
+ */
+export function repartir(materias: MateriaRascunho[], nomes: string[], total: number, peso?: number): MateriaRascunho[] {
+  const alvo = materias.filter((m) => nomes.includes(m.nome))
+  const comIncid = alvo.some((m) => forcaDaMateria(m).fonte === 'incidencia')
+  const forca = (m: MateriaRascunho) => {
+    const f = forcaDaMateria(m)
+    return comIncid ? (f.fonte === 'incidencia' ? f.valor : 0) : f.valor
+  }
+  const soma = alvo.reduce((s, m) => s + forca(m), 0)
+  if (!soma) return materias
+  const brutos = alvo.map((m) => (total * forca(m)) / soma)
+  const inteiros = brutos.map(Math.floor)
+  let falta = total - inteiros.reduce((s, v) => s + v, 0)
+  const ordem = brutos.map((b, k) => ({ k, resto: b - Math.floor(b) })).sort((a, b) => b.resto - a.resto)
+  for (const { k } of ordem) {
+    if (falta <= 0) break
+    inteiros[k]++
+    falta--
+  }
+  const porNome = new Map(alvo.map((m, k) => [m.nome, inteiros[k]]))
+  return materias.map((m) => (porNome.has(m.nome) ? { ...m, questoes: porNome.get(m.nome)!, peso: peso ?? m.peso } : m))
+}
+
+// ---------------------------------------------------------------- incidência
+
+export interface Contagem {
+  materia: string // '' quando não veio agrupada
+  texto: string
+  questoes: number
+}
+
+/**
+ * Lê contagens coladas: árvore do Tec ("Crase (35)", "Crase\t35", "Crase – 35 questões"),
+ * agrupadas ou não por "# Matéria"; ou a resposta da IA ("1.3: 4").
+ */
+export function lerContagens(texto: string): { porCodigo: Map<string, number>; porTexto: Contagem[] } {
+  const porCodigo = new Map<string, number>()
+  const porTexto: Contagem[] = []
+  let materia = ''
+  for (const bruta of texto.replace(/\r/g, '').split('\n')) {
+    const t = bruta.trim()
+    if (!t) continue
+    if (t.startsWith('#')) {
+      materia = t.replace(/^#+\s*/, '').trim()
+      continue
+    }
+    const cod = t.match(/^\[?(\d{1,3}\.\d{1,3})\]?\s*[:;=\-–>]+\s*(\d{1,5})\b/)
+    if (cod) {
+      porCodigo.set(cod[1], (porCodigo.get(cod[1]) ?? 0) + Number(cod[2]))
+      continue
+    }
+    const m =
+      t.match(/^(.+?)\s*\((\d{1,6})\)\s*$/) ??
+      t.match(/^(.+?)\t+(\d{1,6})\s*$/) ??
+      t.match(/^(.+?)\s+[-–—|]\s*(\d{1,6})(?:\s+quest[õo]es)?\s*$/i) ??
+      t.match(/^(.+?\D)\s+(\d{1,6})\s+quest[õo]es\s*$/i)
+    if (m && m[1].trim().length > 1) porTexto.push({ materia, texto: m[1].replace(/^[-•*\d.\s]+(?=\p{L})/u, '').trim(), questoes: Number(m[2]) })
+  }
+  return { porCodigo, porTexto }
+}
+
+const PARADAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'as', 'os', 'na', 'no', 'nas', 'nos', 'para', 'com', 'por', 'sua', 'seu', 'suas', 'seus', 'ao', 'aos', 'lei', 'art', 'arts', 'n', 'no.', 'sobre', 'entre'])
+const raizes = (s: string) =>
+  new Set(
+    semAcento(s)
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(' ')
+      .filter((w) => w.length > 2 && !PARADAS.has(w))
+      .map((w) => (/^\d+$/.test(w) ? w : w.slice(0, 6))),
+  )
+
+/** Parecença entre dois textos (0 a 1): quanto das palavras do menor está no maior. */
+export function parecenca(a: string, b: string): number {
+  const ra = raizes(a)
+  const rb = raizes(b)
+  if (!ra.size || !rb.size) return 0
+  let comum = 0
+  for (const w of ra) if (rb.has(w)) comum++
+  return comum / Math.min(ra.size, rb.size) - Math.abs(ra.size - rb.size) * 0.01
+}
+
+export const codigoDoItem = (mi: number, ii: number) => `${mi + 1}.${ii + 1}`
+
+/**
+ * Soma as contagens nos itens. Por código ("1.3") vai direto; por texto, procura o item
+ * mais parecido (na matéria indicada, se houver). Devolve o que não achou lugar.
+ */
+export function aplicarContagens(materias: MateriaRascunho[], c: ReturnType<typeof lerContagens>, somar: boolean): { materias: MateriaRascunho[]; ligadas: number; soltas: Contagem[] } {
+  const out = materias.map((m) => ({ ...m, itens: m.itens.map((i) => ({ ...i, incid: somar ? i.incid : 0 })) }))
+  let ligadas = 0
+  for (const [cod, q] of c.porCodigo) {
+    const [mi, ii] = cod.split('.').map((x) => Number(x) - 1)
+    const item = out[mi]?.itens[ii]
+    if (item) {
+      item.incid += q
+      ligadas++
+    }
+  }
+  const soltas: Contagem[] = []
+  for (const ct of c.porTexto) {
+    const candidatas = ct.materia ? out.filter((m) => parecenca(m.nome, ct.materia) >= 0.5) : out
+    let melhor: { item: ItemRascunho; nota: number } | null = null
+    for (const m of candidatas.length ? candidatas : out)
+      for (const it of m.itens) {
+        const nota = parecenca(ct.texto, it.texto)
+        if (!melhor || nota > melhor.nota) melhor = { item: it, nota }
+      }
+    if (melhor && melhor.nota >= 0.34) {
+      melhor.item.incid += ct.questoes
+      ligadas++
+    } else soltas.push(ct)
+  }
+  return { materias: out, ligadas, soltas }
+}
+
+/** % de cada item dentro da matéria: pela incidência, ou pela relevância quando não há contagem. */
+export function pctDosItens(m: MateriaRascunho | { itens: Pick<ItemRascunho, 'incid' | 'relev'>[] }): number[] {
+  const incid = m.itens.reduce((s, i) => s + i.incid, 0)
+  if (incid > 0) return m.itens.map((i) => i.incid / incid)
+  const relev = m.itens.reduce((s, i) => s + (i.relev ?? 0), 0)
+  if (relev > 0) return m.itens.map((i) => (i.relev ?? 0) / relev)
+  return m.itens.map(() => 0)
+}
+
+export type Faixa = 'núcleo' | 'cauda' | 'fora' | null
+
+/** Núcleo (≥ 3% da matéria ou relevância ≥ 3), cauda (abaixo disso) ou fora (0 / sem questões). */
+export function faixaDoItem(pct: number, temDado: boolean, relev: number | null, incid: number, porIncid: boolean): Faixa {
+  if (!temDado) return null
+  if (porIncid) return incid <= 0 ? 'fora' : pct >= CORTE_NUCLEO ? 'núcleo' : 'cauda'
+  if (relev === null) return null
+  return relev === 0 ? 'fora' : relev >= 3 ? 'núcleo' : 'cauda'
+}
+
+export function faixas(m: MateriaRascunho): Faixa[] {
+  const pct = pctDosItens(m)
+  const porIncid = m.itens.some((i) => i.incid > 0)
+  const temDado = porIncid || m.itens.some((i) => i.relev !== null)
+  return m.itens.map((i, k) => faixaDoItem(pct[k], temDado, i.relev, i.incid, porIncid))
+}
+
+// ---------------------------------------------------------------- prompt para IA
+
+export type { TipoPrompt } from './promptIA'
+
+/** Prompt para colar numa IA (ChatGPT, Claude, Gemini) junto com as provas ou a árvore do Tec. */
+export function promptParaIA(materias: MateriaRascunho[], tipo: TipoPrompt, banca: string): string {
+  return montarPrompt(listaParaIA(materias), tipo, banca)
+}
+
+/** Itens com código, agrupados por matéria (é o que vai para a IA). */
+export function listaParaIA(materias: MateriaRascunho[]): ItemIA[] {
+  return materias.flatMap((m, mi) => m.itens.map((i, ii) => ({ codigo: codigoDoItem(mi, ii), materia: m.nome, texto: i.texto })))
+}
+
+// ---------------------------------------------------------------- gravar
+
+/**
+ * Matéria do app que corresponde a um nome do edital: a de nome igual, senão a mais
+ * parecida ("Língua Portuguesa" → "Português", "Redes de Computadores" → "Redes"). '' = nenhuma.
+ */
+export function sugerirVinculo(materias: Pick<Materia, 'id' | 'nome'>[], nome: string, usadas: Set<string> = new Set()): string {
+  const igual = materias.find((m) => semAcento(m.nome) === semAcento(nome))
+  if (igual) return igual.id
+  let melhor: { id: string; nota: number } | null = null
+  for (const m of materias) {
+    if (usadas.has(m.id)) continue
+    const nota = parecenca(m.nome, nome)
+    if (nota >= 0.5 && (!melhor || nota > melhor.nota)) melhor = { id: m.id, nota }
+  }
+  return melhor?.id ?? ''
+}
+
+/** Vínculo em uso para cada matéria do rascunho (o escolhido ou o sugerido), sem repetir matéria do app. */
+export function vinculos(materias: Pick<Materia, 'id' | 'nome'>[], rascunho: MateriaRascunho[]): string[] {
+  const usadas = new Set(rascunho.map((m) => m.vinculo).filter((v): v is string => !!v))
+  return rascunho.map((m) => {
+    if (m.vinculo !== undefined) return m.vinculo
+    const v = sugerirVinculo(materias, m.nome, usadas)
+    if (v) usadas.add(v)
+    return v
+  })
+}
+
+export interface OpcoesAplicar {
+  /** substituir: troca o edital; acrescentar: outro concurso (itens iguais viram "Ambos"); atualizar: o mesmo edital revisto (mantém o status dos itens). */
+  modo: 'substituir' | 'acrescentar' | 'atualizar'
+  novasNoGiro: boolean
+  /** Ao trocar o edital: matérias do giro que não estão no edital novo saem do giro. */
+  tirarForaDoEdital?: boolean
+}
+
+/** Estado novo com o rascunho aplicado: matérias (questões, peso, cauda), itens com incidência e a prova. */
+export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): EstadoApp {
+  const materias: Materia[] = e.materias.map((m) => ({ ...m }))
+  const ordem = [...e.giro.ordem]
+  const concurso = r.concurso.trim()
+  const substituir = o.modo === 'substituir'
+  const atualizar = o.modo === 'atualizar'
+  const base: ItemEdital[] = substituir ? [] : e.editalItens.map((i) => ({ ...i }))
+  let n = base.reduce((max, i) => Math.max(max, i.n), 0)
+  const novos: ItemEdital[] = []
+  const vistos = new Set<number>()
+
+  const vinc = vinculos(e.materias, r.materias)
+  const tocadas = new Set<string>()
+  for (const [mi, mr] of r.materias.entries()) {
+    if (!mr.itens.length) continue
+    let m = vinc[mi] ? materias.find((x) => x.id === vinc[mi]) : undefined
+    if (!m) m = materiaPeloNome(materias, mr.nome) // nome igual: a mesma matéria, mesmo pedindo "nova"
+    if (!m) {
+      m = materiaNova(idDoNome(mr.nome, materias.map((x) => x.id)), mr.nome.trim(), o.novasNoGiro, mr.itens.length)
+      materias.push(m)
+      if (o.novasNoGiro) ordem.push(m.id)
+    }
+    tocadas.add(m.id)
+    const fx = faixas(mr)
+    m.itensEdital = mr.itens.length
+    m.pesoBloco = mr.peso
+    m.questoesProva = mr.questoes
+    if (fx.some((f) => f !== null)) m.temCauda = fx.includes('núcleo') && fx.includes('cauda')
+
+    const pct = pctDosItens(mr)
+    for (const [k, it] of mr.itens.entries()) {
+      const extra = { nivel: it.nivel, relev: it.relev, incid: it.incid, pct: pct[k] || 0 }
+      if (atualizar) {
+        const igual = base.find((b) => !vistos.has(b.n) && b.materiaId === m!.id && b.item === it.texto)
+        if (igual) {
+          vistos.add(igual.n)
+          Object.assign(igual, extra, { bloco: mr.bloco || igual.bloco })
+          continue
+        }
+      } else if (!substituir) {
+        const igual = base.find((b) => b.materiaId === m!.id && parecenca(b.item, it.texto) >= 0.75)
+        if (igual) {
+          if (igual.edital && !/^ambos$/i.test(igual.edital)) igual.edital = 'Ambos'
+          Object.assign(igual, extra)
+          continue
+        }
+      }
+      const edital = substituir || atualizar || !concurso ? '' : `Só ${concurso}`
+      novos.push({ n: ++n, bloco: mr.bloco, materiaId: m.id, item: it.texto, edital, ...extra })
+    }
+  }
+
+  let ordemFinal = ordem
+  if (substituir && o.tirarForaDoEdital) {
+    for (const m of materias) if (!tocadas.has(m.id) && m.entraNoGiro) m.entraNoGiro = false
+    ordemFinal = ordem.filter((id) => tocadas.has(id))
+  }
+
+  let provas = e.provas
+  if (concurso && r.data) {
+    const id = idDoNome(concurso, provas.map((p) => p.id))
+    const existe = provas.find((p) => semAcento(p.nome) === semAcento(concurso))
+    const prova = { id: existe?.id ?? id, nome: concurso, banca: r.banca.trim(), data: r.data }
+    provas = [...provas.filter((p) => p.id !== prova.id), prova].sort((a, b) => a.data.localeCompare(b.data))
+  }
+
+  return {
+    ...e,
+    parametros: (substituir || atualizar) && concurso ? { ...e.parametros, concurso } : e.parametros,
+    provas,
+    materias,
+    giro: { ...e.giro, ordem: ordemFinal },
+    // Ao atualizar, item que saiu da árvore sai do edital (o status dele fica guardado, sem efeito).
+    editalItens: [...(atualizar ? base.filter((b) => vistos.has(b.n)) : base), ...novos],
+    edital: substituir ? {} : e.edital,
+  }
+}
+
+/** Rascunho a partir do edital que já está no app (para refazer a incidência ou o quadro). */
+export function rascunhoDoEstado(e: EstadoApp): Rascunho {
+  const materias: MateriaRascunho[] = []
+  for (const m of e.materias) {
+    const itens = e.editalItens.filter((i) => i.materiaId === m.id)
+    if (!itens.length) continue
+    materias.push({
+      nome: m.nome,
+      bloco: itens[0].bloco ?? '',
+      itens: itens.map((i) => ({ texto: i.item, nivel: i.nivel ?? 1, relev: i.relev ?? null, incid: i.incid ?? 0 })),
+      questoes: m.questoesProva,
+      peso: m.pesoBloco,
+    })
+  }
+  const prova = e.provas.find((p) => semAcento(p.nome) === semAcento(e.parametros.concurso))
+  return { concurso: e.parametros.concurso, banca: prova?.banca ?? '', data: prova?.data ?? '', materias }
+}
