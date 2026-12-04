@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
@@ -40,6 +41,7 @@ export function Erros() {
       <>
         <header className="topo">
           <h1>Caderno de erros</h1>
+          <BotaoTec />
         </header>
         <section className="cartao">
           <p className="vazio">Ainda não há leitura do Tec. Ela chega quando a leitura das estatísticas do Tec rodar.</p>
@@ -56,6 +58,7 @@ export function Erros() {
           <div className="sobre">Leitura do Tec de {dataCurta(estado.errosTec.leitura)}</div>
           <h1>Caderno de erros</h1>
         </div>
+        <BotaoTec />
       </header>
       <IntroTela id="erros" titulo="O caderno de erros do Tec">
         <p>Fotografia do seu caderno de erros na última leitura do Tec: quantas erradas estão guardadas, quantas você já refez e quais erros se repetem. Refazer os recorrentes primeiro rende mais.</p>

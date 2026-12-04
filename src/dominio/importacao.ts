@@ -1,3 +1,4 @@
+import { religar } from './planos'
 import type { EstadoApp, ItemEdital, Materia } from './tipos'
 import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome, nomeDeMateria } from './edital'
@@ -794,7 +795,8 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     provas = [...provas.filter((p) => p.id !== prova.id), prova].sort((a, b) => a.data.localeCompare(b.data))
   }
 
-  return {
+  // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
+  return religar({
     ...e,
     parametros: (substituir || atualizar) && concurso ? { ...e.parametros, concurso } : e.parametros,
     provas,
@@ -803,7 +805,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     // Ao atualizar, item que saiu da árvore sai do edital (o status dele fica guardado, sem efeito).
     editalItens: [...(atualizar ? base.filter((b) => vistos.has(b.n)) : base), ...novos],
     edital: substituir ? {} : e.edital,
-  }
+  })
 }
 
 /** Rascunho a partir do edital que já está no app (para refazer a incidência ou o quadro). */

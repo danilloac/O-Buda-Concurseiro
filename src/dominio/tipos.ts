@@ -123,6 +123,15 @@ export interface LogQuestao {
   resolvidas: number
   acertos: number
   obs: string
+  /** Nome da matéria no plano de onde a linha veio (histórico trazido para um plano novo). */
+  materiaNome?: string
+}
+
+/** Acerto acumulado de uma matéria em outro plano, só para balancear (Facilidade × Dificuldade). */
+export interface BaseHistorica {
+  materia: string // nome
+  resolvidas: number
+  acertos: number
 }
 
 /** Aba Erros Tec: foto da última leitura do caderno de erros do Tec Concursos. */
@@ -181,6 +190,11 @@ export interface SessaoEstudo {
 export interface EstadoApp {
   versao: 9
   atualizadoEm: string // ISO
+  /** Identifica o plano de estudo (um por edital). Ausente nos estados antigos: o app gera ao abrir. */
+  planoId?: string
+  criadoEm?: string // AAAA-MM-DD
+  /** Acerto trazido de outro plano só para balancear as matérias (sem copiar o Log). */
+  historicoBase?: BaseHistorica[]
   parametros: Parametros
   provas: Prova[]
   materias: Materia[]

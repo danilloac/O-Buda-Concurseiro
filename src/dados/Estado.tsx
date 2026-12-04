@@ -2,25 +2,26 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from '@supabase/supabase-js'
 import type { EstadoApp } from '../dominio/tipos'
 import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../dominio/tec'
+import { comId, desserializar, religar, serializar, type Cofre } from '../dominio/planos'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
 import { baixarEstado, enviarEstado, supabase } from './supabase'
 
 const CHAVE_LOCAL = 'buda:estado:v1'
 
-function lerLocal(): EstadoApp {
+function lerLocal(): Cofre {
   try {
     const bruto = localStorage.getItem(CHAVE_LOCAL)
-    if (bruto) return migrar(JSON.parse(bruto))
+    if (bruto) return desserializar(JSON.parse(bruto), migrar)
   } catch {
     /* navegador sem armazenamento: segue com o inicial */
   }
-  return estadoInicial()
+  return { atual: comId(estadoInicial()), outros: [] }
 }
 
-function gravarLocal(e: EstadoApp) {
+function gravarLocal(c: Cofre) {
   try {
-    localStorage.setItem(CHAVE_LOCAL, JSON.stringify(e))
+    localStorage.setItem(CHAVE_LOCAL, JSON.stringify(serializar(c)))
   } catch {
     /* ignora */
   }
@@ -29,8 +30,12 @@ function gravarLocal(e: EstadoApp) {
 export type Sync = 'local' | 'sincronizando' | 'sincronizado' | 'erro'
 
 interface Contexto {
+  /** O plano de estudo ativo. */
   estado: EstadoApp
   atualizar: (f: (e: EstadoApp) => EstadoApp) => void
+  /** Todos os planos (o ativo e os guardados). */
+  cofre: Cofre
+  atualizarCofre: (f: (c: Cofre) => Cofre) => void
   sessao: Session | null
   sync: Sync
   restaurarInicial: () => void
@@ -50,7 +55,8 @@ declare global {
 const Ctx = createContext<Contexto | null>(null)
 
 export function ProvedorEstado({ children }: { children: ReactNode }) {
-  const [estado, setEstado] = useState<EstadoApp>(lerLocal)
+  const [cofre, setCofre] = useState<Cofre>(lerLocal)
+  const estado = cofre.atual
   const [sessao, setSessao] = useState<Session | null>(null)
   const [sync, setSync] = useState<Sync>('local')
   const pronto = useRef(false) // só envia depois de baixar a versão da nuvem
@@ -73,11 +79,11 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     setSync('sincronizando')
     baixarEstado(sessao.user.id)
       .then((salvo) => {
-        const remoto = salvo ? migrar(salvo) : null
-        setEstado((local) => {
-          const fica = remoto && remoto.atualizadoEm > local.atualizadoEm ? remoto : local
+        const remoto = salvo ? desserializar(salvo, migrar) : null
+        setCofre((local) => {
+          const fica = remoto && remoto.atual.atualizadoEm > local.atual.atualizadoEm ? remoto : local
           gravarLocal(fica)
-          if (fica === local) enviarEstado(sessao.user.id, local).catch(() => setSync('erro'))
+          if (fica === local) enviarEstado(sessao.user.id, serializar(local)).catch(() => setSync('erro'))
           return fica
         })
         pronto.current = true
@@ -86,16 +92,19 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       .catch(() => setSync('erro'))
   }, [sessao])
 
-  const atualizar = useCallback(
-    (f: (e: EstadoApp) => EstadoApp) => {
-      setEstado((anterior) => {
-        const novo = { ...f(anterior), atualizadoEm: new Date().toISOString() }
+  const atualizarCofre = useCallback(
+    (f: (c: Cofre) => Cofre) => {
+      setCofre((anterior) => {
+        const mudado = f(anterior)
+        if (mudado === anterior) return anterior
+        // Toda mudança marca o plano ativo como o mais novo: é por ele que nuvem e aparelho se comparam.
+        const novo: Cofre = { ...mudado, atual: { ...religar(mudado.atual), atualizadoEm: new Date().toISOString() } }
         gravarLocal(novo)
         if (sessao && pronto.current) {
           window.clearTimeout(timer.current)
           setSync('sincronizando')
           timer.current = window.setTimeout(() => {
-            enviarEstado(sessao.user.id, novo)
+            enviarEstado(sessao.user.id, serializar(novo))
               .then(() => setSync('sincronizado'))
               .catch(() => setSync('erro'))
           }, 800)
@@ -106,10 +115,20 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     [sessao],
   )
 
-  const restaurarInicial = useCallback(() => atualizar(() => estadoInicial()), [atualizar])
+  const atualizar = useCallback(
+    (f: (e: EstadoApp) => EstadoApp) => atualizarCofre((c) => ({ ...c, atual: f(c.atual) })),
+    [atualizarCofre],
+  )
+
+  const restaurarInicial = useCallback(
+    () => atualizar((e) => ({ ...estadoInicial(), planoId: e.planoId, criadoEm: e.criadoEm })),
+    [atualizar],
+  )
 
   const estadoRef = useRef(estado)
   estadoRef.current = estado
+  const cofreRef = useRef(cofre)
+  cofreRef.current = cofre
   const syncRef = useRef(sync)
   syncRef.current = sync
 
@@ -118,14 +137,18 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       const vazio = { ok: false, questoes: 0, resolvidas: 0, acertos: 0, topicosErros: 0, materiasNovas: [] }
       // Logado, espera baixar a versão da nuvem para não gravar por cima do que veio do celular.
       if (sessao && !pronto.current) return { ...vazio, erro: 'Aguarde a sincronização terminar e tente de novo.' }
-      const r = aplicarLeituraTec(estadoRef.current, d)
+      const r = aplicarLeituraTec(cofreRef.current.atual, d)
       if (r.resumo.ok && !r.resumo.repetido) {
+        // Os outros planos recebem só as matérias que já têm (sem criar matérias novas neles).
+        const outros = cofreRef.current.outros.map((o) => aplicarLeituraTec(o, d, false).estado)
+        const novo = { atual: r.estado, outros }
+        cofreRef.current = novo
         estadoRef.current = r.estado
-        atualizar(() => r.estado)
+        atualizarCofre(() => novo)
       }
       return r.resumo
     },
-    [sessao, atualizar],
+    [sessao, atualizarCofre],
   )
 
   useEffect(() => {
@@ -144,7 +167,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     }
   }, [sessao, importarTec])
 
-  return <Ctx.Provider value={{ estado, atualizar, sessao, sync, restaurarInicial, importarTec }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ estado, atualizar, cofre, atualizarCofre, sessao, sync, restaurarInicial, importarTec }}>{children}</Ctx.Provider>
 }
 
 export function useEstado() {

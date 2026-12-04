@@ -1,221 +1,15 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
-import {
-  alterarLembrete,
-  alterarMateria,
-  alterarParametros,
-  novaMateria,
-  novoConcurso,
-  novoLembrete,
-  removerLembrete,
-  removerProva,
-  salvarProva,
-  validarDivisao,
-} from '../dominio/config'
-import { estadoInicial } from '../dados/inicial'
-import { hojeISO } from '../dominio/datas'
-import { CORTE_FACILIDADE, metasDoGiro, pesosDoGiro, ritmoEstimado, tempoDoGiro } from '../dominio/giro'
-import type { Materia, NivelExperiencia, NivelMateria, Parametros } from '../dominio/tipos'
+import { Numero } from '../componentes/CamposMateria'
+import { alterarLembrete, alterarParametros, novoLembrete, removerLembrete, removerProva, salvarProva, validarDivisao } from '../dominio/config'
+import { ritmoEstimado, tempoDoGiro } from '../dominio/giro'
+import type { Materia, NivelExperiencia, Parametros } from '../dominio/tipos'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
-const NIVEIS_MATERIA: NivelMateria[] = ['Facilidade', 'Dificuldade', 'Lei seca']
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const virgula = (v: number, casas = 1) => String(Math.round(v * 10 ** casas) / 10 ** casas).replace('.', ',')
-
-/** Campo numérico que aceita apagar e redigitar: só grava quando o valor é válido. */
-function Numero({ rotulo, valor, onValor, min = 0, max, passo = 1, sufixo }: {
-  rotulo: string
-  valor: number
-  onValor: (v: number) => void
-  min?: number
-  max?: number
-  passo?: number
-  sufixo?: ReactNode
-}) {
-  const [texto, setTexto] = useState(String(valor))
-  useEffect(() => setTexto(String(valor)), [valor])
-  return (
-    <label className="campo">
-      <span>{rotulo}</span>
-      <span className="com-sufixo">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={min}
-          max={max}
-          step={passo}
-          value={texto}
-          onChange={(ev) => {
-            setTexto(ev.target.value)
-            const n = Number(ev.target.value.replace(',', '.'))
-            if (ev.target.value !== '' && Number.isFinite(n) && n >= min && (max === undefined || n <= max)) onValor(n)
-          }}
-          onBlur={() => setTexto(String(valor))}
-        />
-        {sufixo && <span className="sufixo">{sufixo}</span>}
-      </span>
-    </label>
-  )
-}
-
-/** Como o Numero, mas vazio = null (ex.: questões na prova ainda desconhecidas). */
-function NumeroOpcional({ rotulo, valor, onValor, dica }: { rotulo: string; valor: number | null; onValor: (v: number | null) => void; dica?: string }) {
-  const [texto, setTexto] = useState(valor === null ? '' : String(valor))
-  useEffect(() => setTexto(valor === null ? '' : String(valor)), [valor])
-  return (
-    <label className="campo">
-      <span>{rotulo}</span>
-      <input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        value={texto}
-        placeholder={dica}
-        onChange={(ev) => {
-          setTexto(ev.target.value)
-          if (ev.target.value === '') return onValor(null)
-          const n = Number(ev.target.value)
-          if (Number.isFinite(n) && n >= 0) onValor(n)
-        }}
-      />
-    </label>
-  )
-}
-
-function CartaoMateria({ m }: { m: Materia }) {
-  const { estado, atualizar } = useEstado()
-  const muda = (patch: Partial<Omit<Materia, 'id'>>) => atualizar((e) => alterarMateria(e, m.id, patch))
-  const peso = pesosDoGiro(estado).get(m.id)
-  const metas = metasDoGiro(estado).get(m.id)
-  const nivelSel = m.nivelAuto && m.nivel !== 'Lei seca' ? 'auto' : m.nivel
-  return (
-    <details className="cfg-materia">
-      <summary>
-        <span className="cfg-nome">{m.nome}</span>
-        <span className="cfg-metas discreto">{metas ? `${metas.minimo} · ${metas.ideal} · ${metas.maximo} min` : 'fora do giro'}</span>
-        <span className="chip">{peso?.nivel ?? m.nivel}</span>
-      </summary>
-      <div className="cfg-corpo">
-        <div className="linha-campos">
-          <label className="campo cresce">
-            <span>Nome</span>
-            <input value={m.nome} onChange={(ev) => ev.target.value.trim() && muda({ nome: ev.target.value })} />
-          </label>
-          <label className="campo">
-            <span>Nível</span>
-            <select
-              value={nivelSel}
-              onChange={(ev) =>
-                ev.target.value === 'auto'
-                  ? muda({ nivelAuto: true, nivel: m.nivel === 'Lei seca' ? 'Dificuldade' : m.nivel })
-                  : muda({ nivelAuto: false, nivel: ev.target.value as NivelMateria })
-              }
-            >
-              <option value="auto">Automático (pelo acerto)</option>
-              {NIVEIS_MATERIA.map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="checks">
-          <button className={`check${m.entraNoGiro ? ' feito' : ''}`} aria-pressed={m.entraNoGiro} onClick={() => muda({ entraNoGiro: !m.entraNoGiro })}>
-            <span className="caixa">{m.entraNoGiro ? '✓' : ''}</span> Entra no giro
-          </button>
-          <button className={`check${m.temCauda ? ' feito' : ''}`} aria-pressed={m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })}>
-            <span className="caixa">{m.temCauda ? '✓' : ''}</span> Núcleo + cauda (cadernos separados)
-          </button>
-        </div>
-        <div className="linha-campos cfg-metas-campos">
-          <Numero rotulo="Itens no edital" valor={m.itensEdital} onValor={(v) => muda({ itensEdital: v })} />
-          <NumeroOpcional rotulo="Questões na prova" valor={m.questoesProva} dica="se souber" onValor={(v) => muda({ questoesProva: v })} />
-          <div className="campo">
-            <span id={`bloco-${m.id}`}>Bloco</span>
-            <div className="segmentado" role="radiogroup" aria-labelledby={`bloco-${m.id}`}>
-              {[
-                [1, 'Gerais'],
-                [2, 'Específicos'],
-              ].map(([v, t]) => (
-                <button key={v} role="radio" aria-checked={m.pesoBloco === v} className={m.pesoBloco === v ? 'ativo' : ''} onClick={() => muda({ pesoBloco: v as number })}>
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        {m.entraNoGiro && peso && metas ? (
-          <p className="discreto cfg-nota">
-            Peso {peso.bruto} ({m.questoesProva !== null ? `${m.questoesProva} questões` : `${m.itensEdital} itens`} × bloco {m.pesoBloco}) → base {peso.baseIdeal}, ×
-            {virgula(peso.multiplicador, 2)} por {peso.nivel}
-            {m.nivelAuto && m.nivel !== 'Lei seca' ? ` (automático: acerto ${peso.nivel === 'Facilidade' ? '≥' : '<'} ${Math.round(CORTE_FACILIDADE * 100)}% no Log)` : ''}. O giro pede{' '}
-            {metas.minimo} · {metas.ideal} · {metas.maximo} min
-            {m.temCauda ? `, com núcleo ${metas.nucleoIdeal} + cauda ${metas.caudaIdeal} no ideal` : ''}.
-          </p>
-        ) : (
-          <p className="discreto cfg-nota">Fora do giro: estude por fora (audioaula, leitura) e registre as questões no Log se fizer.</p>
-        )}
-      </div>
-    </details>
-  )
-}
-
-function NovoConcurso() {
-  const { estado, atualizar } = useEstado()
-  const [o, setO] = useState({ nome: '', manterMaterias: true, manterParametros: true, manterProvas: false })
-  const [confirmar, setConfirmar] = useState(false)
-  const [feito, setFeito] = useState(false)
-  const caixa = (chave: 'manterMaterias' | 'manterParametros' | 'manterProvas', texto: string) => (
-    <button type="button" className={`check${o[chave] ? ' feito' : ''}`} aria-pressed={o[chave]} onClick={() => setO({ ...o, [chave]: !o[chave] })}>
-      <span className="caixa">{o[chave] ? '✓' : ''}</span> {texto}
-    </button>
-  )
-  return (
-    <section className="cartao formulario novo-concurso" style={{ marginTop: 14 }}>
-      <div className="secao-titulo">
-        <h2>Começar novo concurso</h2>
-      </div>
-      <p className="discreto cfg-nota">
-        Apaga o Log ({estado.log.length} registros), a fila de revisão, o histórico dos giros, o caderno de erros e o progresso no edital, e abre o
-        Giro 1 hoje. Não dá para desfazer: se estiver sincronizado, a nuvem também é zerada.
-      </p>
-      <label className="campo">
-        <span>Nome do novo concurso</span>
-        <input value={o.nome} onChange={(ev) => setO({ ...o, nome: ev.target.value })} placeholder={estado.parametros.concurso} />
-      </label>
-      <div className="checks">
-        {caixa('manterMaterias', 'Manter as matérias e metas')}
-        {caixa('manterParametros', 'Manter horas, tempos e meta')}
-        {caixa('manterProvas', 'Manter as provas')}
-      </div>
-      {feito && <p className="aviso-ok">Pronto. O app está no Giro 1 do novo concurso.</p>}
-      {confirmar ? (
-        <div className="confirma">
-          <button
-            className="botao perigo"
-            onClick={() => {
-              atualizar((e) => novoConcurso(e, o, hojeISO(), estadoInicial().parametros))
-              setConfirmar(false)
-              setFeito(true)
-              setO((x) => ({ ...x, nome: '' }))
-            }}
-          >
-            Apagar e começar
-          </button>
-          <button className="botao secundario" onClick={() => setConfirmar(false)}>
-            Cancelar
-          </button>
-        </div>
-      ) : (
-        <div>
-          <button className="botao secundario" onClick={() => (setConfirmar(true), setFeito(false))}>
-            Começar novo concurso…
-          </button>
-        </div>
-      )}
-    </section>
-  )
-}
 
 export function Configuracao() {
   const { estado, atualizar } = useEstado()
@@ -223,7 +17,6 @@ export function Configuracao() {
   const par = (patch: Partial<Parametros>) => atualizar((e) => alterarParametros(e, patch))
   const tempo = tempoDoGiro(p)
   const erroDivisao = validarDivisao(p)
-  const [novaMat, setNovaMat] = useState('')
   const [prova, setProva] = useState({ nome: '', banca: '', data: '' })
   const [lembrete, setLembrete] = useState({ nome: '', nota: '' })
   const [apagar, setApagar] = useState<string | null>(null)
@@ -338,33 +131,17 @@ export function Configuracao() {
       <section className="cartao" style={{ marginTop: 14 }}>
         <div className="secao-titulo">
           <h2>Matérias</h2>
-          <span className="discreto">mín · ideal · máx em minutos por giro</span>
+          <span className="discreto">
+            {doGiro.length} no giro · {fora.length} fora
+          </span>
         </div>
-        <h3 className="cfg-sub">No giro, na ordem do ciclo</h3>
-        {doGiro.map((m) => (
-          <CartaoMateria key={m.id} m={m} />
-        ))}
-        {fora.length > 0 && <h3 className="cfg-sub">Fora do giro</h3>}
-        {fora.map((m) => (
-          <CartaoMateria key={m.id} m={m} />
-        ))}
-        <form
-          className="cfg-add"
-          onSubmit={(ev) => {
-            ev.preventDefault()
-            atualizar((e) => novaMateria(e, novaMat))
-            setNovaMat('')
-          }}
-        >
-          <input className="filtro" value={novaMat} onChange={(ev) => setNovaMat(ev.target.value)} placeholder="Nova matéria" aria-label="Nome da nova matéria" />
-          <button className="botao" disabled={!novaMat.trim()}>
-            Adicionar
-          </button>
-        </form>
-        {estado.materias.length === 0 && <p className="vazio">Nenhuma matéria ainda. Adicione as do novo edital aqui.</p>}
         <p className="discreto cfg-nota">
-          As metas saem sozinhas do peso no edital (questões na prova, ou itens do edital, vezes o peso do bloco) e da dificuldade. A ordem do ciclo muda na tela do Giro.
+          Nome, nível, peso no edital, tópicos e registros de cada matéria agora ficam na tela Matérias. As metas saem sozinhas do peso no edital e da
+          dificuldade; a ordem do ciclo muda na tela do Giro.
         </p>
+        <Link className="botao secundario" to="/materias">
+          Abrir Matérias
+        </Link>
       </section>
 
       <div className="grade duas" style={{ marginTop: 14 }}>
@@ -443,7 +220,17 @@ export function Configuracao() {
           </form>
         </section>
       </div>
-      <NovoConcurso />
+      <section className="cartao" style={{ marginTop: 14 }}>
+        <div className="secao-titulo">
+          <h2>Outro edital?</h2>
+        </div>
+        <p className="discreto cfg-nota">
+          Cada edital pode ter o seu plano de estudo, com matérias, giro e histórico separados. Crie, troque ou apague planos na tela Planos.
+        </p>
+        <Link className="botao secundario" to="/planos">
+          Abrir Planos
+        </Link>
+      </section>
     </>
   )
 }

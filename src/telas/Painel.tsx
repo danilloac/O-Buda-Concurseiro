@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
 import { TempoPeriodo } from '../componentes/TempoPeriodo'
 import { IntroTela } from '../componentes/Ajuda'
@@ -22,6 +23,7 @@ export function Painel() {
       <>
         <header className="topo">
           <h1>Painel</h1>
+          <BotaoTec />
         </header>
         <section className="cartao">
           <p className="vazio">Os gráficos aparecem quando houver questões no Log.</p>
@@ -63,6 +65,7 @@ export function Painel() {
           <div className="sobre">Visão geral e gráficos</div>
           <h1>Painel</h1>
         </div>
+        <BotaoTec />
       </header>
       <IntroTela id="painel" titulo="Sua evolução em números">
         <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo giro.</p>

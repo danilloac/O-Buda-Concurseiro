@@ -1,4 +1,5 @@
 import { sugestoesDeTopico } from '../dominio/edital'
+import { BotaoTec } from '../componentes/BotaoTec'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
@@ -146,6 +147,7 @@ export function Registrar() {
           <div className="sobre">Log de questões</div>
           <h1>Questões</h1>
         </div>
+        <BotaoTec />
       </header>
       <IntroTela id="registrar" titulo="Questões resolvidas (Log)">
         <p>Aqui fica cada bloco de questões: matéria, tópico do Tec, quantas resolveu e quantas acertou. É daqui que saem o Painel, o Raio-X e a fila de revisão. A leitura do Tec lança sozinha; use o formulário para o que fez fora dele. Para somar <b>minutos</b> no giro, use o botão <b>Registrar</b>.</p>
