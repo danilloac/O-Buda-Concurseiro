@@ -317,7 +317,7 @@ export function Giro() {
 
       {estado.historico.length > 0 && (
         <p className="discreto" style={{ marginTop: 18 }}>
-          {estado.historico.length} giros fechados. <Link to="/historico">Ver o histórico</Link>
+          {estado.historico.length} giros fechados. <Link to="/historico?aba=giros">Ver o histórico</Link>
         </p>
       )}
     </>

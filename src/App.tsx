@@ -54,7 +54,7 @@ const TELAS: Tela[] = [
   { rota: '/painel', nome: 'Painel', descricao: 'Gráficos de questões e acerto', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Painel />, naBarra: true },
   { rota: '/raio-x', nome: 'Raio-X', descricao: 'Acerto tópico por tópico', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
-  { rota: '/historico', nome: 'Histórico', descricao: 'Giros já fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
+  { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
   { rota: '/conta', nome: 'Conta', descricao: 'Login e sincronização', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
 ]

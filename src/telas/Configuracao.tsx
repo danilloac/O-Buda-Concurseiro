@@ -288,6 +288,7 @@ export function Configuracao() {
             </div>
           </div>
           <Numero rotulo="Meta de acerto" valor={Math.round(p.metaAcerto * 100)} max={100} onValor={(v) => par({ metaAcerto: v / 100 })} sufixo="%" />
+          <Numero rotulo="Dia conta na constância a partir de" valor={p.minConstancia ?? 20} passo={5} min={5} max={240} onValor={(v) => par({ minConstancia: v })} sufixo="min" />
           <p className="discreto cfg-nota">{ritmoEstimado(estado)}.</p>
         </section>
 

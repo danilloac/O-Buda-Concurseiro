@@ -105,3 +105,33 @@ export function filaDoDia(
   const pul = new Set(pulados)
   return [...itens.filter((x) => !pul.has(x.chave)), ...pulados.map((c) => itens.find((x) => x.chave === c)).filter((x): x is ItemFila => !!x)]
 }
+
+/** Tira a sessão e, se ela somou no giro atual, desconta os minutos do giro. */
+export function removerSessao(e: EstadoApp, id: string): EstadoApp {
+  const s = (e.sessoes ?? []).find((x) => x.id === id)
+  if (!s) return e
+  let novo: EstadoApp = { ...e, sessoes: e.sessoes.filter((x) => x.id !== id) }
+  if (s.giro === e.giro.numero) {
+    if (s.frente === 'erros') novo = definirErros(novo, Math.max(0, (novo.giro.errosMin ?? 0) - s.minutos))
+    else if (s.materiaId) {
+      const atual = novo.giro.marcacoes[s.materiaId]?.[s.frente] ?? 0
+      novo = somarMinutos(novo, s.materiaId, s.frente, -Math.min(atual, s.minutos))
+    }
+  }
+  return novo
+}
+
+/** Corrige uma sessão (minutos, data, tópico, comentário), acertando o giro. */
+export function editarSessao(e: EstadoApp, id: string, m: Partial<Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs'>>): EstadoApp {
+  const s = (e.sessoes ?? []).find((x) => x.id === id)
+  if (!s) return e
+  const sem = removerSessao(e, id)
+  const com = registrarSessao(sem, { ...s, ...m, origem: s.origem })
+  if (com === sem) return sem // virou zero minutos: fica apagada
+  const nova = com.sessoes[com.sessoes.length - 1]
+  // Mantém o id e a posição original na lista.
+  const i = e.sessoes.findIndex((x) => x.id === id)
+  const lista = com.sessoes.slice(0, -1)
+  lista.splice(i, 0, { ...nova, id })
+  return { ...com, sessoes: lista }
+}

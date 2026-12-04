@@ -36,6 +36,8 @@ export interface Parametros {
   pctNucleo: number
   tamanhoBloco: number // só para estimar questões a partir dos minutos
   espacamentoRevisao: number // posições no ciclo
+  /** Minutos para o dia contar na constância (desde a v9). */
+  minConstancia: number
 }
 
 export interface Materia {

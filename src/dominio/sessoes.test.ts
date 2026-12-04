@@ -63,3 +63,23 @@ describe('fila do próximo estudo', () => {
     expect(fila.every((x) => x.frente !== 'revisao')).toBe(true)
   })
 })
+
+describe('editar e apagar sessões', () => {
+  it('apagar desconta do giro; editar troca os minutos', async () => {
+    const { editarSessao, removerSessao } = await import('./sessoes')
+    const e = base()
+    const id = e.giro.ordem[0]
+    let n = registrarSessao(e, { data: '2026-12-04', materiaId: id, frente: 'nucleo', minutos: 25 })
+    n = registrarSessao(n, { data: '2026-12-04', materiaId: null, frente: 'erros', minutos: 10 })
+    const [a, b] = n.sessoes
+    const ed = editarSessao(n, a.id, { minutos: 40, obs: 'ok' })
+    expect(ed.giro.marcacoes[id].nucleo).toBe(40)
+    expect(ed.sessoes[0]).toMatchObject({ id: a.id, minutos: 40, obs: 'ok' })
+    const rm = removerSessao(ed, b.id)
+    expect(rm.giro.errosMin).toBe(0)
+    expect(rm.sessoes).toHaveLength(1)
+    const antiga = editarSessao(ed, a.id, { data: '2026-11-20' })
+    expect(antiga.giro.marcacoes[id].nucleo).toBe(0)
+    expect(antiga.sessoes[0].giro).toBe(0)
+  })
+})

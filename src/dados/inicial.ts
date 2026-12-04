@@ -72,6 +72,7 @@ export function parametrosIniciais(): Parametros {
     pctNucleo: 0.67,
     tamanhoBloco: 3,
     espacamentoRevisao: 5,
+    minConstancia: 20,
   }
 }
 

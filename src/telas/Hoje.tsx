@@ -8,6 +8,7 @@ import { Anel } from '../componentes/Anel'
 import { Dica } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
+import { Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
 import { IconeSomar } from '../componentes/Icones'
 
 const ATALHOS = [1, 2, 3, 4, 5]
@@ -75,6 +76,9 @@ export function Hoje() {
       </section>
 
       <ProximoEstudo />
+
+      <NumerosDoTopo hoje={hoje} />
+      <Constancia hoje={hoje} />
 
       <div className="grade duas">
         <section className="cartao plano-dia">
@@ -233,6 +237,7 @@ export function Hoje() {
                 </div>
               </div>
             </div>
+            <SemanaEmDias hoje={hoje} />
             {resumo.totalMaterias === 0 ? (
               <div className="aviso">
                 <strong>Nenhuma matéria no giro ainda.</strong>

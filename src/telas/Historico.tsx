@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { HistoricoDias } from './HistoricoDias'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { GraficoColunas, GraficoLinha, type Ponto } from '../componentes/Graficos'
@@ -22,6 +23,8 @@ export function Historico() {
   )
   const fechados = linhas.filter((l) => !l.emAndamento)
   const media = duracaoMedia(linhas)
+  const [params, setParams] = useSearchParams()
+  const aba = params.get('aba') === 'giros' ? 'giros' : 'dias'
   const nome = (l: (typeof linhas)[number]) => `Giro ${l.numero}${l.emAndamento ? ' (em andamento)' : ''}`
 
   const colunas: Ponto[] = linhas.map((l) => ({
@@ -52,9 +55,21 @@ export function Historico() {
       <header className="topo">
         <div>
           <div className="sobre">Giro {estado.giro.numero} em andamento desde {dm(estado.giro.inicio)}</div>
-          <h1>Histórico dos giros</h1>
+          <h1>Histórico</h1>
         </div>
       </header>
+      <div className="segmentado abas-historico" role="tablist" aria-label="Ver o histórico por">
+        <button type="button" role="tab" aria-selected={aba === 'dias'} onClick={() => setParams({ aba: 'dias' }, { replace: true })}>
+          Dia a dia
+        </button>
+        <button type="button" role="tab" aria-selected={aba === 'giros'} onClick={() => setParams({ aba: 'giros' }, { replace: true })}>
+          Giros
+        </button>
+      </div>
+      {aba === 'dias' ? (
+        <HistoricoDias />
+      ) : (
+        <>
       <IntroTela id="historico" titulo="Os giros que você já fechou">
         <p>Cada linha é uma semana: quantas matérias chegaram ao mínimo e quantos minutos foram feitos. Bom para ver se o ritmo está subindo.</p>
       </IntroTela>
@@ -146,6 +161,8 @@ export function Historico() {
           questões.
         </p>
       </section>
+        </>
+      )}
     </>
   )
 }
