@@ -13,6 +13,9 @@ import {
   forcaDaMateria,
   inicioProvavel,
   lerConteudo,
+  secoesDoCargo,
+  secoesDoEdital,
+  soDasSecoes,
   lerContagens,
   limparPaginas,
   listaParaIA,
@@ -246,9 +249,22 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
   const achados = useMemo(() => ocorrencias(p.fonte, busca), [p.fonte, busca])
   const soltas = useMemo(() => textoParaArvore(p.arvore).soltas, [p.arvore])
 
+  // Edital com vários cargos: as partes (bloco + para quais cargos) e as que ficam.
+  const [lidas, setLidas] = useState<MateriaRascunho[]>([])
+  const [cargo, setCargo] = useState(p.r.concurso)
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
+  const secoes = useMemo(() => secoesDoEdital(lidas), [lidas])
+  const mostrarPartes = secoes.length > 1 && secoes.some((s) => s.secao)
+
+  const montar = (materias: MateriaRascunho[], ficam: Set<string>) => {
+    setMarcadas(ficam)
+    p.mudarArvore(arvoreParaTexto(soDasSecoes(materias, ficam)))
+  }
   const ler = (texto: string, de: number) => {
     setInicio(de)
-    p.mudarArvore(arvoreParaTexto(lerConteudo(trechoAPartirDe(texto, de), p.conhecidas)))
+    const m = lerConteudo(trechoAPartirDe(texto, de), p.conhecidas)
+    setLidas(m)
+    montar(m, secoesDoCargo(secoesDoEdital(m), cargo))
   }
 
   const abrir = async (arquivo: File | undefined) => {
@@ -326,6 +342,53 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
           </div>
         )}
       </section>
+
+      {mostrarPartes && (
+        <section className="cartao formulario partes-edital">
+          <h2>Partes do edital</h2>
+          <p className="discreto">
+            Este edital tem conteúdo para vários cargos. Marquei as partes que valem para todos e as do seu cargo. Confira: o que ficar desmarcado sai da
+            árvore (as correções feitas à mão na árvore se perdem ao mudar aqui).
+          </p>
+          <label className="campo">
+            <span>Seu cargo</span>
+            <input
+              value={cargo}
+              onChange={(e) => {
+                setCargo(e.target.value)
+                montar(lidas, secoesDoCargo(secoes, e.target.value))
+              }}
+              placeholder="Ex.: Analista Judiciário – Tecnologia da Informação"
+              aria-label="Seu cargo"
+            />
+          </label>
+          <ul className="lista-partes">
+            {secoes.map((s) => (
+              <li key={s.chave}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={marcadas.has(s.chave)}
+                    onChange={(e) => {
+                      const nova = new Set(marcadas)
+                      if (e.target.checked) nova.add(s.chave)
+                      else nova.delete(s.chave)
+                      montar(lidas, nova)
+                    }}
+                  />
+                  <span>
+                    <b>{s.bloco || 'Sem bloco'}</b> {s.secao ? `— ${s.secao.replace(/[\s:]+$/, '')}` : '— para todos'}
+                    <span className="discreto">
+                      {' '}
+                      · {s.materias} matéria(s), {s.itens} itens
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="cartao formulario">
         <div className="secao-titulo">

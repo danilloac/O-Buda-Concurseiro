@@ -876,6 +876,9 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .ocorrencias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e1); max-height: 260px; overflow: auto; }
 .ocorrencias button { width: 100%; text-align: left; font: inherit; font-size: var(--t-sm); color: var(--texto-2); background: var(--superficie-2); border: 1px solid transparent; border-radius: var(--r-sm); padding: var(--e2) var(--e3); cursor: pointer; }
 .ocorrencias button:hover, .ocorrencias button.ativo { border-color: var(--primaria); color: var(--texto); }
+.lista-partes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e2); }
+.lista-partes label { display: flex; gap: var(--e2); align-items: flex-start; font-size: var(--t-sm); cursor: pointer; }
+.lista-partes input { margin-top: 3px; flex: none; }
 .repartir { display: flex; align-items: flex-end; gap: var(--e3); flex-wrap: wrap; background: var(--superficie-2); padding: var(--e3); border-radius: var(--r-md); }
 .repartir .campo { flex: 1 1 160px; }
 .tabela-quadro, .tabela-previa { display: flex; flex-direction: column; }
