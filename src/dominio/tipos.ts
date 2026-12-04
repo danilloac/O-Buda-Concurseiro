@@ -231,7 +231,8 @@ export interface RegrasNota {
   notaMinima: number | null // corte da ampla concorrência, 0–10
   cota: { nome: string; nota: number } | null // corte próprio (PcD, negros…)
   blocos: Record<string, RegraBloco> // pelo nome do bloco
-  periodo: number // dias do Log usados no acerto; 0 = tudo
+  /** De onde vem o acerto: só as questões do giro atual (padrão) ou todo o histórico. */
+  acertoDe: 'giro' | 'tudo'
 }
 
 /** Revisão com data marcada, criada ao registrar um estudo (1, 7, 30, 60 dias depois). */

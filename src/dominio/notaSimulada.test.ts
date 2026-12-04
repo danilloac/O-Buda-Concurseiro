@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { materiaNova } from './config'
-import { alterarRegras, blocoDaMateria, calcularNota, ondeRendeMais } from './notaSimulada'
+import { alterarRegras, blocoDaMateria, calcularNota, notasPorGiro, ondeRendeMais } from './notaSimulada'
 import type { EstadoApp, LogQuestao, Materia } from './tipos'
 import { estadoInicial } from '../dados/inicial'
 
@@ -48,7 +48,7 @@ describe('nota simulada', () => {
         notaMinima: 6,
         cota: { nome: 'PcD', nota: 4.8 },
         blocos: { 'Conhecimentos Gerais': { questoes: 20, peso: null, minimo: null }, 'Conhecimentos Específicos': { questoes: 40, peso: null, minimo: null } },
-        periodo: 0,
+        acertoDe: 'tudo',
       },
     })
     const r = calcularNota(e, '2026-12-04')
@@ -82,12 +82,12 @@ describe('nota simulada', () => {
 
   it('soma de pontos, errada anula certa e o "e se"', () => {
     const e = estado([mat('a', 1, 10), mat('b', 2, 10)], [log('a', 10, 5), log('b', 10, 8)])
-    const pontos = calcularNota({ ...e, notaSimulada: { formula: 'pontos', anulaErrada: false, notaMinima: null, cota: null, blocos: {}, periodo: 0 } }, '2026-12-04')
+    const pontos = calcularNota({ ...e, notaSimulada: { formula: 'pontos', anulaErrada: false, notaMinima: null, cota: null, blocos: {}, acertoDe: 'tudo' } }, '2026-12-04')
     // (5×1 + 8×2) / (10 + 20) × 10 = 7
     expect(pontos.nota).toBeCloseTo(7)
     expect(pontos.pontos).toBeCloseTo(21)
     expect(pontos.pontosMax).toBe(30)
-    const anula = calcularNota({ ...e, notaSimulada: { formula: 'pontos', anulaErrada: true, notaMinima: null, cota: null, blocos: {}, periodo: 0 } }, '2026-12-04')
+    const anula = calcularNota({ ...e, notaSimulada: { formula: 'pontos', anulaErrada: true, notaMinima: null, cota: null, blocos: {}, acertoDe: 'tudo' } }, '2026-12-04')
     // a: 10 × (2×0,5 − 1) = 0; b: 10 × 0,6 = 6 → 12 / 30
     expect(anula.nota).toBeCloseTo(4)
     const eSe = calcularNota(e, '2026-12-04', { a: 1 })
@@ -95,10 +95,11 @@ describe('nota simulada', () => {
     expect(eSe.blocos[0].linhas[0].simulado).toBe(true)
   })
 
-  it('período: só o Log recente; matéria sem questões fica de fora e reparte pelo total do bloco', () => {
-    const e = estado([mat('a', 2, null, 3), mat('b', 2, null, 1)], [log('a', 10, 2, '2026-01-01'), log('a', 10, 8, '2026-12-01')], {
-      notaSimulada: { formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, blocos: { 'Conhecimentos Específicos': { questoes: 40, peso: null, minimo: null } }, periodo: 30 },
-    })
+  it('padrão: só as questões do giro atual; matéria sem questões fica de fora e reparte pelo total do bloco', () => {
+    const e = estado([mat('a', 2, null, 3), mat('b', 2, null, 1)], [log('a', 10, 2, '2026-11-20'), log('a', 10, 8, '2026-12-01')], {
+      notaSimulada: { blocos: { 'Conhecimentos Específicos': { questoes: 40, peso: null, minimo: null } }, formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, acertoDe: 'giro' },
+      giro: { numero: 2, inicio: '2026-11-28', ordem: [], marcacoes: {}, errosMin: 0 },
+    } as Partial<EstadoApp>)
     const r = calcularNota(e, '2026-12-04')
     expect(r.blocos[0].linhas.map((l) => l.questoes)).toEqual([30, 10])
     expect(r.blocos[0].linhas[0].pct).toBeCloseTo(0.8)
@@ -111,8 +112,25 @@ describe('nota simulada', () => {
     const e = estadoInicial()
     const port = e.materias.find((m) => m.id === 'portugues')!
     expect(blocoDaMateria(e, port)).toBe('Conhecimentos Gerais')
-    const r = calcularNota(e, '2026-12-04')
+    const r = calcularNota(alterarRegras(e, { acertoDe: 'tudo' }), '2026-12-04')
     expect(r.blocos.flatMap((b) => b.linhas).some((l) => /reda/i.test(l.materia.nome))).toBe(false)
     expect(r.nota).not.toBeNull()
+  })
+
+  it('histórico: uma nota por giro, só com as questões de cada um', () => {
+    const base = estado([mat('a', 1, 10), mat('b', 2, 10)], [log('a', 10, 5, '2026-11-02'), log('b', 10, 9, '2026-11-03'), log('a', 10, 8, '2026-11-10'), log('b', 10, 7, '2026-11-11')])
+    const e = {
+      ...base,
+      historico: [{ numero: 1, inicio: '', fechamento: '2026-11-08', totalMaterias: 2 }],
+      giro: { numero: 2, inicio: '2026-11-08', ordem: [], marcacoes: {}, errosMin: 0 },
+    }
+    const h = notasPorGiro(e, '2026-11-12')
+    expect(h.map((g) => g.numero)).toEqual([1, 2])
+    expect(h[0].res.nota).toBeCloseTo((5 + 9 * 2) / 3) // 7,67
+    expect(h[1].res.nota).toBeCloseTo((8 + 7 * 2) / 3) // 7,33
+    expect(h[1].emAndamento).toBe(true)
+    expect(h[0].resolvidas).toBe(20)
+    // A nota da tela, no padrão, é a do giro atual.
+    expect(calcularNota(e, '2026-11-12').nota).toBeCloseTo(h[1].res.nota!)
   })
 })

@@ -3,16 +3,13 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import { faixaAcerto } from '../dominio/log'
-import { alterarRegras, calcularNota, fmtNota, fmtQ, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota } from '../dominio/notaSimulada'
+import { alterarRegras, calcularNota, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
 import type { RegraBloco, RegrasNota } from '../dominio/tipos'
 import { IntroTela } from '../componentes/Ajuda'
+import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IconeConfig } from '../componentes/Icones'
 
-const PERIODOS: [number, string][] = [
-  [0, 'Tudo'],
-  [90, '90 dias'],
-  [30, '30 dias'],
-]
+const ddmm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 const COTAS = ['PcD', 'Negros(as)', 'Indígenas', 'Quilombolas']
 
 /** Número de um campo (vírgula ou ponto); vazio = null. */
@@ -34,6 +31,8 @@ export function NotaSimulada() {
   const real = useMemo(() => (simulando ? calcularNota(estado, hoje) : null), [estado, hoje, simulando])
   const meta = estado.parametros.metaAcerto
   const rende = ondeRendeMais(res)
+  const historico = useMemo(() => notasPorGiro(estado, hoje), [estado, hoje])
+  const doGiro = regras.acertoDe === 'giro'
   const comCota = regras.cota !== null && regras.notaMinima !== null
 
   const mudaESe = (id: string, v: number | null) =>
@@ -57,7 +56,7 @@ export function NotaSimulada() {
       </header>
       <IntroTela id="nota-simulada" titulo="Quanto você tiraria se a prova fosse hoje">
         <p>
-          O app pega o seu acerto em cada matéria, distribui as questões da prova pelo edital e aplica as regras de pontuação (peso de cada bloco, nota mínima e
+          O app pega o seu acerto em cada matéria nas questões feitas neste giro, distribui as questões da prova pelo edital e aplica as regras de pontuação (peso de cada bloco, nota mínima e
           corte). Mude o % de uma matéria para simular "e se eu subir para 80%?". Para lançar uma prova que você fez, use{' '}
           <Link to="/simulados">Simulados</Link>.
         </p>
@@ -75,7 +74,7 @@ export function NotaSimulada() {
         <>
           <section className={`cartao ns-hero ${res.situacao}`} aria-label="Nota estimada">
             <div className="ns-nota">
-              <span className="kpi-rotulo">Nota final estimada</span>
+              <span className="kpi-rotulo">{doGiro ? `Nota do Giro ${estado.giro.numero}` : 'Nota com todo o histórico'}</span>
               <div className="ns-numero">
                 <b>{fmtNota(res.nota)}</b>
                 <span>de 10</span>
@@ -109,10 +108,15 @@ export function NotaSimulada() {
 
           <div className="ns-barra">
             <div className="campo">
-              <span id="ns-periodo">Acerto de</span>
-              <div className="segmentado mini" role="radiogroup" aria-labelledby="ns-periodo">
-                {PERIODOS.map(([d, t]) => (
-                  <button key={d} role="radio" aria-checked={regras.periodo === d} className={regras.periodo === d ? 'ativo' : ''} onClick={() => atualizar((e) => alterarRegras(e, { periodo: d }))}>
+              <span id="ns-fonte">Acerto das questões de</span>
+              <div className="segmentado mini" role="radiogroup" aria-labelledby="ns-fonte">
+                {(
+                  [
+                    ['giro', `Giro ${estado.giro.numero} (desde ${ddmm(estado.giro.inicio)})`],
+                    ['tudo', 'Todo o histórico'],
+                  ] as const
+                ).map(([v, t]) => (
+                  <button key={v} role="radio" aria-checked={regras.acertoDe === v} className={regras.acertoDe === v ? 'ativo' : ''} onClick={() => atualizar((e) => alterarRegras(e, { acertoDe: v }))}>
                     {t}
                   </button>
                 ))}
@@ -146,6 +150,8 @@ export function NotaSimulada() {
             <Bloco key={b.nome} b={b} meta={meta} mudaESe={mudaESe} anula={regras.anulaErrada} />
           ))}
 
+          <Historico giros={historico} corte={res.corte} />
+
           {res.semDados.length > 0 && (
             <p className="discreto ns-nota-rodape">
               <b>Sem dados ainda (fora do cálculo):</b> {res.semDados.map((m) => m.nome).join(', ')}. Digite um % nelas para simular.
@@ -164,6 +170,86 @@ export function NotaSimulada() {
 
       {regrasAbertas && <FolhaRegras blocos={res.blocos} regras={regras} fechar={() => setRegrasAbertas(false)} mudar={(p) => atualizar((e) => alterarRegras(e, p))} />}
     </>
+  )
+}
+
+/** Uma nota simulada por giro, cada uma só com as questões feitas nele. */
+function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null }) {
+  const pontos: Ponto[] = giros.map((g) => ({
+    rotulo: `G${g.numero}`,
+    valor: g.res.nota === null ? null : g.res.nota / 10,
+    dica: (
+      <>
+        <b>
+          Giro {g.numero}
+          {g.emAndamento ? ' (em andamento)' : ''}
+        </b>
+        <br />
+        Nota {fmtNota(g.res.nota)} · {g.resolvidas} questões
+      </>
+    ),
+  }))
+  const comNota = giros.filter((g) => g.res.nota !== null)
+  return (
+    <section className="cartao ns-historico" aria-label="Histórico das notas simuladas">
+      <div className="secao-titulo">
+        <h2>Histórico por giro</h2>
+        <span className="discreto">cada giro só com as questões feitas nele</span>
+      </div>
+      {comNota.length >= 2 && (
+        <GraficoLinha
+          pontos={pontos}
+          formato={(v) => fmtNota(v * 10, 1)}
+          rotuloEixo="Nota simulada em cada giro"
+          referencia={corte !== null ? { valor: corte / 10, rotulo: `corte ${fmtNota(corte)}` } : undefined}
+        />
+      )}
+      <div className="tabela-rolagem">
+        <table className="tabela ns-tabela-hist">
+          <thead>
+            <tr>
+              <th scope="col">Giro</th>
+              <th scope="col" className="num">Questões</th>
+              {giros[0]?.res.blocos.map((b) => (
+                <th key={b.nome} scope="col" className="num">
+                  {b.nome.replace(/^Conhecimentos /, '')}
+                </th>
+              ))}
+              <th scope="col" className="num">Nota</th>
+              <th scope="col" className="num">Variação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...giros].reverse().map((g, i, lista) => {
+              const anterior = lista.slice(i + 1).find((x) => x.res.nota !== null)
+              const dif = g.res.nota !== null && anterior ? g.res.nota - anterior.res.nota! : null
+              return (
+                <tr key={g.numero} className={g.emAndamento ? 'atual' : ''}>
+                  <th scope="row">
+                    Giro {g.numero}
+                    <small className="discreto ns-hist-datas">
+                      {g.inicio ? `${ddmm(g.inicio)} a ${ddmm(g.fim)}` : `até ${ddmm(g.fim)}`}
+                      {g.emAndamento ? ' · em andamento' : ''}
+                    </small>
+                  </th>
+                  <td className="num">{g.resolvidas || '—'}</td>
+                  {g.res.blocos.map((b) => (
+                    <td key={b.nome} className="num">
+                      {fmtNota(b.nota)}
+                    </td>
+                  ))}
+                  <td className="num">
+                    <b className={g.res.nota === null ? '' : `pct ${corte !== null && g.res.nota < corte ? 'fraco' : 'bom'}`}>{fmtNota(g.res.nota)}</b>
+                  </td>
+                  <td className="num">{dif === null ? '—' : <span className={`pct ${dif >= 0 ? 'bom' : 'fraco'}`}>{`${dif >= 0 ? '+' : '−'}${fmtNota(Math.abs(dif))}`}</span>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="discreto ns-cobertura">Calculado com as regras do edital de agora. Matérias sem questões no giro ficam fora da nota daquele giro.</p>
+    </section>
   )
 }
 

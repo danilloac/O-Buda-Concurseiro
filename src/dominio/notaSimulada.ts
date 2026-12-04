@@ -4,6 +4,7 @@
 // Não confundir com a tela Simulados, onde se lançam provas feitas.
 import type { EstadoApp, LogQuestao, Materia, RegrasNota } from './tipos'
 import { diasEntre } from './datas'
+import { logDoGiro } from './historico'
 
 export const REGRAS_PADRAO: RegrasNota = {
   formula: 'blocos',
@@ -11,14 +12,13 @@ export const REGRAS_PADRAO: RegrasNota = {
   notaMinima: 6,
   cota: null,
   blocos: {},
-  periodo: 0,
+  acertoDe: 'giro',
 }
 
-export const regrasDe = (e: Pick<EstadoApp, 'notaSimulada'>): RegrasNota => ({
-  ...REGRAS_PADRAO,
-  ...e.notaSimulada,
-  blocos: { ...e.notaSimulada?.blocos },
-})
+export const regrasDe = (e: Pick<EstadoApp, 'notaSimulada'>): RegrasNota => {
+  const { periodo: _antigo, ...salvo } = (e.notaSimulada ?? {}) as Partial<RegrasNota> & { periodo?: number }
+  return { ...REGRAS_PADRAO, ...salvo, blocos: { ...salvo.blocos }, acertoDe: salvo.acertoDe === 'tudo' ? 'tudo' : 'giro' }
+}
 
 export const GERAIS = 'Conhecimentos Gerais'
 export const ESPECIFICOS = 'Conhecimentos Específicos'
@@ -123,13 +123,16 @@ export function materiasDaObjetiva(e: Pick<EstadoApp, 'materias' | 'editalItens'
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
-export function calcularNota(
-  e: Pick<EstadoApp, 'materias' | 'editalItens' | 'log' | 'historicoBase' | 'notaSimulada'>,
-  hoje: string,
-  eSe: Record<string, number> = {},
-): ResultadoNota {
+type Base = Pick<EstadoApp, 'materias' | 'editalItens' | 'log' | 'historicoBase' | 'notaSimulada'> & { giro?: Pick<EstadoApp['giro'], 'inicio'> }
+
+export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> = {}, logFixo?: LogQuestao[]): ResultadoNota {
   const r = regrasDe(e)
-  const acerto = acertoPorMateria(e, r.periodo, hoje)
+  const acerto =
+    logFixo !== undefined
+      ? acertoPorMateria({ ...e, log: logFixo, historicoBase: undefined }, 0, hoje)
+      : r.acertoDe === 'giro'
+        ? acertoPorMateria({ ...e, log: logDoGiro(e.log, e.giro?.inicio ?? '', null), historicoBase: undefined }, 0, hoje)
+        : acertoPorMateria(e, 0, hoje)
   const fator = r.anulaErrada ? 2 : 1
 
   // Agrupa por bloco, na ordem: Gerais, Específicos, os outros.
@@ -244,6 +247,31 @@ export function calcularNota(
     situacao,
     falta: nota !== null && corte !== null ? Math.max(0, corte - nota) : 0,
   }
+}
+
+export interface NotaDoGiro {
+  numero: number
+  inicio: string
+  fim: string // fechamento, ou hoje no giro em andamento
+  emAndamento: boolean
+  resolvidas: number
+  res: ResultadoNota
+}
+
+/** Nota simulada de cada giro, só com as questões feitas nele (regras de hoje). Do mais antigo ao atual. */
+export function notasPorGiro(e: Base & Pick<EstadoApp, 'historico' | 'giro'>, hoje: string): NotaDoGiro[] {
+  const linha = (numero: number, inicio: string, fim: string | null): NotaDoGiro => {
+    const log = logDoGiro(e.log, inicio, fim)
+    return {
+      numero,
+      inicio,
+      fim: fim ?? hoje,
+      emAndamento: fim === null,
+      resolvidas: log.reduce((s, l) => s + l.resolvidas, 0),
+      res: calcularNota(e, hoje, {}, log),
+    }
+  }
+  return [...e.historico.map((g) => linha(g.numero, g.inicio, g.fechamento)), linha(e.giro.numero, e.giro.inicio, null)]
 }
 
 /** Onde +10% de acerto rende mais na nota, entre as matérias que ainda têm espaço para subir. */
