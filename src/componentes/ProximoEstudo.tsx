@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { useEstado } from '../dados/Estado'
+import { hojeISO } from '../dominio/datas'
+import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
+import { filaDoDia, type ItemFila } from '../dominio/sessoes'
+import { useRegistrarSessao, type Preset } from './RegistrarSessao'
+import { IconePlay, IconePular, IconeSomar } from './Icones'
+
+const chavePulados = (dia: string) => `buda:pulados:${dia}`
+
+function lerPulados(dia: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(chavePulados(dia)) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+
+export function presetDaFila(x: ItemFila): Preset {
+  if (x.frente === 'erros') return { alvo: 'erros', minutos: x.minutos }
+  if (x.frente === 'revisao') return { alvo: x.materiaId ?? 'revisao', parte: 'revisao', minutos: x.minutos, detalhe: x.detalhe }
+  return { alvo: x.materiaId, parte: x.frente, minutos: x.minutos }
+}
+
+/** A fila do dia, na ordem do plano de hoje (as mesmas horas da tela Hoje). */
+export function useFilaDoDia() {
+  const { estado } = useEstado()
+  const hoje = hojeISO()
+  const [pulados, setPulados] = useState(() => lerPulados(hoje))
+  const horas = estado.horasHoje?.data === hoje ? estado.horasHoje.horas : horasDoDia(estado.parametros, hoje)
+  const linhas = linhasDoGiro(estado)
+  const plano = planoDoDia(estado, horas, linhas)
+  const urgencias = oQueFazerAgora(estado, linhas, resumoDoGiro(estado, linhas))
+  const nomeRevisao = plano.topicos[0]?.materia
+  const revisaoId = nomeRevisao ? estado.materias.find((m) => m.nome === nomeRevisao)?.id : linhas.find((l) => l.naFilaDeRevisao)?.materia.id
+  const fila = filaDoDia(plano, urgencias, revisaoId, pulados)
+  const pular = (chave: string) => {
+    const novo = [...pulados.filter((c) => c !== chave), chave]
+    setPulados(novo)
+    try {
+      localStorage.setItem(chavePulados(hoje), JSON.stringify(novo))
+    } catch {
+      /* ignora */
+    }
+  }
+  return { fila, pular }
+}
+
+/** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
+export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
+  const { fila, pular } = useFilaDoDia()
+  const { iniciar, abrir, focoAberto } = useRegistrarSessao()
+  const [x, ...resto] = fila
+  if (!x) return null
+  return (
+    <section className="proximo" aria-label="Próximo estudo">
+      <div className="proximo-principal">
+        <div className="proximo-cabeca">
+          <span className="proximo-selo">Próximo</span>
+          <span className="proximo-min">{x.minutos} min</span>
+        </div>
+        <h2 className="proximo-titulo">{x.titulo}</h2>
+        <p className="proximo-detalhe">{x.detalhe}</p>
+        <div className="proximo-acoes">
+          <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
+            <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
+          </button>
+          <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x))}>
+            <IconeSomar /> Já estudei
+          </button>
+          {resto.length > 0 && (
+            <button type="button" className="proximo-pular" onClick={() => pular(x.chave)} title="Manda para o fim da fila de hoje">
+              <IconePular /> Pular
+            </button>
+          )}
+        </div>
+      </div>
+      {resto.length > 0 && depois > 0 && (
+        <div className="proximo-depois">
+          <div className="proximo-depois-titulo">Depois</div>
+          <ol>
+            {resto.slice(0, depois).map((y) => (
+              <li key={y.chave}>
+                <span className="pd-txt">
+                  <b>{y.titulo}</b>
+                  <small>{y.detalhe}</small>
+                </span>
+                <span className="pd-min">{y.minutos} min</span>
+                <button type="button" className="pd-play" aria-label={`Iniciar ${y.titulo}`} onClick={() => iniciar(presetDaFila(y))}>
+                  <IconePlay />
+                </button>
+              </li>
+            ))}
+          </ol>
+          {resto.length > depois && <p className="discreto pd-mais">e mais {resto.length - depois} na fila de hoje</p>}
+        </div>
+      )}
+    </section>
+  )
+}

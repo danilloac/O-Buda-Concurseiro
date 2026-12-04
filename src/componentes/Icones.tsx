@@ -137,3 +137,36 @@ export const IconeFolha = () => (
     <path d="M3 13.5c2 .2 3.3 1 4 2.3M21 13.5c-2 .2-3.3 1-4 2.3" />
   </svg>
 )
+export const IconePlay = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M7 4.5v15l12.5-7.5L7 4.5z" fill="currentColor" />
+  </svg>
+)
+export const IconePausa = () => (
+  <svg {...base} aria-hidden="true">
+    <rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
+    <rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
+  </svg>
+)
+export const IconeZerar = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" />
+    <path d="M3 4v4.5h4.5" />
+  </svg>
+)
+export const IconeMinimizar = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+  </svg>
+)
+export const IconeRelogio = () => (
+  <svg {...base} aria-hidden="true">
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
+  </svg>
+)
+export const IconePular = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M5 5l9 7-9 7V5zM18 5v14" />
+  </svg>
+)

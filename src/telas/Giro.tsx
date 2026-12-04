@@ -19,6 +19,8 @@ import { Passo } from '../componentes/Minutos'
 import { OQueFazer } from '../componentes/OQueFazer'
 import { Dica, IntroTela } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
+import { ProximoEstudo } from '../componentes/ProximoEstudo'
+import { IconePlay, IconeSomar } from '../componentes/Icones'
 
 /** Régua de minutos: faixa até o mínimo, até o ideal e até o máximo, com o feito por cima. */
 function Regua({ l }: { l: LinhaGiro }) {
@@ -49,7 +51,7 @@ type Filtro = 'pendentes' | 'concluidas' | 'todas'
 
 export function Giro() {
   const { estado, atualizar } = useEstado()
-  const { abrir } = useRegistrarSessao()
+  const { abrir, iniciar } = useRegistrarSessao()
   const [editando, setEditando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
   const [aberta, setAberta] = useState<string | null>(null)
@@ -85,6 +87,8 @@ export function Giro() {
           minutos pelo botão <b>Registrar</b> ou abrindo a matéria aqui. Quando tudo chegar ao mínimo, feche o giro.
         </p>
       </IntroTela>
+
+      <ProximoEstudo depois={0} />
 
       {confirmar && (
         <div className="aviso confirmar-giro" role="alertdialog" aria-label="Confirmar fechamento do giro">
@@ -292,9 +296,17 @@ export function Giro() {
                     <span className="discreto">
                       Revisão espaçada: {l.revisarMateria?.nome ?? '—'} <Dica termo="espacada" />
                     </span>
-                    <button className="botao pequeno" onClick={() => abrir({ alvo: l.materia.id })}>
-                      + Registrar sessão
-                    </button>
+                    <span className="acoes-linha">
+                      <button className="botao secundario pequeno" onClick={() => abrir({ alvo: l.materia.id })}>
+                        <IconeSomar /> Registrar
+                      </button>
+                      <button
+                        className="botao pequeno"
+                        onClick={() => iniciar({ alvo: l.materia.id, minutos: Math.max(15, Math.min(90, l.metas.minimo - l.minutos || 30)) })}
+                      >
+                        <IconePlay /> Iniciar
+                      </button>
+                    </span>
                   </div>
                 </div>
               )}

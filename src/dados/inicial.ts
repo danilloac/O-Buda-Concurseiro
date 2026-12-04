@@ -145,7 +145,7 @@ export function historicoInicial(): GiroFechado[] {
 
 export function estadoInicial(): EstadoApp {
   return {
-    versao: 8,
+    versao: 9,
     atualizadoEm: new Date(0).toISOString(),
     parametros: parametrosIniciais(),
     provas: [
@@ -178,5 +178,6 @@ export function estadoInicial(): EstadoApp {
     edital: {},
     importacoes: [],
     horasHoje: null,
+    sessoes: [],
   }
 }

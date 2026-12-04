@@ -158,8 +158,24 @@ export interface ItemEdital {
 }
 export type StatusEdital = 'Não visto' | 'Teoria' | 'Questões' | 'Revisado'
 
+/** Frente de uma sessão de estudo: questões do núcleo, da cauda, revisão de teoria ou caderno de erros. */
+export type FrenteSessao = 'nucleo' | 'cauda' | 'revisao' | 'erros'
+
+/** Uma sessão de estudo registrada (pela folha Registrar ou pelo modo foco), com data. */
+export interface SessaoEstudo {
+  id: string
+  data: string // AAAA-MM-DD
+  materiaId: string | null // null = caderno de erros (todas as matérias)
+  frente: FrenteSessao
+  minutos: number
+  topico: string
+  obs: string
+  origem: 'registro' | 'foco'
+  giro: number // giro em que somou (0 = antes do giro atual, só fica no histórico)
+}
+
 export interface EstadoApp {
-  versao: 8
+  versao: 9
   atualizadoEm: string // ISO
   parametros: Parametros
   provas: Prova[]
@@ -174,4 +190,5 @@ export interface EstadoApp {
   edital: Record<string, StatusEdital> // nº do item → status (ausente = Não visto)
   importacoes: string[] // lotes da leitura do Tec já aplicados (os mais recentes)
   horasHoje: { data: string; horas: number } | null
+  sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
 }

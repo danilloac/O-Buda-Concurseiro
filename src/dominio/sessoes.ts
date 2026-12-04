@@ -1,0 +1,107 @@
+import { definirErros, somarMinutos, type ItemUrgencia, type PlanoDoDia } from './giro'
+import type { EstadoApp, FrenteSessao, SessaoEstudo } from './tipos'
+
+// Sessões de estudo com data (v9). Cada registro (folha Registrar ou modo foco)
+// vira uma sessão e, se a data cai no giro atual, soma os minutos no giro,
+// exatamente como antes. As sessões alimentam constância e histórico diário.
+
+const novoId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+export interface NovaSessao {
+  data: string
+  materiaId: string | null
+  frente: FrenteSessao
+  minutos: number
+  topico?: string
+  obs?: string
+  origem?: SessaoEstudo['origem']
+}
+
+/** A data cai no giro atual? (do início do giro em diante) */
+export const noGiroAtual = (e: Pick<EstadoApp, 'giro'>, data: string) => data >= e.giro.inicio
+
+/** Guarda a sessão e soma no giro atual quando a data é do giro. */
+export function registrarSessao(e: EstadoApp, n: NovaSessao): EstadoApp {
+  const minutos = Math.max(0, Math.round(n.minutos))
+  if (minutos <= 0) return e
+  const conta = noGiroAtual(e, n.data)
+  const sessao: SessaoEstudo = {
+    id: novoId(),
+    data: n.data,
+    materiaId: n.frente === 'erros' ? null : n.materiaId,
+    frente: n.frente,
+    minutos,
+    topico: (n.topico ?? '').trim(),
+    obs: (n.obs ?? '').trim(),
+    origem: n.origem ?? 'registro',
+    giro: conta ? e.giro.numero : 0,
+  }
+  let novo: EstadoApp = { ...e, sessoes: [...(e.sessoes ?? []), sessao] }
+  if (conta) {
+    if (n.frente === 'erros') novo = definirErros(novo, (novo.giro.errosMin ?? 0) + minutos)
+    else if (n.materiaId) novo = somarMinutos(novo, n.materiaId, n.frente, minutos)
+  }
+  return novo
+}
+
+/** Minutos registrados em sessões num dia. */
+export function minutosNoDia(sessoes: SessaoEstudo[], data: string): number {
+  return sessoes.reduce((s, x) => (x.data === data ? s + x.minutos : s), 0)
+}
+
+// ---------- fila "Próximo estudo" ----------
+
+export interface ItemFila {
+  chave: string
+  frente: FrenteSessao
+  materiaId?: string
+  titulo: string
+  detalhe: string
+  minutos: number
+}
+
+/**
+ * A sequência do dia, na ordem do plano: as inéditas de cada matéria (ordem do giro),
+ * depois o caderno de erros e a revisão. Itens já pulados hoje vão para o fim.
+ * Sem plano para hoje (sem horas ou giro no máximo), usa "O que fazer agora".
+ */
+export function filaDoDia(
+  plano: PlanoDoDia,
+  urgencias: ItemUrgencia[],
+  revisaoMateriaId: string | undefined,
+  pulados: string[] = [],
+): ItemFila[] {
+  const itens: ItemFila[] = []
+  for (const m of plano.materias) {
+    const parte: FrenteSessao = m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda'
+    itens.push({
+      chave: `m:${m.materia.id}`,
+      frente: parte,
+      materiaId: m.materia.id,
+      titulo: m.materia.nome,
+      detalhe: m.materia.temCauda ? (m.cauda && m.nucleo ? `Questões do núcleo, depois ${m.cauda} min de cauda` : parte === 'cauda' ? 'Questões da cauda' : 'Questões do núcleo') : 'Questões inéditas',
+      minutos: m.minutos,
+    })
+  }
+  if (plano.erros > 0) itens.push({ chave: 'erros', frente: 'erros', titulo: 'Caderno de erros', detalhe: 'Refazer as questões erradas', minutos: plano.erros })
+  if (plano.revisao > 0 && plano.topicos.length > 0) {
+    const t = plano.topicos[0]
+    itens.push({ chave: 'revisao', frente: 'revisao', materiaId: revisaoMateriaId, titulo: `Revisão: ${t.materia}`, detalhe: t.topico, minutos: plano.revisao })
+  }
+  if (itens.length === 0) {
+    for (const u of urgencias) {
+      const frente: FrenteSessao = u.tipo === 'erros' ? 'erros' : u.tipo === 'revisao' ? 'revisao' : u.tipo === 'cauda' ? 'cauda' : 'nucleo'
+      if (frente === 'revisao' && !revisaoMateriaId) continue
+      itens.push({
+        chave: u.materia ? `u:${u.materia.id}:${frente}` : `u:${frente}`,
+        frente,
+        materiaId: frente === 'revisao' ? revisaoMateriaId : u.materia?.id,
+        titulo: u.rotulo.replace(' — ', ': '),
+        detalhe: `Faltam ${u.faltam} min para o mínimo da semana`,
+        minutos: Math.max(5, Math.min(60, Math.round(u.faltam / 5) * 5)),
+      })
+    }
+  }
+  const pul = new Set(pulados)
+  return [...itens.filter((x) => !pul.has(x.chave)), ...pulados.map((c) => itens.find((x) => x.chave === c)).filter((x): x is ItemFila => !!x)]
+}

@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { estadoInicial } from '../dados/inicial'
+import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
+import { filaDoDia, minutosNoDia, registrarSessao } from './sessoes'
+
+const base = () => {
+  const e = estadoInicial()
+  return { ...e, giro: { ...e.giro, inicio: '2026-12-01', marcacoes: {}, errosMin: 0 } }
+}
+
+describe('sessões de estudo', () => {
+  it('guarda a sessão com data e soma no giro atual', () => {
+    const e = base()
+    const id = e.giro.ordem[0]
+    const n = registrarSessao(e, { data: '2026-12-04', materiaId: id, frente: 'nucleo', minutos: 25, topico: ' Atos ', origem: 'foco' })
+    expect(n.sessoes).toHaveLength(1)
+    expect(n.sessoes[0]).toMatchObject({ data: '2026-12-04', minutos: 25, topico: 'Atos', origem: 'foco', giro: e.giro.numero })
+    expect(n.giro.marcacoes[id].nucleo).toBe(25)
+  })
+
+  it('caderno de erros soma nos minutos de erros e fica sem matéria', () => {
+    const n = registrarSessao(base(), { data: '2026-12-02', materiaId: 'x', frente: 'erros', minutos: 15 })
+    expect(n.giro.errosMin).toBe(15)
+    expect(n.sessoes[0].materiaId).toBeNull()
+  })
+
+  it('data antes do giro atual fica só no histórico', () => {
+    const e = base()
+    const id = e.giro.ordem[0]
+    const n = registrarSessao(e, { data: '2026-11-28', materiaId: id, frente: 'nucleo', minutos: 30 })
+    expect(n.sessoes[0].giro).toBe(0)
+    expect(n.giro.marcacoes[id]).toBeUndefined()
+  })
+
+  it('ignora zero minutos e soma o dia', () => {
+    const e = base()
+    expect(registrarSessao(e, { data: '2026-12-04', materiaId: null, frente: 'erros', minutos: 0 })).toBe(e)
+    let n = registrarSessao(e, { data: '2026-12-04', materiaId: null, frente: 'erros', minutos: 10 })
+    n = registrarSessao(n, { data: '2026-12-04', materiaId: e.giro.ordem[1], frente: 'revisao', minutos: 20 })
+    n = registrarSessao(n, { data: '2026-12-03', materiaId: null, frente: 'erros', minutos: 5 })
+    expect(minutosNoDia(n.sessoes, '2026-12-04')).toBe(30)
+  })
+})
+
+describe('fila do próximo estudo', () => {
+  it('segue o plano do dia e manda os pulados para o fim', () => {
+    const e = base()
+    const linhas = linhasDoGiro(e)
+    const plano = planoDoDia(e, 4, linhas)
+    const fila = filaDoDia(plano, oQueFazerAgora(e, linhas), 'x')
+    expect(fila[0].chave).toBe(`m:${plano.materias[0].materia.id}`)
+    expect(fila.some((x) => x.chave === 'erros')).toBe(true)
+    const pulada = filaDoDia(plano, [], 'x', [fila[0].chave])
+    expect(pulada[pulada.length - 1].chave).toBe(fila[0].chave)
+    expect(pulada).toHaveLength(fila.length)
+  })
+
+  it('sem horas hoje, usa o que falta para o mínimo', () => {
+    const e = base()
+    const linhas = linhasDoGiro(e)
+    const fila = filaDoDia(planoDoDia(e, 0, linhas), oQueFazerAgora(e, linhas), undefined)
+    expect(fila.length).toBeGreaterThan(0)
+    expect(fila.every((x) => x.frente !== 'revisao')).toBe(true)
+  })
+})
