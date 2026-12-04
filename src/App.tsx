@@ -13,6 +13,7 @@ import { Historico } from './telas/Historico'
 import { Configuracao } from './telas/Configuracao'
 import { ImportarAssistente } from './telas/ImportarAssistente'
 import { Simulados } from './telas/Simulados'
+import { NotaSimulada } from './telas/NotaSimulada'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { SeletorPlano } from './componentes/SeletorPlano'
@@ -32,6 +33,7 @@ import {
   IconeRevisao,
   IconeSomar,
   IconeSimulado,
+  IconeNotaSimulada,
   IconeNota,
   IconeMaterias,
   IconePlanos,
@@ -64,6 +66,7 @@ const TELAS: Tela[] = [
   { rota: '/raio-x', nome: 'Raio-X', descricao: 'Acerto tópico por tópico', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
+  { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova com as regras do edital', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },

@@ -1,0 +1,506 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useEstado } from '../dados/Estado'
+import { hojeISO } from '../dominio/datas'
+import { faixaAcerto } from '../dominio/log'
+import { alterarRegras, calcularNota, fmtNota, fmtQ, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota } from '../dominio/notaSimulada'
+import type { RegraBloco, RegrasNota } from '../dominio/tipos'
+import { IntroTela } from '../componentes/Ajuda'
+import { IconeConfig } from '../componentes/Icones'
+
+const PERIODOS: [number, string][] = [
+  [0, 'Tudo'],
+  [90, '90 dias'],
+  [30, '30 dias'],
+]
+const COTAS = ['PcD', 'Negros(as)', 'Indígenas', 'Quilombolas']
+
+/** Número de um campo (vírgula ou ponto); vazio = null. */
+const lerNumero = (v: string): number | null => {
+  const t = v.replace(',', '.').trim()
+  if (!t) return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
+}
+
+export function NotaSimulada() {
+  const { estado, atualizar } = useEstado()
+  const hoje = hojeISO()
+  const [eSe, setESe] = useState<Record<string, number>>({})
+  const [regrasAbertas, setRegrasAbertas] = useState(false)
+  const regras = regrasDe(estado)
+  const res = useMemo(() => calcularNota(estado, hoje, eSe), [estado, hoje, eSe])
+  const simulando = Object.keys(eSe).length > 0
+  const real = useMemo(() => (simulando ? calcularNota(estado, hoje) : null), [estado, hoje, simulando])
+  const meta = estado.parametros.metaAcerto
+  const rende = ondeRendeMais(res)
+  const comCota = regras.cota !== null && regras.notaMinima !== null
+
+  const mudaESe = (id: string, v: number | null) =>
+    setESe((x) => {
+      const n = { ...x }
+      if (v === null) delete n[id]
+      else n[id] = Math.min(100, Math.max(0, v)) / 100
+      return n
+    })
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre">Projeção da prova objetiva</div>
+          <h1>Nota simulada</h1>
+        </div>
+        <button type="button" className="botao secundario" onClick={() => setRegrasAbertas(true)}>
+          <IconeConfig /> Regras do edital
+        </button>
+      </header>
+      <IntroTela id="nota-simulada" titulo="Quanto você tiraria se a prova fosse hoje">
+        <p>
+          O app pega o seu acerto em cada matéria, distribui as questões da prova pelo edital e aplica as regras de pontuação (peso de cada bloco, nota mínima e
+          corte). Mude o % de uma matéria para simular "e se eu subir para 80%?". Para lançar uma prova que você fez, use{' '}
+          <Link to="/simulados">Simulados</Link>.
+        </p>
+      </IntroTela>
+
+      {res.blocos.length === 0 ? (
+        <section className="cartao vazio-grande">
+          <h2>Nenhuma matéria da prova objetiva</h2>
+          <p className="discreto">Importe o edital ou cadastre as matérias com as questões de cada uma para simular a nota.</p>
+          <Link className="botao" to="/importar">
+            Importar edital
+          </Link>
+        </section>
+      ) : (
+        <>
+          <section className={`cartao ns-hero ${res.situacao}`} aria-label="Nota estimada">
+            <div className="ns-nota">
+              <span className="kpi-rotulo">Nota final estimada</span>
+              <div className="ns-numero">
+                <b>{fmtNota(res.nota)}</b>
+                <span>de 10</span>
+              </div>
+              {real && (
+                <span className="ns-real">
+                  Com o seu acerto real: <b>{fmtNota(real.nota)}</b>
+                </span>
+              )}
+              {res.pontos !== null && (
+                <span className="discreto">
+                  ≈ {fmtQ(res.pontos)} de {fmtQ(res.pontosMax)} pontos (acertos × peso)
+                </span>
+              )}
+            </div>
+            <div className="ns-situacao">
+              <Situacao r={res} />
+              <Regua nota={res.nota} corte={res.corte} ampla={comCota ? regras.notaMinima : null} />
+              <p className="discreto ns-cobertura">
+                {res.cobertas > 0 ? (
+                  <>
+                    Projeção parcial: {fmtQ(res.cobertas)} de {fmtQ(res.questoes)} questões já têm desempenho medido ({Math.round((res.cobertas / (res.questoes || 1)) * 100)}%).
+                    {res.semDados.length > 0 && <> Se as matérias sem dados zerarem, a nota seria {fmtNota(res.notaPior)}.</>}
+                  </>
+                ) : (
+                  'Resolva questões no app (ou simule um % abaixo) para ver a projeção.'
+                )}
+              </p>
+            </div>
+          </section>
+
+          <div className="ns-barra">
+            <div className="campo">
+              <span id="ns-periodo">Acerto de</span>
+              <div className="segmentado mini" role="radiogroup" aria-labelledby="ns-periodo">
+                {PERIODOS.map(([d, t]) => (
+                  <button key={d} role="radio" aria-checked={regras.periodo === d} className={regras.periodo === d ? 'ativo' : ''} onClick={() => atualizar((e) => alterarRegras(e, { periodo: d }))}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {simulando && (
+              <button type="button" className="botao secundario pequeno" onClick={() => setESe({})}>
+                Voltar ao acerto real
+              </button>
+            )}
+          </div>
+
+          {rende.length > 0 && res.nota !== null && (
+            <section className="cartao ns-rende" aria-label="Onde estudar rende mais nota">
+              <div className="secao-titulo">
+                <h2>Onde +10% de acerto rende mais</h2>
+                <span className="discreto">pelo número de questões e pelo peso</span>
+              </div>
+              <ol className="ns-rende-lista">
+                {rende.map((l) => (
+                  <li key={l.materia.id}>
+                    <span>{l.materia.nome}</span>
+                    <b>+{fmtNota(l.valor10)}</b>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {res.blocos.map((b) => (
+            <Bloco key={b.nome} b={b} meta={meta} mudaESe={mudaESe} anula={regras.anulaErrada} />
+          ))}
+
+          {res.semDados.length > 0 && (
+            <p className="discreto ns-nota-rodape">
+              <b>Sem dados ainda (fora do cálculo):</b> {res.semDados.map((m) => m.nome).join(', ')}. Digite um % nelas para simular.
+            </p>
+          )}
+          <p className="discreto ns-nota-rodape">
+            <b>Como é calculado.</b> As questões de cada matéria vêm de "Questões na prova" (em Matérias) ou, sem esse número, dos itens do edital, reescaladas para
+            somar o total de cada bloco nas regras do edital. É uma estimativa, não a distribuição oficial da banca.{' '}
+            {regras.formula === 'blocos'
+              ? 'Cada bloco tem nota de 0 a 10, e a nota final é a média dos blocos pelo peso.'
+              : 'A nota é a soma de acertos × peso, levada para 0 a 10.'}
+            {regras.anulaErrada && ' Cada errada anula uma certa (considera que você responde todas).'}
+          </p>
+        </>
+      )}
+
+      {regrasAbertas && <FolhaRegras blocos={res.blocos} regras={regras} fechar={() => setRegrasAbertas(false)} mudar={(p) => atualizar((e) => alterarRegras(e, p))} />}
+    </>
+  )
+}
+
+function Situacao({ r }: { r: ReturnType<typeof calcularNota> }) {
+  if (r.situacao === 'sem-dados') return <span className="selo neutro">Aguardando dados</span>
+  if (r.situacao === 'eliminado-bloco') {
+    const b = r.blocos.find((x) => x.abaixoDoMinimo)!
+    return (
+      <div className="ns-status">
+        <span className="selo alerta">Eliminado(a) no bloco</span>
+        <span>
+          {b.nome}: {fmtNota(b.nota)}, abaixo do mínimo de {fmtNota(b.minimo)}.
+        </span>
+      </div>
+    )
+  }
+  if (r.corte === null)
+    return (
+      <div className="ns-status">
+        <span className="selo neutro">Sem nota de corte</span>
+        <span>Informe a nota mínima nas regras do edital.</span>
+      </div>
+    )
+  if (r.situacao === 'abaixo')
+    return (
+      <div className="ns-status">
+        <span className="selo alerta">Abaixo do corte</span>
+        <span>
+          Faltam <b>{fmtNota(r.falta)}</b> para o corte de {fmtNota(r.corte)} ({r.corteNome}).
+        </span>
+      </div>
+    )
+  return (
+    <div className="ns-status">
+      <span className="selo bem">Habilitado(a)</span>
+      <span>
+        {fmtNota((r.nota ?? 0) - r.corte)} acima do corte de {fmtNota(r.corte)} ({r.corteNome}).
+      </span>
+    </div>
+  )
+}
+
+/** Régua de 0 a 10 com a nota e as marcas de corte. */
+function Regua({ nota, corte, ampla }: { nota: number | null; corte: number | null; ampla: number | null }) {
+  const pos = (v: number) => `${Math.min(100, Math.max(0, v * 10))}%`
+  return (
+    <div className="ns-regua" role="img" aria-label={`Nota ${fmtNota(nota)} de 10${corte !== null ? `, corte ${fmtNota(corte)}` : ''}`}>
+      <div className="ns-trilho">
+        {nota !== null && <span className={`ns-preenche ${corte !== null && nota < corte ? 'abaixo' : ''}`} style={{ width: pos(nota) }} />}
+        {ampla !== null && ampla !== corte && <span className="ns-marca ampla" style={{ left: pos(ampla) }} title={`Ampla concorrência: ${fmtNota(ampla)}`} />}
+        {corte !== null && <span className="ns-marca" style={{ left: pos(corte) }} />}
+      </div>
+      <div className="ns-escala" aria-hidden="true">
+        <span>0</span>
+        {corte !== null && (
+          <span className="ns-escala-corte" style={{ left: pos(corte) }}>
+            corte {fmtNota(corte)}
+          </span>
+        )}
+        {ampla !== null && ampla !== corte && (
+          <span className="ns-escala-corte ampla" style={{ left: pos(ampla) }}>
+            ampla {fmtNota(ampla)}
+          </span>
+        )}
+        <span>10</span>
+      </div>
+    </div>
+  )
+}
+
+function Bloco({ b, meta, mudaESe, anula }: { b: BlocoNota; meta: number; mudaESe: (id: string, v: number | null) => void; anula: boolean }) {
+  return (
+    <section className="cartao ns-bloco" aria-label={b.nome}>
+      <div className="ns-bloco-cabeca">
+        <div>
+          <h2>{b.nome}</h2>
+          <span className="discreto">
+            {fmtQ(b.questoes)} questões · peso {fmtQ(b.peso)} · cada questão vale {fmtNota(b.valorQuestao)} na nota final
+            {b.questoesAuto && ' · total estimado, confira nas regras'}
+          </span>
+        </div>
+        <div className="ns-bloco-nota">
+          <b className={b.abaixoDoMinimo ? 'baixo' : ''}>{fmtNota(b.nota)}</b>
+          <small>
+            {b.cobertas > 0 ? `${fmtQ(b.acertos)} de ${fmtQ(b.cobertas)} certas` : 'sem dados'}
+            {b.minimo !== null && ` · mín. ${fmtNota(b.minimo)}`}
+          </small>
+        </div>
+      </div>
+      <ul className="ns-linhas">
+        {b.linhas.map((l) => (
+          <Linha key={l.materia.id} l={l} meta={meta} mudaESe={mudaESe} anula={anula} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Linha({ l, meta, mudaESe, anula }: { l: LinhaNota; meta: number; mudaESe: (id: string, v: number | null) => void; anula: boolean }) {
+  const calculado = l.pct === null ? '' : String(Math.round(l.pct * 100))
+  // Enquanto digita, mostra o que foi digitado; fora disso, o valor calculado.
+  const [texto, setTexto] = useState<string | null>(null)
+  const faixa = l.pct === null ? '' : faixaAcerto(l.pct, meta)
+  return (
+    <li className={`ns-linha${l.simulado ? ' simulado' : ''}${l.pct === null ? ' sem' : ''}`}>
+      <div className="ns-linha-nome">
+        <b>{l.materia.nome}</b>
+        <small>
+          {fmtQ(l.questoes)} {Math.round(l.questoes) === 1 ? 'questão' : 'questões'} na prova
+          {l.baseEhItens && ' (pelos itens do edital)'} ·{' '}
+          {l.simulado ? `real: ${l.pctMedido === null ? 'sem dados' : `${Math.round(l.pctMedido * 100)}%`}` : l.resolvidas ? `${l.resolvidas} resolvidas` : 'sem questões ainda'}
+        </small>
+        <span className="ns-trilho fino" aria-hidden="true">
+          {l.pct !== null && <span className={`ns-preenche ${faixa}`} style={{ width: `${l.pct * 100}%` }} />}
+          <span className="ns-marca meta" style={{ left: `${meta * 100}%` }} />
+        </span>
+      </div>
+      <label className="ns-pct">
+        <span className="sr-only">Acerto em {l.materia.nome} (%)</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={100}
+          step={1}
+          value={texto ?? calculado}
+          placeholder="—"
+          onFocus={() => setTexto(calculado)}
+          onBlur={() => setTexto(null)}
+          onChange={(e) => {
+            setTexto(e.target.value)
+            const v = lerNumero(e.target.value)
+            if (v === null) mudaESe(l.materia.id, null)
+            else mudaESe(l.materia.id, v)
+          }}
+        />
+        <span aria-hidden="true">%</span>
+        {l.simulado && (
+          <button type="button" className="fechar mini" aria-label={`Voltar ao acerto real em ${l.materia.nome}`} title="Voltar ao acerto real" onClick={() => mudaESe(l.materia.id, null)}>
+            ↺
+          </button>
+        )}
+      </label>
+      <div className="ns-acertos">
+        <b>{l.acertos === null ? '—' : fmtQ(Math.max(0, l.acertos))}</b>
+        <small>{anula ? 'líquidas' : 'certas'}</small>
+      </div>
+    </li>
+  )
+}
+
+function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; regras: RegrasNota; fechar: () => void; mudar: (p: Partial<RegrasNota>) => void }) {
+  const caixa = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    caixa.current?.focus()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [fechar])
+  const mudaBloco = (nome: string, p: Partial<RegraBloco>) => {
+    const atual: RegraBloco = regras.blocos[nome] ?? { questoes: null, peso: null, minimo: null }
+    mudar({ blocos: { ...regras.blocos, [nome]: { ...atual, ...p } } })
+  }
+  const cotaNome = regras.cota?.nome ?? ''
+  const outraCota = regras.cota !== null && !COTAS.includes(cotaNome)
+
+  return (
+    <div className="folha-fundo centro" onClick={fechar}>
+      <div className="folha folha-larga" role="dialog" aria-modal="true" aria-labelledby="regras-titulo" tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
+        <div className="folha-cabeca">
+          <h2 id="regras-titulo">Regras do edital</h2>
+          <button type="button" className="fechar" aria-label="Fechar" onClick={fechar}>
+            ×
+          </button>
+        </div>
+        <p className="discreto folha-situacao">Copie do edital as regras da prova objetiva. Vale só para este plano e salva na hora.</p>
+
+        <div className="campo">
+          <span id="regra-formula">Como a nota é calculada</span>
+          <div className="opcoes-historico" role="radiogroup" aria-labelledby="regra-formula">
+            <button type="button" role="radio" aria-checked={regras.formula === 'blocos'} className="opcao-radio" onClick={() => mudar({ formula: 'blocos' })}>
+              <span className="bolinha" />
+              <span>
+                Média dos blocos pelo peso
+                <small>Cada bloco vale de 0 a 10 e a nota final é a média ponderada (FCC e a planilha).</small>
+              </span>
+            </button>
+            <button type="button" role="radio" aria-checked={regras.formula === 'pontos'} className="opcao-radio" onClick={() => mudar({ formula: 'pontos' })}>
+              <span className="bolinha" />
+              <span>
+                Soma de pontos
+                <small>Cada questão certa vale o peso do bloco; o total vai para 0 a 10.</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <label className="alternar">
+          <input type="checkbox" checked={regras.anulaErrada} onChange={(e) => mudar({ anulaErrada: e.target.checked })} />
+          <span>
+            Uma errada anula uma certa
+            <small className="discreto" style={{ display: 'block', fontWeight: 400 }}>
+              Provas de certo ou errado (Cebraspe).
+            </small>
+          </span>
+        </label>
+
+        <div className="tabela-rolagem">
+          <table className="tabela ns-tabela-regras">
+            <thead>
+              <tr>
+                <th scope="col">Bloco</th>
+                <th scope="col" className="num">Questões</th>
+                <th scope="col" className="num">Peso</th>
+                <th scope="col" className="num">Nota mínima</th>
+              </tr>
+            </thead>
+            <tbody>
+              {blocos.map((b) => {
+                const r = regras.blocos[b.nome]
+                return (
+                  <tr key={b.nome}>
+                    <th scope="row">{b.nome}</th>
+                    <td className="num">
+                      <input
+                        aria-label={`Questões em ${b.nome}`}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={r?.questoes ?? ''}
+                        placeholder={fmtQ(b.questoes)}
+                        onChange={(e) => mudaBloco(b.nome, { questoes: lerNumero(e.target.value) })}
+                      />
+                    </td>
+                    <td className="num">
+                      <input
+                        aria-label={`Peso de ${b.nome}`}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step={0.5}
+                        value={r?.peso ?? ''}
+                        placeholder={fmtQ(b.peso)}
+                        onChange={(e) => mudaBloco(b.nome, { peso: lerNumero(e.target.value) })}
+                      />
+                    </td>
+                    <td className="num">
+                      <input
+                        aria-label={`Nota mínima em ${b.nome} (0 a 10)`}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        max={10}
+                        step={0.1}
+                        value={r?.minimo ?? ''}
+                        placeholder="—"
+                        onChange={(e) => mudaBloco(b.nome, { minimo: lerNumero(e.target.value) })}
+                      />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="discreto folha-situacao">Em branco, o app usa a soma das matérias e o peso do bloco delas. A nota mínima do bloco elimina quem ficar abaixo.</p>
+
+        <div className="linha-campos">
+          <label className="campo">
+            <span>Nota mínima geral (0 a 10)</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={10}
+              step={0.1}
+              value={regras.notaMinima ?? ''}
+              placeholder="sem corte"
+              onChange={(e) => mudar({ notaMinima: lerNumero(e.target.value) })}
+            />
+          </label>
+        </div>
+
+        <div className="campo">
+          <span id="regra-cota">Sua concorrência</span>
+          <div className="segmentado" role="radiogroup" aria-labelledby="regra-cota">
+            <button role="radio" aria-checked={regras.cota === null} className={regras.cota === null ? 'ativo' : ''} onClick={() => mudar({ cota: null })}>
+              Ampla
+            </button>
+            {COTAS.map((c) => (
+              <button
+                key={c}
+                role="radio"
+                aria-checked={cotaNome === c}
+                className={cotaNome === c ? 'ativo' : ''}
+                onClick={() => mudar({ cota: { nome: c, nota: regras.cota?.nota ?? regras.notaMinima ?? 6 } })}
+              >
+                {c}
+              </button>
+            ))}
+            <button
+              role="radio"
+              aria-checked={outraCota}
+              className={outraCota ? 'ativo' : ''}
+              onClick={() => mudar({ cota: { nome: 'Outra', nota: regras.cota?.nota ?? regras.notaMinima ?? 6 } })}
+            >
+              Outra
+            </button>
+          </div>
+        </div>
+        {regras.cota && (
+          <div className="linha-campos">
+            {outraCota && (
+              <label className="campo">
+                <span>Nome</span>
+                <input value={cotaNome} onChange={(e) => mudar({ cota: { nome: e.target.value, nota: regras.cota!.nota } })} />
+              </label>
+            )}
+            <label className="campo">
+              <span>Seu corte (0 a 10)</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={10}
+                step={0.1}
+                value={regras.cota.nota}
+                onChange={(e) => mudar({ cota: { nome: cotaNome, nota: lerNumero(e.target.value) ?? 0 } })}
+              />
+            </label>
+          </div>
+        )}
+
+        <button type="button" className="botao" onClick={fechar}>
+          Pronto
+        </button>
+      </div>
+    </div>
+  )
+}
