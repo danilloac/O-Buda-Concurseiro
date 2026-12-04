@@ -40,6 +40,22 @@ export function migrar(bruto: unknown): EstadoApp {
     e = { ...e, versao: 7, importacoes: e.importacoes ?? [] }
   }
   if (e.versao! < 8) e = paraMinutos(e as unknown as EstadoV7)
+  if (e.versao! < 9 || !e.agendadas || !e.simulados || !e.anotacoes || !e.parametros?.intervalosRevisao) {
+    // v8 não guardava as sessões com data: começa vazio (os minutos já somados ficam no giro).
+    e = {
+      ...e,
+      versao: 9,
+      sessoes: e.sessoes ?? [],
+      agendadas: e.agendadas ?? [],
+      simulados: e.simulados ?? [],
+      anotacoes: e.anotacoes ?? {},
+      parametros: {
+        ...e.parametros!,
+        minConstancia: e.parametros?.minConstancia ?? 20,
+        intervalosRevisao: e.parametros?.intervalosRevisao ?? [1, 7, 30, 60],
+      },
+    }
+  }
   return e as EstadoApp
 }
 
@@ -59,7 +75,7 @@ const LEMBRETES_QUE_VIRARAM_MATERIA = new Set(['dir-const', 'dir-adm', 'dir-huma
  * a divisão do tempo, e o giro passa a guardar minutos. Quem ainda estava no Giro 6
  * (o último fechado na planilha) já entra no Giro 7, como na planilha.
  */
-function paraMinutos(e: EstadoV7): EstadoApp {
+function paraMinutos(e: EstadoV7): Omit<EstadoApp, 'versao' | 'sessoes'> & { versao: 8 } {
   const padrao = parametrosIniciais()
   const velho = e.parametros ?? {}
   const parametros: Parametros = {
@@ -117,5 +133,5 @@ function paraMinutos(e: EstadoV7): EstadoApp {
     ...lembretesIniciais().filter((l) => !ids.has(l.id)),
   ]
 
-  return { ...(e as unknown as EstadoApp), versao: 8, parametros, materias, giro, historico, lembretes }
+  return { ...(e as unknown as Omit<EstadoApp, 'versao'>), versao: 8, parametros, materias, giro, historico, lembretes }
 }

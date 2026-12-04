@@ -72,6 +72,8 @@ export function parametrosIniciais(): Parametros {
     pctNucleo: 0.67,
     tamanhoBloco: 3,
     espacamentoRevisao: 5,
+    minConstancia: 20,
+    intervalosRevisao: [1, 7, 30, 60],
   }
 }
 
@@ -145,7 +147,7 @@ export function historicoInicial(): GiroFechado[] {
 
 export function estadoInicial(): EstadoApp {
   return {
-    versao: 8,
+    versao: 9,
     atualizadoEm: new Date(0).toISOString(),
     parametros: parametrosIniciais(),
     provas: [
@@ -178,5 +180,9 @@ export function estadoInicial(): EstadoApp {
     edital: {},
     importacoes: [],
     horasHoje: null,
+    sessoes: [],
+    agendadas: [],
+    simulados: [],
+    anotacoes: {},
   }
 }

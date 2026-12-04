@@ -1,5 +1,8 @@
 import { sugestoesDeTopico } from '../dominio/edital'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Agendadas } from './Agendadas'
+import { gruposAgendadas } from '../dominio/agendadas'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
@@ -101,7 +104,7 @@ function CartaoTopico({ t, apagarId, setApagarId }: { t: TopicoRevisao; apagarId
   )
 }
 
-export function Revisao() {
+function FilaTeoria({ abas }: { abas: ReactNode }) {
   const { estado, atualizar } = useEstado()
   const hoje = hojeISO()
   const meta = REGRAS_REVISAO.metaSaida
@@ -137,6 +140,7 @@ export function Revisao() {
         </div>
         <span className="chip primaria">{fila.length} na fila</span>
       </header>
+      {abas}
 
       <IntroTela id="revisao" titulo="A fila de teoria">
         <p>Tópicos com acerto baixo, para voltar à teoria. Marque Não, Parcial ou Compreendido conforme revisa.</p>
@@ -243,4 +247,24 @@ export function Revisao() {
       </div>
     </>
   )
+}
+
+/** Revisão: a fila de teoria (por compreensão) e as revisões com data marcada. */
+export function Revisao() {
+  const { estado } = useEstado()
+  const [params, setParams] = useSearchParams()
+  const g = gruposAgendadas(estado, hojeISO())
+  const vencidas = g.hoje.length + g.atrasadas.length
+  const aba = params.get('aba') === 'agendadas' ? 'agendadas' : 'fila'
+  const abas = (
+    <div className="segmentado abas-historico" role="tablist" aria-label="Tipo de revisão">
+      <button type="button" role="tab" aria-selected={aba === 'fila'} onClick={() => setParams({}, { replace: true })}>
+        Fila de teoria
+      </button>
+      <button type="button" role="tab" aria-selected={aba === 'agendadas'} onClick={() => setParams({ aba: 'agendadas' }, { replace: true })}>
+        Agendadas{vencidas ? <span className="contador">{vencidas}</span> : null}
+      </button>
+    </div>
+  )
+  return aba === 'agendadas' ? <Agendadas abas={abas} /> : <FilaTeoria abas={abas} />
 }

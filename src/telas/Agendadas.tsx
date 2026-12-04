@@ -1,0 +1,156 @@
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { useEstado } from '../dados/Estado'
+import { dataCurta, diasEntre, hojeISO } from '../dominio/datas'
+import { apagarAgendada, gruposAgendadas, marcarAgendada, type GruposAgendadas } from '../dominio/agendadas'
+import type { RevisaoAgendada } from '../dominio/tipos'
+import { useRegistrarSessao } from '../componentes/RegistrarSessao'
+import { IconeCheck, IconePlay, IconeSomar } from '../componentes/Icones'
+
+type Aba = keyof GruposAgendadas
+const ABAS: { id: Aba; nome: string }[] = [
+  { id: 'hoje', nome: 'Hoje' },
+  { id: 'atrasadas', nome: 'Atrasadas' },
+  { id: 'proximas', nome: 'Próximas' },
+  { id: 'feitas', nome: 'Feitas' },
+  { id: 'ignoradas', nome: 'Ignoradas' },
+]
+
+const curta = (iso: string) => dataCurta(iso).replace(/ \d{4}$/, '')
+
+export function quando(r: RevisaoAgendada, hoje: string): string {
+  const d = diasEntre(hoje, r.data)
+  if (d === 0) return 'hoje'
+  if (d === 1) return 'amanhã'
+  if (d === -1) return 'ontem'
+  return d < 0 ? `há ${-d} dias` : `em ${d} dias`
+}
+
+/** Uma revisão agendada, com Iniciar (modo foco), Feita e Ignorar. */
+export function LinhaAgendada({ r, compacta = false }: { r: RevisaoAgendada; compacta?: boolean }) {
+  const { estado, atualizar } = useEstado()
+  const { iniciar } = useRegistrarSessao()
+  const hoje = hojeISO()
+  const nome = estado.materias.find((m) => m.id === r.materiaId)?.nome ?? r.materiaId
+  const pendente = r.status === 'pendente'
+  return (
+    <li className={`agendada${r.data < hoje && pendente ? ' atrasada' : ''}`}>
+      <span className="ag-txt">
+        <b>{r.topico || nome}</b>
+        <small>
+          {r.topico ? `${nome} · ` : ''}revisão de {r.intervalo} {r.intervalo === 1 ? 'dia' : 'dias'} · estudado em {curta(r.estudadoEm)}
+          {!compacta && pendente ? ` · ${quando(r, hoje)}` : ''}
+          {!pendente && r.resolvidaEm ? ` · ${r.status === 'feita' ? 'feita' : 'ignorada'} em ${curta(r.resolvidaEm)}` : ''}
+        </small>
+      </span>
+      {pendente ? (
+        <span className="ag-acoes">
+          <button type="button" className="ag-ic" aria-label={`Iniciar revisão de ${r.topico || nome}`} title="Iniciar no modo foco" onClick={() => iniciar({ alvo: r.materiaId, parte: 'revisao', minutos: estado.parametros.minPorRevisao || 30, detalhe: r.topico })}>
+            <IconePlay />
+          </button>
+          <button type="button" className="ag-ic ok" aria-label="Marcar como feita" title="Marcar como feita" onClick={() => atualizar((e) => marcarAgendada(e, r.id, 'feita', hoje))}>
+            <IconeCheck />
+          </button>
+          {!compacta && (
+            <button type="button" className="link-discreto" onClick={() => atualizar((e) => marcarAgendada(e, r.id, 'ignorada', hoje))}>
+              Ignorar
+            </button>
+          )}
+        </span>
+      ) : (
+        <span className="ag-acoes">
+          <button type="button" className="link-discreto" onClick={() => atualizar((e) => marcarAgendada(e, r.id, 'pendente', hoje))}>
+            Desfazer
+          </button>
+          <button type="button" className="link-discreto perigo-link" onClick={() => atualizar((e) => apagarAgendada(e, r.id))}>
+            Apagar
+          </button>
+        </span>
+      )}
+    </li>
+  )
+}
+
+/** Aba "Agendadas" da tela Revisão. */
+export function Agendadas({ abas }: { abas: ReactNode }) {
+  const { estado } = useEstado()
+  const { abrir } = useRegistrarSessao()
+  const g = gruposAgendadas(estado, hojeISO())
+  const [aba, setAba] = useState<Aba>(g.hoje.length ? 'hoje' : g.atrasadas.length ? 'atrasadas' : 'proximas')
+  const lista = g[aba]
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre">Com data marcada</div>
+          <h1>Revisão</h1>
+        </div>
+        <span className="chip primaria">{g.hoje.length + g.atrasadas.length} para fazer</span>
+      </header>
+      {abas}
+      <section className="cartao">
+        <div className="segmentado mini abas-agendadas" role="tablist" aria-label="Situação">
+          {ABAS.map((a) => (
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}>
+              {a.nome} <span className="discreto">{g[a.id].length}</span>
+            </button>
+          ))}
+        </div>
+        {lista.length === 0 ? (
+          <div className="vazio-grande">
+            <p className="discreto">
+              {aba === 'hoje'
+                ? 'Nada para revisar hoje. Tudo em dia!'
+                : (estado.agendadas ?? []).length === 0
+                  ? 'Ao registrar um estudo, marque "Agendar revisões" e escolha os dias (1, 7, 30, 60…). Cada revisão aparece aqui e no Hoje na data certa.'
+                  : 'Nada aqui.'}
+            </p>
+            {(estado.agendadas ?? []).length === 0 && (
+              <button type="button" className="botao" onClick={() => abrir()}>
+                <IconeSomar /> Registrar estudo
+              </button>
+            )}
+          </div>
+        ) : (
+          <ul className="agendadas">
+            {lista.map((r) => (
+              <LinhaAgendada key={r.id} r={r} />
+            ))}
+          </ul>
+        )}
+        <p className="discreto legenda-meta">Registrar uma revisão de teoria da matéria (com o mesmo tópico, ou sem tópico) já marca as vencidas como feitas.</p>
+      </section>
+    </>
+  )
+}
+
+/** Card do Hoje: as revisões agendadas para hoje e as atrasadas. */
+export function RevisoesDoDia() {
+  const { estado } = useEstado()
+  const hoje = hojeISO()
+  const g = gruposAgendadas(estado, hoje)
+  const lista = [...g.atrasadas, ...g.hoje]
+  if (!(estado.agendadas ?? []).length) return null
+  return (
+    <section className="cartao">
+      <div className="secao-titulo">
+        <h2>Revisões de hoje</h2>
+        <Link className="link-discreto" to="/revisao?aba=agendadas">
+          Ver todas →
+        </Link>
+      </div>
+      {lista.length === 0 ? (
+        <p className="aviso-ok com-icone" style={{ margin: 0 }}>
+          <IconeCheck /> Tudo em dia.{g.proximas[0] ? ` Próxima ${quando(g.proximas[0], hoje)}.` : ''}
+        </p>
+      ) : (
+        <ul className="agendadas">
+          {lista.slice(0, 5).map((r) => (
+            <LinhaAgendada key={r.id} r={r} compacta />
+          ))}
+        </ul>
+      )}
+      {lista.length > 5 && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {lista.length - 5}.</p>}
+    </section>
+  )
+}

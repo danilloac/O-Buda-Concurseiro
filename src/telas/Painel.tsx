@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
+import { TempoPeriodo } from '../componentes/TempoPeriodo'
 import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { porMateria, porSemana, resumoGeral } from '../dominio/painel'
@@ -66,6 +67,8 @@ export function Painel() {
       <IntroTela id="painel" titulo="Sua evolução em números">
         <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo giro.</p>
       </IntroTela>
+
+      <TempoPeriodo />
 
 
       <section className="kpis quatro" aria-label="Resumo geral">

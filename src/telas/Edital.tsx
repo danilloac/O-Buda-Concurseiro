@@ -38,12 +38,35 @@ export function Edital() {
   const recortes: { valor: Recorte; nome: string }[] = [{ valor: 'todos', nome: concursos.length === 2 ? 'Os dois' : 'Todos' }, ...concursos.map((c) => ({ valor: c, nome: c }))]
   const recorteValido = recortes.some((r) => r.valor === recorte) ? recorte : 'todos'
   const [busca, setBusca] = useState('')
+  const [mostrar, setMostrar] = useState<'todos' | 'nao' | 'vistos'>('todos')
+  const [abertas, setAbertas] = useState<Set<string>>(new Set())
+  // Último estudo e questões por item, quando o tópico registrado é o texto do item.
+  const porItem = useMemo(() => {
+    const m = new Map<string, { ultimo: string; resolvidas: number; acertos: number }>()
+    const pega = (k: string) => m.get(k) ?? (m.set(k, { ultimo: '', resolvidas: 0, acertos: 0 }), m.get(k)!)
+    for (const x of estado.sessoes ?? []) {
+      if (!x.materiaId || !x.topico) continue
+      const v = pega(`${x.materiaId}|${sem(x.topico)}`)
+      if (x.data > v.ultimo) v.ultimo = x.data
+    }
+    for (const l of estado.log) {
+      if (!l.topico) continue
+      const v = pega(`${l.materiaId}|${sem(l.topico)}`)
+      v.resolvidas += l.resolvidas
+      v.acertos += l.acertos
+      if (l.data > v.ultimo) v.ultimo = l.data
+    }
+    return m
+  }, [estado.sessoes, estado.log])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const itens = useMemo(() => noRecorte(EDITAL, recorteValido), [EDITAL, recorteValido])
   const comp = comparacao(EDITAL)
   const geral = contar(itens, estado.edital)
   const termo = sem(busca.trim())
-  const filtrados = termo ? itens.filter((i) => sem(`${i.item} ${nomes.get(i.materiaId) ?? ''}`).includes(termo)) : itens
+  const porBusca = termo ? itens.filter((i) => sem(`${i.item} ${nomes.get(i.materiaId) ?? ''}`).includes(termo)) : itens
+  const filtrados =
+    mostrar === 'todos' ? porBusca : porBusca.filter((i) => (statusDe(estado.edital, i.n) === 'Não visto') === (mostrar === 'nao'))
+  const filtrando = !!termo || mostrar !== 'todos'
   const grupos = useMemo(() => porMateria(filtrados, estado.edital, estado.log), [filtrados, estado.edital, estado.log])
 
   return (
@@ -114,10 +137,30 @@ export function Edital() {
         )}
       </section>
 
+      <div className="edital-geral" aria-label={`${itens.length - geral['Não visto']} de ${itens.length} itens vistos`}>
+        <Trilho c={geral} total={Math.max(1, itens.length)} />
+      </div>
+
       <section className="cartao">
         <div className="secao-titulo">
           <h2>Por matéria</h2>
           <input className="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar item…" aria-label="Buscar item do edital" />
+        </div>
+        <div className="edital-barra">
+          <div className="segmentado mini" role="radiogroup" aria-label="Mostrar">
+            {([['todos', 'Todos'], ['nao', 'Não vistos'], ['vistos', 'Vistos']] as const).map(([v, n]) => (
+              <button key={v} type="button" role="radio" aria-checked={mostrar === v} onClick={() => setMostrar(v)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="link-discreto"
+            onClick={() => setAbertas(abertas.size >= grupos.length ? new Set() : new Set(grupos.map((g) => g.materiaId)))}
+          >
+            {abertas.size >= grupos.length && grupos.length > 0 ? 'Recolher todas' : 'Expandir todas'}
+          </button>
         </div>
         <p className="discreto legenda eg-legenda">
           {AVANCO.map((s) => (
@@ -128,12 +171,27 @@ export function Edital() {
           <span>Toque no status de um item para avançar.</span>
         </p>
 
-        {grupos.length === 0 && <p className="vazio">Nenhum item com “{busca}”.</p>}
+        {grupos.length === 0 && <p className="vazio">{termo ? `Nenhum item com “${busca}”.` : 'Nenhum item com esse filtro.'}</p>}
         <div className="edital">
           {grupos.map((g) => {
             const vistos = g.itens.length - g.contagem['Não visto']
             return (
-              <details key={`${g.materiaId}|${recorteValido}|${termo ? 'b' : ''}`} className="eg" open={!!termo}>
+              <details
+                key={g.materiaId}
+                className="eg"
+                open={filtrando || abertas.has(g.materiaId)}
+                onToggle={(ev) => {
+                  const aberto = (ev.currentTarget as HTMLDetailsElement).open
+                  if (filtrando) return
+                  setAbertas((a) => {
+                    if (aberto === a.has(g.materiaId)) return a
+                    const n = new Set(a)
+                    if (aberto) n.add(g.materiaId)
+                    else n.delete(g.materiaId)
+                    return n
+                  })
+                }}
+              >
                 <summary>
                   <span className="eg-nome">{nomes.get(g.materiaId) ?? g.materiaId}</span>
                   <span className="eg-conta">
@@ -145,6 +203,7 @@ export function Edital() {
                 <ol className="eg-itens">
                   {g.itens.map((i) => {
                     const s = statusDe(estado.edital, i.n)
+                    const u = porItem.get(`${i.materiaId}|${sem(i.item)}`)
                     return (
                       <li key={i.n}>
                         <span className="eg-n">{i.n}</span>
@@ -156,6 +215,12 @@ export function Edital() {
                               {faixaDoItemEdital(i) === 'fora' ? 'sem questões' : faixaDoItemEdital(i)}
                               {i.pct ? ` ${fmtPct(i.pct)}` : ''}
                             </span>
+                          )}
+                          {u && (u.ultimo || u.resolvidas > 0) && (
+                            <small className="eg-uso">
+                              {u.ultimo ? `último estudo ${u.ultimo.slice(8, 10)}/${u.ultimo.slice(5, 7)}` : ''}
+                              {u.resolvidas ? ` · ${u.resolvidas} questões · ${fmtPct(u.acertos / u.resolvidas)}` : ''}
+                            </small>
                           )}
                         </span>
                         <button

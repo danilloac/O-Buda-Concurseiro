@@ -28,7 +28,7 @@ function estadoV7(numeroGiro = 6) {
 describe('migração v7 → v8 (metas em minutos)', () => {
   it('mantém o que o usuário escolheu e completa com a planilha', () => {
     const e = migrar(estadoV7())
-    expect(e.versao).toBe(8)
+    expect(e.versao).toBe(9)
     expect(e.parametros).toMatchObject({ concurso: 'Meu concurso', nivel: 'Avançado', minPorInedita: 6, metaAcerto: 0.75, horasSemana: [3, 3, 3, 3, 3, 0, 0] })
     expect(e.materias.find((m) => m.id === 'dir-adm')).toMatchObject({ entraNoGiro: true, itensEdital: 21, pesoBloco: 2 })
     expect(e.materias.find((m) => m.id === 'arquivologia')).toMatchObject({ entraNoGiro: true, temCauda: false, pesoBloco: 2 })

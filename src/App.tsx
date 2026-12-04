@@ -12,6 +12,7 @@ import { Edital } from './telas/Edital'
 import { Historico } from './telas/Historico'
 import { Configuracao } from './telas/Configuracao'
 import { ImportarAssistente } from './telas/ImportarAssistente'
+import { Simulados } from './telas/Simulados'
 import {
   IconeAjuda,
   IconeConfig,
@@ -27,6 +28,8 @@ import {
   IconeRegistrar,
   IconeRevisao,
   IconeSomar,
+  IconeSimulado,
+  IconeNota,
 } from './componentes/Icones'
 import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
 import { BoasVindas } from './componentes/BoasVindas'
@@ -54,7 +57,8 @@ const TELAS: Tela[] = [
   { rota: '/painel', nome: 'Painel', descricao: 'Gráficos de questões e acerto', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Painel />, naBarra: true },
   { rota: '/raio-x', nome: 'Raio-X', descricao: 'Acerto tópico por tópico', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
-  { rota: '/historico', nome: 'Histórico', descricao: 'Giros já fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
+  { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
+  { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
   { rota: '/conta', nome: 'Conta', descricao: 'Login e sincronização', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
 ]
@@ -72,7 +76,7 @@ export function App() {
 function Casca() {
   const [maisAberto, setMaisAberto] = useState(false)
   const [tour, setTour] = useState(() => !lerFlag(CHAVE_TOUR))
-  const { abrir } = useRegistrarSessao()
+  const { abrir, abrirNotas } = useRegistrarSessao()
   useTema() // aplica o tema salvo neste aparelho
   const local = useLocation()
   useEffect(() => {
@@ -97,6 +101,9 @@ function Casca() {
         </a>
         <button type="button" className="botao registrar-lateral" onClick={() => abrir()}>
           <IconeSomar /> Registrar estudo
+        </button>
+        <button type="button" className="como-usar notas-lateral" onClick={() => abrirNotas()}>
+          <IconeNota /> Anotações
         </button>
         {GRUPOS.map((g) => (
           <div key={g} className="grupo-nav">
@@ -166,6 +173,17 @@ function Casca() {
                 </div>
               )
             })}
+            <button
+              type="button"
+              className="como-usar"
+              role="menuitem"
+              onClick={() => {
+                setMaisAberto(false)
+                abrirNotas()
+              }}
+            >
+              <IconeNota /> Anotações
+            </button>
             <button
               type="button"
               className="como-usar"

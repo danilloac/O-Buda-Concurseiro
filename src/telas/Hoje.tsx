@@ -7,6 +7,9 @@ import { doDia, fmtPct, totais } from '../dominio/log'
 import { Anel } from '../componentes/Anel'
 import { Dica } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
+import { ProximoEstudo } from '../componentes/ProximoEstudo'
+import { RevisoesDoDia } from './Agendadas'
+import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
 import { IconeSomar } from '../componentes/Icones'
 
 const ATALHOS = [1, 2, 3, 4, 5]
@@ -33,7 +36,6 @@ export function Hoje() {
   const urgencias = oQueFazerAgora(estado, linhas, resumo)
   const [a, mes, d] = hoje.split('-').map(Number)
   const diaSemana = DIAS[(new Date(Date.UTC(a, mes - 1, d)).getUTCDay() + 6) % 7]
-  const proxima = linhas.find((l) => l.materia.id === resumo.proxima?.id)
   const logHoje = totais(doDia(estado.log, hoje))
   const idDaMateria = (nome: string) => estado.materias.find((m) => m.nome === nome)?.id
   const revisaoAlvo = plano.topicos[0] ? idDaMateria(plano.topicos[0].materia) : undefined
@@ -73,6 +75,12 @@ export function Hoje() {
           )
         })}
       </section>
+
+      <ProximoEstudo />
+
+      <NumerosDoTopo hoje={hoje} />
+      <AvisoEdital hoje={hoje} />
+      <Constancia hoje={hoje} />
 
       <div className="grade duas">
         <section className="cartao plano-dia">
@@ -231,38 +239,25 @@ export function Hoje() {
                 </div>
               </div>
             </div>
-            {proxima ? (
-              <div className="aviso">
-                <div>
-                  <div className="discreto">Próxima do ciclo</div>
-                  <strong>{proxima.materia.nome}</strong>
-                  <div className="discreto">
-                    Faltam {Math.max(0, proxima.metas.minimo - proxima.minutos)} min para o mínimo · alvo {proxima.metas.ideal} min
-                  </div>
-                </div>
-                <button
-                  className="botao"
-                  onClick={() => abrir({ alvo: proxima.materia.id, minutos: Math.max(5, Math.min(60, proxima.metas.minimo - proxima.minutos)) })}
-                >
-                  + Registrar
-                </button>
-              </div>
-            ) : resumo.totalMaterias === 0 ? (
+            <SemanaEmDias hoje={hoje} />
+            {resumo.totalMaterias === 0 ? (
               <div className="aviso">
                 <strong>Nenhuma matéria no giro ainda.</strong>
                 <Link to="/configuracao" className="botao">
                   Cadastrar matérias
                 </Link>
               </div>
-            ) : (
+            ) : resumo.podeFechar ? (
               <div className="aviso">
                 <strong>Todas as matérias no mínimo. Hora de fechar o giro!</strong>
                 <Link to="/giro" className="botao">
                   Fechar giro
                 </Link>
               </div>
-            )}
+            ) : null}
           </section>
+
+          <RevisoesDoDia />
 
           <OQueFazer itens={urgencias} />
 

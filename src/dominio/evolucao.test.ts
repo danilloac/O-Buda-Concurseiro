@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { estadoInicial } from '../dados/inicial'
+import { diasDoGiro, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias, somarDias, tempoNoPeriodo } from './evolucao'
+import { registrarSessao } from './sessoes'
+import type { EstadoApp } from './tipos'
+
+const base = (): EstadoApp => {
+  const e = estadoInicial()
+  return { ...e, log: [], sessoes: [], giro: { ...e.giro, inicio: '2026-11-30', marcacoes: {}, errosMin: 0 } }
+}
+const estudar = (e: EstadoApp, data: string, minutos: number, frente: 'nucleo' | 'erros' = 'nucleo') =>
+  registrarSessao(e, { data, materiaId: frente === 'erros' ? null : e.giro.ordem[0], frente, minutos })
+
+describe('evolução', () => {
+  it('soma dias', () => {
+    expect(somarDias('2026-12-30', 3)).toBe('2027-01-02')
+    expect(somarDias('2026-03-01', -1)).toBe('2026-02-28')
+  })
+
+  it('constância: o dia conta a partir do mínimo e o Log estima os dias sem sessão', () => {
+    let e = estudar(base(), '2026-12-04', 15)
+    e = estudar(e, '2026-12-03', 30)
+    e = { ...e, log: [{ id: 'q', data: '2026-12-02', materiaId: 'x', topico: '', resolvidas: 5, acertos: 4, obs: '' }] } // 5 × 7 = 35 min
+    const f = faixaConstancia(e, '2026-12-04', 5)
+    expect(f.map((d) => d.conta)).toEqual([false, false, true, true, false])
+    expect(f[2]).toMatchObject({ minutos: 35, estimado: true })
+    const s = sequencias(e, '2026-12-04')
+    expect(s).toEqual({ atual: 2, recorde: 2, hojeConta: false })
+    const s2 = sequencias(estudar(e, '2026-12-04', 10), '2026-12-04')
+    expect(s2.atual).toBe(3)
+  })
+
+  it('resumo do topo e semana do giro', () => {
+    let e = estudar(base(), '2026-12-04', 50)
+    e = estudar(e, '2026-12-01', 70, 'erros')
+    e = estudar(e, '2026-11-29', 30)
+    const r = resumoTopo(e, '2026-12-04')
+    expect(r.hoje).toBe(50)
+    expect(r.mes).toBe(120)
+    expect(r.editalTotal).toBeGreaterThan(0)
+    const dias = diasDoGiro(e, '2026-12-04')
+    expect(dias).toHaveLength(7)
+    expect(dias[0]).toMatchObject({ data: '2026-11-30', rotulo: 'SEG', minutos: 0 })
+    expect(dias[1].minutos).toBe(70)
+    expect(dias[6].futuro).toBe(true)
+    expect(fmtMin(125)).toBe('2h05')
+  })
+
+  it('giro a giro e período', () => {
+    const e = estudar(estudar(base(), '2026-12-04', 40), '2026-12-02', 20, 'erros')
+    const g = giroAGiro(e)
+    expect(g.at(-1)).toMatchObject({ batida: null })
+    expect(g.length).toBeLessThanOrEqual(6)
+    const p = tempoNoPeriodo(e, '2026-12-04', 7)
+    expect(p.minutos).toBe(60)
+    expect(p.porFrente.map((x) => x.frente)).toEqual(['nucleo', 'erros'])
+    expect(p.porMateria[0].minutos).toBe(40)
+    expect(p.dias).toBe(7)
+    expect(p.diasEstudados).toBe(2)
+  })
+})
