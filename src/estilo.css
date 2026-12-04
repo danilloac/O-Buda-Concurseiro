@@ -1466,3 +1466,9 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .folha .tabela-rolagem { flex-shrink: 0; }
 .ns-tabela-regras tbody th { white-space: normal; min-width: 96px; }
 @media (max-width: 479px) { .ns-tabela-regras input { width: 50px; padding: 4px 6px; } .ns-tabela-regras tbody th { min-width: 0; } .ns-tabela-regras thead th { font-size: 10px; } .ns-tabela-regras th, .ns-tabela-regras td { padding-left: 4px; padding-right: 4px; } }
+.ns-historico { margin-top: var(--e4); }
+.ns-historico .tabela-rolagem { margin-top: var(--e3); }
+.ns-tabela-hist tbody th { white-space: nowrap; }
+.ns-hist-datas { display: block; font-weight: 400; font-size: 11px; }
+.ns-tabela-hist tr.atual { background: var(--primaria-suave); }
+.ns-historico .ns-cobertura { margin-top: var(--e3); }
