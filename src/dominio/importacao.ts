@@ -120,6 +120,8 @@ const ehMaiusculo = (s: string) => {
 function pareceMateria(nome: string, conhecidas: string[]): boolean {
   const n = nome.trim()
   if (NAO_MATERIA.test(semAcento(n)) || NAO_MATERIA.test(n)) return false
+  // Pedaço de item quebrado na linha ("OIT);", "(arts. 1º a 5º)") ou sigla solta não é matéria.
+  if (/[();,\[\]]/.test(n) || (!/\s/.test(n) && n.replace(/[^\p{L}]/gu, '').length <= 4 && !conhecidas.some((c) => semAcento(c) === semAcento(n)))) return false
   if (n.length < 3 || n.length > 90 || /\d/.test(n) || n.split(/\s+/).length > 10) return false
   if (ehMaiusculo(n)) return true
   if (conhecidas.some((c) => semAcento(c) === semAcento(n))) return true
@@ -602,14 +604,36 @@ export function listaParaIA(materias: MateriaRascunho[]): ItemIA[] {
  * Matéria do app que corresponde a um nome do edital: a de nome igual, senão a mais
  * parecida ("Língua Portuguesa" → "Português", "Redes de Computadores" → "Redes"). '' = nenhuma.
  */
+/** Palavras que quase todo nome de matéria tem e não dizem qual é ("Direito do Trabalho" não é "Direitos Humanos"). */
+const GENERICAS_DE_MATERIA = new Set(['direito', 'direitos', 'nocoes', 'conhecim', 'lingua', 'gerais', 'basicos', 'basicas'])
+/** Raízes mais longas que as de parecenca: "Informática" não é "Informação". */
+const raizesDeNome = (s: string) =>
+  new Set(
+    semAcento(s)
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(' ')
+      .filter((w) => w.length > 2 && !PARADAS.has(w))
+      .map((w) => w.slice(0, 8))
+      .filter((w) => !GENERICAS_DE_MATERIA.has(w)),
+  )
+/** Parecença entre nomes de matéria, sem as palavras genéricas ("Direito do Trabalho" não é "Direitos Humanos"). */
+function parecencaDeNome(a: string, b: string): number {
+  const ra = raizesDeNome(a)
+  const rb = raizesDeNome(b)
+  if (!ra.size || !rb.size) return 0
+  let comum = 0
+  for (const w of ra) if (rb.has(w)) comum++
+  return comum / Math.min(ra.size, rb.size) - Math.abs(ra.size - rb.size) * 0.01
+}
+
 export function sugerirVinculo(materias: Pick<Materia, 'id' | 'nome'>[], nome: string, usadas: Set<string> = new Set()): string {
   const igual = materias.find((m) => semAcento(m.nome) === semAcento(nome))
   if (igual) return igual.id
   let melhor: { id: string; nota: number } | null = null
   for (const m of materias) {
     if (usadas.has(m.id)) continue
-    const nota = parecenca(m.nome, nome)
-    if (nota >= 0.5 && (!melhor || nota > melhor.nota)) melhor = { id: m.id, nota }
+    const nota = parecencaDeNome(m.nome, nome)
+    if (nota >= 0.6 && (!melhor || nota > melhor.nota)) melhor = { id: m.id, nota }
   }
   return melhor?.id ?? ''
 }

@@ -17,6 +17,7 @@ import {
   secoesDoCargo,
   secoesDoEdital,
   soDasSecoes,
+  sugerirVinculo,
   repartir,
   sugerirQuadro,
   textoParaArvore,
@@ -304,5 +305,27 @@ BANCO DE DADOS: 1 Modelagem. 2 SQL.`
     expect(lidas.map((m) => m.nome)).toEqual(['Língua Portuguesa', 'Direito Civil', 'Banco de Dados'])
     const ficam = secoesDoCargo(secoesDoEdital(lidas), 'Analista Judiciário – Tecnologia da Informação')
     expect(soDasSecoes(lidas, ficam).map((m) => m.nome)).toEqual(['Língua Portuguesa', 'Banco de Dados'])
+  })
+})
+
+describe('Ligação com as matérias do app', () => {
+  it('não liga matérias só por "Direito" ou por raiz parecida', () => {
+    const app = [
+      { id: 'dh', nome: 'Direitos Humanos' },
+      { id: 'si', nome: 'Segurança da Informação' },
+      { id: 'pt', nome: 'Português' },
+      { id: 'da', nome: 'Direito Administrativo' },
+    ]
+    expect(sugerirVinculo(app, 'Direito do Trabalho')).toBe('')
+    expect(sugerirVinculo(app, 'Noções de Informática')).toBe('')
+    expect(sugerirVinculo(app, 'Língua Portuguesa')).toBe('pt')
+    expect(sugerirVinculo(app, 'Noções de Direito Administrativo')).toBe('da')
+  })
+})
+
+describe('Pedaços de item não viram matéria', () => {
+  it('linha com sigla e parêntese', () => {
+    const m = lerConteudo('DIREITO DO TRABALHO: 1 Convenções da Organização Internacional do Trabalho (\nOIT);\n2 Férias. 3 Aviso prévio.')
+    expect(m.map((x) => x.nome)).toEqual(['Direito do Trabalho'])
   })
 })
