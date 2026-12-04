@@ -14,6 +14,9 @@ import {
   promptParaIA,
   quebrarItens,
   rascunhoDoEstado,
+  secoesDoCargo,
+  secoesDoEdital,
+  soDasSecoes,
   repartir,
   sugerirQuadro,
   textoParaArvore,
@@ -235,5 +238,71 @@ describe('Ligar matérias do edital às do app', () => {
     expect(e.materias.find((m) => m.id === port.id)!.questoesProva).toBe(10)
     expect(e.giro.ordem).toEqual(e0.giro.ordem.includes(port.id) ? [port.id] : [])
     expect(e.editalItens.every((i) => i.materiaId === port.id)).toBe(true)
+  })
+})
+
+const TRT = `ANEXO III
+CONTEÚDO PROGRAMÁTICO
+Observação: a legislação vale com as alterações até a data do edital.
+CONHECIMENTOS GERAIS PARA OS CARGOS/ÁREAS/ESPECIALIDADES:
+Língua Portuguesa: Ortografia oficial. Acentuação gráfica. Crase.
+Noções de Sustentabilidade: Agenda 2030. Resolução CNJ 400.
+CONHECIMENTOS GERAIS - Para os cargos: A01 - Analista Judiciário – Área Judiciária, C03 - Analista Judiciário – Área
+Administrativa e Q17 - Técnico Judiciário – Área Administrativa.
+Noções de Informática: Windows. Planilhas. Correio eletrônico.
+Noções de Direito Administrativo: Atos administrativos. Licitações.
+CONHECIMENTOS GERAIS somente para o Cargo P16 - Analista Judiciário – Área Apoio Especializado – Especialidade
+Tecnologia da Informação
+Noções de Direito Administrativo: Atos administrativos. Lei 14.133/2021.
+Raciocínio Lógico: Proposições. Tabelas-verdade.
+CONHECIMENTOS ESPECÍFICOS
+A01 – ANALISTA JUDICIÁRIO – ÁREA JUDICIÁRIA
+Direito Processual Civil: Da jurisdição e da ação. Das partes.
+Direito do Trabalho: Contrato de trabalho. Férias.
+P16 – ANALISTA JUDICIÁRIO – ÁREA APOIO ESPECIALIZADO – ESPECIALIDADE TECNOLOGIA DA INFORMAÇÃO
+Banco de Dados: Modelagem. SQL. Índices.
+Redes de Computadores: Modelo OSI. TCP/IP.`
+
+describe('Edital com vários cargos', () => {
+  const lidas = lerConteudo(TRT)
+  it('títulos de seção e listas de cargos não viram matéria', () => {
+    const nomes = lidas.map((m) => m.nome)
+    for (const n of nomes) expect(n).not.toMatch(/conte[úu]do|conhecimentos|cargo|anexo|observa/i)
+    expect(nomes).toContain('Banco de Dados')
+    expect(lidas.find((m) => m.nome === 'Língua Portuguesa')!.itens).toHaveLength(3)
+  })
+  it('separa as partes e escolhe as do cargo', () => {
+    const secoes = secoesDoEdital(lidas)
+    expect(secoes.length).toBe(5)
+    const ficam = secoesDoCargo(secoes, 'TRT 18 – Analista de TI')
+    const nomes = soDasSecoes(lidas, ficam).map((m) => m.nome)
+    expect(nomes).toEqual(['Língua Portuguesa', 'Noções de Sustentabilidade', 'Noções de Direito Administrativo', 'Raciocínio Lógico', 'Banco de Dados', 'Redes de Computadores'])
+    const adm = soDasSecoes(lidas, ficam).find((m) => m.nome === 'Noções de Direito Administrativo')!
+    expect(adm.itens.map((i) => i.texto)).toEqual(['Atos administrativos', 'Lei 14.133/2021'])
+  })
+  it('outro cargo pega as outras partes; sem cargo, tudo', () => {
+    const secoes = secoesDoEdital(lidas)
+    const nomes = soDasSecoes(lidas, secoesDoCargo(secoes, 'Analista Judiciário – Área Judiciária')).map((m) => m.nome)
+    expect(nomes).toContain('Direito Processual Civil')
+    expect(nomes).toContain('Noções de Informática')
+    expect(nomes).not.toContain('Banco de Dados')
+    expect(secoesDoCargo(secoes, '').size).toBe(5)
+  })
+})
+
+describe('Edital Cebraspe com título de cargo', () => {
+  it('o bloco abaixo do cargo fica com o cargo', () => {
+    const t = `CONHECIMENTOS BÁSICOS PARA TODOS OS CARGOS
+LÍNGUA PORTUGUESA: 1 Crase. 2 Pontuação.
+CARGO 1: ANALISTA JUDICIÁRIO – ÁREA: JUDICIÁRIA
+CONHECIMENTOS ESPECÍFICOS
+DIREITO CIVIL: 1 Pessoas. 2 Bens.
+CARGO 2: ANALISTA JUDICIÁRIO – ÁREA: APOIO ESPECIALIZADO – ESPECIALIDADE: TECNOLOGIA DA INFORMAÇÃO
+CONHECIMENTOS ESPECÍFICOS
+BANCO DE DADOS: 1 Modelagem. 2 SQL.`
+    const lidas = lerConteudo(t)
+    expect(lidas.map((m) => m.nome)).toEqual(['Língua Portuguesa', 'Direito Civil', 'Banco de Dados'])
+    const ficam = secoesDoCargo(secoesDoEdital(lidas), 'Analista Judiciário – Tecnologia da Informação')
+    expect(soDasSecoes(lidas, ficam).map((m) => m.nome)).toEqual(['Língua Portuguesa', 'Banco de Dados'])
   })
 })

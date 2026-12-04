@@ -24,6 +24,8 @@ export interface MateriaRascunho {
   peso: number // peso da questão (1 ou 2…)
   /** Matéria do app que recebe esta: id, '' = criar nova, ausente = automático (nome igual ou parecido). */
   vinculo?: string
+  /** Para quais cargos o edital diz que é esta parte ("Para os cargos: A01 – Analista…"); '' = todos. */
+  secao?: string
 }
 
 export interface Rascunho {
@@ -96,6 +98,18 @@ const PALAVRAS_DE_MATERIA =
   /^(l[ií]ngua|no[çc][õo]es|direito|direitos|racioc[ií]nio|matem[áa]tica|inform[áa]tica|legisla[çc][ãa]o|conhecimentos|portugu[êe]s|ingl[êe]s|espanhol|arquivologia|administra[çc][ãa]o|contabilidade|economia|estat[íi]stica|atualidades|[ée]tica|regimento|realidade|hist[óo]ria|geografia|f[íi]sica|qu[íi]mica|biologia|auditoria|finan[çc]as|gest[ãa]o|governan[çc]a|seguran[çc]a|banco|bancos|engenharia|desenvolvimento|redes|sistemas|tecnologia|ci[êe]ncia|an[áa]lise|sustentabilidade|reda[çc][ãa]o|pol[íi]ticas|sa[úu]de|educa[çc][ãa]o|psicologia|servi[çc]o|arquitetura|infraestrutura|programa[çc][ãa]o|intelig[êe]ncia)\b/i
 
 const BLOCO = /^(CONHECIMENTOS\s+(GERAIS|B[ÁA]SICOS|ESPEC[ÍI]FICOS|COMPLEMENTARES)|M[ÓO]DULO\s+[IVX\d]+|PROVA\s+(OBJETIVA|DISCURSIVA)[^\n:]{0,40})\s*:?\s*$/i
+/** "CONHECIMENTOS GERAIS - Para os cargos: A01 – Analista…" ou "Conhecimentos Gerais somente para o Cargo X": bloco + para quem. */
+const BLOCO_COM_CARGOS = /^(CONHECIMENTOS\s+(?:GERAIS|B[ÁA]SICOS|ESPEC[ÍI]FICOS|COMPLEMENTARES))\b\s*[-–—:]?\s*((?:somente\s+|apenas\s+|exclusivamente\s+)?(?:para|aos?|do|dos|ao)\b.*)$/iu
+/** Título de cargo: "A01 – ANALISTA JUDICIÁRIO – ÁREA JUDICIÁRIA", "CARGO 3: TÉCNICO…", "ANALISTA JUDICIÁRIO – ESPECIALIDADE TI". */
+const PALAVRA_DE_CARGO = /\b(ANALISTA|T[ÉE]CNICO|AUXILIAR|OFICIAL|AGENTE|ESCRIV[ÃA]O|PERITO|DELEGADO|AUDITOR|INSPETOR|ASSISTENTE|ESPECIALISTA|PROFESSOR|ENGENHEIRO|M[ÉE]DICO|ESPECIALIDADE)\b/u
+function tituloDeCargo(l: string): boolean {
+  if (l.length > 220) return false
+  if (/^[A-Z]\d{2}\s*[-–—]\s*\S/u.test(l)) return true
+  if (/^CARGO\s*(\d+|[A-Z]\d*)?\s*[:–—-]/u.test(l) && ehMaiusculo(l)) return true
+  return ehMaiusculo(l) && PALAVRA_DE_CARGO.test(l) && !/:\s*\S/.test(l) && !/[.;]$/.test(l)
+}
+/** Títulos de seção do edital que não são matéria. */
+const NAO_MATERIA = /^(anexo\b|conte[úu]dos?\s+program|observa[çc]|edital\b|cap[íi]tulo\b|quadro\b|tabela\b|cronograma\b|d[aoe]s?\s|para\s+os?\s+cargo|cargos?\b|conhecimentos\s+(gerais|b[áa]sicos|espec[íi]ficos|complementares)\b)/i
 
 const ehMaiusculo = (s: string) => {
   const letras = s.replace(/[^\p{L}]/gu, '')
@@ -105,6 +119,7 @@ const ehMaiusculo = (s: string) => {
 /** "LÍNGUA PORTUGUESA" ou "Noções de Direito Administrativo" valem como nome de matéria. */
 function pareceMateria(nome: string, conhecidas: string[]): boolean {
   const n = nome.trim()
+  if (NAO_MATERIA.test(semAcento(n)) || NAO_MATERIA.test(n)) return false
   if (n.length < 3 || n.length > 90 || /\d/.test(n) || n.split(/\s+/).length > 10) return false
   if (ehMaiusculo(n)) return true
   if (conhecidas.some((c) => semAcento(c) === semAcento(n))) return true
@@ -167,22 +182,39 @@ export function lerConteudo(texto: string, conhecidas: string[] = []): MateriaRa
     .filter(Boolean)
   const materias: MateriaRascunho[] = []
   let bloco = ''
-  let atual: { nome: string; bloco: string; partes: string[] } | null = null
+  let secao = '' // para quais cargos vale o trecho atual
+  let secaoDeCargo = false // a seção veio de um título de cargo (vale também para os blocos abaixo dele)
+  let completandoSecao = false // a lista de cargos continua na linha de baixo
+  let atual: { nome: string; bloco: string; secao: string; partes: string[] } | null = null
   const fechar = () => {
     if (atual) {
       const itens = quebrarItens(atual.partes.join(' '))
-      const igual = materias.find((m) => semAcento(m.nome) === semAcento(atual!.nome))
+      const igual = materias.find((m) => semAcento(m.nome) === semAcento(atual!.nome) && (m.secao ?? '') === atual!.secao && m.bloco === atual!.bloco)
       if (igual) igual.itens.push(...itens)
-      else materias.push({ nome: atual.nome, bloco: atual.bloco, itens, questoes: null, peso: 1 })
+      else materias.push({ nome: atual.nome, bloco: atual.bloco, itens, questoes: null, peso: 1, ...(atual.secao ? { secao: atual.secao } : {}) })
     }
     atual = null
   }
   let fimDaFrase = true // a linha anterior terminou frase (ou foi título)?
   for (const linha of linhas) {
     const b = linha.match(BLOCO)
-    if (b) {
+    const bc = b ? null : linha.match(BLOCO_COM_CARGOS)
+    if (b || bc) {
       fechar()
-      bloco = nomeDeMateria(b[1].replace(/\s+/g, ' '))
+      bloco = nomeDeMateria((b ? b[1] : bc![1]).replace(/\s+/g, ' '))
+      if (bc) {
+        secao = bc[2].replace(/\s+/g, ' ').trim()
+        secaoDeCargo = false
+        completandoSecao = !/[.:]$/.test(secao) || /cargos?\s*:$/i.test(secao)
+      } else if (!secaoDeCargo) secao = ''
+      fimDaFrase = true
+      continue
+    }
+    if (!completandoSecao && tituloDeCargo(linha)) {
+      fechar()
+      secao = linha.replace(/\s+/g, ' ').trim()
+      secaoDeCargo = true
+      completandoSecao = false
       fimDaFrase = true
       continue
     }
@@ -191,21 +223,111 @@ export function lerConteudo(texto: string, conhecidas: string[] = []): MateriaRa
     const pedacos = linha.split(/(?<=^|[.;]\s)(?=[^.;:]{3,90}:\s)/u)
     for (const [k, p] of pedacos.entries()) {
       const m = p.match(/^([^.;:]{3,90}):\s*(.*)$/u)
-      const podeTitulo = k === 0 ? fimDaFrase || ehMaiusculo(m?.[1] ?? '') : ehMaiusculo(m?.[1] ?? '')
+      const podeTitulo = k === 0 ? fimDaFrase || completandoSecao || ehMaiusculo(m?.[1] ?? '') : ehMaiusculo(m?.[1] ?? '')
       const so = !m && k === 0 && ehMaiusculo(p) && pareceMateria(p, conhecidas) && p.length < 90 && !/[.;]$/.test(p)
       if (m && podeTitulo && pareceMateria(m[1], conhecidas)) {
         fechar()
-        atual = { nome: nomeDeMateria(m[1].replace(/\s+/g, ' ').trim()), bloco, partes: [m[2]] }
+        completandoSecao = false
+        atual = { nome: nomeDeMateria(m[1].replace(/\s+/g, ' ').trim()), bloco, secao, partes: [m[2]] }
       } else if (so) {
         fechar()
-        atual = { nome: nomeDeMateria(p), bloco, partes: [] }
+        completandoSecao = false
+        atual = { nome: nomeDeMateria(p), bloco, secao, partes: [] }
       } else if (atual) atual.partes.push(p)
+      else if (completandoSecao && secao.length < 600) secao = `${secao} ${p}`.trim()
     }
     fimDaFrase = /[.;:!?)]$/.test(linha) || ehMaiusculo(linha)
   }
   fechar()
   const peso = (b: string) => (/espec[íi]fic/i.test(b) ? 2 : 1)
   return materias.filter((m) => m.itens.length).map((m) => ({ ...m, peso: peso(m.bloco) }))
+}
+
+// ---------------------------------------------------------------- partes do edital por cargo
+
+export interface Secao {
+  chave: string
+  bloco: string
+  secao: string // '' = vale para todos
+  materias: number
+  itens: number
+}
+
+export const chaveDaSecao = (m: Pick<MateriaRascunho, 'bloco' | 'secao'>) => `${m.bloco}|${m.secao ?? ''}`
+
+/** As partes do edital (bloco + para quais cargos), na ordem em que aparecem. */
+export function secoesDoEdital(materias: MateriaRascunho[]): Secao[] {
+  const out = new Map<string, Secao>()
+  for (const m of materias) {
+    const chave = chaveDaSecao(m)
+    const s = out.get(chave) ?? { chave, bloco: m.bloco, secao: m.secao ?? '', materias: 0, itens: 0 }
+    s.materias++
+    s.itens += m.itens.length
+    out.set(chave, s)
+  }
+  return [...out.values()]
+}
+
+const CODIGO_DE_CARGO = /\b[A-Z]\d{2}\b/g
+const NOMEIA_CARGO = /\b(analista|t[ée]cnico|auxiliar|oficial|agente|escriv[ãa]o|perito|delegado|auditor|inspetor|assistente|especialista|professor|engenheiro|m[ée]dico|especialidade)\b/iu
+
+/** O texto da seção cita cargos (e não é "para todos os cargos/áreas")? */
+const citaCargos = (secao: string) => NOMEIA_CARGO.test(secao) || (secao.match(CODIGO_DE_CARGO)?.length ?? 0) > 0
+
+const expandirCargo = (c: string) =>
+  c
+    .replace(/\bTIC?\b/g, ' Tecnologia da Informação ')
+
+/**
+ * Quanto a seção bate com o cargo (0 a 1), pela melhor entrada da lista de cargos dela.
+ * Só contam as palavras do cargo que aparecem em alguma seção (tira "TRT 18" e afins).
+ */
+export function pontuarSecao(secao: string, cargo: string, vocabulario?: Set<string>): number {
+  const codigos = cargo.toUpperCase().match(CODIGO_DE_CARGO) ?? []
+  if (codigos.some((c) => new RegExp(`\\b${c}\\b`).test(secao))) return 1
+  let rc = [...raizes(expandirCargo(cargo))].filter((w) => !GENERICAS.has(w))
+  if (vocabulario) rc = rc.filter((w) => vocabulario.has(w))
+  if (!rc.length) return 0
+  const entradas = secao.split(/[,;]|\s+e\s+(?=[A-Z]\d{2}\b)|\s(?=[A-Z]\d{2}\s*[-–—])/u)
+  let melhor = 0
+  for (const e of entradas) {
+    const re = [...raizes(e)].filter((w) => !GENERICAS.has(w) && !/^[a-z]\d{2}$/.test(w))
+    const comuns = rc.filter((w) => re.includes(w)).length
+    // Palavras a mais na entrada ("… Tecnologia da Informação" para quem é da Área Judiciária) tiram um pouco.
+    melhor = Math.max(melhor, comuns / rc.length - 0.02 * (re.length - comuns))
+  }
+  return melhor
+}
+/** Palavras que aparecem em qualquer cargo e não distinguem um do outro. */
+const GENERICAS = new Set(['soment', 'apenas', 'exclus', 'cargo', 'cargos', 'area', 'areas', 'especi', 'apoio', 'para'])
+
+/** Quais partes ficam para o cargo: as gerais (para todos) e as que mais batem com o cargo. Sem cargo ou sem acerto, todas. */
+export function secoesDoCargo(secoes: Secao[], cargo: string): Set<string> {
+  const todas = new Set(secoes.map((s) => s.chave))
+  const especificas = secoes.filter((s) => citaCargos(s.secao))
+  if (!cargo.trim() || !especificas.length) return todas
+  const vocabulario = new Set<string>()
+  for (const s of especificas) for (const w of raizes(s.secao)) vocabulario.add(w)
+  const notas = new Map(especificas.map((s) => [s.chave, pontuarSecao(s.secao, cargo, vocabulario)]))
+  const melhor = Math.max(...notas.values())
+  if (melhor < 0.5) return todas
+  return new Set(secoes.filter((s) => !citaCargos(s.secao) || notas.get(s.chave)! >= melhor - 0.001).map((s) => s.chave))
+}
+
+/** Só as matérias das partes escolhidas; a mesma matéria em duas partes do mesmo bloco vira uma só. */
+export function soDasSecoes(materias: MateriaRascunho[], chaves: Set<string>): MateriaRascunho[] {
+  const out: MateriaRascunho[] = []
+  for (const m of materias) {
+    if (!chaves.has(chaveDaSecao(m))) continue
+    const igual = out.find((x) => x.bloco === m.bloco && semAcento(x.nome) === semAcento(m.nome))
+    if (!igual) {
+      out.push({ ...m, itens: [...m.itens] })
+      continue
+    }
+    const tem = new Set(igual.itens.map((i) => semAcento(i.texto)))
+    igual.itens.push(...m.itens.filter((i) => !tem.has(semAcento(i.texto))))
+  }
+  return out
 }
 
 // ---------------------------------------------------------------- árvore como texto
