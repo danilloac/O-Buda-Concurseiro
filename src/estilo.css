@@ -303,10 +303,10 @@ svg { flex: none; }
 .cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); padding: var(--e5); }
 .cartao + .cartao { margin-top: var(--e4); }
 @media (max-width: 559px) { .cartao { padding: var(--e4); } }
-.grade { display: grid; gap: var(--e4); }
+.grade { display: grid; gap: var(--e4); grid-template-columns: minmax(0, 1fr); }
 .grade > .cartao + .cartao, .coluna > .cartao + .cartao, .materias > .cartao + .cartao, .lista-revisao .cartao + .cartao { margin-top: 0; }
-@media (min-width: 720px) { .grade.duas { grid-template-columns: 1.4fr 1fr; align-items: start; } }
-.coluna { display: grid; gap: var(--e4); align-content: start; }
+@media (min-width: 720px) { .grade.duas { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } }
+.coluna { display: grid; gap: var(--e4); align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .secao-titulo { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--e3); gap: var(--e1) var(--e2); flex-wrap: wrap; }
 .secao-titulo h2 { display: inline-flex; align-items: center; gap: 6px; }
 .subtitulo { margin: -6px 0 var(--e3); }
@@ -1520,3 +1520,8 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .tec-feito { margin-bottom: var(--e4); }
 .tec-feito .aviso-ok { margin: 0 0 var(--e3); }
 .tec-data { flex: 0 1 220px !important; }
+
+/* Registrado hoje: questões do Tec num item só; textos longos não alargam a tela */
+.sessoes > li { min-width: 0; }
+.sessao { min-width: 0; }
+a.sessao { text-decoration: none; }

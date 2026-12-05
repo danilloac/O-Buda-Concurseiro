@@ -20,9 +20,13 @@ import { detalheDaRevisao, parteDeHoje, revisoesDeHoje, textoDaParte } from '../
 function RegistradoHoje({ hoje }: { hoje: string }) {
   const { estado } = useEstado()
   const sessoes = (estado.sessoes ?? []).filter((s) => s.data === hoje)
-  // Questões lançadas à mão hoje (as do Tec chegam pela leitura e se corrigem na tela Questões).
-  const questoes = estado.log.filter((l) => l.data === hoje && l.obs !== 'Tec')
-  if (!sessoes.length && !questoes.length) return null
+  // Questões lançadas à mão hoje. As do Tec (leitura ou planilha) viram um item só: são centenas
+  // de linhas e se corrigem na tela Questões.
+  const doDiaLog = estado.log.filter((l) => l.data === hoje)
+  const questoes = doDiaLog.filter((l) => !l.obs.startsWith('Tec'))
+  const tec = doDiaLog.filter((l) => l.obs.startsWith('Tec'))
+  const tecTotais = totais(tec)
+  if (!sessoes.length && !questoes.length && !tec.length) return null
   return (
     <section className="cartao registrado-hoje">
       <div className="secao-titulo">
@@ -34,6 +38,26 @@ function RegistradoHoje({ hoje }: { hoje: string }) {
         <div style={{ marginTop: sessoes.length ? 8 : 0 }}>
           <ListaQuestoes linhas={[...questoes].reverse()} />
         </div>
+      )}
+      {tec.length > 0 && (
+        <ul className="sessoes" style={{ marginTop: sessoes.length || questoes.length ? 8 : 0 }}>
+          <li>
+            <Link className="sessao" to="/registrar">
+              <span className="sessao-ponto questoes" aria-hidden="true" />
+              <span className="sessao-txt">
+                <b>Importação do Tec</b>
+                <small>
+                  {tecTotais.resolvidas} questões em {new Set(tec.map((l) => `${l.materiaId}|${l.topico}`)).size} tópicos de{' '}
+                  {new Set(tec.map((l) => l.materiaId)).size} matérias
+                </small>
+              </span>
+              <span className="sessao-min">{fmtPct(tecTotais.pct)}</span>
+              <span className="sessao-editar" aria-hidden="true">
+                Ver
+              </span>
+            </Link>
+          </li>
+        </ul>
       )}
       <Link className="link-discreto" to="/historico" style={{ display: 'inline-block', marginTop: 10 }}>
         Ver e corrigir dias anteriores
