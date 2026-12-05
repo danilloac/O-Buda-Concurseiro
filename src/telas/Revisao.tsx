@@ -45,7 +45,11 @@ function CartaoTopico({ t, apagarId, setApagarId }: { t: TopicoRevisao; apagarId
             {t.materia}
             {t.incidencia ? ` · incidência ${t.incidencia.toLowerCase()}` : ''}
             {t.entrouEm ? ` · entrou ${dm(t.entrouEm)}` : ''}
-            {t.concluidoEm ? ` · compreendido ${dm(t.concluidoEm)}` : ''}
+            {t.concluidoEm
+              ? t.saiuComAcerto !== undefined
+                ? ` · saiu com ${fmtPct(t.saiuComAcerto)} em ${dm(t.concluidoEm)}`
+                : ` · compreendido ${dm(t.concluidoEm)}`
+              : ''}
           </span>
         </div>
         <div className="tr-pct">
@@ -148,7 +152,8 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
         <p>Tópicos com acerto baixo, para voltar à teoria. Marque Não, Parcial ou Compreendido conforme revisa.</p>
         <p>
         Entra quem fica abaixo de {Math.round(REGRAS_REVISAO.metaSaida * 100)}% com {REGRAS_REVISAO.minimoQuestoes}+ questões, ou
-        abaixo de {Math.round(REGRAS_REVISAO.pctCritico * 100)}% já com {REGRAS_REVISAO.minimoCritico}. Sai ao marcar Compreendido e
+        abaixo de {Math.round(REGRAS_REVISAO.pctCritico * 100)}% já com {REGRAS_REVISAO.minimoCritico}. Sai sozinho ao chegar a{' '}
+        {Math.round(REGRAS_REVISAO.metaSaida * 100)}% (com {REGRAS_REVISAO.minimoCritico}+ questões) ou ao marcar Compreendido, e
         só volta depois de {REGRAS_REVISAO.girosParaVoltar} giros. Os primeiros da fila entram no plano de Hoje.
       </p>
       </IntroTela>

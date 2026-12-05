@@ -42,13 +42,18 @@ export function adicionarNaRevisao(
   hoje = new Date().toISOString().slice(0, 10),
 ): EstadoApp {
   if (!novo.topico.trim() || estaNaRevisao(e.revisao, novo.materia, novo.topico)) return e
+  // Posto à mão já acima da meta (ex.: erro recorrente com acerto alto): não sai sozinho.
+  const d = desempenhoNoLog(e.log, idDaMateria(e.materias, novo.materia), novo.topico)
+  const fixoNaFila = d.pct !== null && Math.round(d.pct * 100) >= Math.round(REGRAS_REVISAO.metaSaida * 100) ? true : undefined
   // Um tópico já compreendido volta para a fila (mesma linha), em vez de duplicar.
   const antigo = e.revisao.find((t) => normal(t.materia) === normal(novo.materia) && normal(t.topico) === normal(novo.topico))
   if (antigo) {
     return {
       ...e,
       revisao: e.revisao.map((t) =>
-        t.id === antigo.id ? { ...t, status: 'Não compreendido', entrouEm: hoje, concluidoEm: undefined, concluidoNoGiro: undefined } : t,
+        t.id === antigo.id
+          ? { ...t, status: 'Não compreendido', entrouEm: hoje, concluidoEm: undefined, concluidoNoGiro: undefined, saiuComAcerto: undefined, fixoNaFila }
+          : t,
       ),
     }
   }
@@ -62,8 +67,28 @@ export function adicionarNaRevisao(
     status: 'Não compreendido',
     recorrente: false,
     entrouEm: hoje,
+    ...(fixoNaFila ? { fixoNaFila } : {}),
   }
   return { ...e, revisao: [...e.revisao, topico] }
+}
+
+/**
+ * Regra da aba Revisão: o tópico sai da fila ao chegar a 70% de acerto acumulado no Log
+ * (com pelo menos 5 questões, para um acerto isolado não tirar um tópico recém-posto).
+ * Sai como Compreendido, no giro atual, e por isso só volta depois de 2 giros se cair de novo.
+ */
+export function fecharRevisoesNaMeta(e: EstadoApp, hoje: string): EstadoApp {
+  const r = REGRAS_REVISAO
+  let mudou = false
+  const revisao = e.revisao.map((t) => {
+    if (t.status === 'Compreendido' || t.fixoNaFila) return t
+    const d = desempenhoNoLog(e.log, idDaMateria(e.materias, t.materia), t.topico)
+    // Compara com o % inteiro que a tela mostra: quem aparece com 70% sai.
+    if (d.pct === null || d.resolvidas < r.minimoCritico || Math.round(d.pct * 100) < Math.round(r.metaSaida * 100)) return t
+    mudou = true
+    return { ...t, status: 'Compreendido' as StatusTopico, concluidoEm: hoje, concluidoNoGiro: e.giro.numero, saiuComAcerto: d.pct }
+  })
+  return mudou ? { ...e, revisao } : e
 }
 
 export function mudarStatus(e: EstadoApp, id: string, status: StatusTopico, hoje: string): EstadoApp {
@@ -71,8 +96,11 @@ export function mudarStatus(e: EstadoApp, id: string, status: StatusTopico, hoje
     ...e,
     revisao: e.revisao.map((t) => {
       if (t.id !== id) return t
-      if (status === 'Compreendido') return { ...t, status, concluidoEm: hoje, concluidoNoGiro: e.giro.numero }
-      return { ...t, status, concluidoEm: undefined, concluidoNoGiro: undefined }
+      if (status === 'Compreendido')
+        return { ...t, status, concluidoEm: hoje, concluidoNoGiro: e.giro.numero, saiuComAcerto: undefined, fixoNaFila: undefined }
+      // Devolver à fila um tópico compreendido é escolha sua: ele fica mesmo com 70%+.
+      const fixo = t.status === 'Compreendido' ? true : t.fixoNaFila
+      return { ...t, status, concluidoEm: undefined, concluidoNoGiro: undefined, saiuComAcerto: undefined, fixoNaFila: fixo }
     }),
   }
 }

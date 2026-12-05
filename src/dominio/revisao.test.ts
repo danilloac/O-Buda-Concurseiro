@@ -4,6 +4,7 @@ import {
   adicionarNaRevisao,
   desempenhoNoLog,
   estaNaRevisao,
+  fecharRevisoesNaMeta,
   mudarStatus,
   removerDaRevisao,
   sugestoesDeRevisao,
@@ -59,5 +60,47 @@ describe('fila de revisão', () => {
     expect(sugestoesDeRevisao(e).some((x) => x.topico === 'Unix e Linux')).toBe(false)
     e = { ...e, giro: { ...e.giro, numero: e.giro.numero + 2 } }
     expect(sugestoesDeRevisao(e).some((x) => x.topico === 'Unix e Linux')).toBe(true)
+  })
+
+  describe('sai sozinho ao chegar a 70%', () => {
+    const comTopico = (resolvidas: number, acertos: number) => {
+      let e = estadoInicial()
+      e = { ...e, revisao: [], log: [] }
+      e = adicionarNaRevisao(e, { materia: e.materias[0].nome, topico: 'JPA' }, '2026-11-24')
+      return {
+        ...e,
+        log: [{ id: 'l1', data: '2026-12-05', materiaId: e.materias[0].id, topico: 'JPA', resolvidas, acertos, obs: 'Tec (planilha)' }],
+      }
+    }
+
+    it('fecha o tópico com 72% e guarda o acerto, mesmo marcado recorrente', () => {
+      let e = comTopico(25, 18)
+      e = { ...e, revisao: e.revisao.map((t) => ({ ...t, recorrente: true })) }
+      const f = fecharRevisoesNaMeta(e, '2026-12-05')
+      expect(f.revisao[0]).toMatchObject({ status: 'Compreendido', concluidoEm: '2026-12-05', concluidoNoGiro: e.giro.numero })
+      expect(f.revisao[0].saiuComAcerto).toBeCloseTo(0.72)
+    })
+
+    it('mantém abaixo de 70% ou com menos de 5 questões', () => {
+      const abaixo = comTopico(10, 6)
+      expect(fecharRevisoesNaMeta(abaixo, '2026-12-05')).toBe(abaixo)
+      const poucas = comTopico(4, 4)
+      expect(fecharRevisoesNaMeta(poucas, '2026-12-05')).toBe(poucas)
+    })
+
+    it('devolvido à mão para a fila não sai sozinho', () => {
+      let e = fecharRevisoesNaMeta(comTopico(25, 18), '2026-12-05')
+      e = mudarStatus(e, e.revisao[0].id, 'Parcialmente compreendido', '2026-12-05')
+      expect(e.revisao[0].fixoNaFila).toBe(true)
+      expect(fecharRevisoesNaMeta(e, '2026-12-05')).toBe(e)
+    })
+
+    it('posto à mão já com 70%+ fica na fila', () => {
+      let e = estadoInicial()
+      e = { ...e, revisao: [], log: [{ id: 'l1', data: '2026-12-05', materiaId: e.materias[0].id, topico: 'JPA', resolvidas: 20, acertos: 18, obs: '' }] }
+      e = adicionarNaRevisao(e, { materia: e.materias[0].nome, topico: 'JPA' }, '2026-12-05')
+      expect(e.revisao[0].fixoNaFila).toBe(true)
+      expect(fecharRevisoesNaMeta(e, '2026-12-05')).toBe(e)
+    })
   })
 })

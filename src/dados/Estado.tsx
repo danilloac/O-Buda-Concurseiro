@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js'
 import type { EstadoApp } from '../dominio/tipos'
 import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../dominio/tec'
 import { comId, desserializar, religar, serializar, type Cofre } from '../dominio/planos'
+import { fecharRevisoesNaMeta } from '../dominio/revisao'
+import { hojeISO } from '../dominio/datas'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
 import { baixarEstado, enviarEstado, supabase } from './supabase'
@@ -150,6 +152,18 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     },
     [sessao, atualizarCofre],
   )
+
+  // Regra da Revisão: tópico que chega a 70% sai da fila sozinho. Só depois de baixar a nuvem,
+  // para não marcar o aparelho como mais novo antes da hora.
+  useEffect(() => {
+    if (sessao && !pronto.current) return
+    const hoje = hojeISO()
+    if (fecharRevisoesNaMeta(estado, hoje) === estado) return
+    atualizarCofre((c) => {
+      const n = fecharRevisoesNaMeta(c.atual, hoje)
+      return n === c.atual ? c : { ...c, atual: n }
+    })
+  }, [estado, sessao, sync, atualizarCofre])
 
   useEffect(() => {
     window.budaTec = {

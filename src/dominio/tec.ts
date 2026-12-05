@@ -121,7 +121,7 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
       const nome = topico.replace(/\s+/g, ' ').trim()
       novos.push({ materiaId, topico: nome, noCaderno, refeitasAcertos, refeitasErros, recorrentes, incidencia: incidencia.get(`${materiaId}|${nome}`) ?? '' })
     }
-    const topicos = d.erros.substituir === false ? [...e.errosTec.topicos, ...novos] : novos
+    const topicos = d.erros.substituir === false && e.errosTec.origem !== 'planilha' ? [...e.errosTec.topicos, ...novos] : novos
     errosTec = { leitura: d.leitura, topicos, materias: materiasDosErros(topicos, e.errosTec.materias) }
   }
 
