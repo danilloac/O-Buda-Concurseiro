@@ -6,6 +6,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { fmtPct } from '../dominio/log'
 import {
+  COLUNAS_VAZIAS,
   ID_NOVA,
   abasDoXlsx,
   aplicarPlanilha,
@@ -59,6 +60,7 @@ async function lerArquivo(f: File): Promise<Aba[]> {
 
 const PAPEIS: { chave: keyof Colunas; nome: string; opcional?: boolean }[] = [
   { chave: 'materia', nome: 'Matéria', opcional: true },
+  { chave: 'hierarquia', nome: 'Hierarquia (código)', opcional: true },
   { chave: 'topico', nome: 'Assunto / tópico' },
   { chave: 'acertos', nome: 'Acertos', opcional: true },
   { chave: 'erros', nome: 'Erros', opcional: true },
@@ -168,7 +170,7 @@ export function TecPlanilha() {
   }
 
   const mudarColuna = (chave: keyof Colunas, valor: string) => {
-    const base = forma ?? { indice: 0, colunas: { materia: null, topico: 0, acertos: null, erros: null, total: null } }
+    const base = forma ?? { indice: 0, colunas: COLUNAS_VAZIAS }
     setManual({ indice: base.indice, colunas: { ...base.colunas, [chave]: valor === '' ? null : +valor } })
   }
   const cabecalho = forma ? (linhasAba[forma.indice] ?? []) : (linhasAba[0] ?? [])
@@ -268,7 +270,7 @@ export function TecPlanilha() {
                   <span>Linha do cabeçalho</span>
                   <select
                     value={forma?.indice ?? 0}
-                    onChange={(ev) => setManual({ indice: +ev.target.value, colunas: forma?.colunas ?? { materia: null, topico: 0, acertos: null, erros: null, total: null } })}
+                    onChange={(ev) => setManual({ indice: +ev.target.value, colunas: forma?.colunas ?? COLUNAS_VAZIAS })}
                   >
                     {linhasAba.slice(0, 30).map((l, i) => (
                       <option key={i} value={i}>

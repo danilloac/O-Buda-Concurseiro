@@ -22,6 +22,8 @@ export interface LinhaTec {
 
 export interface Colunas {
   materia: number | null
+  /** Código do assunto na árvore do Tec ("01", "01.02"); vazio na linha da matéria. */
+  hierarquia: number | null
   topico: number
   acertos: number | null
   erros: number | null
@@ -139,15 +141,18 @@ export function abasDoXlsx(arq: ArquivosXlsx): { nome: string; linhas: string[][
 const norm = (s: string) => semAcento(s).replace(/[^a-z0-9%]+/g, ' ').trim()
 
 function papelDaColuna(cab: string): keyof Colunas | null {
-  const c = norm(cab)
-  if (!c || c.includes('%') || /percent|aproveit|taxa|desempenho|indice/.test(c)) return null
+  const c = norm(cab).replace(/^(quantidade|qtd|qtde|numero|n) (de )?/, '')
+  if (!c || c.includes('%') || /percent|aproveit|taxa|desempenho|peso/.test(c)) return null
+  if (/^(hierarquia|codigo|nivel|numeracao)\b/.test(c)) return 'hierarquia'
   if (/^(materia|disciplina)s?\b/.test(c)) return 'materia'
-  if (/^(assunto|topico|filtro|tema|conteudo|nome)s?\b/.test(c)) return 'topico'
+  if (/^(assunto|topico|filtro|tema|conteudo|nome|indice)s?\b/.test(c)) return 'topico'
   if (/^(acertos?|certas?|corretas?|acertadas?)\b/.test(c)) return 'acertos'
   if (/^(erros?|erradas?|incorretas?)\b/.test(c)) return 'erros'
   if (/^(total|resolvidas?|questoes( resolvidas)?|respondidas?|feitas)\b/.test(c)) return 'total'
   return null
 }
+
+export const COLUNAS_VAZIAS: Colunas = { materia: null, hierarquia: null, topico: 0, acertos: null, erros: null, total: null }
 
 /** Acha a linha de cabeçalho (a primeira com dois números entre acertos, erros e total). */
 export function reconhecerColunas(linhas: string[][]): { indice: number; colunas: Colunas } | null {
@@ -159,13 +164,11 @@ export function reconhecerColunas(linhas: string[][]): { indice: number; colunas
     })
     const numeros = [cols.acertos, cols.erros, cols.total].filter((x) => x !== undefined).length
     if (numeros >= 2) {
-      // Sem coluna de assunto com nome conhecido: a primeira coluna de texto à esquerda dos números.
-      const topico = cols.topico ?? linhas[i].findIndex((_, j) => j !== cols.materia && !Object.values(cols).includes(j))
+      // Sem coluna de assunto com nome conhecido: a primeira coluna de texto que sobrou.
+      const usadas = Object.values(cols)
+      const topico = cols.topico ?? linhas[i].findIndex((c, j) => !usadas.includes(j) && papelDaColuna(c) === null && !norm(c).includes('%'))
       if (topico < 0) return null
-      return {
-        indice: i,
-        colunas: { materia: cols.materia ?? null, topico, acertos: cols.acertos ?? null, erros: cols.erros ?? null, total: cols.total ?? null },
-      }
+      return { indice: i, colunas: { ...COLUNAS_VAZIAS, ...cols, topico } }
     }
   }
   return null
@@ -181,52 +184,73 @@ export function numero(s: string | undefined): number | null {
 }
 
 const NUMERACAO = /^(\d+(?:\.\d+)*)[.)\-–\s]\s*/
+const CODIGO = /^\d+(\.\d+)*$/
+/** Assunto que o Tec põe sem código dentro da matéria (não é uma matéria nova). */
+const SEM_CLASSIFICACAO = /^sem classificacao$/
 
-/** Nível de um assunto pela numeração ("1.2.3 Nome" = 3) ou pelo recuo; 0 = sem pista. */
-function nivelDoAssunto(bruto: string): number {
-  const num = NUMERACAO.exec(bruto.trim())
-  if (num) return num[1].split('.').length
-  const recuo = /^[\s ]*/.exec(bruto)?.[0].length ?? 0
-  return recuo ? 1 + Math.floor(recuo / 2) : 0
-}
-
-/** Com `forcar`, usa as colunas escolhidas à mão em vez de reconhecer o cabeçalho. */
+/**
+ * Lê as linhas da planilha. No arquivo do Tec ("Desempenho"), a coluna Hierarquia traz o código
+ * do assunto (01, 01.02, ...) e fica vazia na linha da matéria; cada assunto-pai soma os filhos.
+ * O app fica com o que é de cada assunto: os assuntos sem filhos e, num pai, só o que sobra além
+ * da soma dos filhos (questões classificadas direto nele).
+ */
 export function lerTabela(linhas: string[][], forcar?: { indice: number; colunas: Colunas }): TabelaLida | null {
   const r = forcar ?? reconhecerColunas(linhas)
   if (!r) return null
-  const { colunas: c } = r
-  type Bruta = LinhaTec & { nivel: number }
-  const brutas: Bruta[] = []
+  const c = { ...COLUNAS_VAZIAS, ...r.colunas }
+  type No = LinhaTec & { codigo: string; recuo: number }
+  const nos: No[] = []
   let materiaAtual = ''
   for (const l of linhas.slice(r.indice + 1)) {
-    const topicoBruto = l[c.topico] ?? ''
+    const bruto = l[c.topico] ?? ''
+    const nome = bruto.replace(NUMERACAO, '').replace(/\s+/g, ' ').trim()
+    if (!nome) continue
+    if (/^(total|totais|total geral|soma)$/.test(norm(nome))) continue
     const materiaCel = c.materia !== null ? (l[c.materia] ?? '').trim() : ''
     if (materiaCel) materiaAtual = materiaCel
+    const codHier = c.hierarquia !== null ? (l[c.hierarquia] ?? '').trim() : ''
+    // Com coluna Hierarquia (e sem coluna Matéria), a linha sem código é a matéria.
+    if (c.hierarquia !== null && c.materia === null && !codHier && !SEM_CLASSIFICACAO.test(norm(nome))) {
+      materiaAtual = nome
+      continue
+    }
     const a = c.acertos !== null ? numero(l[c.acertos]) : null
     const e = c.erros !== null ? numero(l[c.erros]) : null
     const t = c.total !== null ? numero(l[c.total]) : null
     const acertos = a ?? (t !== null && e !== null ? t - e : null)
     const erros = e ?? (t !== null && a !== null ? t - a : null)
-    const topico = topicoBruto.replace(NUMERACAO, '').replace(/\s+/g, ' ').trim()
-    if (!topico || acertos === null || erros === null || acertos < 0 || erros < 0) continue
-    if (/^(total|totais|total geral|soma)$/.test(norm(topico))) continue
-    brutas.push({ materia: materiaAtual, topico, acertos, erros, nivel: nivelDoAssunto(topicoBruto) })
+    if (acertos === null || erros === null || acertos < 0 || erros < 0) continue
+    const codigo = CODIGO.test(codHier) ? codHier : (NUMERACAO.exec(bruto.trim())?.[1] ?? '')
+    nos.push({ materia: materiaAtual, topico: nome, acertos, erros, codigo, recuo: /^[\s ]*/.exec(bruto)?.[0].length ?? 0 })
   }
-  // Um assunto seguido de outros de nível maior é pai: os números dele já são a soma dos filhos.
-  let agrupadoras = 0
-  const folhas = brutas.filter((b, i) => {
-    const prox = brutas[i + 1]
-    const pai = !!prox && b.nivel > 0 && prox.nivel > b.nivel && prox.materia === b.materia
-    if (pai) agrupadoras++
-    return !pai
+
+  // Filhos diretos de cada nó: pelo código ("01" → "01.02") ou, sem códigos, pelo recuo.
+  const filhos = nos.map(() => [] as number[])
+  const pilha: number[] = []
+  nos.forEach((n, i) => {
+    const nivel = n.codigo ? n.codigo.split('.').length : n.recuo ? 1 + Math.floor(n.recuo / 2) : 0
+    while (pilha.length) {
+      const p = nos[pilha[pilha.length - 1]]
+      const nivelP = p.codigo ? p.codigo.split('.').length : p.recuo ? 1 + Math.floor(p.recuo / 2) : 0
+      const ehFilho = p.materia === n.materia && nivel > 0 && (n.codigo && p.codigo ? n.codigo.startsWith(p.codigo + '.') : nivel > nivelP)
+      if (ehFilho) break
+      pilha.pop()
+    }
+    if (pilha.length) filhos[pilha[pilha.length - 1]].push(i)
+    if (nivel > 0) pilha.push(i)
   })
-  return {
-    indice: r.indice,
-    cabecalho: linhas[r.indice],
-    colunas: c,
-    linhas: folhas.map(({ materia, topico, acertos, erros }) => ({ materia, topico, acertos, erros })),
-    agrupadoras,
-  }
+
+  let agrupadoras = 0
+  const folhas: LinhaTec[] = []
+  nos.forEach((n, i) => {
+    let { acertos, erros } = n
+    if (filhos[i].length) {
+      agrupadoras++
+      for (const f of filhos[i]) (acertos -= nos[f].acertos), (erros -= nos[f].erros)
+    }
+    if (acertos > 0 || erros > 0) folhas.push({ materia: n.materia, topico: n.topico, acertos: Math.max(acertos, 0), erros: Math.max(erros, 0) })
+  })
+  return { indice: r.indice, cabecalho: linhas[r.indice], colunas: c, linhas: folhas, agrupadoras }
 }
 
 /** Link do Google Sheets → link de exportação em CSV da aba aberta. */

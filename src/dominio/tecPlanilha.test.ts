@@ -48,6 +48,33 @@ describe('Ler a planilha do Tec', () => {
     ])
   })
 
+  it('lê o formato do Tec: Hierarquia com códigos, matéria na linha sem código, pai somando os filhos', () => {
+    const t = lerTabela([
+      ['Hierarquia', 'índice', 'Questões Resolvidas', 'Acertos (%)', 'Quantidade de acertos', 'Erros (%)', 'Quantidade de erros', 'Peso'],
+      ['', 'Direito Administrativo (Doutrina e Leis Federais)', '7', '71', '5', '29', '2', '1'],
+      ['01', 'Atos Administrativos', '3', '67', '2', '33', '1', '1'],
+      ['01.01', 'Atributos dos Atos', '1', '0', '0', '100', '1', '1'],
+      ['01.02', 'Espécies', '1', '100', '1', '0', '0', '1'],
+      ['02', 'Licitações', '4', '75', '3', '25', '1', '1'],
+      ['02.01', 'Modalidades', '4', '75', '3', '25', '1', '1'],
+      ['02.01.01', 'Pregão', '4', '75', '3', '25', '1', '1'],
+      ['', 'TI - Redes de Computadores', '6', '50', '3', '50', '3', '1'],
+      ['01', 'TCP/IP', '4', '50', '2', '50', '2', '1'],
+      ['', 'Sem Classificação', '2', '50', '1', '50', '1', '1'],
+    ])!
+    expect(t.colunas).toMatchObject({ hierarquia: 0, topico: 1, total: 2, acertos: 4, erros: 6 })
+    expect(t.linhas).toEqual([
+      // Questão classificada direto no pai "Atos Administrativos" (3 no pai, 2 nos filhos).
+      { materia: 'Direito Administrativo (Doutrina e Leis Federais)', topico: 'Atos Administrativos', acertos: 1, erros: 0 },
+      { materia: 'Direito Administrativo (Doutrina e Leis Federais)', topico: 'Atributos dos Atos', acertos: 0, erros: 1 },
+      { materia: 'Direito Administrativo (Doutrina e Leis Federais)', topico: 'Espécies', acertos: 1, erros: 0 },
+      { materia: 'Direito Administrativo (Doutrina e Leis Federais)', topico: 'Pregão', acertos: 3, erros: 1 },
+      { materia: 'TI - Redes de Computadores', topico: 'TCP/IP', acertos: 2, erros: 2 },
+      { materia: 'TI - Redes de Computadores', topico: 'Sem Classificação', acertos: 1, erros: 1 },
+    ])
+    expect(sugerirMateria(estadoInicial().materias, 'Direito Administrativo (Doutrina e Leis Federais)')).toBe('dir-adm')
+  })
+
   it('lê um .xlsx com textos compartilhados e inline', () => {
     const arq = unzipSync(
       zipSync({
