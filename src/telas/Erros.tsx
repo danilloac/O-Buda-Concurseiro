@@ -36,6 +36,7 @@ export function Erros() {
   const visiveis = filtro ? topicos.filter((t) => t.situacao === filtro) : topicos
   const total = materias.reduce((s, m) => s + m.noCaderno, 0)
   const recorrentes = materias.reduce((s, m) => s + m.recorrentes, 0)
+  const daPlanilha = estado.errosTec.origem === 'planilha'
 
   if (!estado.errosTec.leitura) {
     return (
@@ -45,7 +46,10 @@ export function Erros() {
           <BotaoTec />
         </header>
         <section className="cartao">
-          <p className="vazio">Ainda não há leitura do Tec. Ela chega quando a leitura das estatísticas do Tec rodar.</p>
+          <p className="vazio">
+            Ainda não há leitura do Tec. Ela chega quando a leitura das estatísticas do Tec rodar ou quando você importa a planilha do
+            Tec (Atualizar do Tec → Importar planilha).
+          </p>
         </section>
         <ImportarTec />
       </>
@@ -56,7 +60,10 @@ export function Erros() {
     <>
       <header className="topo">
         <div>
-          <div className="sobre">Leitura do Tec de {dataCurta(estado.errosTec.leitura)}</div>
+          <div className="sobre">
+            {daPlanilha ? 'Planilha do Tec de ' : 'Leitura do Tec de '}
+            {dataCurta(estado.errosTec.leitura)}
+          </div>
           <h1>Caderno de erros</h1>
         </div>
         <BotaoTec />
@@ -64,14 +71,28 @@ export function Erros() {
       <IntroTela id="erros" titulo="O caderno de erros do Tec">
         <p>Fotografia do seu caderno de erros na última leitura do Tec: quantas erradas estão guardadas, quantas você já refez e quais erros se repetem. Refazer os recorrentes primeiro rende mais.</p>
       </IntroTela>
+      {daPlanilha && (
+        <p className="discreto legenda-meta">
+          Montado com as erradas da planilha do Tec (total de erros por tópico). Recorrentes e acerto ao refazer só aparecem quando a
+          leitura do caderno de erros pelo Claude rodar; daí ela passa a valer no lugar da planilha.
+        </p>
+      )}
 
 
       <section className="kpis" aria-label="Resumo do caderno de erros">
         <div className="kpi">
-          <span className="kpi-rotulo">No caderno</span>
+          <span className="kpi-rotulo">{daPlanilha ? 'Erradas no Tec' : 'No caderno'}</span>
           <b>{total}</b>
           <span className="discreto">questões erradas</span>
         </div>
+        {daPlanilha ? (
+          <div className="kpi">
+            <span className="kpi-rotulo">Fracos</span>
+            <b>{contagem('fraco')}</b>
+            <span className="discreto">tópicos</span>
+          </div>
+        ) : (
+          <>
         <div className="kpi">
           <span className="kpi-rotulo">Recorrentes</span>
           <b>{recorrentes}</b>
@@ -82,6 +103,8 @@ export function Erros() {
           <b>{contagem('cronico')}</b>
           <span className="discreto">tópicos</span>
         </div>
+          </>
+        )}
       </section>
 
       <section className="cartao">
@@ -103,9 +126,9 @@ export function Erros() {
                 <span className="ep-valor">{m.erraPeso === null ? '—' : `${m.erraPeso.toFixed(1).replace('.', ',')}×`}</span>
                 <span className={`selo ${l.classe}`}>{l.texto}</span>
                 <span className="ep-detalhe discreto">
-                  {m.noCaderno} no caderno ({fmtPct(m.pctErros)} dos erros
-                  {m.pctProva !== null ? `, ${fmtPct(m.pctProva)} da prova` : ''}) · {m.recorrentes} recorrentes · refazendo acerta{' '}
-                  {fmtPct(m.acertoRefazer)}
+                  {m.noCaderno} {daPlanilha ? 'erradas' : 'no caderno'} ({fmtPct(m.pctErros)} dos erros
+                  {m.pctProva !== null ? `, ${fmtPct(m.pctProva)} da prova` : ''})
+                  {daPlanilha ? '' : ` · ${m.recorrentes} recorrentes · refazendo acerta ${fmtPct(m.acertoRefazer)}`}
                 </span>
               </li>
             )
@@ -136,8 +159,8 @@ export function Erros() {
             <thead>
               <tr>
                 <th scope="col">Tópico</th>
-                <th scope="col" className="num">Caderno</th>
-                <th scope="col" className="num">Refazendo</th>
+                <th scope="col" className="num">{daPlanilha ? 'Erradas' : 'Caderno'}</th>
+                {!daPlanilha && <th scope="col" className="num">Refazendo</th>}
                 <th scope="col" className="num">Inéditas</th>
                 <th scope="col">Situação</th>
                 <th scope="col"><span className="sr">Revisão</span></th>
@@ -159,7 +182,7 @@ export function Erros() {
                       </span>
                     </th>
                     <td className="num">{t.noCaderno}</td>
-                    <td className="num">{fmtPct(t.acertoRefazer)}</td>
+                    {!daPlanilha && <td className="num">{fmtPct(t.acertoRefazer)}</td>}
                     <td className="num">{fmtPct(t.pctLog)}</td>
                     <td>
                       <span className={`selo ${s.classe}`}>{s.texto}</span>

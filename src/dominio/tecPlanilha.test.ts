@@ -135,6 +135,25 @@ describe('Somar a planilha às estatísticas', () => {
     expect(r3.estado.log.at(-1)).toMatchObject({ materiaId: 'banco-dados', topico: 'Oracle', resolvidas: 3, acertos: 2, data: '2026-12-06', obs: 'Tec (planilha)' })
   })
 
+  it('sem leitura do caderno, o Caderno de erros passa a usar os erros da planilha', () => {
+    const vazio = { ...estadoInicial(), errosTec: { leitura: '', materias: [], topicos: [] } }
+    const r = aplicarPlanilha(vazio, previaPlanilha(vazio, linhas, destinos), { data: '2026-12-05', modo: 'diferenca' })
+    expect(r.estado.errosTec).toMatchObject({ leitura: '2026-12-05', origem: 'planilha' })
+    expect(r.estado.errosTec.topicos.find((t) => t.topico === 'PostgreSQL')).toMatchObject({ materiaId: 'banco-dados', noCaderno: 5, recorrentes: 0 })
+    expect(r.estado.errosTec.materias.find((m) => m.materiaId === 'banco-dados')).toMatchObject({ noCaderno: 7 })
+    expect(r.estado.errosTec.materias.find((m) => m.materiaId === 'banco-dados')!.pctProva).toBeGreaterThan(0)
+    // A planilha seguinte troca a anterior.
+    const depois = linhas.map((l) => (l.topico === 'Oracle' ? { ...l, acertos: 12, erros: 3 } : l))
+    const r2 = aplicarPlanilha(r.estado, previaPlanilha(r.estado, depois, destinos), { data: '2026-12-06', modo: 'diferenca' })
+    expect(r2.estado.errosTec.materias.find((m) => m.materiaId === 'banco-dados')).toMatchObject({ noCaderno: 8 })
+  })
+
+  it('não troca uma leitura do caderno de erros pela planilha', () => {
+    const e0 = estadoInicial() // já tem a leitura de 26/11
+    const r = aplicarPlanilha(e0, previaPlanilha(e0, linhas, destinos), { data: '2026-12-05', modo: 'diferenca' })
+    expect(r.estado.errosTec).toBe(e0.errosTec)
+  })
+
   it('modo ponto de partida não lança nada', () => {
     const e0 = estadoInicial()
     const r = aplicarPlanilha(e0, previaPlanilha(e0, linhas, destinos), { data: '2026-12-05', modo: 'partida' })

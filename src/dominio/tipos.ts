@@ -105,6 +105,8 @@ export interface TopicoRevisao {
   entrouEm?: string // AAAA-MM-DD
   concluidoEm?: string // quando virou Compreendido
   concluidoNoGiro?: number // para a regra "só volta depois de 2 giros"
+  saiuComAcerto?: number // saiu sozinho da fila ao chegar a 70% (0 a 1)
+  fixoNaFila?: boolean // posto (ou devolvido) à mão já com 70%+: não sai sozinho
 }
 
 export interface Lembrete {
@@ -137,6 +139,8 @@ export interface BaseHistorica {
 /** Aba Erros Tec: foto da última leitura do caderno de erros do Tec Concursos. */
 export interface ErrosTec {
   leitura: string // AAAA-MM-DD
+  /** 'planilha' = montado dos erros da planilha do Tec (sem recorrentes nem refeitas); ausente = leitura do caderno. */
+  origem?: 'planilha'
   materias: {
     materiaId: string
     noCaderno: number

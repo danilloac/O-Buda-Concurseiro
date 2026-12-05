@@ -1,7 +1,8 @@
 import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
 import { semAcento } from './importacao'
-import type { EstadoApp, LogQuestao, Materia } from './tipos'
+import { pesoBruto } from './giro'
+import type { ErrosTec, EstadoApp, LogQuestao, Materia } from './tipos'
 
 /**
  * Importar as estatísticas que o Tec exporta como planilha (xlsx, csv ou Google Sheets).
@@ -417,8 +418,10 @@ export function aplicarPlanilha(e: EstadoApp, previa: LinhaPrevia[], o: OpcoesPl
       })
     }
   }
+  const topicosErros = previa.filter((p) => p.erros > 0).map((p) => ({ materiaId: idReal(p), topico: p.topico, erros: p.erros }))
+  const errosTec = errosDaPlanilha({ ...e, materias }, topicosErros, o.data)
   return {
-    estado: { ...e, materias, log: [...e.log, ...linhas], tecBase: base, tecPlanilhaEm: o.data },
+    estado: { ...e, materias, log: [...e.log, ...linhas], tecBase: base, tecPlanilhaEm: o.data, errosTec },
     resumo: {
       lancamentos: linhas.length,
       resolvidas: linhas.reduce((s, l) => s + l.resolvidas, 0),
@@ -426,6 +429,49 @@ export function aplicarPlanilha(e: EstadoApp, previa: LinhaPrevia[], o: OpcoesPl
       topicos: previa.length,
       materiasNovas: novas,
     },
+  }
+}
+
+/**
+ * Sem leitura do caderno de erros feita pelo Claude, o Caderno de erros passa a usar os erros
+ * da planilha (total de erradas por tópico). Recorrentes e refeitas só vêm da leitura do caderno,
+ * e uma leitura dessas nunca é trocada pela planilha.
+ */
+export function errosDaPlanilha(
+  e: Pick<EstadoApp, 'errosTec' | 'materias'>,
+  topicos: { materiaId: string; topico: string; erros: number }[],
+  data: string,
+): ErrosTec {
+  if (e.errosTec.leitura && e.errosTec.origem !== 'planilha') return e.errosTec
+  if (!topicos.length) return e.errosTec
+  const incidencia = new Map(e.errosTec.topicos.map((t) => [chaveTec(t.materiaId, t.topico), t.incidencia]))
+  const porMateria = new Map<string, number>()
+  const lista: ErrosTec['topicos'] = topicos.map((t) => {
+    porMateria.set(t.materiaId, (porMateria.get(t.materiaId) ?? 0) + t.erros)
+    return {
+      materiaId: t.materiaId,
+      topico: t.topico,
+      noCaderno: t.erros,
+      refeitasAcertos: 0,
+      refeitasErros: 0,
+      recorrentes: 0,
+      incidencia: incidencia.get(chaveTec(t.materiaId, t.topico)) ?? '',
+    }
+  })
+  // Peso na prova: o que já estava cadastrado ou, sem isso, a fatia da matéria no peso do giro.
+  const noGiro = e.materias.filter((m) => m.entraNoGiro)
+  const pesoTotal = noGiro.reduce((s, m) => s + pesoBruto(m), 0)
+  const pctDe = (id: string) => {
+    const antes = e.errosTec.materias.find((x) => x.materiaId === id)?.pctProva
+    if (antes !== undefined && antes !== null) return antes
+    const m = noGiro.find((x) => x.id === id)
+    return m && pesoTotal ? pesoBruto(m) / pesoTotal : null
+  }
+  return {
+    leitura: data,
+    origem: 'planilha',
+    topicos: lista,
+    materias: [...porMateria].map(([materiaId, noCaderno]) => ({ materiaId, noCaderno, pctProva: pctDe(materiaId), recorrentes: 0, acertoRefazer: null })),
   }
 }
 
