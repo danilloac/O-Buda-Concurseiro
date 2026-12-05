@@ -1,3 +1,4 @@
+import { ItemEquivalente } from '../componentes/TopicoTec'
 import { sugestoesDeTopico } from '../dominio/edital'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -39,6 +40,7 @@ function CartaoTopico({ t, apagarId, setApagarId }: { t: TopicoRevisao; apagarId
       <div className="tr-cabeca">
         <div className="tr-titulo">
           <h3>{t.topico}</h3>
+          <ItemEquivalente materiaId={idDaMateria(estado.materias, t.materia) ?? ""} topico={t.topico} />
           <span className="discreto">
             {t.materia}
             {t.incidencia ? ` · incidência ${t.incidencia.toLowerCase()}` : ''}
@@ -183,6 +185,7 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
                   <li key={`${s.materia}|${s.topico}`}>
                     <div className="registro-texto">
                       <span className="registro-topico">{s.topico}</span>
+                      <ItemEquivalente materiaId={idDaMateria(estado.materias, s.materia) ?? ""} topico={s.topico} />
                       <span className="discreto">
                         {s.materia} · <span className={`pct ${faixaAcerto(s.pct, meta)}`}>{fmtPct(s.pct)}</span> em {s.resolvidas}
                       </span>

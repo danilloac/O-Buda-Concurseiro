@@ -1,3 +1,4 @@
+import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -94,6 +95,7 @@ export function RaioX() {
                     <tr key={l.chave}>
                       <th scope="row" className="quebra">
                         <span className="registro-topico">{l.topico || 'Sem tópico'}</span>
+                        {l.topico && <ItemEquivalente materiaId={l.materiaId} topico={l.topico} />}
                         <span className="discreto">{nome}</span>
                       </th>
                       <td className="num">

@@ -129,25 +129,37 @@ export interface AcertoTopicos {
  * Liga cada tópico do Log (nome do filtro do Tec) ao item do edital mais parecido da
  * mesma matéria, para mostrar o acerto ao lado do item. Sem parecença suficiente, fica solto.
  */
-export function acertoPorItem(itens: ItemEdital[], linhas: LogQuestao[], corte = 0.5): AcertoTopicos {
-  const porTopico = new Map<string, { resolvidas: number; acertos: number }>()
+export function acertoPorItem(
+  itens: ItemEdital[],
+  linhas: LogQuestao[],
+  corte = 0.5,
+  /** Equivalência do plano (tópico do Tec → item do edital); sem ela, usa a parecença do nome. */
+  equivalente?: (materiaId: string, topico: string) => { item: ItemEdital | null },
+): AcertoTopicos {
+  const porTopico = new Map<string, { resolvidas: number; acertos: number; materiaId: string }>()
   for (const l of linhas) {
     const k = l.topico.trim() || '(sem tópico)'
-    const x = porTopico.get(k) ?? { resolvidas: 0, acertos: 0 }
+    const x = porTopico.get(k) ?? { resolvidas: 0, acertos: 0, materiaId: l.materiaId }
     x.resolvidas += l.resolvidas
     x.acertos += l.acertos
     porTopico.set(k, x)
   }
   const porItem: AcertoTopicos['porItem'] = new Map()
   const soltos: AcertoTopicos['soltos'] = []
+  const ns = new Set(itens.map((i) => i.n))
   for (const [topico, x] of porTopico) {
     let melhor: { n: number; nota: number } | null = null
-    for (const i of itens) {
-      const nota = parecenca(topico, i.item)
-      if (nota >= corte && (!melhor || nota > melhor.nota)) melhor = { n: i.n, nota }
+    if (equivalente) {
+      const it = topico === '(sem tópico)' ? null : equivalente(x.materiaId, topico).item
+      if (it && ns.has(it.n)) melhor = { n: it.n, nota: 1 }
+    } else {
+      for (const i of itens) {
+        const nota = parecenca(topico, i.item)
+        if (nota >= corte && (!melhor || nota > melhor.nota)) melhor = { n: i.n, nota }
+      }
     }
     if (!melhor) {
-      soltos.push({ topico, ...x })
+      soltos.push({ topico, resolvidas: x.resolvidas, acertos: x.acertos })
       continue
     }
     const g = porItem.get(melhor.n) ?? { resolvidas: 0, acertos: 0, topicos: [] }

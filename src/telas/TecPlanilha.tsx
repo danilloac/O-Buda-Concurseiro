@@ -1,3 +1,4 @@
+import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { strFromU8, unzipSync } from 'fflate'
@@ -392,6 +393,7 @@ export function TecPlanilha() {
                       <tr key={`${p.materiaId}|${p.topico}`} className={p.novas ? '' : 'sem-novas'}>
                         <td className="quebra">
                           <span className="registro-topico">{p.topico}</span>
+                          <ItemEquivalente materiaId={p.materiaId} topico={p.topico} />
                           <span className="discreto">
                             {nomeMateria(p.materiaId)}
                             {p.partida === 'log' ? ' · comparado com o Log' : p.partida === 'zero' ? ' · tópico novo' : ''}

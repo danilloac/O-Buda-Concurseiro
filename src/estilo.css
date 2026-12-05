@@ -1525,3 +1525,18 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .sessoes > li { min-width: 0; }
 .sessao { min-width: 0; }
 a.sessao { text-decoration: none; }
+
+/* Tópico do Tec com o item equivalente do edital embaixo */
+.topico-tec { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.topico-tec .tt-nome { overflow-wrap: anywhere; }
+.topico-edital { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 11.5px; font-weight: 400; line-height: 1.35; color: var(--texto-3); white-space: normal; overflow-wrap: anywhere; }
+.topico-edital .te-n { font-weight: 700; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.te-n-solto { font-weight: 700; color: var(--texto-3); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.eq-lista { list-style: none; margin: 0; padding: 0; }
+.eq-lista li { display: flex; flex-direction: column; gap: var(--e2); padding: var(--e3) 0; border-bottom: 1px solid var(--borda); min-width: 0; }
+.eq-lista li:last-child { border-bottom: 0; }
+.eq-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--e2); }
+.eq-topo .tt-nome { min-width: 0; overflow-wrap: anywhere; }
+.eq-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); min-width: 0; }
+.eq-escolha .filtro { max-width: 100%; width: 100%; min-width: 0; }
+.eq-acoes { flex-wrap: wrap; align-items: center; }

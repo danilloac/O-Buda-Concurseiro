@@ -1,3 +1,4 @@
+import { ItemEquivalente } from '../componentes/TopicoTec'
 import { sugestoesDeTopico } from '../dominio/edital'
 import { BotaoTec } from '../componentes/BotaoTec'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -319,6 +320,7 @@ export function Registrar() {
                         <button className="registro" onClick={() => comecarEdicao(l.id)} aria-label={`Editar ${l.topico || nomes.get(l.materiaId)}`}>
                           <span className="registro-texto">
                             <span className="registro-topico">{l.topico || 'Sem tópico'}</span>
+                            {l.topico && <ItemEquivalente materiaId={l.materiaId} topico={l.topico} />}
                             <span className="discreto">
                               {nomes.get(l.materiaId) ?? l.materiaId}
                               {l.obs ? ` · ${l.obs}` : ''}

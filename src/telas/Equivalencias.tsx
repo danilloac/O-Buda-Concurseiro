@@ -1,0 +1,180 @@
+import { useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useEstado } from '../dados/Estado'
+import { equivalenciasComIA } from '../dados/ia'
+import { IntroTela } from '../componentes/Ajuda'
+import { useEquivalencia } from '../componentes/TopicoTec'
+import { aplicarRespostaIA, definirEquivalencia, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
+
+const ORIGEM: Record<string, { texto: string; classe: string }> = {
+  manual: { texto: 'confirmado', classe: 'primaria' },
+  ia: { texto: 'IA', classe: 'acento' },
+  auto: { texto: 'sugerido', classe: '' },
+  nenhuma: { texto: 'sem item', classe: 'perigo-suave' },
+}
+
+/** Tópicos da árvore do Tec × itens do edital: ver, ajustar à mão ou ligar com a IA. */
+export function Equivalencias() {
+  const { estado, atualizar } = useEstado()
+  const eq = useEquivalencia()
+  const [busca, setBusca] = useSearchParams()
+  const todos = useMemo(() => topicosDoTec(estado), [estado])
+  const comTopicos = estado.materias.filter((m) => todos.some((t) => t.materiaId === m.id))
+  const materiaId = busca.get('materia') && comTopicos.some((m) => m.id === busca.get('materia')) ? busca.get('materia')! : (comTopicos[0]?.id ?? '')
+  const [soSem, setSoSem] = useState(false)
+  const [ia, setIa] = useState<{ carregando?: boolean; erro?: string; ok?: string }>({})
+  const [copiado, setCopiado] = useState(false)
+
+  const itens = estado.editalItens.filter((i) => i.materiaId === materiaId)
+  const topicos = todos.filter((t) => t.materiaId === materiaId).sort((a, b) => b.resolvidas - a.resolvidas || a.topico.localeCompare(b.topico))
+  const linhas = topicos.map((t) => ({ ...t, eq: eq(t.materiaId, t.topico) }))
+  const visiveis = soSem ? linhas.filter((l) => !l.eq.item) : linhas
+  const ligados = linhas.filter((l) => l.eq.item).length
+  const confirmados = linhas.filter((l) => l.eq.origem === 'manual' || l.eq.origem === 'ia').length
+  const nomeMateria = estado.materias.find((m) => m.id === materiaId)?.nome ?? ''
+  const pedido = itens.length && topicos.length ? promptEquivalencias(itens, topicos, nomeMateria) : ''
+
+  const ligarComIA = async () => {
+    setIa({ carregando: true })
+    try {
+      const texto = await equivalenciasComIA(pedido)
+      let n = 0
+      atualizar((e) => {
+        const r = aplicarRespostaIA(e, materiaId, topicos, texto)
+        n = r.ligados
+        return r.estado
+      })
+      setIa({ ok: `A IA ligou ${n} de ${topicos.length} tópicos. Confira e ajuste o que precisar.` })
+    } catch (e) {
+      setIa({ erro: e instanceof Error ? e.message : 'Não deu para falar com a IA.' })
+    }
+  }
+
+  const confirmarSugestoes = () =>
+    atualizar((e) => linhas.filter((l) => l.eq.origem === 'auto' && l.eq.item).reduce((acc, l) => definirEquivalencia(acc, l.materiaId, l.topico, l.eq.item), e))
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre">Árvore do Tec × edital</div>
+          <h1>Equivalências</h1>
+        </div>
+      </header>
+      <IntroTela id="equivalencias" titulo="O mesmo assunto com dois nomes">
+        <p>
+          Em todo o app o tópico aparece com o nome da árvore do Tec e, embaixo, menor, o item equivalente do edital com o número. O app liga sozinho pelo
+          nome parecido (sugerido); aqui você confirma, troca ou pede para a IA ligar uma matéria inteira.
+        </p>
+      </IntroTela>
+
+      {comTopicos.length === 0 ? (
+        <section className="cartao">
+          <p className="vazio">Ainda não há tópicos do Tec neste plano. Eles chegam com as questões lançadas ou com a planilha do Tec.</p>
+          <Link className="botao secundario" to="/tec-planilha">
+            Importar planilha do Tec
+          </Link>
+        </section>
+      ) : (
+        <>
+          <section className="cartao formulario">
+            <div className="filtros">
+              <label className="campo">
+                <span>Matéria</span>
+                <select value={materiaId} onChange={(ev) => (setBusca({ materia: ev.target.value }, { replace: true }), setIa({}))}>
+                  {comTopicos.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="tec-resumo">
+              <span>
+                <b>{topicos.length}</b>
+                <small>tópicos do Tec</small>
+              </span>
+              <span>
+                <b>{ligados}</b>
+                <small>com item do edital</small>
+              </span>
+              <span>
+                <b>{confirmados}</b>
+                <small>confirmados</small>
+              </span>
+            </div>
+            {itens.length === 0 && <p className="erro">Esta matéria não tem itens no edital do plano. Importe o edital ou cadastre os tópicos na aba Matérias.</p>}
+            <div className="acoes-form eq-acoes">
+              <button type="button" className="botao" disabled={!pedido || ia.carregando} onClick={ligarComIA}>
+                {ia.carregando ? 'A IA está ligando…' : 'Ligar com IA'}
+              </button>
+              <button type="button" className="botao secundario" disabled={!linhas.some((l) => l.eq.origem === 'auto' && l.eq.item)} onClick={confirmarSugestoes}>
+                Confirmar sugestões
+              </button>
+              <button
+                type="button"
+                className="link-discreto"
+                disabled={!pedido}
+                onClick={() => navigator.clipboard?.writeText(pedido).then(() => setCopiado(true))}
+              >
+                {copiado ? 'Pedido copiado' : 'Copiar pedido para o Claude'}
+              </button>
+            </div>
+            {ia.erro && <p className="erro">{ia.erro}</p>}
+            {ia.ok && <p className="aviso-ok">{ia.ok}</p>}
+            <button type="button" className={`check${soSem ? ' feito' : ''}`} aria-pressed={soSem} onClick={() => setSoSem((v) => !v)}>
+              <span className="caixa">{soSem ? '✓' : ''}</span> Só os tópicos sem item
+            </button>
+          </section>
+
+          <section className="cartao">
+            <ul className="eq-lista">
+              {visiveis.map((l) => {
+                const o = ORIGEM[l.eq.origem]
+                const valor = l.eq.item ? String(l.eq.item.n) : l.eq.origem === 'nenhuma' ? '' : '0'
+                return (
+                  <li key={l.topico}>
+                    <div className="eq-topo">
+                      <span className="tt-nome">
+                        <b>{l.topico}</b>
+                        <small className="discreto"> {l.resolvidas ? `${l.resolvidas} q` : 'caderno de erros'}</small>
+                      </span>
+                      <span className={`chip ${o.classe}`}>{o.texto}</span>
+                    </div>
+                    <div className="eq-escolha">
+                      <select
+                        className="filtro"
+                        value={valor}
+                        aria-label={`Item do edital para ${l.topico}`}
+                        onChange={(ev) => {
+                          const v = ev.target.value
+                          const item = v === '0' ? null : (itens.find((i) => String(i.n) === v) ?? null)
+                          atualizar((e) => definirEquivalencia(e, l.materiaId, l.topico, item))
+                        }}
+                      >
+                        {l.eq.origem === 'nenhuma' && <option value="">Escolha o item do edital…</option>}
+                        <option value="0">Sem item no edital</option>
+                        {itens.map((i) => (
+                          <option key={i.n} value={i.n}>
+                            {i.n} · {i.item.length > 90 ? `${i.item.slice(0, 90)}…` : i.item}
+                          </option>
+                        ))}
+                      </select>
+                      {(l.eq.origem === 'manual' || l.eq.origem === 'ia') && (
+                        <button type="button" className="link-discreto" onClick={() => atualizar((e) => definirEquivalencia(e, l.materiaId, l.topico, undefined))}>
+                          Voltar à sugestão
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            {visiveis.length === 0 && <p className="vazio">Todos os tópicos desta matéria têm item no edital.</p>}
+          </section>
+        </>
+      )}
+    </>
+  )
+}

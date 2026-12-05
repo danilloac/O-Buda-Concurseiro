@@ -1,3 +1,4 @@
+import { useEquivalencia } from '../componentes/TopicoTec'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
@@ -171,7 +172,8 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const linhas = estado.log.filter((l) => l.materiaId === m.id).sort((a, b) => (a.data < b.data ? 1 : -1))
   const [verTodasSessoes, setVerTodasSessoes] = useState(false)
   const [verTodasLinhas, setVerTodasLinhas] = useState(false)
-  const acertos = useMemo(() => acertoPorItem(itens, linhas), [itens, linhas])
+  const eq = useEquivalencia()
+  const acertos = useMemo(() => acertoPorItem(itens, linhas, 0.5, eq), [itens, linhas, eq])
 
   return (
     <>
@@ -263,7 +265,9 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             <section className="cartao">
               <div className="secao-titulo">
                 <h2>Tópicos do Tec fora do edital</h2>
-                <span className="discreto">sem item parecido</span>
+                <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
+                  Ligar ao edital
+                </Link>
               </div>
               <ul className="acerto-topicos">
                 {acertos.soltos.slice(0, 15).map((x) => (
@@ -311,7 +315,9 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
     <section className="cartao">
       <div className="secao-titulo">
         <h2>Tópicos do edital</h2>
-        <span className="discreto">{itens.length} tópicos</span>
+        <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
+          Equivalências com o Tec
+        </Link>
       </div>
       {itens.length === 0 && <p className="vazio">Nenhum tópico ainda. Adicione abaixo ou importe o edital.</p>}
       <ol className="topicos-lista">
@@ -379,7 +385,19 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
                     }}
                     aria-label={`Editar ${i.item}`}
                   >
-                    {i.item}
+                    {acertos.get(i.n)?.topicos.length ? (
+                      // Com tópicos do Tec ligados: o nome do Tec em destaque e o item do edital embaixo.
+                      <span className="topico-tec">
+                        <span className="tt-nome">{acertos.get(i.n)!.topicos.join(' · ')}</span>
+                        <small className="topico-edital">
+                          <span className="te-n">Edital {i.n}</span> · {i.item}
+                        </small>
+                      </span>
+                    ) : (
+                      <>
+                        <span className="te-n-solto">{i.n}</span> {i.item}
+                      </>
+                    )}
                   </button>
                   {(() => {
                     const x = acertos.get(i.n)

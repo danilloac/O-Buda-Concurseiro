@@ -1,3 +1,4 @@
+import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useMemo, useState } from 'react'
 import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
@@ -150,6 +151,7 @@ export function Erros() {
                   <tr key={`${t.materiaId}|${t.topico}`}>
                     <th scope="row" className="quebra">
                       <span className="registro-topico">{t.topico}</span>
+                      <ItemEquivalente materiaId={t.materiaId} topico={t.topico} />
                       <span className="discreto">
                         {nome}
                         {t.incidencia ? ` · ${t.incidencia.toLowerCase()}` : ''}
