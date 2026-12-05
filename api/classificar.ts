@@ -38,6 +38,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return json(400, { erro: 'Pedido inválido.' })
   }
+  if ((corpo.tipo as string) === 'equivalencias') return equivalencias(String(corpo.material ?? ''))
   const tipo: TipoPrompt = corpo.tipo === 'tec' ? 'tec' : 'provas'
   const itens = Array.isArray(corpo.itens) ? corpo.itens.slice(0, MAX_ITENS) : []
   const material = String(corpo.material ?? '').trim()
@@ -45,16 +46,23 @@ export async function POST(request: Request): Promise<Response> {
   if (material.length < 50) return json(400, { erro: 'O texto da prova está vazio. Se o PDF é escaneado (imagem), cole o texto.' })
   if (material.length > MAX_MATERIAL) return json(413, { erro: 'Material grande demais: mande uma prova por vez.' })
 
-  const limpos = itens.map((i) => ({ codigo: String(i.codigo).slice(0, 10), materia: String(i.materia).slice(0, 120), texto: String(i.texto).slice(0, 400) }))
+  return perguntar(
+    'Você classifica questões de concursos públicos brasileiros nos itens do edital. Responda só no formato pedido, uma linha "código: quantidade" por item.',
+    `${montarPrompt(itens.map((i) => ({ codigo: String(i.codigo).slice(0, 10), materia: String(i.materia).slice(0, 120), texto: String(i.texto).slice(0, 400) })), tipo, String(corpo.banca ?? '').slice(0, 60))}\n\n${tipo === 'provas' ? 'PROVAS' : 'ÁRVORE DO TEC'}:\n${material}`,
+  )
+}
+
+/** Tópicos do Tec → itens do edital: o app já manda o pedido pronto (promptEquivalencias). */
+function equivalencias(pedido: string): Promise<Response> {
+  const texto = pedido.trim()
+  if (texto.length < 50) return Promise.resolve(json(400, { erro: 'Sem tópicos para ligar.' }))
+  if (texto.length > MAX_MATERIAL) return Promise.resolve(json(413, { erro: 'Tópicos demais de uma vez: ligue uma matéria por vez.' }))
+  return perguntar('Você liga os assuntos da árvore do Tec Concursos aos itens equivalentes do edital. Responda só no formato pedido, uma linha "T1: número" por assunto.', texto)
+}
+
+async function perguntar(system: string, conteudo: string): Promise<Response> {
   const client = new Anthropic()
-  const system =
-    'Você classifica questões de concursos públicos brasileiros nos itens do edital. Responda só no formato pedido, uma linha "código: quantidade" por item.'
-  const messages = [
-    {
-      role: 'user' as const,
-      content: `${montarPrompt(limpos, tipo, String(corpo.banca ?? '').slice(0, 60))}\n\n${tipo === 'provas' ? 'PROVAS' : 'ÁRVORE DO TEC'}:\n${material}`,
-    },
-  ]
+  const messages = [{ role: 'user' as const, content: conteudo }]
   // Primeiro com o fallback do servidor (beta); se a conta não aceitar o beta, de novo sem ele.
   const comFallback = () =>
     client.beta.messages.create({

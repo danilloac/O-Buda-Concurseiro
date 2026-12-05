@@ -17,6 +17,7 @@ import { NotaSimulada } from './telas/NotaSimulada'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { TecPlanilha } from './telas/TecPlanilha'
+import { Equivalencias } from './telas/Equivalencias'
 import { SeletorPlano } from './componentes/SeletorPlano'
 import {
   IconeAjuda,
@@ -69,6 +70,7 @@ const TELAS: Tela[] = [
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
   { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova com as regras do edital', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
+  { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias /> },
   { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
   { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização e zerar registros', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },

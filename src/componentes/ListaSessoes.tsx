@@ -6,6 +6,7 @@ import { editar as editarLinha, remover as removerLinha, validar } from '../domi
 import { editarSessao, removerSessao } from '../dominio/sessoes'
 import type { FrenteSessao, LogQuestao, SessaoEstudo } from '../dominio/tipos'
 import { IconeRelogio } from './Icones'
+import { ItemEquivalente } from './TopicoTec'
 
 const FRENTES = Object.keys(NOME_FRENTE) as FrenteSessao[]
 
@@ -43,6 +44,7 @@ export function ListaSessoes({ sessoes, mostrarData = false }: { sessoes: Sessao
                   {NOME_FRENTE[s.frente]}
                   {s.topico ? ` · ${s.topico}` : ''}
                 </small>
+                {s.topico && s.materiaId && <ItemEquivalente materiaId={s.materiaId} topico={s.topico} />}
                 {s.obs && <small className="sessao-obs">“{s.obs}”</small>}
               </span>
               {s.origem === 'foco' && (
@@ -208,8 +210,9 @@ export function ListaQuestoes({ linhas, mostrarData = false }: { linhas: LogQues
                 <small>
                   {mostrarData ? `${l.data.slice(8, 10)}/${l.data.slice(5, 7)} · ` : ''}
                   Questões{l.topico ? ` · ${l.topico}` : ''}
-                  {l.obs === 'Tec' ? ' · Tec' : ''}
+                  {l.obs.startsWith('Tec') ? ' · Tec' : ''}
                 </small>
+                {l.topico && <ItemEquivalente materiaId={l.materiaId} topico={l.topico} />}
               </span>
               <span className="sessao-min">
                 {l.acertos}/{l.resolvidas}

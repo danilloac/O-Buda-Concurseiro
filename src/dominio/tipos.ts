@@ -210,6 +210,8 @@ export interface EstadoApp {
   /** Totais do Tec já contados por matéria + tópico ([acertos, erros]); ponto de partida da planilha exportada. */
   tecBase?: Record<string, [number, number]>
   tecPlanilhaEm?: string // AAAA-MM-DD da última planilha do Tec importada
+  /** Tópico do Tec (chave matéria|tópico) → item do edital confirmado à mão ou pela IA. */
+  equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia' }>
   horasHoje: { data: string; horas: number } | null
   sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
   agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)

@@ -1,3 +1,4 @@
+import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
@@ -37,6 +38,7 @@ export function LinhaAgendada({ r, compacta = false }: { r: RevisaoAgendada; com
     <li className={`agendada${r.data < hoje && pendente ? ' atrasada' : ''}`}>
       <span className="ag-txt">
         <b>{r.topico || nome}</b>
+        {r.topico && r.materiaId && <ItemEquivalente materiaId={r.materiaId} topico={r.topico} />}
         <small>
           {r.topico ? `${nome} · ` : ''}revisão de {r.intervalo} {r.intervalo === 1 ? 'dia' : 'dias'} · estudado em {curta(r.estudadoEm)}
           {!compacta && pendente ? ` · ${quando(r, hoje)}` : ''}
