@@ -6,6 +6,7 @@ import { Numero } from '../componentes/CamposMateria'
 import { alterarLembrete, alterarParametros, novoLembrete, removerLembrete, removerProva, salvarProva, validarDivisao } from '../dominio/config'
 import { ritmoEstimado, tempoDoGiro } from '../dominio/giro'
 import type { Materia, NivelExperiencia, Parametros } from '../dominio/tipos'
+import { provasDoPlano } from '../dominio/cartaoProva'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
@@ -150,6 +151,7 @@ export function Configuracao() {
             <h2>Provas</h2>
           </div>
           <p className="discreto">Ainda sem edital? Cadastre a prova sem data: ela fica como pré-edital na tela Hoje até você marcar o dia.</p>
+          <ProvasNaTelaHoje />
           <ul className="cfg-lista">
             {estado.provas.map((pr) => (
               <li key={pr.id}>
@@ -234,5 +236,29 @@ export function Configuracao() {
         </Link>
       </section>
     </>
+  )
+}
+
+/** Diz quais provas aparecem na tela Hoje: só as do plano ativo, pelo nome. */
+function ProvasNaTelaHoje() {
+  const { estado } = useEstado()
+  const plano = estado.parametros.concurso.trim()
+  if (!plano || estado.provas.length === 0) return null
+  const doPlano = provasDoPlano(estado.provas, plano)
+  const outras = estado.provas.filter((p) => !doPlano.includes(p))
+  if (outras.length === 0) return null
+  return (
+    <p className="discreto">
+      A tela Hoje mostra só as provas do plano <b>{plano}</b>
+      {doPlano.length > 0 ? (
+        <>
+          : <b>{doPlano.map((p) => p.nome).join(', ')}</b>.
+        </>
+      ) : (
+        <>. Nenhuma prova tem esse nome, então o plano aparece como pré-edital.</>
+      )}{' '}
+      Ficam só aqui: {outras.map((p) => p.nome).join(', ')}. Para uma prova aparecer, use no nome dela o nome do plano (troque o nome do plano em{' '}
+      <Link to="/planos">Planos</Link>).
+    </p>
   )
 }

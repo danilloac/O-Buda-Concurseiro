@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cartaoDaProva, cartoesDasProvas } from './cartaoProva'
+import { cartaoDaProva, cartoesDasProvas, provaDoPlano } from './cartaoProva'
 import { ordenarProvas } from './config'
 
 const prova = (data: string, id = 'trt') => ({ id, nome: id.toUpperCase(), banca: 'FCC', data })
@@ -36,5 +36,16 @@ describe('cartões das provas', () => {
   })
   it('ordena provas sem data por último', () => {
     expect(ordenarProvas([prova('', 'a'), prova('2027-01-01', 'b')]).map((p) => p.id)).toEqual(['b', 'a'])
+  })
+  it('mostra só as provas do plano ativo', () => {
+    const provas = [prova('2027-01-17', 'trt 8'), prova('2027-01-24', 'tjpb'), prova('2027-01-31', 'trt 4')]
+    expect(cartoesDasProvas(provas, '2026-12-05', 'TRT 4 — Analista TI').map((c) => c.nome)).toEqual(['TRT 4 · FCC'])
+    expect(cartoesDasProvas(provas, '2026-12-05', 'TRT 8 e TRT 4 — Analista Judiciário').map((c) => c.nome)).toEqual(['TRT 8 · FCC', 'TRT 4 · FCC'])
+    expect(cartoesDasProvas(provas, '2026-12-05', 'Polícia Federal')).toEqual([expect.objectContaining({ fase: 'pre-edital', nome: 'Polícia Federal' })])
+  })
+  it('compara nomes sem acento e sem confundir TRT 1 com TRT 10', () => {
+    expect(provaDoPlano(prova('', 'tjpb'), 'TJPB – Técnico')).toBe(true)
+    expect(provaDoPlano({ id: 'x', nome: 'Polícia Federal', banca: '', data: '' }, 'policia federal agente')).toBe(true)
+    expect(provaDoPlano(prova('', 'trt 1'), 'TRT 10')).toBe(false)
   })
 })

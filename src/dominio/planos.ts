@@ -1,3 +1,4 @@
+import { provasDoPlano } from './cartaoProva'
 import { novoConcurso } from './config'
 import { materiaPeloNome } from './edital'
 import type { BaseHistorica, EstadoApp, LogQuestao, Parametros } from './tipos'
@@ -150,7 +151,7 @@ export interface ResumoPlano {
 }
 
 export function resumoDoPlano(e: EstadoApp, ativo: boolean, hoje: string): ResumoPlano {
-  const prova = [...e.provas].filter((p) => p.data >= hoje).sort((a, b) => a.data.localeCompare(b.data))[0]
+  const prova = provasDoPlano(e.provas, e.parametros.concurso).filter((p) => p.data >= hoje).sort((a, b) => a.data.localeCompare(b.data))[0]
   return {
     id: e.planoId ?? 'principal',
     nome: e.parametros.concurso || 'Sem nome',

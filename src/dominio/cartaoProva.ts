@@ -76,12 +76,31 @@ export function cartaoDaProva(p: Prova, hoje: string): CartaoProva | null {
 
 const ORDEM: Record<Fase, number> = { dia: 0, vespera: 1, descanso: 2, contagem: 3, 'pre-edital': 4 }
 
+function termos(t: string): string {
+  return ` ${t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
+}
+
+/** A prova é do plano quando o nome dela aparece no nome do plano (ou o contrário). Ex.: "TRT 4" e "TRT 4 — Analista TI". */
+export function provaDoPlano(p: Prova, concurso: string): boolean {
+  const a = termos(p.nome)
+  const b = termos(concurso)
+  if (!a.trim() || !b.trim()) return false
+  return b.includes(a) || a.includes(b)
+}
+
+/** Provas que aparecem na tela Hoje: só as do plano ativo. Plano sem nome mostra todas. */
+export function provasDoPlano(provas: Prova[], concurso: string): Prova[] {
+  if (!concurso.trim()) return provas
+  return provas.filter((p) => provaDoPlano(p, concurso))
+}
+
 /**
- * Cartões do topo da tela Hoje. Os de mensagem do dia (prova, véspera, descanso) vêm primeiro,
- * depois a contagem e por fim os pré-editais. Sem nenhuma prova cadastrada, o plano está em
- * pré-edital e ganha um cartão só com a mensagem.
+ * Cartões do topo da tela Hoje, só das provas do plano ativo. Os de mensagem do dia (prova,
+ * véspera, descanso) vêm primeiro, depois a contagem e por fim os pré-editais. Sem prova do
+ * plano cadastrada, o plano está em pré-edital e ganha um cartão só com a mensagem.
  */
-export function cartoesDasProvas(provas: Prova[], hoje: string, concurso = ''): CartaoProva[] {
+export function cartoesDasProvas(todas: Prova[], hoje: string, concurso = ''): CartaoProva[] {
+  const provas = provasDoPlano(todas, concurso)
   if (provas.length === 0) {
     const [titulo, mensagem] = doDia(PRE_EDITAL, hoje)
     return [{ id: 'pre-edital', nome: concurso.trim() || 'Seu concurso', fase: 'pre-edital', sub: 'Pré-edital', titulo, mensagem }]
