@@ -1496,3 +1496,27 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .zerar-form fieldset { border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .zerar-form legend { font-size: var(--t-sm); font-weight: 600; color: var(--texto-2); padding: 0 6px; }
 .zerar-form .campo input { max-width: 240px; letter-spacing: 0.08em; }
+
+/* Importar planilha do Tec */
+.tec-pop .tec-pop-titulo { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texto-3); margin-top: var(--e2); }
+.tec-pop .botao { align-self: flex-start; }
+.tec-fontes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
+.tec-fontes .arquivo { position: relative; cursor: pointer; }
+.tec-fontes .arquivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tec-link { display: flex; gap: var(--e2); flex: 1 1 260px; min-width: 0; }
+.tec-link .filtro { flex: 1; max-width: none; min-width: 0; }
+.tec-lido { margin: 0; font-size: var(--t-md); }
+.tec-colunas summary { cursor: pointer; font-weight: 600; font-size: var(--t-sm); color: var(--texto-2); }
+.tec-colunas[open] summary { margin-bottom: var(--e3); }
+.tec-colunas .filtros .campo { flex: 1 1 160px; }
+.tec-materias li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e2); padding: var(--e2) 0; border-bottom: 1px solid var(--borda); }
+.tec-materias li:last-child { border-bottom: 0; }
+.tec-materias .filtro { max-width: 100%; flex: 0 1 260px; }
+.tec-resumo { display: flex; gap: var(--e5); flex-wrap: wrap; }
+.tec-resumo span { display: flex; flex-direction: column; }
+.tec-resumo b { font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tec-resumo small { color: var(--texto-2); font-size: var(--t-sm); }
+.tec-previa tr.sem-novas td { color: var(--texto-3); }
+.tec-feito { margin-bottom: var(--e4); }
+.tec-feito .aviso-ok { margin: 0 0 var(--e3); }
+.tec-data { flex: 0 1 220px !important; }

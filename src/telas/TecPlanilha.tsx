@@ -1,0 +1,431 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { strFromU8, unzipSync } from 'fflate'
+import { useEstado } from '../dados/Estado'
+import { IntroTela } from '../componentes/Ajuda'
+import { dataCurta, hojeISO } from '../dominio/datas'
+import { fmtPct } from '../dominio/log'
+import {
+  ID_NOVA,
+  abasDoXlsx,
+  aplicarPlanilha,
+  aplicarPlanilhaEmOutro,
+  lerCsv,
+  lerTabela,
+  linkCsvDoSheets,
+  previaPlanilha,
+  reconhecerColunas,
+  sugerirMateria,
+  type Colunas,
+  type Destinos,
+  type OpcoesPlanilha,
+  type ResumoPlanilha,
+} from '../dominio/tecPlanilha'
+
+interface Aba {
+  nome: string
+  linhas: string[][]
+}
+
+const CHAVE_DESTINOS = 'buda:tec-planilha:destinos'
+const lerDestinos = (): Destinos => {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_DESTINOS) ?? '{}') as Destinos
+  } catch {
+    return {}
+  }
+}
+
+/** Texto de um CSV salvo em UTF-8 ou no padrão do Excel no Windows. */
+function decodificar(buf: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf)
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf)
+  }
+}
+
+async function lerArquivo(f: File): Promise<Aba[]> {
+  const buf = await f.arrayBuffer()
+  const bytes = new Uint8Array(buf)
+  // .xlsx é um zip (começa com "PK").
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    const zip = unzipSync(bytes, { filter: (a) => a.name.endsWith('.xml') || a.name.endsWith('.rels') })
+    return abasDoXlsx(Object.fromEntries(Object.entries(zip).map(([k, v]) => [k, strFromU8(v)])))
+  }
+  if (/\.xls$/i.test(f.name)) throw new Error('Arquivo .xls antigo: salve como .xlsx ou .csv e tente de novo.')
+  return [{ nome: f.name, linhas: lerCsv(decodificar(buf)) }]
+}
+
+const PAPEIS: { chave: keyof Colunas; nome: string; opcional?: boolean }[] = [
+  { chave: 'materia', nome: 'Matéria', opcional: true },
+  { chave: 'topico', nome: 'Assunto / tópico' },
+  { chave: 'acertos', nome: 'Acertos', opcional: true },
+  { chave: 'erros', nome: 'Erros', opcional: true },
+  { chave: 'total', nome: 'Total resolvidas', opcional: true },
+]
+
+export function TecPlanilha() {
+  const { estado, cofre, atualizarCofre } = useEstado()
+  const [abas, setAbas] = useState<Aba[] | null>(null)
+  const [nomeArquivo, setNomeArquivo] = useState('')
+  const [abaN, setAbaN] = useState(0)
+  const [link, setLink] = useState('')
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(false)
+  const [manual, setManual] = useState<{ indice: number; colunas: Colunas } | null>(null)
+  const [escolhas, setEscolhas] = useState<Destinos>(lerDestinos)
+  const [data, setData] = useState(hojeISO())
+  const primeiraVez = !estado.tecBase || Object.keys(estado.tecBase).length === 0
+  const [modo, setModo] = useState<OpcoesPlanilha['modo']>('diferenca')
+  const [todos, setTodos] = useState(false)
+  const [feito, setFeito] = useState<ResumoPlanilha | null>(null)
+
+  const linhasAba = abas?.[abaN]?.linhas ?? []
+  const auto = useMemo(() => reconhecerColunas(linhasAba), [linhasAba])
+  const forma = manual ?? auto
+  const tabela = useMemo(() => (forma ? lerTabela(linhasAba, forma) : null), [linhasAba, forma])
+
+  const materiasArquivo = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const l of tabela?.linhas ?? []) m.set(l.materia, (m.get(l.materia) ?? 0) + 1)
+    return [...m]
+  }, [tabela])
+
+  const destinos = useMemo(() => {
+    const d: Destinos = {}
+    for (const [nome] of materiasArquivo) {
+      const salvo = escolhas[nome]
+      const valido = salvo === '' || salvo === ID_NOVA || estado.materias.some((m) => m.id === salvo)
+      d[nome] = salvo !== undefined && valido ? salvo : (sugerirMateria(estado.materias, nome) ?? (nome ? ID_NOVA : ''))
+    }
+    return d
+  }, [materiasArquivo, escolhas, estado.materias])
+
+  const previa = useMemo(() => (tabela ? previaPlanilha(estado, tabela.linhas, destinos) : []), [estado, tabela, destinos])
+  const novas = previa.filter((p) => p.novas > 0)
+  const totalNovas = novas.reduce((s, p) => s + p.novas, 0)
+  const totalAcertos = novas.reduce((s, p) => s + p.novosAcertos, 0)
+  const nomeMateria = (id: string) => (id.startsWith(`${ID_NOVA}:`) ? id.slice(ID_NOVA.length + 1) : (estado.materias.find((m) => m.id === id)?.nome ?? id))
+  const visiveis = todos ? previa : novas
+
+  const carregar = async (f: () => Promise<Aba[]>, nome: string) => {
+    setErro('')
+    setFeito(null)
+    setCarregando(true)
+    try {
+      const a = await f()
+      if (!a.length || !a.some((x) => x.linhas.length)) throw new Error('O arquivo está vazio.')
+      setAbas(a)
+      setNomeArquivo(nome)
+      setManual(null)
+      // Começa pela aba que tem cabeçalho reconhecível.
+      const i = a.findIndex((x) => reconhecerColunas(x.linhas))
+      setAbaN(Math.max(i, 0))
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui ler o arquivo.')
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  const buscarLink = () => {
+    const url = linkCsvDoSheets(link)
+    if (!url) return setErro('Esse não parece um link do Google Sheets (docs.google.com/spreadsheets/...).')
+    carregar(async () => {
+      let r: Response
+      try {
+        r = await fetch(url)
+      } catch {
+        throw new Error('O Google não deixou abrir o link. Deixe a planilha como "Qualquer pessoa com o link pode ver" ou baixe como .xlsx/.csv e escolha o arquivo.')
+      }
+      if (!r.ok) throw new Error(`O Google respondeu ${r.status}. Deixe a planilha como "Qualquer pessoa com o link pode ver" ou baixe como .xlsx/.csv.`)
+      const t = await r.text()
+      if (/^\s*<!doctype html|<html/i.test(t)) throw new Error('O link pediu login no Google. Deixe a planilha como "Qualquer pessoa com o link pode ver" ou baixe como .xlsx/.csv.')
+      return [{ nome: 'Google Sheets', linhas: lerCsv(t) }]
+    }, 'Google Sheets')
+  }
+
+  const escolher = (nome: string, valor: string) => {
+    const novo = { ...escolhas, [nome]: valor }
+    setEscolhas(novo)
+    localStorage.setItem(CHAVE_DESTINOS, JSON.stringify(novo))
+  }
+
+  const confirmar = () => {
+    const o: OpcoesPlanilha = { data, modo }
+    const c = cofre
+    const p = previaPlanilha(c.atual, tabela!.linhas, destinos)
+    const r = aplicarPlanilha(c.atual, p, o)
+    // Os outros planos recebem nas matérias que já têm, cada um com seu ponto de partida.
+    const novo = { atual: r.estado, outros: c.outros.map((x) => aplicarPlanilhaEmOutro(x, c.atual, p, o)) }
+    atualizarCofre(() => novo)
+    const resumo = r.resumo
+    setFeito(resumo)
+    setAbas(null)
+    setNomeArquivo('')
+    setLink('')
+  }
+
+  const mudarColuna = (chave: keyof Colunas, valor: string) => {
+    const base = forma ?? { indice: 0, colunas: { materia: null, topico: 0, acertos: null, erros: null, total: null } }
+    setManual({ indice: base.indice, colunas: { ...base.colunas, [chave]: valor === '' ? null : +valor } })
+  }
+  const cabecalho = forma ? (linhasAba[forma.indice] ?? []) : (linhasAba[0] ?? [])
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre">Estatísticas do Tec</div>
+          <h1>Importar planilha do Tec</h1>
+        </div>
+      </header>
+      <IntroTela id="tec-planilha" titulo="Lançar as questões do Tec sem digitar">
+        <p>
+          Exporte as estatísticas do caderno no Tec (planilha .xlsx, .csv ou Google Sheets) e escolha o arquivo aqui. O app compara os totais de cada
+          assunto com o que já contou e lança no Log só as questões novas. Importar o mesmo arquivo de novo não duplica nada.
+        </p>
+      </IntroTela>
+
+      {feito && (
+        <section className="cartao tec-feito">
+          <p className="aviso-ok">
+            {feito.lancamentos
+              ? `${feito.resolvidas} ${feito.resolvidas === 1 ? 'questão nova' : 'questões novas'} (${feito.acertos} certas) em ${feito.lancamentos} ${feito.lancamentos === 1 ? 'tópico' : 'tópicos'} somadas às estatísticas.`
+              : `Ponto de partida gravado em ${feito.topicos} tópicos. Nada novo para lançar.`}
+            {feito.materiasNovas.length ? ` Matérias novas, fora do giro: ${feito.materiasNovas.join(', ')}.` : ''}
+          </p>
+          <div className="acoes-form">
+            <Link className="botao secundario" to="/registrar">
+              Ver no Log de questões
+            </Link>
+            <Link className="botao secundario" to="/raio-x">
+              Ver no Raio-X
+            </Link>
+          </div>
+        </section>
+      )}
+
+      <section className="cartao formulario tec-arquivo">
+        <h2>1. Arquivo exportado do Tec</h2>
+        <p className="discreto cfg-nota">
+          {estado.tecPlanilhaEm ? `Última planilha importada: ${dataCurta(estado.tecPlanilhaEm)}.` : 'Nenhuma planilha importada ainda.'} Aceita .xlsx e .csv.
+        </p>
+        <div className="tec-fontes">
+          <label className="botao arquivo">
+            {carregando ? 'Lendo…' : 'Escolher arquivo'}
+            <input
+              type="file"
+              accept=".xlsx,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              onChange={(ev) => {
+                const f = ev.target.files?.[0]
+                if (f) carregar(() => lerArquivo(f), f.name)
+                ev.target.value = ''
+              }}
+            />
+          </label>
+          <span className="discreto">ou</span>
+          <form
+            className="tec-link"
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              buscarLink()
+            }}
+          >
+            <input className="filtro" value={link} onChange={(ev) => setLink(ev.target.value)} placeholder="Link do Google Sheets" aria-label="Link do Google Sheets" />
+            <button className="botao secundario" disabled={!link.trim() || carregando}>
+              Abrir
+            </button>
+          </form>
+        </div>
+        {erro && <p className="erro">{erro}</p>}
+
+        {abas && (
+          <>
+            <p className="tec-lido">
+              <b>{nomeArquivo}</b>
+              {tabela
+                ? ` · ${tabela.linhas.length} assuntos${tabela.agrupadoras ? ` (${tabela.agrupadoras} assuntos-pai deixados de fora para não contar duas vezes)` : ''}`
+                : ' · não achei as colunas de acertos e erros: indique abaixo.'}
+            </p>
+            {abas.length > 1 && (
+              <label className="campo">
+                <span>Aba</span>
+                <select value={abaN} onChange={(ev) => (setAbaN(+ev.target.value), setManual(null))}>
+                  {abas.map((a, i) => (
+                    <option key={i} value={i}>
+                      {a.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <details className="tec-colunas" open={!tabela}>
+              <summary>Colunas usadas</summary>
+              <div className="filtros">
+                <label className="campo">
+                  <span>Linha do cabeçalho</span>
+                  <select
+                    value={forma?.indice ?? 0}
+                    onChange={(ev) => setManual({ indice: +ev.target.value, colunas: forma?.colunas ?? { materia: null, topico: 0, acertos: null, erros: null, total: null } })}
+                  >
+                    {linhasAba.slice(0, 30).map((l, i) => (
+                      <option key={i} value={i}>
+                        {i + 1}: {l.filter(Boolean).slice(0, 4).join(' | ').slice(0, 60)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {PAPEIS.map((p) => (
+                  <label key={p.chave} className="campo">
+                    <span>{p.nome}</span>
+                    <select value={forma?.colunas[p.chave] ?? ''} onChange={(ev) => mudarColuna(p.chave, ev.target.value)}>
+                      {p.opcional && <option value="">(não tem)</option>}
+                      {cabecalho.map((c, j) => (
+                        <option key={j} value={j}>
+                          {String.fromCharCode(65 + (j % 26))}: {c || '(vazia)'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <p className="discreto cfg-nota">Precisa de duas entre Acertos, Erros e Total. Colunas de porcentagem são ignoradas.</p>
+            </details>
+          </>
+        )}
+      </section>
+
+      {tabela && tabela.linhas.length > 0 && (
+        <>
+          <section className="cartao formulario">
+            <h2>2. Matérias</h2>
+            <p className="discreto cfg-nota">Para onde vai cada matéria do arquivo. O app lembra das escolhas na próxima vez.</p>
+            <ul className="cfg-lista tec-materias">
+              {materiasArquivo.map(([nome, n]) => (
+                <li key={nome}>
+                  <span>
+                    <b>{nome || 'Todas as linhas'}</b>
+                    <small className="discreto">
+                      {' '}
+                      {n} {n === 1 ? 'assunto' : 'assuntos'}
+                      {nome ? '' : ' · o arquivo não tem coluna de matéria'}
+                    </small>
+                  </span>
+                  <select className="filtro" value={destinos[nome]} onChange={(ev) => escolher(nome, ev.target.value)} aria-label={`Matéria do plano para ${nome || 'todas as linhas'}`}>
+                    {estado.materias.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                    {nome && <option value={ID_NOVA}>+ Criar “{nome}” fora do giro</option>}
+                    <option value="">Ignorar</option>
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="cartao formulario">
+            <h2>3. Prévia</h2>
+            <div className="tec-resumo">
+              <span>
+                <b>{totalNovas}</b>
+                <small>questões novas</small>
+              </span>
+              <span>
+                <b>{totalNovas ? fmtPct(totalAcertos / totalNovas) : '–'}</b>
+                <small>de acerto</small>
+              </span>
+              <span>
+                <b>{novas.length}</b>
+                <small>tópicos</small>
+              </span>
+            </div>
+
+            {primeiraVez && (
+              <div className="campo">
+                <span>Primeira planilha: o que fazer com os totais do Tec?</span>
+                <div className="opcoes-historico" role="radiogroup" aria-label="Primeira importação">
+                  {(
+                    [
+                      ['diferenca', 'Lançar o que falta no app', 'Compara cada assunto com o que o Log já tem e lança só a diferença. Use se o Log está quase em dia com o Tec.'],
+                      ['partida', 'Só marcar o ponto de partida', 'Não lança nada agora. A partir da próxima planilha entram só as questões feitas depois de hoje.'],
+                    ] as const
+                  ).map(([v, t, s]) => (
+                    <button key={v} type="button" role="radio" aria-checked={modo === v} className="opcao-radio" onClick={() => setModo(v)}>
+                      <span className="bolinha" aria-hidden="true" />
+                      <span>
+                        <b>{t}</b>
+                        <small>{s}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="filtros">
+              <label className="campo tec-data">
+                <span>Data dos lançamentos</span>
+                <input type="date" value={data} max={hojeISO()} onChange={(ev) => setData(ev.target.value || hojeISO())} />
+              </label>
+            </div>
+
+            {visiveis.length > 0 ? (
+              <div className="tabela-rolagem">
+                <table className="tabela tec-previa">
+                  <thead>
+                    <tr>
+                      <th>Tópico</th>
+                      <th className="num">No Tec</th>
+                      <th className="num">Já contado</th>
+                      <th className="num">Novas</th>
+                      <th className="num">Certas</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visiveis.map((p) => (
+                      <tr key={`${p.materiaId}|${p.topico}`} className={p.novas ? '' : 'sem-novas'}>
+                        <td className="quebra">
+                          <span className="registro-topico">{p.topico}</span>
+                          <span className="discreto">
+                            {nomeMateria(p.materiaId)}
+                            {p.partida === 'log' ? ' · comparado com o Log' : p.partida === 'zero' ? ' · tópico novo' : ''}
+                          </span>
+                        </td>
+                        <td className="num">{p.acertos + p.erros}</td>
+                        <td className="num">{p.antes[0] + p.antes[1]}</td>
+                        <td className="num">
+                          <b>{modo === 'partida' ? 0 : p.novas}</b>
+                        </td>
+                        <td className="num">{modo === 'partida' ? 0 : p.novosAcertos}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="vazio">Nenhuma questão nova desde a última importação.</p>
+            )}
+            {previa.length > novas.length && (
+              <button type="button" className="link-discreto" onClick={() => setTodos((v) => !v)}>
+                {todos ? 'Mostrar só os tópicos com questões novas' : `Mostrar os ${previa.length} tópicos`}
+              </button>
+            )}
+
+            <div className="acoes-form">
+              <button type="button" className="botao secundario" onClick={() => (setAbas(null), setNomeArquivo(''))}>
+                Cancelar
+              </button>
+              <button type="button" className="botao" disabled={!previa.length} onClick={confirmar}>
+                {modo === 'partida' ? 'Gravar ponto de partida' : totalNovas ? `Somar ${totalNovas} questões` : 'Atualizar ponto de partida'}
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+    </>
+  )
+}
