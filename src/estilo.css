@@ -488,6 +488,8 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 /* ---------- 5. Telas ---------- */
 
 /* Hoje */
+.provas-bloco { display: flex; flex-direction: column; gap: 10px; margin-bottom: var(--e4); }
+.provas-bloco .provas { margin-bottom: 0; }
 .provas { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin-bottom: var(--e4); }
 .prova {
   position: relative; overflow: hidden; padding: 14px var(--e4); border-radius: var(--r-lg); color: #fff;
@@ -503,12 +505,28 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .prova .dias { display: flex; flex-direction: row; align-items: baseline; gap: 6px; font-family: var(--fonte-titulo); font-size: 32px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .prova .dias small { font-family: var(--fonte); font-size: var(--t-sm); font-weight: 500; opacity: 0.85; }
 .prova .sem { font-size: var(--t-xs); opacity: 0.8; }
+/* Cartões de mensagem: pré-edital, véspera, dia da prova e descanso ocupam a linha toda. */
+.prova.mensagem { padding: var(--e4) var(--e5, 20px); }
+.prova.fase-pre-edital { background: linear-gradient(135deg, #2d2463, #4a3b97); }
+.prova.fase-vespera { background: linear-gradient(135deg, #0f4c5c, #1d6f7f); }
+.prova.fase-dia { background: linear-gradient(135deg, #6b2150, #9a2f63); }
+.prova.fase-descanso { background: linear-gradient(135deg, #1f4d3a, #2f6b52); }
+.prova .fase {
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / 16%);
+  font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.prova .titulo-msg { font-family: var(--fonte-titulo); font-size: 22px; font-weight: 700; line-height: 1.2; margin-top: 6px; }
+.prova .texto-msg { margin: 4px 0 0; font-size: var(--t-sm); opacity: 0.9; max-width: 60ch; }
+.prova .acao-msg { display: inline-block; margin-top: 10px; color: #fff; font-size: var(--t-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; position: relative; z-index: 1; }
 @media (max-width: 719px) {
   .provas { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--e2); }
   .prova { padding: 10px var(--e3); border-radius: var(--r-md); }
   .prova .dias { font-size: 24px; flex-direction: column; gap: 0; }
   .prova .dias small { font-size: var(--t-xs); }
   .prova .sem { display: none; }
+  .provas-bloco { gap: var(--e2); }
+  .prova.mensagem { padding: var(--e3) var(--e4); }
+  .prova .titulo-msg { font-size: 18px; }
 }
 
 .horas { display: flex; align-items: center; gap: var(--e3) 14px; flex-wrap: wrap; }

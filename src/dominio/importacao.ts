@@ -1,6 +1,6 @@
 import { religar } from './planos'
 import type { EstadoApp, ItemEdital, Materia } from './tipos'
-import { idDoNome, materiaNova } from './config'
+import { idDoNome, materiaNova, ordenarProvas } from './config'
 import { materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
 
@@ -788,11 +788,12 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   }
 
   let provas = e.provas
-  if (concurso && r.data) {
+  const existe = concurso ? provas.find((p) => semAcento(p.nome) === semAcento(concurso)) : undefined
+  // sem data, o concurso entra como pré-edital (só se ainda não tem prova com esse nome)
+  if (concurso && (r.data || !existe)) {
     const id = idDoNome(concurso, provas.map((p) => p.id))
-    const existe = provas.find((p) => semAcento(p.nome) === semAcento(concurso))
     const prova = { id: existe?.id ?? id, nome: concurso, banca: r.banca.trim(), data: r.data }
-    provas = [...provas.filter((p) => p.id !== prova.id), prova].sort((a, b) => a.data.localeCompare(b.data))
+    provas = ordenarProvas([...provas.filter((p) => p.id !== prova.id), prova])
   }
 
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.

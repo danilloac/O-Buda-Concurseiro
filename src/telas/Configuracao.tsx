@@ -29,7 +29,7 @@ export function Configuracao() {
 
   const addProva = (ev: FormEvent) => {
     ev.preventDefault()
-    if (!prova.nome.trim() || !prova.data) return
+    if (!prova.nome.trim()) return
     atualizar((e) => salvarProva(e, prova))
     setProva({ nome: '', banca: '', data: '' })
   }
@@ -149,6 +149,7 @@ export function Configuracao() {
           <div className="secao-titulo">
             <h2>Provas</h2>
           </div>
+          <p className="discreto">Ainda sem edital? Cadastre a prova sem data: ela fica como pré-edital na tela Hoje até você marcar o dia.</p>
           <ul className="cfg-lista">
             {estado.provas.map((pr) => (
               <li key={pr.id}>
@@ -158,8 +159,9 @@ export function Configuracao() {
                   className="filtro"
                   type="date"
                   value={pr.data}
-                  aria-label="Data da prova"
-                  onChange={(ev) => ev.target.value && atualizar((e) => salvarProva(e, { ...pr, data: ev.target.value }))}
+                  aria-label="Data da prova (vazia = pré-edital)"
+                  title="Deixe sem data enquanto o edital não sai (pré-edital)"
+                  onChange={(ev) => atualizar((e) => salvarProva(e, { ...pr, data: ev.target.value }))}
                 />
                 {apagar === pr.id ? (
                   <button className="botao perigo pequeno" onClick={() => atualizar((e) => removerProva(e, pr.id))}>
@@ -176,8 +178,8 @@ export function Configuracao() {
           <form className="cfg-lista cfg-nova" onSubmit={addProva}>
             <input className="filtro" value={prova.nome} onChange={(ev) => setProva({ ...prova, nome: ev.target.value })} placeholder="Nova prova" aria-label="Nome da nova prova" />
             <input className="filtro curto" value={prova.banca} onChange={(ev) => setProva({ ...prova, banca: ev.target.value })} placeholder="Banca" aria-label="Banca da nova prova" />
-            <input className="filtro" type="date" value={prova.data} onChange={(ev) => setProva({ ...prova, data: ev.target.value })} aria-label="Data da nova prova" />
-            <button className="botao pequeno" disabled={!prova.nome.trim() || !prova.data}>
+            <input className="filtro" type="date" value={prova.data} onChange={(ev) => setProva({ ...prova, data: ev.target.value })} aria-label="Data da nova prova (vazia = pré-edital)" title="Deixe sem data enquanto o edital não sai (pré-edital)" />
+            <button className="botao pequeno" disabled={!prova.nome.trim()}>
               +
             </button>
           </form>
