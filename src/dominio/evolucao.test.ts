@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
-import { diasDoGiro, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias, somarDias, tempoNoPeriodo } from './evolucao'
+import { diasDoGiro, minutosPorDia, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias, somarDias, tempoNoPeriodo } from './evolucao'
 import { registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'
 
@@ -57,5 +57,19 @@ describe('evolução', () => {
     expect(p.porMateria[0].minutos).toBe(40)
     expect(p.dias).toBe(7)
     expect(p.diasEstudados).toBe(2)
+  })
+})
+
+describe('Tempo estimado e a planilha do Tec', () => {
+  it('questões importadas pela planilha não viram minutos do dia', () => {
+    const m = minutosPorDia({
+      sessoes: [],
+      parametros: { minPorInedita: 7 } as never,
+      log: [
+        { id: 'a', data: '2026-12-05', materiaId: 'redes', topico: 'x', resolvidas: 100, acertos: 50, obs: 'Tec (planilha)' },
+        { id: 'b', data: '2026-12-05', materiaId: 'redes', topico: 'x', resolvidas: 2, acertos: 1, obs: '' },
+      ],
+    })
+    expect(m.get('2026-12-05')!.log).toBe(14)
   })
 })

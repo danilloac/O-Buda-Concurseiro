@@ -33,6 +33,8 @@ export function minutosPorDia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros
   }
   const porQuestao = e.parametros.minPorInedita || 0
   for (const l of e.log) {
+    // A planilha do Tec soma de uma vez questões de vários dias: não vira tempo estimado do dia.
+    if (l.obs === 'Tec (planilha)') continue
     const x = m.get(l.data) ?? { sessoes: 0, log: 0 }
     x.log += l.resolvidas * porQuestao
     m.set(l.data, x)
