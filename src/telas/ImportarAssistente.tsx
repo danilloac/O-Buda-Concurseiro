@@ -208,7 +208,7 @@ function PassoConcurso(p: {
           <input value={r.banca} onChange={(e) => setR((x) => ({ ...x, banca: e.target.value }))} placeholder="Ex.: FCC" />
         </label>
         <label className="campo">
-          <span>Data da prova (opcional)</span>
+          <span>Data da prova (opcional; sem data, fica como pré-edital)</span>
           <input type="date" value={r.data} onChange={(e) => setR((x) => ({ ...x, data: e.target.value }))} />
         </label>
       </div>

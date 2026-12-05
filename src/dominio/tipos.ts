@@ -11,7 +11,7 @@ export interface Prova {
   id: string
   nome: string
   banca: string
-  data: string // AAAA-MM-DD
+  data: string // AAAA-MM-DD; vazia = pré-edital (edital ainda não saiu)
 }
 
 export interface Parametros {

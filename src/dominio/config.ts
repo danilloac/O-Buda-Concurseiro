@@ -53,7 +53,12 @@ export function salvarProva(e: EstadoApp, p: Omit<Prova, 'id'> & { id?: string }
   const prova: Prova = { id, nome: p.nome.trim(), banca: p.banca.trim(), data: p.data }
   const existe = e.provas.some((x) => x.id === id)
   const provas = existe ? e.provas.map((x) => (x.id === id ? prova : x)) : [...e.provas, prova]
-  return { ...e, provas: [...provas].sort((a, b) => a.data.localeCompare(b.data)) }
+  return { ...e, provas: ordenarProvas(provas) }
+}
+
+/** Provas por data; as de pré-edital (sem data) vão para o fim. */
+export function ordenarProvas(provas: Prova[]): Prova[] {
+  return [...provas].sort((a, b) => (a.data ? 0 : 1) - (b.data ? 0 : 1) || a.data.localeCompare(b.data))
 }
 
 export const removerProva = (e: EstadoApp, id: string): EstadoApp => ({ ...e, provas: e.provas.filter((p) => p.id !== id) })

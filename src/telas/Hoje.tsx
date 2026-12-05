@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { contagemRegressiva, dataPorExtenso, hojeISO } from '../dominio/datas'
+import { dataPorExtenso, hojeISO } from '../dominio/datas'
+import { cartoesDasProvas } from '../dominio/cartaoProva'
 import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
 import { OQueFazer } from '../componentes/OQueFazer'
 import { doDia, fmtPct, totais } from '../dominio/log'
@@ -56,6 +57,7 @@ export function Hoje() {
   const { estado, atualizar, cofre } = useEstado()
   const { abrir } = useRegistrarSessao()
   const hoje = hojeISO()
+  const cartoes = cartoesDasProvas(estado.provas, hoje, estado.parametros.concurso)
   const daRotina = horasDoDia(estado.parametros, hoje)
   const ajustado = estado.horasHoje?.data === hoje
   const horas = ajustado ? estado.horasHoje!.horas : daRotina
@@ -95,23 +97,42 @@ export function Hoje() {
         </span>
       </header>
 
-      <section className="provas" aria-label="Contagem regressiva para as provas">
-        {estado.provas.map((p) => {
-          const c = contagemRegressiva(p.data, hoje)
-          return (
-            <div className="prova" key={p.id} title={c.texto}>
-              <div className="nome">
-                {p.nome} · {p.banca}
+      {cartoes.length > 0 && (
+        <div className="provas-bloco" aria-label="Suas provas">
+          {cartoes.some((c) => c.fase === 'contagem') && (
+            <section className="provas" style={{ order: 1 }}>
+              {cartoes
+                .filter((c) => c.fase === 'contagem')
+                .map((c) => (
+                  <div className="prova" key={c.id} title={c.sub}>
+                    <div className="nome">{c.nome}</div>
+                    <div className="dias">
+                      {c.dias}
+                      <small>dias</small>
+                    </div>
+                    <div className="sem">{c.sub}</div>
+                  </div>
+                ))}
+            </section>
+          )}
+          {cartoes
+            .filter((c) => c.fase !== 'contagem')
+            .map((c) => (
+              <div className={`prova mensagem fase-${c.fase}`} key={c.id} style={{ order: c.fase === 'pre-edital' ? 2 : 0 }}>
+                <div className="nome">
+                  {c.nome} <span className="fase">{c.sub}</span>
+                </div>
+                <div className="titulo-msg">{c.titulo}</div>
+                <p className="texto-msg">{c.mensagem}</p>
+                {c.fase === 'pre-edital' && c.id === 'pre-edital' && (
+                  <Link className="acao-msg" to="/configuracao">
+                    Saiu o edital? Marque a data da prova
+                  </Link>
+                )}
               </div>
-              <div className="dias">
-                {Math.max(0, c.dias)}
-                <small>dias</small>
-              </div>
-              <div className="sem">{c.texto}</div>
-            </div>
-          )
-        })}
-      </section>
+            ))}
+        </div>
+      )}
 
       <ProximoEstudo />
 
