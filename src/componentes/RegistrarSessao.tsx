@@ -21,6 +21,8 @@ export interface Preset {
   origem?: 'foco'
   /** Texto do card "Próximo estudo" (tópico de revisão etc.), mostrado no modo foco. */
   detalhe?: string
+  /** Tópico já preenchido (revisão vinda da fila do dia). */
+  topico?: string
 }
 
 interface Ctx {
@@ -329,7 +331,7 @@ function Folha({
   const [outroDia, setOutroDia] = useState(ontem)
   const [comQuestoes, setComQuestoes] = useState(false)
   const [detalhes, setDetalhes] = useState(false)
-  const [topico, setTopico] = useState('')
+  const [topico, setTopico] = useState(preset.topico ?? '')
   const [obs, setObs] = useState('')
   const [resolvidas, setResolvidas] = useState('')
   const [acertos, setAcertos] = useState('')

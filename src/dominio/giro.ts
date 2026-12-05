@@ -334,13 +334,14 @@ export function horasDoDia(p: Parametros, iso: string): number {
  * dia; o resto vai para inéditas, distribuídas na ordem do ciclo entre as matérias
  * ainda não concluídas: primeiro até o mínimo, depois até o ideal, depois até o máximo.
  */
-export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGiro(estado)): PlanoDoDia {
+export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGiro(estado), ineditasFeitasHoje = 0): PlanoDoDia {
   const p = estado.parametros
   const h = Math.max(0, horas)
   const total = h * 60
   const erros = Math.max(0, arred(total * p.pctErros))
   const revisao = Math.max(0, arred(total * p.pctRevisao))
-  const ineditas = Math.max(0, total - erros - revisao)
+  // Para a fila do dia: o que já foi de inéditas hoje sai do tempo que ainda falta distribuir.
+  const ineditas = Math.max(0, total - erros - revisao - Math.max(0, ineditasFeitasHoje))
 
   const abertas = linhas.filter((l) => !concluida(l.status))
   const dado = new Map<string, number>()
