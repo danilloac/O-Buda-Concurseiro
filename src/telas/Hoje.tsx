@@ -13,6 +13,7 @@ import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../compone
 import { IconeSomar } from '../componentes/Icones'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
+import { detalheDaRevisao, parteDeHoje, revisoesDeHoje, textoDaParte } from '../dominio/blocosDoDia'
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
@@ -65,8 +66,9 @@ export function Hoje() {
   const [a, mes, d] = hoje.split('-').map(Number)
   const diaSemana = DIAS[(new Date(Date.UTC(a, mes - 1, d)).getUTCDay() + 6) % 7]
   const logHoje = totais(doDia(estado.log, hoje))
-  const idDaMateria = (nome: string) => estado.materias.find((m) => m.nome === nome)?.id
-  const revisaoAlvo = plano.topicos[0] ? idDaMateria(plano.topicos[0].materia) : undefined
+  const parteErros = plano.erros > 0 ? parteDeHoje(estado, plano.erros, hoje) : null
+  const revHoje = revisoesDeHoje(estado, plano.revisao, hoje)
+  const revisaoAlvo = revHoje.itens[0]?.materiaId
 
   const definirHoras = (h: number) =>
     atualizar((e) => ({ ...e, horasHoje: { data: hoje, horas: Math.min(16, Math.max(0, h)) } }))
@@ -196,11 +198,22 @@ export function Hoje() {
                   </h3>
                   <span className="num">{plano.erros} min</span>
                 </div>
+                {parteErros && (
+                  <div className="detalhe">
+                    <b>Parte de hoje ({parteErros.numero} de {parteErros.total}):</b> {textoDaParte(parteErros)}
+                  </div>
+                )}
                 <div className="detalhe">
-                  Questões erradas de todas as matérias · semana: {resumo.errosMin} de {resumo.errosMeta} min
+                  {parteErros
+                    ? `O caderno tem ${parteErros.noCaderno} erros, dividido em ${parteErros.total} ${parteErros.total === 1 ? 'parte' : 'partes'}; cada dia com erros feitos avança uma`
+                    : 'Questões erradas de todas as matérias'}{' '}
+                  · semana: {resumo.errosMin} de {resumo.errosMeta} min
                 </div>
                 {plano.erros > 0 && (
-                  <button className="botao secundario pequeno" onClick={() => abrir({ alvo: 'erros', minutos: plano.erros })}>
+                  <button
+                    className="botao secundario pequeno"
+                    onClick={() => abrir({ alvo: 'erros', minutos: plano.erros, detalhe: parteErros ? textoDaParte(parteErros) : undefined })}
+                  >
                     + Registrar erros
                   </button>
                 )}
@@ -215,21 +228,25 @@ export function Hoje() {
                   </h3>
                   <span className="num">{plano.revisao} min</span>
                 </div>
-                {plano.topicos.length > 0 ? (
-                  <ul className="topicos">
-                    {plano.topicos.map((t) => (
-                      <li key={t.id}>
-                        <b>{t.materia}</b> · {t.topico}
-                        {t.recorrente ? <span className="chip perigo-suave">erro recorrente</span> : null}
-                      </li>
-                    ))}
-                  </ul>
+                {revHoje.itens.length > 0 ? (
+                  <>
+                    <ul className="topicos">
+                      {revHoje.itens.map((t) => (
+                        <li key={t.chave}>
+                          <b>{t.materia}</b> · {detalheDaRevisao(t)}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="detalhe">
+                      Parte de hoje: {revHoje.itens.length} de {revHoje.pendentes} {revHoje.pendentes === 1 ? 'revisão pendente' : 'revisões pendentes'} (agendadas vencidas primeiro, depois a fila de teoria)
+                    </div>
+                  </>
                 ) : (
-                  <div className="detalhe">{plano.revisao ? 'A fila de revisão está vazia.' : 'Sem revisão hoje.'}</div>
+                  <div className="detalhe">{plano.revisao ? 'Nenhuma revisão pendente.' : 'Sem revisão hoje.'}</div>
                 )}
-                {plano.revisao > 0 && plano.topicos.length > 0 && (
+                {plano.revisao > 0 && revHoje.itens.length > 0 && (
                   <span className="acoes-linha">
-                    <button className="botao secundario pequeno" onClick={() => abrir({ alvo: revisaoAlvo ?? 'revisao', parte: 'revisao', minutos: plano.revisao })}>
+                    <button className="botao secundario pequeno" onClick={() => abrir({ alvo: revisaoAlvo ?? 'revisao', parte: 'revisao', minutos: revHoje.itens[0]?.minutos ?? plano.revisao, topico: revHoje.itens[0]?.topico })}>
                       + Registrar revisão
                     </button>
                     <Link to="/revisao" className="link-discreto">

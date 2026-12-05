@@ -58,11 +58,20 @@ export interface ItemFila {
   titulo: string
   detalhe: string
   minutos: number
+  /** Tópico já preenchido ao registrar (revisões). */
+  topico?: string
+}
+
+/** Caderno de erros e revisões já fatiados para hoje (ver blocosDoDia.ts). */
+export interface BlocosDaFila {
+  erros?: ItemFila | null
+  revisoes?: ItemFila[]
 }
 
 /**
  * A sequência do dia, na ordem do plano: as inéditas de cada matéria (ordem do giro),
- * depois o caderno de erros e a revisão. Itens já pulados hoje vão para o fim.
+ * com a parte de hoje do caderno de erros e as revisões do dia intercaladas entre elas
+ * (para não ficarem escondidas no fim). Itens já pulados hoje vão para o fim.
  * Sem plano para hoje (sem horas ou giro no máximo), usa "O que fazer agora".
  */
 export function filaDoDia(
@@ -70,11 +79,12 @@ export function filaDoDia(
   urgencias: ItemUrgencia[],
   revisaoMateriaId: string | undefined,
   pulados: string[] = [],
+  blocos?: BlocosDaFila,
 ): ItemFila[] {
-  const itens: ItemFila[] = []
+  const materias: ItemFila[] = []
   for (const m of plano.materias) {
     const parte: FrenteSessao = m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda'
-    itens.push({
+    materias.push({
       chave: `m:${m.materia.id}`,
       frente: parte,
       materiaId: m.materia.id,
@@ -83,16 +93,28 @@ export function filaDoDia(
       minutos: m.minutos,
     })
   }
-  if (plano.erros > 0) itens.push({ chave: 'erros', frente: 'erros', titulo: 'Caderno de erros', detalhe: 'Refazer as questões erradas', minutos: plano.erros })
-  if (plano.revisao > 0 && plano.topicos.length > 0) {
-    const t = plano.topicos[0]
-    itens.push({ chave: 'revisao', frente: 'revisao', materiaId: revisaoMateriaId, titulo: `Revisão: ${t.materia}`, detalhe: t.topico, minutos: plano.revisao })
+  const extras: ItemFila[] = []
+  if (blocos) {
+    if (blocos.erros) extras.push(blocos.erros)
+    extras.push(...(blocos.revisoes ?? []))
+  } else {
+    if (plano.erros > 0) extras.push({ chave: 'erros', frente: 'erros', titulo: 'Caderno de erros', detalhe: 'Refazer as questões erradas', minutos: plano.erros })
+    if (plano.revisao > 0 && plano.topicos.length > 0) {
+      const t = plano.topicos[0]
+      extras.push({ chave: 'revisao', frente: 'revisao', materiaId: revisaoMateriaId, titulo: `Revisão: ${t.materia}`, detalhe: t.topico, minutos: plano.revisao })
+    }
   }
-  if (itens.length === 0) {
+  // Sem matérias no plano de hoje (dia sem horas ou giro no máximo): o que falta para o mínimo.
+  let base = materias
+  if (!base.length && (plano.minutosTotais === 0 || extras.length === 0)) {
+    base = []
     for (const u of urgencias) {
       const frente: FrenteSessao = u.tipo === 'erros' ? 'erros' : u.tipo === 'revisao' ? 'revisao' : u.tipo === 'cauda' ? 'cauda' : 'nucleo'
       if (frente === 'revisao' && !revisaoMateriaId) continue
-      itens.push({
+      // Erros e revisão já vêm fatiados nos blocos do dia.
+      if (frente === 'erros' && extras.some((x) => x.frente === 'erros')) continue
+      if (frente === 'revisao' && extras.some((x) => x.frente === 'revisao')) continue
+      base.push({
         chave: u.materia ? `u:${u.materia.id}:${frente}` : `u:${frente}`,
         frente,
         materiaId: frente === 'revisao' ? revisaoMateriaId : u.materia?.id,
@@ -102,6 +124,15 @@ export function filaDoDia(
       })
     }
   }
+  // Uma matéria, um bloco (erros ou revisão), outra matéria, outro bloco…
+  const itens: ItemFila[] = []
+  const resto = [...base]
+  if (resto.length) itens.push(resto.shift()!)
+  for (const x of extras) {
+    itens.push(x)
+    if (resto.length) itens.push(resto.shift()!)
+  }
+  itens.push(...resto)
   const pul = new Set(pulados)
   return [...itens.filter((x) => !pul.has(x.chave)), ...pulados.map((c) => itens.find((x) => x.chave === c)).filter((x): x is ItemFila => !!x)]
 }

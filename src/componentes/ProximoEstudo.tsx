@@ -3,6 +3,7 @@ import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
+import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
 import { IconePlay, IconePular, IconeSomar } from './Icones'
 
@@ -17,8 +18,8 @@ function lerPulados(dia: string): string[] {
 }
 
 export function presetDaFila(x: ItemFila): Preset {
-  if (x.frente === 'erros') return { alvo: 'erros', minutos: x.minutos }
-  if (x.frente === 'revisao') return { alvo: x.materiaId ?? 'revisao', parte: 'revisao', minutos: x.minutos, detalhe: x.detalhe }
+  if (x.frente === 'erros') return { alvo: 'erros', minutos: x.minutos, detalhe: x.detalhe }
+  if (x.frente === 'revisao') return { alvo: x.materiaId ?? 'revisao', parte: 'revisao', minutos: x.minutos, detalhe: x.topico || x.detalhe, topico: x.topico }
   return { alvo: x.materiaId, parte: x.frente, minutos: x.minutos }
 }
 
@@ -29,11 +30,16 @@ export function useFilaDoDia() {
   const [pulados, setPulados] = useState(() => lerPulados(hoje))
   const horas = estado.horasHoje?.data === hoje ? estado.horasHoje.horas : horasDoDia(estado.parametros, hoje)
   const linhas = linhasDoGiro(estado)
-  const plano = planoDoDia(estado, horas, linhas)
+  // O que já foi de inéditas hoje sai da fila; erros e revisão vêm fatiados (a parte de hoje).
+  const plano = planoDoDia(estado, horas, linhas, feitoHoje(estado.sessoes, hoje).ineditas)
   const urgencias = oQueFazerAgora(estado, linhas, resumoDoGiro(estado, linhas))
   const nomeRevisao = plano.topicos[0]?.materia
   const revisaoId = nomeRevisao ? estado.materias.find((m) => m.nome === nomeRevisao)?.id : linhas.find((l) => l.naFilaDeRevisao)?.materia.id
-  const fila = filaDoDia(plano, urgencias, revisaoId, pulados)
+  // Dia sem horas na rotina: erros e revisão em partes do tamanho de um dia comum.
+  const diasComHoras = estado.parametros.horasSemana.filter((h) => h > 0)
+  const horasComuns = diasComHoras.length ? diasComHoras.reduce((a, b) => a + b, 0) / diasComHoras.length : 0
+  const tamanho = plano.minutosTotais > 0 ? plano : planoDoDia(estado, horasComuns, linhas)
+  const fila = filaDoDia(plano, urgencias, revisaoId, pulados, blocosDaFila(estado, tamanho, hoje))
   const pular = (chave: string) => {
     const novo = [...pulados.filter((c) => c !== chave), chave]
     setPulados(novo)
