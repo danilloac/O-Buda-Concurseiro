@@ -16,6 +16,7 @@ import { Simulados } from './telas/Simulados'
 import { NotaSimulada } from './telas/NotaSimulada'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
+import { TecPlanilha } from './telas/TecPlanilha'
 import { SeletorPlano } from './componentes/SeletorPlano'
 import {
   IconeAjuda,
@@ -218,6 +219,7 @@ function Casca() {
             <Route key={t.rota} path={t.rota} element={t.elemento} />
           ))}
           <Route path="/importar" element={<ImportarAssistente />} />
+          <Route path="/tec-planilha" element={<TecPlanilha />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

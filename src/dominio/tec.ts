@@ -1,5 +1,6 @@
 import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
+import { somarNaBase } from './tecPlanilha'
 import type { ErrosTec, EstadoApp, LogQuestao, Materia } from './tipos'
 
 /**
@@ -128,6 +129,7 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
     ...e,
     materias,
     log: [...e.log, ...linhas],
+    tecBase: somarNaBase(e.tecBase, linhas),
     errosTec,
     importacoes: [...e.importacoes, d.lote].slice(-100),
   }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IconeGiro } from './Icones'
 
@@ -10,14 +11,15 @@ const dm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : ''
 
 /**
  * Atualizar as estatísticas do Tec. O Tec não tem API pública e só responde a quem está
- * logado nele, então o app não busca sozinho: o botão abre o Claude já com o pedido, a
- * leitura roda no Chrome (planilha + app) e os números chegam aqui pelo window.budaTec.
+ * logado nele, então o app não busca sozinho. Dois caminhos: importar a planilha que o Tec
+ * exporta (tela /tec-planilha, sem IA) ou pedir a leitura ao Claude, que roda no Chrome
+ * (planilha + app) e manda os números pelo window.budaTec.
  */
 export function BotaoTec() {
   const { estado } = useEstado()
   const [aberto, setAberto] = useState(false)
   const [copiado, setCopiado] = useState(false)
-  const ultima = estado.errosTec.leitura || [...estado.log].filter((l) => l.obs === 'Tec').sort((a, b) => (a.data < b.data ? 1 : -1))[0]?.data || ''
+  const ultima = [estado.errosTec.leitura, estado.tecPlanilhaEm ?? ''].sort().at(-1) || [...estado.log].filter((l) => l.obs.startsWith('Tec')).sort((a, b) => (a.data < b.data ? 1 : -1))[0]?.data || ''
   return (
     <div className="botao-tec">
       <button type="button" className="botao secundario pequeno" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
@@ -30,10 +32,16 @@ export function BotaoTec() {
             <p>
               <b>Última leitura:</b> {ultima ? dm(ultima) : 'nenhuma ainda'}
             </p>
+            <p className="tec-pop-titulo">Pela planilha exportada do Tec</p>
+            <p className="discreto">Exporte as estatísticas do caderno e escolha o arquivo: o app lança só as questões novas.</p>
+            <Link className="botao pequeno" to="/tec-planilha" onClick={() => setAberto(false)}>
+              Importar planilha
+            </Link>
+            <p className="tec-pop-titulo">Pelo Claude</p>
             <p className="discreto">
               O Claude lê seus cadernos no Tec pelo Chrome, atualiza a planilha e manda os números para cá. Deixe o Chrome aberto e logado no Tec e no app.
             </p>
-            <a className="botao pequeno" href={LINK_CLAUDE_TEC} target="_blank" rel="noreferrer" onClick={() => setAberto(false)}>
+            <a className="botao secundario pequeno" href={LINK_CLAUDE_TEC} target="_blank" rel="noreferrer" onClick={() => setAberto(false)}>
               Pedir a leitura ao Claude
             </a>
             <button

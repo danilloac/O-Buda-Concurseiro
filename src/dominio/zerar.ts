@@ -41,7 +41,7 @@ export function zerarRegistros(e: EstadoApp, partes: ParteZerar[], hoje: string)
     n = { ...n, sessoes: [], agendadas: [], horasHoje: null, giro: { ...n.giro, marcacoes: {}, errosMin: 0 } }
   }
   if (z.has('questoes')) {
-    n = { ...n, log: [], historicoBase: undefined, importacoes: [], errosTec: { leitura: '', materias: [], topicos: [] } }
+    n = { ...n, log: [], historicoBase: undefined, importacoes: [], tecBase: undefined, tecPlanilhaEm: undefined, errosTec: { leitura: '', materias: [], topicos: [] } }
   }
   if (z.has('simulados')) n = { ...n, simulados: [] }
   if (z.has('giros')) {
