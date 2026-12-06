@@ -17,6 +17,7 @@ const TEXTO_SYNC = {
 export function Conta() {
   const { estado, sessao, sync, restaurarInicial } = useEstado()
   const [confirmar, setConfirmar] = useState(false)
+  const [textoRestaurar, setTextoRestaurar] = useState('')
   const p = estado.parametros
   const tempo = tempoDoGiro(p)
   const dias = p.horasSemana.filter((h) => h > 0).length
@@ -91,6 +92,10 @@ export function Conta() {
         <p>
           Última leitura: {estado.errosTec.leitura ? estado.errosTec.leitura.split('-').reverse().join('/') : 'nenhuma'}.{' '}
           {estado.importacoes.length ? `${estado.importacoes.length} leituras recebidas direto no app.` : 'Ainda nenhuma recebida direto no app.'}
+          {estado.tecPlanilhaEm ? ` Última planilha do Tec importada: ${estado.tecPlanilhaEm.split('-').reverse().join('/')}.` : ''}
+        </p>
+        <p className="discreto">
+          O jeito mais rápido: exporte a planilha de desempenho no Tec e <Link to="/tec-planilha">importe aqui</Link>. O app soma só o que mudou desde a última.
         </p>
         <p className="discreto">
           Peça ao Claude para ler as estatísticas do Tec. Ele lê os cadernos no Chrome, grava na planilha e abre este app na mesma janela para
@@ -102,17 +107,26 @@ export function Conta() {
 
       <section className="cartao conta">
         <h2>Dados</h2>
-        <p>Volta para os dados copiados da planilha em 26/11/2026 (Giro 6).</p>
+        <p>
+          Troca o plano ativo inteiro pelos dados copiados da planilha em 26/11/2026 (Giro 6). Tudo o que foi registrado no app depois disso neste plano
+          (sessões, questões, revisões, simulados, edital) se perde, também na nuvem.
+        </p>
         {confirmar ? (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="botao secundario" onClick={() => setConfirmar(false)}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+            <label className="campo">
+              Não dá para desfazer. Digite {PALAVRA_RESTAURAR} para confirmar.
+              <input value={textoRestaurar} onChange={(ev) => setTextoRestaurar(ev.target.value)} placeholder={PALAVRA_RESTAURAR} autoComplete="off" autoCapitalize="characters" />
+            </label>
+            <button className="botao secundario" onClick={() => { setConfirmar(false); setTextoRestaurar('') }}>
               Cancelar
             </button>
             <button
               className="botao perigo"
+              disabled={textoRestaurar.trim().toUpperCase() !== PALAVRA_RESTAURAR}
               onClick={() => {
                 restaurarInicial()
                 setConfirmar(false)
+                setTextoRestaurar('')
               }}
             >
               Restaurar
@@ -129,6 +143,7 @@ export function Conta() {
 }
 
 const PALAVRA = 'ZERAR'
+const PALAVRA_RESTAURAR = 'RESTAURAR'
 
 function ZerarRegistros() {
   const { estado, atualizar } = useEstado()

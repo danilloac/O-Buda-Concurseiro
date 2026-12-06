@@ -4,7 +4,8 @@ import { useEstado } from '../dados/Estado'
 import { TempoPeriodo } from '../componentes/TempoPeriodo'
 import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
-import { porMateria, porSemana, resumoGeral } from '../dominio/painel'
+import { porMateria, porSemana, resumoGeral, semanasDoLog } from '../dominio/painel'
+import { hojeISO } from '../dominio/datas'
 import { GraficoColunas, GraficoLinha, Minilinha, type Ponto } from '../componentes/Graficos'
 
 const curta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -14,8 +15,9 @@ export function Painel() {
   const { estado } = useEstado()
   const meta = estado.parametros.metaAcerto
   const r = resumoGeral(estado)
-  const semanas = porSemana(estado.log)
-  const materias = porMateria(estado)
+  const hoje = hojeISO()
+  const semanas = porSemana(estado.log, semanasDoLog(estado.log, hoje))
+  const materias = porMateria(estado, hoje)
   const fracas = [...materias].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0))
 
   if (estado.log.length === 0) {

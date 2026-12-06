@@ -21,7 +21,7 @@ export function presetDe(x: ItemUrgencia): Preset {
 }
 
 /** "O que fazer agora": as frentes com mais minutos faltando para o mínimo da semana. Toque para registrar. */
-export function OQueFazer({ itens, limite = 4 }: { itens: ItemUrgencia[]; limite?: number }) {
+export function OQueFazer({ itens, limite = 4, naGiro = false }: { itens: ItemUrgencia[]; limite?: number; naGiro?: boolean }) {
   const { abrir } = useRegistrarSessao()
   return (
     <section className="cartao">
@@ -53,7 +53,7 @@ export function OQueFazer({ itens, limite = 4 }: { itens: ItemUrgencia[]; limite
           ))}
         </ol>
       )}
-      {itens.length > limite && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {itens.length - limite} frentes abaixo do mínimo, na tela Giro.</p>}
+      {itens.length > limite && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {itens.length - limite} frentes abaixo do mínimo, {naGiro ? 'na lista abaixo' : 'na tela Giro'}.</p>}
     </section>
   )
 }

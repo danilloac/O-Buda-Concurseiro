@@ -277,6 +277,21 @@ export function datarMinutosSemData(e: EstadoApp, data: string): EstadoApp {
 export function editarSessao(e: EstadoApp, id: string, m: Partial<Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs' | 'materiaId' | 'frente'>>): EstadoApp {
   const s = (e.sessoes ?? []).find((x) => x.id === id)
   if (!s) return e
+  // Sessão de um giro já fechado, no mesmo dia: só corrige os campos. Sem isso, uma sessão
+  // do dia em que o giro fechou passaria a somar no giro novo (que começa nesse mesmo dia).
+  if (s.giro !== e.giro.numero && (m.data ?? s.data) === s.data) {
+    const minutos = Math.max(0, Math.round(m.minutos ?? s.minutos))
+    if (minutos <= 0) return removerSessao(e, id)
+    const patch: SessaoEstudo = {
+      ...s,
+      ...m,
+      minutos,
+      topico: (m.topico ?? s.topico).trim(),
+      obs: (m.obs ?? s.obs).trim(),
+      materiaId: (m.frente ?? s.frente) === 'erros' ? null : (m.materiaId ?? s.materiaId),
+    }
+    return { ...e, sessoes: e.sessoes.map((x) => (x.id === id ? patch : x)) }
+  }
   const sem = removerSessao(e, id)
   const com = registrarSessao(sem, { ...s, ...m, origem: s.origem })
   if (com === sem) return sem // virou zero minutos: fica apagada

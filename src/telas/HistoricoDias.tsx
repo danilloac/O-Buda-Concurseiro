@@ -136,7 +136,7 @@ export function HistoricoDias() {
 type ItemSemData = { materiaId: string | null; frente: FrenteSessao; minutos: number; nome: string }
 
 /** Minutos que estão no giro atual sem sessão (vindos da planilha ou de antes do +5 virar sessão). */
-function SemData({
+export function SemData({
   itens,
   inicio,
   numero,
@@ -149,7 +149,8 @@ function SemData({
   inicio: string
   numero: number
   hoje: string
-  datar: (data: string) => void
+  /** Sem esta função, o cartão não mostra o "Passar para o dia a dia" (só corrigir ou apagar). */
+  datar?: (data: string) => void
   salvar: (x: ItemSemData, m: Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs' | 'materiaId' | 'frente'>) => void
   apagar: (x: ItemSemData) => void
 }) {
@@ -166,7 +167,7 @@ function SemData({
       </div>
       <p className="discreto">
         Estes minutos contam no giro, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Giro antes de virarem sessão. Toque num item
-        para corrigir ou apagar, ou escolha o dia abaixo para passar todos ao dia a dia (o giro não muda).
+        para corrigir ou apagar{datar ? ', ou escolha o dia abaixo para passar todos ao dia a dia (o giro não muda)' : ''}.
       </p>
       <ul className="sessoes">
         {itens.map((x) =>
@@ -201,6 +202,7 @@ function SemData({
           ),
         )}
       </ul>
+      {datar && (
       <div className="filtros-dias" style={{ alignItems: 'end' }}>
         <label className="campo">
           <span>Dia desses minutos</span>
@@ -210,6 +212,7 @@ function SemData({
           Passar para o dia a dia
         </button>
       </div>
+      )}
     </section>
   )
 }

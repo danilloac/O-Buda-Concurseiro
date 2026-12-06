@@ -82,6 +82,19 @@ describe('editar e apagar sessões', () => {
     expect(antiga.giro.marcacoes[id].nucleo).toBe(0)
     expect(antiga.sessoes[0].giro).toBe(0)
   })
+
+  it('corrigir sessão do dia em que o giro fechou não a joga no giro novo', async () => {
+    const { editarSessao } = await import('./sessoes')
+    const { fecharGiro } = await import('./giro')
+    const e = base()
+    const id = e.giro.ordem[0]
+    const n = registrarSessao(e, { data: '2026-12-06', materiaId: id, frente: 'nucleo', minutos: 25 })
+    const fechado = fecharGiro(n, '2026-12-06')
+    const sid = fechado.sessoes[0].id
+    const ed = editarSessao(fechado, sid, { topico: 'Crase', minutos: 30 })
+    expect(ed.giro.marcacoes[id]?.nucleo ?? 0).toBe(0)
+    expect(ed.sessoes[0]).toMatchObject({ id: sid, topico: 'Crase', minutos: 30, giro: n.giro.numero })
+  })
 })
 
 describe('minutos do giro no dia a dia', () => {
