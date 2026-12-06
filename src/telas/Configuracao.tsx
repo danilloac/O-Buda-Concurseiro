@@ -197,8 +197,9 @@ export function Configuracao() {
 
         <section className="cartao">
           <div className="secao-titulo">
-            <h2>Lembretes do dia</h2>
+            <h2>Lembretes do giro</h2>
           </div>
+          <p className="discreto">Tarefas fora das matérias, marcadas na tela Hoje. Voltam desmarcadas quando você fecha o giro.</p>
           <ul className="cfg-lista">
             {estado.lembretes.map((l) => (
               <li key={l.id} className="lembrete-cfg">

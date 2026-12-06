@@ -1,4 +1,5 @@
 import type { BaseHistorica, EstadoApp, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
+import { diasEntre } from './datas'
 
 // Regras do Diário da planilha (versão de 27/11/2026): as metas de cada matéria
 // são em MINUTOS por giro (um giro = uma semana), repartidos pelo peso no edital
@@ -411,7 +412,14 @@ export function fecharGiro(estado: EstadoApp, hoje: string): EstadoApp {
     marcacoes: {},
     errosMin: 0,
   }
-  return { ...estado, giro: novo, historico: [...estado.historico, fechado] }
+  // Lembretes são do giro (semana): no giro novo voltam desmarcados.
+  const lembretes = estado.lembretes.some((l) => l.feito) ? estado.lembretes.map((l) => (l.feito ? { ...l, feito: false } : l)) : estado.lembretes
+  return { ...estado, giro: novo, historico: [...estado.historico, fechado], lembretes }
+}
+
+/** Dias desde o início do giro (um giro é uma semana: a partir de 7, está vencido). */
+export function diasDoGiro(estado: Pick<EstadoApp, 'giro'>, hoje: string): number {
+  return diasEntre(estado.giro.inicio, hoje)
 }
 
 /** Grava os minutos de núcleo, cauda ou revisão de uma matéria (de 5 em 5, nunca negativo). */

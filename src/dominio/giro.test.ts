@@ -174,3 +174,15 @@ describe('regras isoladas', () => {
     expect(contagemRegressiva('2026-11-26', '2026-11-26').texto).toBe('É hoje!')
   })
 })
+
+describe('fechar giro', () => {
+  it('desmarca os lembretes e conta os dias do giro', async () => {
+    const { fecharGiro, diasDoGiro } = await import('./giro')
+    const { estadoInicial } = await import('../dados/inicial')
+    const e = estadoInicial()
+    const marcado = { ...e, lembretes: e.lembretes.map((l) => ({ ...l, feito: true })) }
+    const f = fecharGiro(marcado, '2026-12-06')
+    expect(f.lembretes.every((l) => !l.feito)).toBe(true)
+    expect(diasDoGiro(f, '2026-12-13')).toBe(7)
+  })
+})

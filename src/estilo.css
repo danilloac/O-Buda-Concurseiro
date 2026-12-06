@@ -1561,3 +1561,4 @@ button.pd-mais { background: none; border: 0; padding: 0; text-decoration: under
 @media (max-width: 560px) {
   .cfg-lista li.prova-cfg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
 }
+.aviso-giro { margin: 0 0 var(--e4); }

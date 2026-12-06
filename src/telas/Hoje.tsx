@@ -7,6 +7,7 @@ import { doDia, fmtPct, totais } from '../dominio/log'
 import { Anel } from '../componentes/Anel'
 import { Dica } from '../componentes/Ajuda'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
+import { AvisoGiroVencido } from '../componentes/AvisoGiro'
 import { RevisoesDoDia } from './Agendadas'
 import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
@@ -152,6 +153,7 @@ export function Hoje() {
         </div>
       )}
 
+      <AvisoGiroVencido />
       <ProximoEstudo />
 
       <NumerosDoTopo hoje={hoje} />
@@ -271,7 +273,7 @@ export function Hoje() {
             <section className="cartao">
               <div className="secao-titulo">
                 <h2>Lembretes</h2>
-                <span className="discreto">tarefas fora do giro</span>
+                <span className="discreto">desmarcam ao fechar o giro</span>
               </div>
               <div className="lembretes">
                 {estado.lembretes.map((l) => (

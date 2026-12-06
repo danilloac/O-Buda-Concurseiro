@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import type { EstadoApp } from '../dominio/tipos'
+import { AvisoGiroVencido } from '../componentes/AvisoGiro'
 import { useEstado } from '../dados/Estado'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import {
@@ -52,7 +54,17 @@ export function Giro() {
   const { estado, atualizar } = useEstado()
   const { abrir, iniciar } = useRegistrarSessao()
   const [editando, setEditando] = useState(false)
-  const [confirmar, setConfirmar] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [confirmar, setConfirmar] = useState(() => params.get('fechar') === '1')
+  const [desfazer, setDesfazer] = useState<{ anterior: EstadoApp; numero: number } | null>(null)
+  useEffect(() => {
+    if (params.get('fechar')) setParams({}, { replace: true })
+  }, [params, setParams])
+  useEffect(() => {
+    if (!desfazer) return
+    const t = window.setTimeout(() => setDesfazer(null), 10000)
+    return () => window.clearTimeout(t)
+  }, [desfazer])
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
@@ -94,6 +106,7 @@ export function Giro() {
             <button
               className={resumo.podeFechar ? 'botao' : 'botao perigo'}
               onClick={() => {
+                setDesfazer({ anterior: estado, numero: resumo.numero })
                 atualizar((e) => fecharGiro(e, hojeISO()))
                 setConfirmar(false)
               }}
@@ -101,6 +114,23 @@ export function Giro() {
               Fechar giro
             </button>
           </span>
+        </div>
+      )}
+
+      {!confirmar && <AvisoGiroVencido fechar={() => setConfirmar(true)} />}
+      {desfazer && (
+        <div className="toast" role="status">
+          <span>✓ Giro {desfazer.numero} fechado</span>
+          <button
+            type="button"
+            onClick={() => {
+              const a = desfazer.anterior
+              atualizar(() => a)
+              setDesfazer(null)
+            }}
+          >
+            Desfazer
+          </button>
         </div>
       )}
 
