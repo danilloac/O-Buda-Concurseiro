@@ -2,19 +2,16 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataPorExtenso, hojeISO } from '../dominio/datas'
 import { cartoesDasProvas } from '../dominio/cartaoProva'
-import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
-import { OQueFazer } from '../componentes/OQueFazer'
+import { horasDoDia, linhasDoGiro, planoDoDia, resumoDoGiro } from '../dominio/giro'
 import { doDia, fmtPct, totais } from '../dominio/log'
 import { Anel } from '../componentes/Anel'
 import { Dica } from '../componentes/Ajuda'
-import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RevisoesDoDia } from './Agendadas'
 import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
-import { IconeSomar } from '../componentes/Icones'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
-import { detalheDaRevisao, parteDeHoje, revisoesDeHoje, textoDaParte } from '../dominio/blocosDoDia'
+import { parteDeHoje, revisoesDeHoje, textoDaParte } from '../dominio/blocosDoDia'
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
@@ -79,7 +76,6 @@ const fmtHoras = (h: number) => (Number.isInteger(h) ? `${h}h` : `${String(h).re
 
 export function Hoje() {
   const { estado, atualizar, cofre } = useEstado()
-  const { abrir } = useRegistrarSessao()
   const hoje = hojeISO()
   const cartoes = cartoesDasProvas(estado.provas, hoje, estado.parametros.concurso)
   const daRotina = horasDoDia(estado.parametros, hoje)
@@ -88,13 +84,11 @@ export function Hoje() {
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
   const plano = planoDoDia(estado, horas, linhas)
-  const urgencias = oQueFazerAgora(estado, linhas, resumo)
   const [a, mes, d] = hoje.split('-').map(Number)
   const diaSemana = DIAS[(new Date(Date.UTC(a, mes - 1, d)).getUTCDay() + 6) % 7]
   const logHoje = totais(doDia(estado.log, hoje))
   const parteErros = plano.erros > 0 ? parteDeHoje(estado, plano.erros, hoje) : null
   const revHoje = revisoesDeHoje(estado, plano.revisao, hoje)
-  const revisaoAlvo = revHoje.itens[0]?.materiaId
 
   const definirHoras = (h: number) =>
     atualizar((e) => ({ ...e, horasHoje: { data: hoje, horas: Math.min(16, Math.max(0, h)) } }))
@@ -167,7 +161,7 @@ export function Hoje() {
       <div className="grade duas">
         <section className="cartao plano-dia">
           <div className="secao-titulo">
-            <h2>Seu plano para hoje</h2>
+            <h2>Tempo de hoje</h2>
           </div>
 
           <div className="horas">
@@ -196,112 +190,26 @@ export function Hoje() {
             O tempo é dividido em 3 frentes <Dica termo="divisao" />
           </p>
 
-          <ol className="plano" aria-label="Plano de hoje">
-            <li>
-              <span className="passo-n ineditas" aria-hidden="true">1</span>
-              <div className="plano-corpo">
-                <div className="plano-linha">
-                  <h3>Questões inéditas</h3>
-                  <span className="num">{plano.ineditas} min</span>
-                </div>
-                {plano.materias.length > 0 ? (
-                  <>
-                    <div className="detalhe">Na ordem do giro. Toque numa matéria quando terminar o bloco.</div>
-                    <ul className="plano-materias">
-                      {plano.materias.map((m) => (
-                        <li key={m.materia.id}>
-                          <button
-                            type="button"
-                            className="plano-materia"
-                            onClick={() => abrir({ alvo: m.materia.id, parte: m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda', minutos: m.nucleo || m.minutos })}
-                          >
-                            <span className="pm-nome">{m.materia.nome}</span>
-                            <span className="pm-detalhe">
-                              {m.materia.temCauda
-                                ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
-                                : `${m.minutos} min`}
-                            </span>
-                            <span className="pm-mais" aria-hidden="true"><IconeSomar /></span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <div className="detalhe">
-                    {resumo.totalMaterias === 0 ? 'Nenhuma matéria no giro.' : plano.ineditas ? 'Todas as matérias já estão no máximo da semana.' : 'Sem tempo de inéditas hoje.'}
-                  </div>
-                )}
-              </div>
+          <ul className="divisao-hoje" aria-label="Divisão do tempo de hoje">
+            <li className="ineditas">
+              <b>{fmtMin(plano.ineditas)}</b> inéditas
             </li>
-            <li>
-              <span className="passo-n erros" aria-hidden="true">2</span>
-              <div className="plano-corpo">
-                <div className="plano-linha">
-                  <h3>
-                    Caderno de erros <Dica termo="erros" />
-                  </h3>
-                  <span className="num">{plano.erros} min</span>
-                </div>
-                {parteErros && (
-                  <div className="detalhe">
-                    <b>Parte de hoje ({parteErros.numero} de {parteErros.total}):</b> {textoDaParte(parteErros)}
-                  </div>
-                )}
-                <div className="detalhe">
-                  {parteErros
-                    ? `O caderno tem ${parteErros.noCaderno} erros, dividido em ${parteErros.total} ${parteErros.total === 1 ? 'parte' : 'partes'}; cada dia com erros feitos avança uma`
-                    : 'Questões erradas de todas as matérias'}{' '}
-                  · semana: {resumo.errosMin} de {resumo.errosMeta} min
-                </div>
-                {plano.erros > 0 && (
-                  <button
-                    className="botao secundario pequeno"
-                    onClick={() => abrir({ alvo: 'erros', minutos: plano.erros, detalhe: parteErros ? textoDaParte(parteErros) : undefined })}
-                  >
-                    + Registrar erros
-                  </button>
-                )}
-              </div>
+            <li className="erros">
+              <b>{fmtMin(plano.erros)}</b> caderno de erros <Dica termo="erros" />
             </li>
-            <li>
-              <span className="passo-n revisao" aria-hidden="true">3</span>
-              <div className="plano-corpo">
-                <div className="plano-linha">
-                  <h3>
-                    Revisão de teoria <Dica termo="revisao" />
-                  </h3>
-                  <span className="num">{plano.revisao} min</span>
-                </div>
-                {revHoje.itens.length > 0 ? (
-                  <>
-                    <ul className="topicos">
-                      {revHoje.itens.map((t) => (
-                        <li key={t.chave}>
-                          <b>{t.materia}</b> · {detalheDaRevisao(t)}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="detalhe">
-                      Parte de hoje: {revHoje.itens.length} de {revHoje.pendentes} {revHoje.pendentes === 1 ? 'revisão pendente' : 'revisões pendentes'} (agendadas vencidas primeiro, depois a fila de teoria)
-                    </div>
-                  </>
-                ) : (
-                  <div className="detalhe">{plano.revisao ? 'Nenhuma revisão pendente.' : 'Sem revisão hoje.'}</div>
-                )}
-                {plano.revisao > 0 && revHoje.itens.length > 0 && (
-                  <span className="acoes-linha">
-                    <button className="botao secundario pequeno" onClick={() => abrir({ alvo: revisaoAlvo ?? 'revisao', parte: 'revisao', minutos: revHoje.itens[0]?.minutos ?? plano.revisao, topico: revHoje.itens[0]?.topico })}>
-                      + Registrar revisão
-                    </button>
-                    <Link to="/revisao" className="link-discreto">
-                      Ver a fila
-                    </Link>
-                  </span>
-                )}
-              </div>
+            <li className="revisao">
+              <b>{fmtMin(plano.revisao)}</b> revisão <Dica termo="revisao" />
             </li>
-          </ol>
+          </ul>
+          {parteErros && (
+            <p className="detalhe" style={{ margin: '8px 0 0' }}>
+              <b>Erros de hoje, parte {parteErros.numero} de {parteErros.total}:</b> {textoDaParte(parteErros)}
+            </p>
+          )}
+          <p className="discreto" style={{ margin: '8px 0 0' }}>
+            A fila do card Próximo segue esta divisão. Semana: {resumo.errosMin} de {resumo.errosMeta} min de erros, {revHoje.pendentes}{' '}
+            {revHoje.pendentes === 1 ? 'revisão pendente' : 'revisões pendentes'}.
+          </p>
           <div className="atalho-log">
             <span>
               {logHoje.resolvidas > 0
@@ -358,7 +266,6 @@ export function Hoje() {
 
           <RevisoesDoDia />
 
-          <OQueFazer itens={urgencias} />
 
           {estado.lembretes.length > 0 && (
             <section className="cartao">

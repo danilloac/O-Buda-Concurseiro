@@ -1540,3 +1540,16 @@ a.sessao { text-decoration: none; }
 .eq-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); min-width: 0; }
 .eq-escolha .filtro { max-width: 100%; width: 100%; min-width: 0; }
 .eq-acoes { flex-wrap: wrap; align-items: center; }
+
+/* Hoje: divisão do tempo em uma linha (a fila do Próximo segue esta divisão) */
+.divisao-hoje { list-style: none; padding: 0; margin: var(--e4) 0 0; display: flex; flex-wrap: wrap; gap: var(--e2); }
+.divisao-hoje li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: var(--r-md);
+  background: var(--superficie-2); font-size: var(--t-sm); color: var(--texto-2);
+}
+.divisao-hoje li b { font-family: var(--fonte-titulo); font-size: 18px; color: var(--texto); font-variant-numeric: tabular-nums; }
+.divisao-hoje li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--borda); }
+.divisao-hoje li.ineditas::before { background: var(--ideal); }
+.divisao-hoje li.erros::before { background: var(--perigo); }
+.divisao-hoje li.revisao::before { background: var(--cauda); }
+button.pd-mais { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }

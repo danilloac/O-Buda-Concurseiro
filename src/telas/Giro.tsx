@@ -18,7 +18,6 @@ import { Passo } from '../componentes/Minutos'
 import { OQueFazer } from '../componentes/OQueFazer'
 import { Dica, IntroTela } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
-import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RoscaGiro } from '../componentes/Rosca'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 
@@ -112,7 +111,6 @@ export function Giro() {
         </p>
       </IntroTela>
 
-      <ProximoEstudo depois={0} />
 
 
       <div className="grade duas">

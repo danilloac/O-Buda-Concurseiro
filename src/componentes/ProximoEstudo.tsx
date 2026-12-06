@@ -56,8 +56,10 @@ export function useFilaDoDia() {
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { fila, pular } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
+  const [tudo, setTudo] = useState(false)
   const [x, ...resto] = fila
   if (!x) return null
+  const mostrar = tudo ? resto.length : depois
   return (
     <section className="proximo" aria-label="Próximo estudo">
       <div className="proximo-principal">
@@ -85,7 +87,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         <div className="proximo-depois">
           <div className="proximo-depois-titulo">Depois</div>
           <ol>
-            {resto.slice(0, depois).map((y) => (
+            {resto.slice(0, mostrar).map((y) => (
               <li key={y.chave}>
                 <span className="pd-txt">
                   <b>{y.titulo}</b>
@@ -98,7 +100,11 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
               </li>
             ))}
           </ol>
-          {resto.length > depois && <p className="discreto pd-mais">e mais {resto.length - depois} na fila de hoje</p>}
+          {resto.length > depois && (
+            <button type="button" className="link-discreto pd-mais" onClick={() => setTudo((v) => !v)}>
+              {tudo ? 'Mostrar menos' : `Ver a fila toda (mais ${resto.length - depois})`}
+            </button>
+          )}
         </div>
       )}
     </section>
