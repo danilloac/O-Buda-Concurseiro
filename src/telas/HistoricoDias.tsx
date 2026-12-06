@@ -5,8 +5,8 @@ import { fmtMin, NOME_FRENTE } from '../dominio/evolucao'
 import type { FrenteSessao, SessaoEstudo } from '../dominio/tipos'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { IconeSomar } from '../componentes/Icones'
-import { ListaSessoes } from '../componentes/ListaSessoes'
-import { datarMinutosSemData, minutosSemData } from '../dominio/sessoes'
+import { EditarSessao, ListaSessoes } from '../componentes/ListaSessoes'
+import { apagarSemData, datarMinutosSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
 
 const diaPorExtenso = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number)
@@ -44,6 +44,8 @@ export function HistoricoDias() {
       numero={estado.giro.numero}
       hoje={hoje}
       datar={(data) => atualizar((e) => datarMinutosSemData(e, data))}
+      salvar={(x, m) => atualizar((e) => editarSemData(e, x, m))}
+      apagar={(x) => atualizar((e) => apagarSemData(e, x))}
     />
   )
 
@@ -131,6 +133,8 @@ export function HistoricoDias() {
   )
 }
 
+type ItemSemData = { materiaId: string | null; frente: FrenteSessao; minutos: number; nome: string }
+
 /** Minutos que estão no giro atual sem sessão (vindos da planilha ou de antes do +5 virar sessão). */
 function SemData({
   itens,
@@ -138,19 +142,20 @@ function SemData({
   numero,
   hoje,
   datar,
+  salvar,
+  apagar,
 }: {
-  itens: {
-    materiaId: string | null
-    frente: FrenteSessao
-    minutos: number
-    nome: string
-  }[]
+  itens: ItemSemData[]
   inicio: string
   numero: number
   hoje: string
   datar: (data: string) => void
+  salvar: (x: ItemSemData, m: Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs' | 'materiaId' | 'frente'>) => void
+  apagar: (x: ItemSemData) => void
 }) {
   const [data, setData] = useState(hoje)
+  const [editando, setEditando] = useState<string | null>(null)
+  const chave = (x: ItemSemData) => `${x.materiaId}|${x.frente}`
   const total = itens.reduce((a, x) => a + x.minutos, 0)
   const valida = data >= inicio && data <= hoje
   return (
@@ -160,22 +165,41 @@ function SemData({
         <span className="dia-total">{fmtMin(total)}</span>
       </div>
       <p className="discreto">
-        Estes minutos contam no giro, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Giro antes de virarem sessão. Escolha o dia
-        para passá-los ao dia a dia (o giro não muda).
+        Estes minutos contam no giro, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Giro antes de virarem sessão. Toque num item
+        para corrigir ou apagar, ou escolha o dia abaixo para passar todos ao dia a dia (o giro não muda).
       </p>
       <ul className="sessoes">
-        {itens.map((x) => (
-          <li key={`${x.materiaId}|${x.frente}`}>
-            <div className="sessao">
-              <span className={`sessao-ponto ${x.frente}`} aria-hidden="true" />
-              <span className="sessao-txt">
-                <b>{x.nome}</b>
-                <small>{NOME_FRENTE[x.frente]}</small>
-              </span>
-              <span className="sessao-min">{fmtMin(x.minutos)}</span>
-            </div>
-          </li>
-        ))}
+        {itens.map((x) =>
+          editando === chave(x) ? (
+            <EditarSessao
+              key={chave(x)}
+              s={{ id: chave(x), data: hoje, materiaId: x.materiaId, frente: x.frente, minutos: x.minutos, topico: '', obs: '', origem: 'giro', giro: numero }}
+              fechar={() => setEditando(null)}
+              salvar={(m) => {
+                salvar(x, m)
+                setEditando(null)
+              }}
+              apagar={() => {
+                apagar(x)
+                setEditando(null)
+              }}
+            />
+          ) : (
+            <li key={chave(x)}>
+              <button type="button" className="sessao" onClick={() => setEditando(chave(x))} aria-label={`Corrigir minutos sem data de ${x.nome}`}>
+                <span className={`sessao-ponto ${x.frente}`} aria-hidden="true" />
+                <span className="sessao-txt">
+                  <b>{x.nome}</b>
+                  <small>{NOME_FRENTE[x.frente]}</small>
+                </span>
+                <span className="sessao-min">{fmtMin(x.minutos)}</span>
+                <span className="sessao-editar" aria-hidden="true">
+                  Editar
+                </span>
+              </button>
+            </li>
+          ),
+        )}
       </ul>
       <div className="filtros-dias" style={{ alignItems: 'end' }}>
         <label className="campo">

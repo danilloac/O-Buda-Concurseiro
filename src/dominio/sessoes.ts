@@ -232,6 +232,28 @@ export function minutosSemData(e: EstadoApp): MinutosSemData[] {
   return fora
 }
 
+/** Tira do giro atual os minutos sem data de uma matéria e frente (apagar no cartão "sem data"). */
+export function apagarSemData(e: EstadoApp, x: Pick<MinutosSemData, 'materiaId' | 'frente'>): EstadoApp {
+  const item = minutosSemData(e).find((y) => y.materiaId === x.materiaId && y.frente === x.frente)
+  if (!item) return e
+  if (item.frente === 'erros') return definirErros(e, (e.giro.errosMin ?? 0) - item.minutos)
+  return somarMinutos(e, item.materiaId!, item.frente, -item.minutos)
+}
+
+/**
+ * Corrige minutos sem data como se fossem um registro: saem do giro e voltam
+ * como sessão com os dados escolhidos (que soma no giro se a data for do giro).
+ */
+export function editarSemData(
+  e: EstadoApp,
+  x: Pick<MinutosSemData, 'materiaId' | 'frente'>,
+  m: Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs' | 'materiaId' | 'frente'>,
+): EstadoApp {
+  const sem = apagarSemData(e, x)
+  if (sem === e) return e
+  return registrarSessao(sem, { ...m, origem: 'giro' })
+}
+
 /** Dá uma data aos minutos sem sessão: viram sessões do giro atual, sem somar de novo no giro. */
 export function datarMinutosSemData(e: EstadoApp, data: string): EstadoApp {
   const fora = minutosSemData(e)
