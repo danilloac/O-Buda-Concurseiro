@@ -1556,3 +1556,8 @@ button.pd-mais { background: none; border: 0; padding: 0; text-decoration: under
 .eg-uso .acerto-ok { color: var(--ideal-tx); }
 .eg-uso .acerto-baixo { color: var(--perigo-tx); }
 .abas-materias { margin-bottom: var(--e4); max-width: 420px; }
+.cfg-lista li.prova-cfg { grid-template-columns: minmax(0, 1.4fr) minmax(0, .7fr) minmax(0, 1.2fr) auto auto; }
+.prova-na-hoje { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-sm); white-space: nowrap; }
+@media (max-width: 560px) {
+  .cfg-lista li.prova-cfg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+}

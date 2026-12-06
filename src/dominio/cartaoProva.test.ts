@@ -49,3 +49,16 @@ describe('cartões das provas', () => {
     expect(provaDoPlano(prova('', 'trt 1'), 'TRT 10')).toBe(false)
   })
 })
+
+describe('caixa na Hoje', () => {
+  it('a escolha manda; sem escolha, vale o nome', async () => {
+    const { provasDoPlano } = await import('./cartaoProva')
+    const provas = [
+      { id: 'a', nome: 'TRT 8', banca: 'FCC', data: '2027-01-17' },
+      { id: 'b', nome: 'TJPB', banca: 'FGV', data: '2027-01-24' },
+      { id: 'c', nome: 'TRT 4', banca: 'FCC', data: '2027-01-31', naHoje: false },
+    ]
+    expect(provasDoPlano(provas, 'TRT 8 e TRT 4').map((p) => p.id)).toEqual(['a'])
+    expect(provasDoPlano([...provas, { ...provas[1], id: 'd', naHoje: true }], 'TRT 8 e TRT 4').map((p) => p.id)).toEqual(['a', 'd'])
+  })
+})

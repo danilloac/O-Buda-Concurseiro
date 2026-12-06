@@ -12,6 +12,8 @@ export interface Prova {
   nome: string
   banca: string
   data: string // AAAA-MM-DD; vazia = pré-edital (edital ainda não saiu)
+  /** Aparece na tela Hoje? Ausente = automático (o nome da prova está no nome do plano). */
+  naHoje?: boolean
 }
 
 export interface Parametros {

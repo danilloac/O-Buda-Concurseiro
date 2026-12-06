@@ -88,10 +88,15 @@ export function provaDoPlano(p: Prova, concurso: string): boolean {
   return b.includes(a) || a.includes(b)
 }
 
-/** Provas que aparecem na tela Hoje: só as do plano ativo. Plano sem nome mostra todas. */
+/** A prova aparece na Hoje? A escolha da pessoa manda; sem escolha, vale o nome (ou todas, se o plano não tem nome). */
+export function provaNaHoje(p: Prova, concurso: string): boolean {
+  if (typeof p.naHoje === 'boolean') return p.naHoje
+  return !concurso.trim() || provaDoPlano(p, concurso)
+}
+
+/** Provas que aparecem na tela Hoje. */
 export function provasDoPlano(provas: Prova[], concurso: string): Prova[] {
-  if (!concurso.trim()) return provas
-  return provas.filter((p) => provaDoPlano(p, concurso))
+  return provas.filter((p) => provaNaHoje(p, concurso))
 }
 
 /**

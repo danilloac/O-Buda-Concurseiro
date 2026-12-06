@@ -6,7 +6,7 @@ import { Numero } from '../componentes/CamposMateria'
 import { alterarLembrete, alterarParametros, novoLembrete, removerLembrete, removerProva, salvarProva, validarDivisao } from '../dominio/config'
 import { ritmoEstimado, tempoDoGiro } from '../dominio/giro'
 import type { Materia, NivelExperiencia, Parametros } from '../dominio/tipos'
-import { provasDoPlano } from '../dominio/cartaoProva'
+import { provaNaHoje, provasDoPlano } from '../dominio/cartaoProva'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
@@ -154,7 +154,7 @@ export function Configuracao() {
           <ProvasNaTelaHoje />
           <ul className="cfg-lista">
             {estado.provas.map((pr) => (
-              <li key={pr.id}>
+              <li key={pr.id} className="prova-cfg">
                 <input className="filtro" value={pr.nome} aria-label="Nome da prova" onChange={(ev) => atualizar((e) => salvarProva(e, { ...pr, nome: ev.target.value }))} />
                 <input className="filtro curto" value={pr.banca} aria-label="Banca" onChange={(ev) => atualizar((e) => salvarProva(e, { ...pr, banca: ev.target.value }))} />
                 <input
@@ -165,6 +165,14 @@ export function Configuracao() {
                   title="Deixe sem data enquanto o edital não sai (pré-edital)"
                   onChange={(ev) => atualizar((e) => salvarProva(e, { ...pr, data: ev.target.value }))}
                 />
+                <label className="alternar prova-na-hoje" title="Mostrar a contagem desta prova na tela Hoje">
+                  <input
+                    type="checkbox"
+                    checked={provaNaHoje(pr, estado.parametros.concurso)}
+                    onChange={(ev) => atualizar((e) => salvarProva(e, { ...pr, naHoje: ev.target.checked }))}
+                  />
+                  <span>na Hoje</span>
+                </label>
                 {apagar === pr.id ? (
                   <button className="botao perigo pequeno" onClick={() => atualizar((e) => removerProva(e, pr.id))}>
                     Apagar
@@ -239,26 +247,21 @@ export function Configuracao() {
   )
 }
 
-/** Diz quais provas aparecem na tela Hoje: só as do plano ativo, pelo nome. */
+/** Explica a caixa "na Hoje" das provas. */
 function ProvasNaTelaHoje() {
   const { estado } = useEstado()
-  const plano = estado.parametros.concurso.trim()
-  if (!plano || estado.provas.length === 0) return null
-  const doPlano = provasDoPlano(estado.provas, plano)
-  const outras = estado.provas.filter((p) => !doPlano.includes(p))
-  if (outras.length === 0) return null
+  if (estado.provas.length === 0) return null
+  const na = provasDoPlano(estado.provas, estado.parametros.concurso)
   return (
     <p className="discreto">
-      A tela Hoje mostra só as provas do plano <b>{plano}</b>
-      {doPlano.length > 0 ? (
+      Marque <b>na Hoje</b> nas provas que devem aparecer na tela Hoje.{' '}
+      {na.length ? (
         <>
-          : <b>{doPlano.map((p) => p.nome).join(', ')}</b>.
+          Hoje aparecem: <b>{na.map((p) => p.nome).join(', ')}</b>.
         </>
       ) : (
-        <>. Nenhuma prova tem esse nome, então o plano aparece como pré-edital.</>
-      )}{' '}
-      Ficam só aqui: {outras.map((p) => p.nome).join(', ')}. Para uma prova aparecer, use no nome dela o nome do plano (troque o nome do plano em{' '}
-      <Link to="/planos">Planos</Link>).
+        'Nenhuma marcada: o plano aparece como pré-edital.'
+      )}
     </p>
   )
 }

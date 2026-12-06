@@ -50,7 +50,7 @@ export function validarDivisao(p: Pick<Parametros, 'pctErros' | 'pctIneditas' | 
 
 export function salvarProva(e: EstadoApp, p: Omit<Prova, 'id'> & { id?: string }): EstadoApp {
   const id = p.id ?? idDoNome(p.nome, e.provas.map((x) => x.id))
-  const prova: Prova = { id, nome: p.nome.trim(), banca: p.banca.trim(), data: p.data }
+  const prova: Prova = { id, nome: p.nome.trim(), banca: p.banca.trim(), data: p.data, ...(typeof p.naHoje === 'boolean' ? { naHoje: p.naHoje } : {}) }
   const existe = e.provas.some((x) => x.id === id)
   const provas = existe ? e.provas.map((x) => (x.id === id ? prova : x)) : [...e.provas, prova]
   return { ...e, provas: ordenarProvas(provas) }
