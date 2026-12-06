@@ -23,6 +23,8 @@ export interface Preset {
   detalhe?: string
   /** Tópico já preenchido (revisão vinda da fila do dia). */
   topico?: string
+  /** Abre já com "lançar questões" marcado e sem minutos (botão Lançar questões). */
+  comQuestoes?: boolean
 }
 
 interface Ctx {
@@ -326,10 +328,10 @@ function Folha({
   const ontem = ontemISO()
   const [alvo, setAlvo] = useState(alvoInicial)
   const [parte, setParte] = useState<Parte>(preset.alvo === 'revisao' ? 'revisao' : (preset.parte ?? 'nucleo'))
-  const [minutos, setMinutos] = useState(preset.minutos && preset.minutos > 0 ? preset.minutos : doFoco ? 0 : 30)
+  const [minutos, setMinutos] = useState(preset.minutos && preset.minutos > 0 ? preset.minutos : doFoco || preset.comQuestoes ? 0 : 30)
   const [quando, setQuando] = useState<Quando>('hoje')
   const [outroDia, setOutroDia] = useState(ontem)
-  const [comQuestoes, setComQuestoes] = useState(false)
+  const [comQuestoes, setComQuestoes] = useState(!!preset.comQuestoes)
   const [detalhes, setDetalhes] = useState(false)
   const [topico, setTopico] = useState(preset.topico ?? '')
   const [obs, setObs] = useState('')
@@ -430,7 +432,7 @@ function Folha({
       agendar && !ehErros && intervalos.length ? `${intervalos.length} revisões agendadas` : '',
     ].filter(Boolean)
     if (continuar) {
-      setMinutos(30)
+      setMinutos(preset.comQuestoes ? 0 : 30)
       setResolvidas('')
       setAcertos('')
       setObs('')
