@@ -122,7 +122,7 @@ export function Edital() {
         <div className="kpi">
           <span className="kpi-rotulo">Revisados</span>
           <b>{geral.Revisado}</b>
-          <span className="discreto">{geral.Questões} com questões</span>
+          <span className="discreto">{geral.Questões} com questões, sem revisar</span>
         </div>
         {concursos.length > 0 ? (
           <div className="kpi">
