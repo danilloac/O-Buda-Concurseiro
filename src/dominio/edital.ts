@@ -40,8 +40,20 @@ export function comparacao(itens: ItemEdital[]) {
   return { comuns, porConcurso }
 }
 
-export function statusDe(mapa: Record<string, StatusEdital>, n: number): StatusEdital {
-  return mapa[String(n)] ?? 'Não visto'
+/**
+ * Status do item. Com `comQuestoes` (itens que já têm questões no Log), um item marcado
+ * como Não visto ou Teoria aparece como Questões: o Log manda, sem precisar marcar à mão.
+ */
+export function statusDe(mapa: Record<string, StatusEdital>, n: number, comQuestoes?: ReadonlySet<number>): StatusEdital {
+  const s = mapa[String(n)] ?? 'Não visto'
+  if (comQuestoes?.has(n) && (s === 'Não visto' || s === 'Teoria')) return 'Questões'
+  return s
+}
+
+/** Próximo status ao tocar. Item com questões no Log alterna só entre Questões e Revisado. */
+export function proximoStatusDoItem(s: StatusEdital, temQuestoes: boolean): StatusEdital {
+  if (temQuestoes) return s === 'Revisado' ? 'Não visto' : 'Revisado'
+  return proximoStatus(s)
 }
 
 export function proximoStatus(s: StatusEdital): StatusEdital {
@@ -57,9 +69,9 @@ export function marcarItem(e: EstadoApp, n: number, s: StatusEdital): EstadoApp 
 
 export type Contagem = Record<StatusEdital, number>
 
-export function contar(itens: ItemEdital[], mapa: Record<string, StatusEdital>): Contagem {
+export function contar(itens: ItemEdital[], mapa: Record<string, StatusEdital>, comQuestoes?: ReadonlySet<number>): Contagem {
   const c: Contagem = { 'Não visto': 0, Teoria: 0, Questões: 0, Revisado: 0 }
-  for (const i of itens) c[statusDe(mapa, i.n)]++
+  for (const i of itens) c[statusDe(mapa, i.n, comQuestoes)]++
   return c
 }
 
@@ -78,12 +90,12 @@ export interface GrupoEdital {
 }
 
 /** Agrupa por matéria na ordem do edital, com o desempenho da matéria no Log. */
-export function porMateria(itens: ItemEdital[], mapa: Record<string, StatusEdital>, log: LogQuestao[]): GrupoEdital[] {
+export function porMateria(itens: ItemEdital[], mapa: Record<string, StatusEdital>, log: LogQuestao[], comQuestoes?: ReadonlySet<number>): GrupoEdital[] {
   const grupos = new Map<string, ItemEdital[]>()
   for (const i of itens) grupos.set(i.materiaId, [...(grupos.get(i.materiaId) ?? []), i])
   return [...grupos].map(([materiaId, lista]) => {
     const t = totais(log.filter((l) => l.materiaId === materiaId))
-    return { materiaId, itens: lista, contagem: contar(lista, mapa), questoes: t.resolvidas, acerto: t.pct }
+    return { materiaId, itens: lista, contagem: contar(lista, mapa, comQuestoes), questoes: t.resolvidas, acerto: t.pct }
   })
 }
 

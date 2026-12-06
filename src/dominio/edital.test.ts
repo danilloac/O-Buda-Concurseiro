@@ -108,3 +108,20 @@ a) Windows 10`)
     expect(mais.materias).toHaveLength(e.materias.length)
   })
 })
+
+describe('status do edital pelo Log', () => {
+  it('item com questões no Log aparece como Questões e alterna com Revisado', async () => {
+    const { statusDe, proximoStatusDoItem } = await import('./edital')
+    const { itensComQuestoes } = await import('./materias')
+    const { estadoInicial } = await import('../dados/inicial')
+    const e = estadoInicial()
+    const com = itensComQuestoes(e)
+    expect(com.size).toBeGreaterThan(0)
+    const n = [...com][0]
+    expect(statusDe({}, n, com)).toBe('Questões')
+    expect(statusDe({ [n]: 'Teoria' }, n, com)).toBe('Questões')
+    expect(statusDe({ [n]: 'Revisado' }, n, com)).toBe('Revisado')
+    expect(proximoStatusDoItem('Questões', true)).toBe('Revisado')
+    expect(proximoStatusDoItem('Revisado', true)).toBe('Não visto')
+  })
+})

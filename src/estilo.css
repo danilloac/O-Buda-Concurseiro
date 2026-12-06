@@ -1553,3 +1553,5 @@ a.sessao { text-decoration: none; }
 .divisao-hoje li.erros::before { background: var(--perigo); }
 .divisao-hoje li.revisao::before { background: var(--cauda); }
 button.pd-mais { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.eg-uso .acerto-ok { color: var(--ideal-tx); }
+.eg-uso .acerto-baixo { color: var(--perigo-tx); }

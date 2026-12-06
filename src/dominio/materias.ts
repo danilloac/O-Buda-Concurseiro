@@ -1,4 +1,5 @@
 import { parecenca } from './importacao'
+import { resolvedorDeEquivalencias } from './equivalencia'
 import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
 
 // Aba Matérias: tudo de uma matéria num lugar só, com os tópicos (itens do edital).
@@ -170,4 +171,17 @@ export function acertoPorItem(
   }
   soltos.sort((a, b) => b.resolvidas - a.resolvidas)
   return { porItem, soltos }
+}
+
+/** Acerto de cada item do edital pelo Log do plano todo (pela equivalência Tec × edital). */
+export function acertoDoEdital(e: Pick<EstadoApp, 'editalItens' | 'equivalencias' | 'materias' | 'log'>): AcertoTopicos['porItem'] {
+  const eq = resolvedorDeEquivalencias(e)
+  return acertoPorItem(e.editalItens, e.log, 0.5, eq).porItem
+}
+
+/** Itens do edital que já têm questões no Log (contam como "Questões" no edital). */
+export function itensComQuestoes(e: Pick<EstadoApp, 'editalItens' | 'equivalencias' | 'materias' | 'log'>): Set<number> {
+  const s = new Set<number>()
+  for (const [n, x] of acertoDoEdital(e)) if (x.resolvidas > 0) s.add(n)
+  return s
 }

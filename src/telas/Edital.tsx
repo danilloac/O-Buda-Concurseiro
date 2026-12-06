@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { Link } from 'react-router-dom'
-import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRecorte, pctVisto, porMateria, proximoStatus, statusDe, type Contagem, type Recorte } from '../dominio/edital'
+import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRecorte, pctVisto, porMateria, proximoStatusDoItem, statusDe, type Contagem, type Recorte } from '../dominio/edital'
 import { fmtPct } from '../dominio/log'
 import type { ItemEdital, StatusEdital } from '../dominio/tipos'
 import { CORTE_NUCLEO } from '../dominio/importacao'
+import { useAcertoDoEdital } from '../componentes/TopicoTec'
 
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
@@ -61,13 +62,14 @@ export function Edital() {
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const itens = useMemo(() => noRecorte(EDITAL, recorteValido), [EDITAL, recorteValido])
   const comp = comparacao(EDITAL)
-  const geral = contar(itens, estado.edital)
+  const { porItem: acertoItem, comQuestoes } = useAcertoDoEdital()
+  const geral = contar(itens, estado.edital, comQuestoes)
   const termo = sem(busca.trim())
   const porBusca = termo ? itens.filter((i) => sem(`${i.item} ${nomes.get(i.materiaId) ?? ''}`).includes(termo)) : itens
   const filtrados =
-    mostrar === 'todos' ? porBusca : porBusca.filter((i) => (statusDe(estado.edital, i.n) === 'Não visto') === (mostrar === 'nao'))
+    mostrar === 'todos' ? porBusca : porBusca.filter((i) => (statusDe(estado.edital, i.n, comQuestoes) === 'Não visto') === (mostrar === 'nao'))
   const filtrando = !!termo || mostrar !== 'todos'
-  const grupos = useMemo(() => porMateria(filtrados, estado.edital, estado.log), [filtrados, estado.edital, estado.log])
+  const grupos = useMemo(() => porMateria(filtrados, estado.edital, estado.log, comQuestoes), [filtrados, estado.edital, estado.log, comQuestoes])
 
   return (
     <>
@@ -83,7 +85,7 @@ export function Edital() {
         )}
       </header>
       <IntroTela id="edital" titulo="O edital, item por item">
-        <p>Marque o status de cada item do edital conforme estuda. O peso de cada matéria no edital ajuda a calcular as metas do giro, e a incidência marca o que é núcleo e o que é cauda.</p>
+        <p>Marque Teoria e Revisado conforme estuda; Questões o app marca sozinho quando o item tem questões no Log. O peso de cada matéria no edital ajuda a calcular as metas do giro, e a incidência marca o que é núcleo e o que é cauda.</p>
       </IntroTela>
 
 
@@ -202,8 +204,10 @@ export function Edital() {
                 </summary>
                 <ol className="eg-itens">
                   {g.itens.map((i) => {
-                    const s = statusDe(estado.edital, i.n)
+                    const s = statusDe(estado.edital, i.n, comQuestoes)
                     const u = porItem.get(`${i.materiaId}|${sem(i.item)}`)
+                    const a = acertoItem.get(i.n)
+                    const proximo = proximoStatusDoItem(s, comQuestoes.has(i.n))
                     return (
                       <li key={i.n}>
                         <span className="eg-n">{i.n}</span>
@@ -216,17 +220,22 @@ export function Edital() {
                               {i.pct ? ` ${fmtPct(i.pct)}` : ''}
                             </span>
                           )}
-                          {u && (u.ultimo || u.resolvidas > 0) && (
+                          {((u && u.ultimo) || (a && a.resolvidas > 0)) && (
                             <small className="eg-uso">
-                              {u.ultimo ? `último estudo ${u.ultimo.slice(8, 10)}/${u.ultimo.slice(5, 7)}` : ''}
-                              {u.resolvidas ? ` · ${u.resolvidas} questões · ${fmtPct(u.acertos / u.resolvidas)}` : ''}
+                              {a && a.resolvidas > 0 && (
+                                <b className={a.acertos / a.resolvidas >= estado.parametros.metaAcerto ? 'acerto-ok' : 'acerto-baixo'}>
+                                  {fmtPct(a.acertos / a.resolvidas)} em {a.resolvidas} q
+                                </b>
+                              )}
+                              {u?.ultimo ? `${a && a.resolvidas > 0 ? ' · ' : ''}último estudo ${u.ultimo.slice(8, 10)}/${u.ultimo.slice(5, 7)}` : ''}
                             </small>
                           )}
                         </span>
                         <button
                           className={`eg-status ${CLASSE[s]}`}
-                          aria-label={`${i.item}: ${s}. Mudar para ${proximoStatus(s)}`}
-                          onClick={() => atualizar((e) => marcarItem(e, i.n, proximoStatus(s)))}
+                          aria-label={`${i.item}: ${s}. Mudar para ${proximo}`}
+                          title={comQuestoes.has(i.n) && s === 'Questões' ? 'Questões no Log: marcado sozinho' : undefined}
+                          onClick={() => atualizar((e) => marcarItem(e, i.n, proximo))}
                         >
                           {s}
                         </button>
@@ -239,7 +248,8 @@ export function Edital() {
           })}
         </div>
         <p className="discreto legenda-meta">
-          O acerto vem do Log da matéria inteira. Núcleo e cauda vêm da incidência (Importar ou revisar edital → Incidência).
+          O acerto de cada item vem do Log, pela equivalência Tec × edital; item com questões no Log fica como Questões sozinho. Núcleo e cauda vêm da
+          incidência (Importar ou revisar edital → Incidência).
         </p>
       </section>
         </>

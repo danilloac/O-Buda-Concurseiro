@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { acertoDoEdital } from '../dominio/materias'
 import { useEstado } from '../dados/Estado'
 import { resolvedorDeEquivalencias, type Resolvedor } from '../dominio/equivalencia'
 
@@ -9,6 +10,16 @@ export function useEquivalencia(): Resolvedor {
     () => resolvedorDeEquivalencias({ editalItens: estado.editalItens, equivalencias: estado.equivalencias, materias: estado.materias }),
     [estado.editalItens, estado.equivalencias, estado.materias],
   )
+}
+
+/** Acerto de cada item do edital pelo Log e os itens que já têm questões (status Questões automático). */
+export function useAcertoDoEdital() {
+  const { estado } = useEstado()
+  return useMemo(() => {
+    const porItem = acertoDoEdital(estado)
+    const comQuestoes = new Set([...porItem].filter(([, x]) => x.resolvidas > 0).map(([n]) => n))
+    return { porItem, comQuestoes }
+  }, [estado.editalItens, estado.equivalencias, estado.materias, estado.log]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Só a linha menor: "Edital 42 · Texto do item" (nada se o tópico não tem item). */

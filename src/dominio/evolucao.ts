@@ -1,5 +1,6 @@
 import { contar, pctVisto } from './edital'
 import { totais } from './log'
+import { itensComQuestoes } from './materias'
 import type { EstadoApp, FrenteSessao, GiroFechado } from './tipos'
 
 // Números de "como estou indo?": tempo por dia, constância, metas dos giros e
@@ -101,7 +102,7 @@ export function resumoTopo(e: EstadoApp, hoje: string): ResumoTopo {
   let mes = 0
   for (const d of mapa.keys()) if (d >= inicioMes && d <= hoje) mes += diaDeEstudo(mapa, d, minimo).minutos
   const t = totais(e.log.filter((l) => l.data >= inicioMes && l.data <= hoje))
-  const c = contar(e.editalItens, e.edital)
+  const c = contar(e.editalItens, e.edital, itensComQuestoes(e))
   const total = e.editalItens.length
   return {
     hoje: diaDeEstudo(mapa, hoje, minimo).minutos,

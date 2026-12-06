@@ -1,4 +1,4 @@
-import { useEquivalencia } from '../componentes/TopicoTec'
+import { useAcertoDoEdital, useEquivalencia } from '../componentes/TopicoTec'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
@@ -6,7 +6,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { CamposMateria } from '../componentes/CamposMateria'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { alterarMateria, novaMateria } from '../dominio/config'
-import { marcarItem, proximoStatus, statusDe } from '../dominio/edital'
+import { marcarItem, proximoStatusDoItem, statusDe } from '../dominio/edital'
 import { fmtMin } from '../dominio/evolucao'
 import { acertoDaMateria, metasDoGiro, pesosDoGiro } from '../dominio/giro'
 import { fmtPct, totais } from '../dominio/log'
@@ -24,7 +24,7 @@ interface Numeros {
   vistos: number
 }
 
-function numerosDa(e: EstadoApp, m: Materia): Numeros {
+function numerosDa(e: EstadoApp, m: Materia, comQuestoes?: ReadonlySet<number>): Numeros {
   const t = totais(e.log.filter((l) => l.materiaId === m.id))
   const itens = topicosDe(e, m.id)
   return {
@@ -32,7 +32,7 @@ function numerosDa(e: EstadoApp, m: Materia): Numeros {
     acerto: t.pct,
     minutos: (e.sessoes ?? []).reduce((s, x) => (x.materiaId === m.id ? s + x.minutos : s), 0),
     topicos: itens.length,
-    vistos: itens.filter((i) => statusDe(e.edital, i.n) !== 'Não visto').length,
+    vistos: itens.filter((i) => statusDe(e.edital, i.n, comQuestoes) !== 'Não visto').length,
   }
 }
 
@@ -52,6 +52,7 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
   const [busca, setBusca] = useState('')
   const [nova, setNova] = useState('')
   const [filtro, setFiltro] = useState<'todas' | 'giro' | 'fora'>('todas')
+  const { comQuestoes } = useAcertoDoEdital()
   const pesos = useMemo(() => pesosDoGiro(estado), [estado])
   const metas = useMemo(() => metasDoGiro(estado, pesos), [estado, pesos])
   const ordem = new Map(estado.giro.ordem.map((id, i) => [id, i]))
@@ -117,7 +118,7 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
 
       <div className="materias-grade">
         {lista.map((m) => {
-          const n = numerosDa(estado, m)
+          const n = numerosDa(estado, m, comQuestoes)
           const me = metas.get(m.id)
           const nivel = pesos.get(m.id)?.nivel ?? m.nivel
           return (
@@ -165,7 +166,8 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
 
 function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const { estado, atualizar } = useEstado()
-  const n = numerosDa(estado, m)
+  const { comQuestoes } = useAcertoDoEdital()
+  const n = numerosDa(estado, m, comQuestoes)
   const hist = acertoDaMateria(m, estado.log, estado.historicoBase)
   const itens = topicosDe(estado, m.id)
   const sessoes = (estado.sessoes ?? []).filter((s) => s.materiaId === m.id).sort((a, b) => (a.data < b.data ? 1 : -1))
@@ -324,7 +326,9 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
       {itens.length === 0 && <p className="vazio">Nenhum tópico ainda. Adicione abaixo ou importe o edital.</p>}
       <ol className="topicos-lista">
         {itens.map((i, k) => {
-          const s = statusDe(estado.edital, i.n)
+          const temQ = (acertos.get(i.n)?.resolvidas ?? 0) > 0
+          const s = statusDe(estado.edital, i.n, temQ ? new Set([i.n]) : undefined)
+          const prox = proximoStatusDoItem(s, temQ)
           return (
             <li key={i.n} className={i.nivel === 2 ? 'sub' : ''}>
               {editando === i.n ? (
@@ -417,8 +421,8 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
                   })()}
                   <button
                     className={`eg-status ${CLASSE[s]}`}
-                    aria-label={`${i.item}: ${s}. Mudar para ${proximoStatus(s)}`}
-                    onClick={() => atualizar((e) => marcarItem(e, i.n, proximoStatus(s)))}
+                    aria-label={`${i.item}: ${s}. Mudar para ${prox}`}
+                    onClick={() => atualizar((e) => marcarItem(e, i.n, prox))}
                   >
                     {s}
                   </button>
