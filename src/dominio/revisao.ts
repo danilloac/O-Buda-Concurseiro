@@ -1,5 +1,6 @@
 import type { EstadoApp, Incidencia, LogQuestao, Materia, StatusTopico, TopicoRevisao } from './tipos'
 import { totais } from './log'
+import { hojeISO } from './datas'
 
 const normal = (s: string) => s.trim().toLowerCase()
 
@@ -39,7 +40,7 @@ export function desempenhoNoLog(log: LogQuestao[], materiaId: string | undefined
 export function adicionarNaRevisao(
   e: EstadoApp,
   novo: { materia: string; topico: string; acumulado?: number | null; incidencia?: Incidencia; observacao?: string },
-  hoje = new Date().toISOString().slice(0, 10),
+  hoje = hojeISO(),
 ): EstadoApp {
   if (!novo.topico.trim() || estaNaRevisao(e.revisao, novo.materia, novo.topico)) return e
   // Posto à mão já acima da meta (ex.: erro recorrente com acerto alto): não sai sozinho.

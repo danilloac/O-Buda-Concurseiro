@@ -12,10 +12,12 @@ function somaDias(iso: string, dias: number): string {
 }
 
 /** Todas as semanas do primeiro ao último registro (semanas sem estudo entram zeradas). */
-export function semanasDoLog(log: LogQuestao[]): string[] {
+export function semanasDoLog(log: LogQuestao[], ate?: string): string[] {
   if (log.length === 0) return []
   const datas = log.map((l) => l.data).sort()
-  const fim = semanaDe(datas[datas.length - 1])
+  const ultima = semanaDe(datas[datas.length - 1])
+  // Vai até a semana de hoje: semanas paradas no fim também aparecem zeradas.
+  const fim = ate && semanaDe(ate) > ultima ? semanaDe(ate) : ultima
   const lista: string[] = []
   for (let s = semanaDe(datas[0]); s <= fim; s = somaDias(s, 7)) lista.push(s)
   return lista
@@ -34,8 +36,8 @@ export interface LinhaMateria extends Totais {
 }
 
 /** Tabela por matéria da Visão Geral, com a evolução semanal de cada uma. */
-export function porMateria(estado: EstadoApp): LinhaMateria[] {
-  const semanas = semanasDoLog(estado.log)
+export function porMateria(estado: EstadoApp, ate?: string): LinhaMateria[] {
+  const semanas = semanasDoLog(estado.log, ate)
   return estado.materias
     .map((materia) => {
       const linhas = estado.log.filter((l) => l.materiaId === materia.id)

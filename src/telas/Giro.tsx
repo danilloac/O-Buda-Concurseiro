@@ -81,15 +81,6 @@ export function Giro() {
         </button>
       </header>
 
-      <IntroTela id="giro" titulo="Sua semana, matéria por matéria">
-        <p>
-          Cada matéria tem uma faixa de minutos na semana. Chegou ao <b>mínimo</b>, ela está concluída; o <b>ideal</b> é o alvo. Some os
-          minutos pelo botão <b>Registrar</b> ou abrindo a matéria aqui. Quando tudo chegar ao mínimo, feche o giro.
-        </p>
-      </IntroTela>
-
-      <ProximoEstudo depois={0} />
-
       {confirmar && (
         <div className="aviso confirmar-giro" role="alertdialog" aria-label="Confirmar fechamento do giro">
           <span>
@@ -113,6 +104,16 @@ export function Giro() {
           </span>
         </div>
       )}
+
+      <IntroTela id="giro" titulo="Sua semana, matéria por matéria">
+        <p>
+          Cada matéria tem uma faixa de minutos na semana. Chegou ao <b>mínimo</b>, ela está concluída; o <b>ideal</b> é o alvo. Some os
+          minutos pelo botão <b>Registrar</b> ou abrindo a matéria aqui. Quando tudo chegar ao mínimo, feche o giro.
+        </p>
+      </IntroTela>
+
+      <ProximoEstudo depois={0} />
+
 
       <div className="grade duas">
         <section className="cartao">
@@ -165,7 +166,7 @@ export function Giro() {
           </p>
         </section>
 
-        <OQueFazer itens={urgencias} />
+        <OQueFazer itens={urgencias} naGiro />
       </div>
 
       <div className="barra-materias">

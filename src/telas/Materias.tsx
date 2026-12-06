@@ -12,6 +12,9 @@ import { acertoDaMateria, metasDoGiro, pesosDoGiro } from '../dominio/giro'
 import { fmtPct, totais } from '../dominio/log'
 import { acertoPorItem, alterarTopico, moverTopico, type AcertoTopicos, novoTopico, removerMateria, removerTopico, topicosDe, usoDaMateria } from '../dominio/materias'
 import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/tipos'
+import { hojeISO } from '../dominio/datas'
+import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
+import { SemData } from './HistoricoDias'
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -30,7 +33,10 @@ function numerosDa(e: EstadoApp, m: Materia): Numeros {
   return {
     questoes: t.resolvidas,
     acerto: t.pct,
-    minutos: (e.sessoes ?? []).reduce((s, x) => (x.materiaId === m.id ? s + x.minutos : s), 0),
+    // Sessões com data + minutos do giro atual que ainda não têm dia (vindos da planilha ou do +5 antigo).
+    minutos:
+      (e.sessoes ?? []).reduce((s, x) => (x.materiaId === m.id ? s + x.minutos : s), 0) +
+      minutosSemData(e).reduce((s, x) => (x.materiaId === m.id ? s + x.minutos : s), 0),
     topicos: itens.length,
     vistos: itens.filter((i) => statusDe(e.edital, i.n) !== 'Não visto').length,
   }
@@ -169,6 +175,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const hist = acertoDaMateria(m, estado.log, estado.historicoBase)
   const itens = topicosDe(estado, m.id)
   const sessoes = (estado.sessoes ?? []).filter((s) => s.materiaId === m.id).sort((a, b) => (a.data < b.data ? 1 : -1))
+  const semData = minutosSemData(estado).filter((x) => x.materiaId === m.id)
   const linhas = estado.log.filter((l) => l.materiaId === m.id).sort((a, b) => (a.data < b.data ? 1 : -1))
   const [verTodasSessoes, setVerTodasSessoes] = useState(false)
   const [verTodasLinhas, setVerTodasLinhas] = useState(false)
@@ -201,7 +208,9 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
         <div className="kpi">
           <span className="kpi-rotulo">Tempo estudado</span>
           <b>{n.minutos ? fmtMin(n.minutos) : '—'}</b>
-          <span className="discreto">{sessoes.length} sessões</span>
+          <span className="discreto">
+            {sessoes.length} sessões{semData.length ? ' + minutos sem data' : ''}
+          </span>
         </div>
         <div className="kpi">
           <span className="kpi-rotulo">Tópicos vistos</span>
@@ -223,6 +232,17 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
         </div>
 
         <div>
+          {semData.length > 0 && (
+            <SemData
+              itens={semData.map((x) => ({ ...x, nome: m.nome }))}
+              inicio={estado.giro.inicio}
+              numero={estado.giro.numero}
+              hoje={hojeISO()}
+              salvar={(x, mud) => atualizar((e) => editarSemData(e, x, mud))}
+              apagar={(x) => atualizar((e) => apagarSemData(e, x))}
+            />
+          )}
+
           <section className="cartao">
             <div className="secao-titulo">
               <h2>Sessões de estudo</h2>
