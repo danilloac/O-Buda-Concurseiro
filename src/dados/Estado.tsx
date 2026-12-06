@@ -3,10 +3,14 @@ import type { Session } from '@supabase/supabase-js'
 import type { EstadoApp } from '../dominio/tipos'
 import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../dominio/tec'
 import { comId, desserializar, religar, serializar, type Cofre } from '../dominio/planos'
+import { alinharGiro } from '../dominio/sessoes'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { hojeISO } from '../dominio/datas'
 import { estadoInicial } from './inicial'
-import { migrar } from './migracao'
+import { migrar as migrarBruto } from './migracao'
+
+/** Migra e deixa o giro com uma fonte só (as sessões). */
+const migrar = (x: unknown) => alinharGiro(migrarBruto(x))
 import { baixarEstado, enviarEstado, supabase } from './supabase'
 
 const CHAVE_LOCAL = 'buda:estado:v1'
@@ -18,7 +22,7 @@ function lerLocal(): Cofre {
   } catch {
     /* navegador sem armazenamento: segue com o inicial */
   }
-  return { atual: comId(estadoInicial()), outros: [] }
+  return { atual: comId(alinharGiro(estadoInicial())), outros: [] }
 }
 
 function gravarLocal(c: Cofre) {
@@ -100,7 +104,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
         const mudado = f(anterior)
         if (mudado === anterior) return anterior
         // Toda mudança marca o plano ativo como o mais novo: é por ele que nuvem e aparelho se comparam.
-        const novo: Cofre = { ...mudado, atual: { ...religar(mudado.atual), atualizadoEm: new Date().toISOString() } }
+        const novo: Cofre = { ...mudado, atual: { ...alinharGiro(religar(mudado.atual)), atualizadoEm: new Date().toISOString() } }
         gravarLocal(novo)
         if (sessao && pronto.current) {
           window.clearTimeout(timer.current)

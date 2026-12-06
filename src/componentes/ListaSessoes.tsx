@@ -40,7 +40,7 @@ export function ListaSessoes({ sessoes, mostrarData = false }: { sessoes: Sessao
               <span className="sessao-txt">
                 <b>{titulo(s)}</b>
                 <small>
-                  {mostrarData ? `${s.data.slice(8, 10)}/${s.data.slice(5, 7)} · ` : ''}
+                  {mostrarData ? (s.semDia ? 'sem dia · ' : `${s.data.slice(8, 10)}/${s.data.slice(5, 7)} · `) : ''}
                   {NOME_FRENTE[s.frente]}
                   {s.topico ? ` · ${s.topico}` : ''}
                 </small>
@@ -142,6 +142,7 @@ export function EditarSessao({
         <textarea rows={2} value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)} />
       </label>
       <p className="discreto" style={{ margin: 0 }}>
+        {s.semDia ? 'Este registro veio sem dia: escolha a data certa para ele entrar no dia a dia. ' : ''}
         Mudar matéria, frente, minutos ou data acerta o giro atual sozinho.
       </p>
       <div className="sessao-acoes">

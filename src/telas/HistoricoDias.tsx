@@ -5,8 +5,8 @@ import { fmtMin, NOME_FRENTE } from '../dominio/evolucao'
 import type { FrenteSessao, SessaoEstudo } from '../dominio/tipos'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { IconeSomar } from '../componentes/Icones'
-import { EditarSessao, ListaSessoes } from '../componentes/ListaSessoes'
-import { apagarSemData, datarMinutosSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
+import { ListaSessoes } from '../componentes/ListaSessoes'
+import { datarSemDia } from '../dominio/sessoes'
 
 const diaPorExtenso = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number)
@@ -27,29 +27,22 @@ export function HistoricoDias() {
   const filtradas = sessoes.filter(
     (s) => (!materia || (materia === 'erros' ? s.frente === 'erros' : s.materiaId === materia)) && (!frente || s.frente === frente),
   )
+  const comDia = filtradas.filter((s) => !s.semDia)
   const dias = useMemo(() => {
     const m = new Map<string, SessaoEstudo[]>()
-    for (const s of filtradas) m.set(s.data, [...(m.get(s.data) ?? []), s])
+    for (const s of comDia) m.set(s.data, [...(m.get(s.data) ?? []), s])
     return [...m].sort((a, b) => (a[0] < b[0] ? 1 : -1))
-  }, [filtradas])
-  const total = filtradas.reduce((a, s) => a + s.minutos, 0)
-  const doFoco = filtradas.filter((s) => s.origem === 'foco').reduce((a, s) => a + s.minutos, 0)
+  }, [comDia])
+  const total = comDia.reduce((a, s) => a + s.minutos, 0)
+  const doFoco = comDia.filter((s) => s.origem === 'foco').reduce((a, s) => a + s.minutos, 0)
   const materiasUsadas = [...new Set(sessoes.map((s) => s.materiaId).filter((x): x is string => !!x))]
 
-  const semData = minutosSemData(estado)
-  const cartaoSemData = semData.length > 0 && (
-    <SemData
-      itens={semData.map((x) => ({ ...x, nome: x.materiaId ? (nome.get(x.materiaId) ?? x.materiaId) : 'Caderno de erros' }))}
-      inicio={estado.giro.inicio}
-      numero={estado.giro.numero}
-      hoje={hoje}
-      datar={(data) => atualizar((e) => datarMinutosSemData(e, data))}
-      salvar={(x, m) => atualizar((e) => editarSemData(e, x, m))}
-      apagar={(x) => atualizar((e) => apagarSemData(e, x))}
-    />
+  const semDia = filtradas.filter((s) => s.semDia)
+  const cartaoSemData = semDia.length > 0 && (
+    <SemDia sessoes={semDia} inicio={estado.giro.inicio} numero={estado.giro.numero} hoje={hoje} datar={(data) => atualizar((e) => datarSemDia(e, data))} />
   )
 
-  if (sessoes.length === 0) {
+  if (sessoes.length === 0 || sessoes.every((s) => s.semDia)) {
     return (
       <>
         {cartaoSemData}
@@ -100,7 +93,7 @@ export function HistoricoDias() {
         <div className="kpi">
           <span className="kpi-rotulo">Tempo</span>
           <b>{fmtMin(total)}</b>
-          <span className="discreto">{filtradas.length} sessões</span>
+          <span className="discreto">{comDia.length} sessões com dia</span>
         </div>
         <div className="kpi">
           <span className="kpi-rotulo">Dias</span>
@@ -133,76 +126,22 @@ export function HistoricoDias() {
   )
 }
 
-type ItemSemData = { materiaId: string | null; frente: FrenteSessao; minutos: number; nome: string }
-
-/** Minutos que estão no giro atual sem sessão (vindos da planilha ou de antes do +5 virar sessão). */
-export function SemData({
-  itens,
-  inicio,
-  numero,
-  hoje,
-  datar,
-  salvar,
-  apagar,
-}: {
-  itens: ItemSemData[]
-  inicio: string
-  numero: number
-  hoje: string
-  /** Sem esta função, o cartão não mostra o "Passar para o dia a dia" (só corrigir ou apagar). */
-  datar?: (data: string) => void
-  salvar: (x: ItemSemData, m: Pick<SessaoEstudo, 'minutos' | 'data' | 'topico' | 'obs' | 'materiaId' | 'frente'>) => void
-  apagar: (x: ItemSemData) => void
-}) {
+/** Sessões do giro atual que vieram sem dia (planilha ou +5 antigo): contam no giro, mas não em nenhum dia. */
+function SemDia({ sessoes, inicio, numero, hoje, datar }: { sessoes: SessaoEstudo[]; inicio: string; numero: number; hoje: string; datar: (data: string) => void }) {
   const [data, setData] = useState(hoje)
-  const [editando, setEditando] = useState<string | null>(null)
-  const chave = (x: ItemSemData) => `${x.materiaId}|${x.frente}`
-  const total = itens.reduce((a, x) => a + x.minutos, 0)
+  const total = sessoes.reduce((a, x) => a + x.minutos, 0)
   const valida = data >= inicio && data <= hoje
   return (
-    <section className="cartao dia-sessoes" aria-label="Minutos do giro sem data">
+    <section className="cartao dia-sessoes" aria-label="Minutos do giro sem dia">
       <div className="secao-titulo">
-        <h2>No giro {numero}, sem data</h2>
+        <h2>No giro {numero}, sem dia</h2>
         <span className="dia-total">{fmtMin(total)}</span>
       </div>
       <p className="discreto">
-        Estes minutos contam no giro, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Giro antes de virarem sessão. Toque num item
-        para corrigir ou apagar{datar ? ', ou escolha o dia abaixo para passar todos ao dia a dia (o giro não muda)' : ''}.
+        Estes minutos contam no giro, mas não têm dia certo: vieram da planilha ou do +5 antigo da tela Giro. Toque num item para corrigir (com a data
+        certa ele vai para o dia) ou apagar, ou escolha um dia abaixo para todos.
       </p>
-      <ul className="sessoes">
-        {itens.map((x) =>
-          editando === chave(x) ? (
-            <EditarSessao
-              key={chave(x)}
-              s={{ id: chave(x), data: hoje, materiaId: x.materiaId, frente: x.frente, minutos: x.minutos, topico: '', obs: '', origem: 'giro', giro: numero }}
-              fechar={() => setEditando(null)}
-              salvar={(m) => {
-                salvar(x, m)
-                setEditando(null)
-              }}
-              apagar={() => {
-                apagar(x)
-                setEditando(null)
-              }}
-            />
-          ) : (
-            <li key={chave(x)}>
-              <button type="button" className="sessao" onClick={() => setEditando(chave(x))} aria-label={`Corrigir minutos sem data de ${x.nome}`}>
-                <span className={`sessao-ponto ${x.frente}`} aria-hidden="true" />
-                <span className="sessao-txt">
-                  <b>{x.nome}</b>
-                  <small>{NOME_FRENTE[x.frente]}</small>
-                </span>
-                <span className="sessao-min">{fmtMin(x.minutos)}</span>
-                <span className="sessao-editar" aria-hidden="true">
-                  Editar
-                </span>
-              </button>
-            </li>
-          ),
-        )}
-      </ul>
-      {datar && (
+      <ListaSessoes sessoes={sessoes} />
       <div className="filtros-dias" style={{ alignItems: 'end' }}>
         <label className="campo">
           <span>Dia desses minutos</span>
@@ -212,7 +151,6 @@ export function SemData({
           Passar para o dia a dia
         </button>
       </div>
-      )}
     </section>
   )
 }

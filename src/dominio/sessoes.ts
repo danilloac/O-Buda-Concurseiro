@@ -44,9 +44,12 @@ export function registrarSessao(e: EstadoApp, n: NovaSessao): EstadoApp {
   return novo
 }
 
+/** A sessão tem um dia de verdade? (as "sem dia" contam no giro, mas não na constância nem no dia a dia) */
+export const comDia = (s: SessaoEstudo) => !s.semDia
+
 /** Minutos registrados em sessões num dia. */
 export function minutosNoDia(sessoes: SessaoEstudo[], data: string): number {
-  return sessoes.reduce((s, x) => (x.data === data ? s + x.minutos : s), 0)
+  return sessoes.reduce((s, x) => (x.data === data && comDia(x) ? s + x.minutos : s), 0)
 }
 
 // ---------- fila "Próximo estudo" ----------
@@ -255,7 +258,7 @@ export function editarSemData(
 }
 
 /** Dá uma data aos minutos sem sessão: viram sessões do giro atual, sem somar de novo no giro. */
-export function datarMinutosSemData(e: EstadoApp, data: string): EstadoApp {
+export function datarMinutosSemData(e: EstadoApp, data: string, semDia = false): EstadoApp {
   const fora = minutosSemData(e)
   if (!fora.length) return e
   const dia = data < e.giro.inicio ? e.giro.inicio : data
@@ -266,11 +269,55 @@ export function datarMinutosSemData(e: EstadoApp, data: string): EstadoApp {
     frente: x.frente,
     minutos: x.minutos,
     topico: '',
-    obs: 'Marcado no giro sem data',
+    obs: semDia ? 'Veio sem dia (planilha ou +5 antigo)' : 'Marcado no giro sem data',
     origem: 'giro',
     giro: e.giro.numero,
+    ...(semDia ? { semDia: true } : {}),
   }))
   return { ...e, sessoes: [...(e.sessoes ?? []), ...novas] }
+}
+
+/** Dá um dia às sessões "sem dia" do giro atual (continuam no giro). */
+export function datarSemDia(e: EstadoApp, data: string): EstadoApp {
+  const dia = data < e.giro.inicio ? e.giro.inicio : data
+  if (!(e.sessoes ?? []).some((s) => s.semDia)) return e
+  return {
+    ...e,
+    sessoes: e.sessoes.map((s) => {
+      if (!s.semDia) return s
+      const { semDia: _, ...resto } = s
+      return s.giro === e.giro.numero ? { ...resto, data: dia } : resto
+    }),
+  }
+}
+
+const vazia = () => ({ nucleo: 0, cauda: 0, revisao: 0 })
+
+/**
+ * Uma fonte só: os minutos do giro atual são a soma das sessões dele. Minutos que estejam
+ * só no giro (planilha, +5 antigo) viram sessões "sem dia" no início do giro, e o giro é
+ * recalculado a partir das sessões. Devolve o mesmo objeto quando nada muda.
+ */
+export function alinharGiro(e: EstadoApp): EstadoApp {
+  if (!e.giro) return e
+  const n = datarMinutosSemData(e, e.giro.inicio, true)
+  const marc: Record<string, { nucleo: number; cauda: number; revisao: number }> = {}
+  let erros = 0
+  for (const s of n.sessoes ?? []) {
+    if (s.giro !== n.giro.numero) continue
+    if (s.frente === 'erros') erros += s.minutos
+    else if (s.materiaId) (marc[s.materiaId] ??= vazia())[s.frente] += s.minutos
+  }
+  const atual = n.giro.marcacoes
+  const ids = new Set([...Object.keys(atual), ...Object.keys(marc)])
+  let igual = (n.giro.errosMin ?? 0) === erros
+  for (const id of ids) {
+    const a = atual[id] ?? vazia()
+    const b = marc[id] ?? vazia()
+    if ((a.nucleo ?? 0) !== b.nucleo || (a.cauda ?? 0) !== b.cauda || (a.revisao ?? 0) !== b.revisao) igual = false
+  }
+  if (igual) return n
+  return { ...n, giro: { ...n.giro, marcacoes: marc, errosMin: erros } }
 }
 
 /** Corrige uma sessão (minutos, data, tópico, comentário), acertando o giro. */
@@ -296,9 +343,11 @@ export function editarSessao(e: EstadoApp, id: string, m: Partial<Pick<SessaoEst
   const com = registrarSessao(sem, { ...s, ...m, origem: s.origem })
   if (com === sem) return sem // virou zero minutos: fica apagada
   const nova = com.sessoes[com.sessoes.length - 1]
+  // "Sem dia" só deixa de ser quando a data muda.
+  const semDia = s.semDia && (m.data ?? s.data) === s.data ? { semDia: true as const } : {}
   // Mantém o id e a posição original na lista.
   const i = e.sessoes.findIndex((x) => x.id === id)
   const lista = com.sessoes.slice(0, -1)
-  lista.splice(i, 0, { ...nova, id })
+  lista.splice(i, 0, { ...nova, ...semDia, id })
   return { ...com, sessoes: lista }
 }

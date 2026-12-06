@@ -19,7 +19,7 @@ import { detalheDaRevisao, parteDeHoje, revisoesDeHoje, textoDaParte } from '../
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
   const { estado } = useEstado()
-  const sessoes = (estado.sessoes ?? []).filter((s) => s.data === hoje)
+  const sessoes = (estado.sessoes ?? []).filter((s) => s.data === hoje && !s.semDia)
   // Questões lançadas à mão hoje. As do Tec (leitura ou planilha) viram um item só: são centenas
   // de linhas e se corrigem na tela Questões.
   const doDiaLog = estado.log.filter((l) => l.data === hoje)

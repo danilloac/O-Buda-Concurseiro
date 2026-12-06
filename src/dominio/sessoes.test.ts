@@ -155,3 +155,32 @@ describe('corrigir minutos sem data', () => {
     expect(e.sessoes).toEqual([])
   })
 })
+
+describe('giro com uma fonte só', () => {
+  it('minutos sem sessão viram sessões sem dia e o giro passa a vir das sessões', async () => {
+    const { alinharGiro, datarSemDia, minutosNoDia } = await import('./sessoes')
+    const e = estadoInicial()
+    const antes = { ...e.giro.marcacoes.portugues }
+    const a = alinharGiro(e)
+    expect(minutosSemData(a)).toEqual([])
+    expect(a.giro.marcacoes.portugues).toMatchObject(antes)
+    const sd = a.sessoes.filter((s) => s.semDia)
+    expect(sd.length).toBeGreaterThan(0)
+    expect(minutosNoDia(a.sessoes, a.giro.inicio)).toBe(0) // sem dia não conta em nenhum dia
+    expect(alinharGiro(a)).toBe(a) // estável
+    const d = datarSemDia(a, '2026-12-01')
+    expect(d.sessoes.some((s) => s.semDia)).toBe(false)
+    expect(alinharGiro(d).giro.marcacoes.portugues).toMatchObject(antes)
+    expect(minutosNoDia(d.sessoes, '2026-12-01')).toBe(sd.reduce((x, s) => x + s.minutos, 0))
+  })
+
+  it('o giro nunca fica abaixo das sessões', async () => {
+    const { alinharGiro } = await import('./sessoes')
+    const e = alinharGiro(estadoInicial())
+    const id = e.giro.ordem[0]
+    const n = registrarSessao(e, { data: '2026-12-03', materiaId: id, frente: 'nucleo', minutos: 20 })
+    const torto = { ...n, giro: { ...n.giro, marcacoes: { ...n.giro.marcacoes, [id]: { nucleo: 0, cauda: 0, revisao: 0 } } } }
+    const ok = alinharGiro(torto)
+    expect(ok.giro.marcacoes[id].nucleo).toBe(n.giro.marcacoes[id].nucleo)
+  })
+})

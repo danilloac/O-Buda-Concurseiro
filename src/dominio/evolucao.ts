@@ -27,6 +27,7 @@ export interface DiaDeEstudo {
 export function minutosPorDia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros'>): Map<string, { sessoes: number; log: number }> {
   const m = new Map<string, { sessoes: number; log: number }>()
   for (const s of e.sessoes ?? []) {
+    if (s.semDia) continue
     const x = m.get(s.data) ?? { sessoes: 0, log: 0 }
     x.sessoes += s.minutos
     m.set(s.data, x)
@@ -182,7 +183,8 @@ export interface TempoNoPeriodo {
 }
 
 export function tempoNoPeriodo(e: EstadoApp, hoje: string, periodo: Periodo): TempoNoPeriodo {
-  const datas = [...(e.sessoes ?? []).map((s) => s.data), ...e.log.map((l) => l.data)].sort()
+  const comDia = (e.sessoes ?? []).filter((s) => !s.semDia)
+  const datas = [...comDia.map((s) => s.data), ...e.log.map((l) => l.data)].sort()
   const primeiro = datas[0] ?? hoje
   const inicio = periodo === 'tudo' ? primeiro : somarDias(hoje, -(periodo - 1))
   const dias = Math.max(1, Math.floor((paraUTC(hoje) - paraUTC(inicio)) / 86_400_000) + 1)
@@ -190,7 +192,7 @@ export function tempoNoPeriodo(e: EstadoApp, hoje: string, periodo: Periodo): Te
   const minimo = e.parametros.minConstancia ?? 20
   let diasEstudados = 0
   for (let i = 0; i < dias; i++) if (diaDeEstudo(mapa, somarDias(inicio, i), minimo).conta) diasEstudados++
-  const ss = (e.sessoes ?? []).filter((s) => s.data >= inicio && s.data <= hoje)
+  const ss = comDia.filter((s) => s.data >= inicio && s.data <= hoje)
   const minutos = ss.reduce((s, x) => s + x.minutos, 0)
   const nomes = new Map(e.materias.map((m) => [m.id, m.nome]))
   const pm = new Map<string, number>()

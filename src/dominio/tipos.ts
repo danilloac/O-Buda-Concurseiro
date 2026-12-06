@@ -189,6 +189,8 @@ export interface SessaoEstudo {
   obs: string
   origem: 'registro' | 'foco' | 'giro' // giro = +5/−5 na tela Giro ou minutos antigos que ganharam data
   giro: number // giro em que somou (0 = antes do giro atual, só fica no histórico)
+  /** Minutos do giro que vieram sem dia (planilha ou +5 antigo): contam no giro, mas não em nenhum dia. */
+  semDia?: boolean
 }
 
 export interface EstadoApp {

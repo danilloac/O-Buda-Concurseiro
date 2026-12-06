@@ -21,7 +21,7 @@ export interface FeitoHoje {
 export function feitoHoje(sessoes: SessaoEstudo[] | undefined, hoje: string): FeitoHoje {
   const f: FeitoHoje = { ineditas: 0, erros: 0, revisao: 0 }
   for (const s of sessoes ?? []) {
-    if (s.data !== hoje) continue
+    if (s.data !== hoje || s.semDia) continue
     if (s.frente === 'erros') f.erros += s.minutos
     else if (s.frente === 'revisao') f.revisao += s.minutos
     else f.ineditas += s.minutos
@@ -88,7 +88,7 @@ export function partesDoCaderno(estado: EstadoApp, minutosDoDia: number): Omit<P
 export function parteDeHoje(estado: EstadoApp, minutosDoDia: number, hoje: string): ParteErros | null {
   const partes = partesDoCaderno(estado, minutosDoDia)
   if (!partes.length) return null
-  const dias = new Set((estado.sessoes ?? []).filter((s) => s.frente === 'erros' && s.data < hoje).map((s) => s.data))
+  const dias = new Set((estado.sessoes ?? []).filter((s) => s.frente === 'erros' && s.data < hoje && !s.semDia).map((s) => s.data))
   const i = dias.size % partes.length
   return { ...partes[i], numero: i + 1 }
 }
