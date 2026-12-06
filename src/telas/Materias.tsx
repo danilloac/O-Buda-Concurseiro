@@ -1,5 +1,6 @@
 import { useAcertoDoEdital, useEquivalencia } from '../componentes/TopicoTec'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { RaioXConteudo } from './RaioX'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -45,10 +46,36 @@ export function Materias() {
 
   if (aberta) return <DetalheMateria m={aberta} voltar={() => abrir(null)} />
 
-  return <ListaMaterias estado={estado} abrir={abrir} adicionar={(nome) => atualizar((e) => novaMateria(e, nome))} />
+  const ver = params.get('ver') === 'topicos' ? 'topicos' : 'materias'
+  const abas = (
+    <div className="segmentado abas-materias" role="tablist" aria-label="Ver">
+      <button type="button" role="tab" aria-selected={ver === 'materias'} className={ver === 'materias' ? 'ativo' : ''} onClick={() => setParams({})}>
+        Matérias
+      </button>
+      <button type="button" role="tab" aria-selected={ver === 'topicos'} className={ver === 'topicos' ? 'ativo' : ''} onClick={() => setParams({ ver: 'topicos' })}>
+        Tópicos por acerto
+      </button>
+    </div>
+  )
+
+  if (ver === 'topicos')
+    return (
+      <>
+        <header className="topo">
+          <div>
+            <div className="sobre">Diagnóstico por tópico (Raio-X)</div>
+            <h1>Matérias</h1>
+          </div>
+        </header>
+        {abas}
+        <RaioXConteudo />
+      </>
+    )
+
+  return <ListaMaterias estado={estado} abrir={abrir} abas={abas} adicionar={(nome) => atualizar((e) => novaMateria(e, nome))} />
 }
 
-function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir: (id: string) => void; adicionar: (nome: string) => void }) {
+function ListaMaterias({ estado, abrir, adicionar, abas }: { estado: EstadoApp; abrir: (id: string) => void; adicionar: (nome: string) => void; abas: ReactNode }) {
   const [busca, setBusca] = useState('')
   const [nova, setNova] = useState('')
   const [filtro, setFiltro] = useState<'todas' | 'giro' | 'fora'>('todas')
@@ -79,6 +106,7 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
           {estado.materias.filter((m) => m.entraNoGiro).length} no giro · {estado.materias.length} no total
         </span>
       </header>
+      {abas}
       <IntroTela id="materias" titulo="Tudo de cada matéria num lugar só">
         <p>
           Toque numa matéria para ver os números dela, editar nível e peso, cuidar dos tópicos do edital e corrigir registros. Matérias novas entram no

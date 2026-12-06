@@ -19,7 +19,8 @@ function Variacao({ v }: { v: number | null }) {
   )
 }
 
-export function RaioX() {
+/** Acerto tópico por tópico (antigo Raio-X), mostrado na aba "Tópicos por acerto" de Matérias. */
+export function RaioXConteudo() {
   const { estado, atualizar } = useEstado()
   const [materiaId, setMateriaId] = useState('')
   const [minimo, setMinimo] = useState(5)
@@ -30,12 +31,6 @@ export function RaioX() {
 
   return (
     <>
-      <header className="topo">
-        <div>
-          <div className="sobre">Diagnóstico por tópico</div>
-          <h1>Raio-X</h1>
-        </div>
-      </header>
       <IntroTela id="raiox" titulo="Acerto tópico por tópico">
         <p>Cada linha é um tópico do Log. Vermelho está abaixo da meta. A coluna Variação compara a última semana com a anterior. Toque em <b>+ Revisão</b> para mandar o tópico para a fila de teoria.</p>
       </IntroTela>

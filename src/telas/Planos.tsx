@@ -139,7 +139,7 @@ const OPCOES_HISTORICO: { valor: UsoHistorico; titulo: string; texto: string }[]
   {
     valor: 'trazer',
     titulo: 'Trazer meu histórico de questões',
-    texto: 'Copia todas as questões resolvidas para o plano novo: balanceia as matérias e aparece no Painel, no Raio-X e nos tópicos.',
+    texto: 'Copia todas as questões resolvidas para o plano novo: balanceia as matérias e aparece no Painel e nos tópicos de Matérias.',
   },
   {
     valor: 'nao',

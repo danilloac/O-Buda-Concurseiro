@@ -5,7 +5,6 @@ import { Giro } from './telas/Giro'
 import { Conta } from './telas/Conta'
 import { Registrar } from './telas/Registrar'
 import { Painel } from './telas/Painel'
-import { RaioX } from './telas/RaioX'
 import { Revisao } from './telas/Revisao'
 import { Erros } from './telas/Erros'
 import { Edital } from './telas/Edital'
@@ -30,7 +29,6 @@ import {
   IconeHoje,
   IconeMais,
   IconePainel,
-  IconeRaioX,
   IconeRegistrar,
   IconeRevisao,
   IconeSomar,
@@ -60,12 +58,11 @@ interface Tela {
 const TELAS: Tela[] = [
   { rota: '/', nome: 'Hoje', descricao: 'O plano do dia', grupo: 'Estudar', icone: <IconeHoje />, elemento: <Hoje />, naBarra: true },
   { rota: '/giro', nome: 'Giro', descricao: 'A semana, matéria por matéria', grupo: 'Estudar', icone: <IconeGiro />, elemento: <Giro />, naBarra: true },
-  { rota: '/materias', nome: 'Matérias', descricao: 'Matérias, tópicos e registros', grupo: 'Estudar', icone: <IconeMaterias />, elemento: <Materias /> },
+  { rota: '/materias', nome: 'Matérias', descricao: 'Matérias, tópicos, acerto e registros', grupo: 'Estudar', icone: <IconeMaterias />, elemento: <Materias /> },
   { rota: '/registrar', nome: 'Questões', descricao: 'Log de questões resolvidas', grupo: 'Estudar', icone: <IconeRegistrar />, elemento: <Registrar /> },
   { rota: '/revisao', nome: 'Revisão', descricao: 'Fila de teoria para revisar', grupo: 'Estudar', icone: <IconeRevisao />, elemento: <Revisao /> },
   { rota: '/erros', nome: 'Erros', descricao: 'Caderno de erros do Tec', grupo: 'Estudar', icone: <IconeErros />, elemento: <Erros /> },
   { rota: '/painel', nome: 'Painel', descricao: 'Gráficos de questões e acerto', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Painel />, naBarra: true },
-  { rota: '/raio-x', nome: 'Raio-X', descricao: 'Acerto tópico por tópico', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
   { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova com as regras do edital', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
@@ -221,6 +218,7 @@ function Casca() {
             <Route key={t.rota} path={t.rota} element={t.elemento} />
           ))}
           <Route path="/importar" element={<ImportarAssistente />} />
+          <Route path="/raio-x" element={<Navigate to="/materias?ver=topicos" replace />} />
           <Route path="/tec-planilha" element={<TecPlanilha />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

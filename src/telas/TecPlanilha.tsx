@@ -203,8 +203,8 @@ export function TecPlanilha() {
             <Link className="botao secundario" to="/registrar">
               Ver no Log de questões
             </Link>
-            <Link className="botao secundario" to="/raio-x">
-              Ver no Raio-X
+            <Link className="botao secundario" to="/materias?ver=topicos">
+              Ver tópicos por acerto
             </Link>
           </div>
         </section>

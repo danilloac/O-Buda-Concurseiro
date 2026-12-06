@@ -20,7 +20,7 @@ const PASSOS = [
   {
     ic: <IconeGiro />,
     titulo: 'Feche o giro no fim da semana',
-    texto: 'Quando todas as matérias chegam ao mínimo, feche o giro na tela Giro e comece o próximo. Painel, Raio-X e Histórico mostram a sua evolução.',
+    texto: 'Quando todas as matérias chegam ao mínimo, feche o giro na tela Giro e comece o próximo. Painel, Matérias e Histórico mostram a sua evolução.',
   },
 ]
 
