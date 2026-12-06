@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
-import { filaDoDia, minutosNoDia, registrarSessao } from './sessoes'
+import { ajustarNoGiro, datarMinutosSemData, filaDoDia, minutosNoDia, minutosSemData, registrarSessao } from './sessoes'
 
 const base = () => {
   const e = estadoInicial()
@@ -81,5 +81,46 @@ describe('editar e apagar sessões', () => {
     const antiga = editarSessao(ed, a.id, { data: '2026-11-20' })
     expect(antiga.giro.marcacoes[id].nucleo).toBe(0)
     expect(antiga.sessoes[0].giro).toBe(0)
+  })
+})
+
+describe('minutos do giro no dia a dia', () => {
+  const base = () => estadoInicial() // giro 7 veio da planilha com 30 min de Português sem sessão
+
+  it('acha os minutos da planilha que não têm sessão', () => {
+    const fora = minutosSemData(base())
+    expect(fora).toContainEqual({ materiaId: 'portugues', frente: 'nucleo', minutos: 30 })
+  })
+
+  it('dar uma data cria a sessão sem somar de novo no giro', () => {
+    const e = base()
+    const d = datarMinutosSemData(e, '2026-11-28')
+    expect(d.giro).toEqual(e.giro)
+    const s = d.sessoes.find((x) => x.materiaId === 'portugues')!
+    expect(s).toMatchObject({ data: '2026-11-28', minutos: 30, frente: 'nucleo', giro: 7, origem: 'giro' })
+    expect(minutosSemData(d)).toEqual([])
+  })
+
+  it('+5 na tela Giro vira sessão de hoje e soma no giro', () => {
+    const e = ajustarNoGiro(base(), 'portugues', 'nucleo', 5, '2026-12-06')
+    expect(e.giro.marcacoes.portugues.nucleo).toBe(35)
+    expect(e.sessoes.at(-1)).toMatchObject({ data: '2026-12-06', materiaId: 'portugues', minutos: 5, origem: 'giro', giro: 7 })
+  })
+
+  it('−5 tira da sessão mais recente e, sem sessão, dos minutos sem data', () => {
+    let e = ajustarNoGiro(base(), 'portugues', 'nucleo', 15, '2026-12-06')
+    e = ajustarNoGiro(e, 'portugues', 'nucleo', -5, '2026-12-06')
+    expect(e.giro.marcacoes.portugues.nucleo).toBe(40)
+    expect(e.sessoes.filter((s) => s.materiaId === 'portugues').map((s) => s.minutos)).toEqual([10])
+    e = ajustarNoGiro(e, 'portugues', 'nucleo', -15, '2026-12-06')
+    expect(e.giro.marcacoes.portugues.nucleo).toBe(25)
+    expect(e.sessoes.filter((s) => s.materiaId === 'portugues')).toEqual([])
+  })
+
+  it('caderno de erros pelo +5 também vira sessão', () => {
+    const e = ajustarNoGiro(base(), null, 'erros', 5, '2026-12-06')
+    expect(e.giro.errosMin).toBe(5)
+    expect(e.sessoes.at(-1)).toMatchObject({ frente: 'erros', materiaId: null, minutos: 5 })
+    expect(ajustarNoGiro(e, null, 'erros', -5, '2026-12-06').sessoes.filter((s) => s.frente === 'erros')).toEqual([])
   })
 })

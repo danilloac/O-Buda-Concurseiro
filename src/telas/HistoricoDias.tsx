@@ -6,6 +6,7 @@ import type { FrenteSessao, SessaoEstudo } from '../dominio/tipos'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { IconeSomar } from '../componentes/Icones'
 import { ListaSessoes } from '../componentes/ListaSessoes'
+import { datarMinutosSemData, minutosSemData } from '../dominio/sessoes'
 
 const diaPorExtenso = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number)
@@ -15,7 +16,7 @@ const diaPorExtenso = (iso: string) => {
 
 /** Aba "Dia a dia" do Histórico: as sessões registradas, agrupadas por dia, com filtros e correção. */
 export function HistoricoDias() {
-  const { estado } = useEstado()
+  const { estado, atualizar } = useEstado()
   const { abrir } = useRegistrarSessao()
   const [materia, setMateria] = useState('')
   const [frente, setFrente] = useState<FrenteSessao | ''>('')
@@ -35,23 +36,38 @@ export function HistoricoDias() {
   const doFoco = filtradas.filter((s) => s.origem === 'foco').reduce((a, s) => a + s.minutos, 0)
   const materiasUsadas = [...new Set(sessoes.map((s) => s.materiaId).filter((x): x is string => !!x))]
 
+  const semData = minutosSemData(estado)
+  const cartaoSemData = semData.length > 0 && (
+    <SemData
+      itens={semData.map((x) => ({ ...x, nome: x.materiaId ? (nome.get(x.materiaId) ?? x.materiaId) : 'Caderno de erros' }))}
+      inicio={estado.giro.inicio}
+      numero={estado.giro.numero}
+      hoje={hoje}
+      datar={(data) => atualizar((e) => datarMinutosSemData(e, data))}
+    />
+  )
+
   if (sessoes.length === 0) {
     return (
-      <section className="cartao vazio-grande">
-        <h2>Nenhuma sessão registrada ainda</h2>
-        <p className="discreto">
-          Cada estudo que você registra (pelo botão Registrar ou pelo modo foco) aparece aqui, agrupado por dia, com tópico e comentário. Os giros
-          anteriores continuam na aba Giros.
-        </p>
-        <button type="button" className="botao" onClick={() => abrir()}>
-          <IconeSomar /> Registrar estudo
-        </button>
-      </section>
+      <>
+        {cartaoSemData}
+        <section className="cartao vazio-grande">
+          <h2>{cartaoSemData ? 'Nenhuma sessão com data ainda' : 'Nenhuma sessão registrada ainda'}</h2>
+          <p className="discreto">
+            Cada estudo que você registra (pelo botão Registrar ou pelo modo foco) aparece aqui, agrupado por dia, com tópico e comentário. Os giros
+            anteriores continuam na aba Giros.
+          </p>
+          <button type="button" className="botao" onClick={() => abrir()}>
+            <IconeSomar /> Registrar estudo
+          </button>
+        </section>
+      </>
     )
   }
 
   return (
     <>
+      {cartaoSemData}
       <div className="filtros-dias">
         <label className="campo">
           <span>Matéria</span>
@@ -112,5 +128,64 @@ export function HistoricoDias() {
         </section>
       ))}
     </>
+  )
+}
+
+/** Minutos que estão no giro atual sem sessão (vindos da planilha ou de antes do +5 virar sessão). */
+function SemData({
+  itens,
+  inicio,
+  numero,
+  hoje,
+  datar,
+}: {
+  itens: {
+    materiaId: string | null
+    frente: FrenteSessao
+    minutos: number
+    nome: string
+  }[]
+  inicio: string
+  numero: number
+  hoje: string
+  datar: (data: string) => void
+}) {
+  const [data, setData] = useState(hoje)
+  const total = itens.reduce((a, x) => a + x.minutos, 0)
+  const valida = data >= inicio && data <= hoje
+  return (
+    <section className="cartao dia-sessoes" aria-label="Minutos do giro sem data">
+      <div className="secao-titulo">
+        <h2>No giro {numero}, sem data</h2>
+        <span className="dia-total">{fmtMin(total)}</span>
+      </div>
+      <p className="discreto">
+        Estes minutos contam no giro, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Giro antes de virarem sessão. Escolha o dia
+        para passá-los ao dia a dia (o giro não muda).
+      </p>
+      <ul className="sessoes">
+        {itens.map((x) => (
+          <li key={`${x.materiaId}|${x.frente}`}>
+            <div className="sessao">
+              <span className={`sessao-ponto ${x.frente}`} aria-hidden="true" />
+              <span className="sessao-txt">
+                <b>{x.nome}</b>
+                <small>{NOME_FRENTE[x.frente]}</small>
+              </span>
+              <span className="sessao-min">{fmtMin(x.minutos)}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="filtros-dias" style={{ alignItems: 'end' }}>
+        <label className="campo">
+          <span>Dia desses minutos</span>
+          <input type="date" value={data} min={inicio} max={hoje} onChange={(e) => setData(e.target.value)} />
+        </label>
+        <button type="button" className="botao secundario" disabled={!valida} onClick={() => datar(data)}>
+          Passar para o dia a dia
+        </button>
+      </div>
+    </section>
   )
 }

@@ -4,17 +4,16 @@ import { useEstado } from '../dados/Estado'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import {
   concluida,
-  definirErros,
   fecharGiro,
   linhasDoGiro,
   moverNaOrdem,
   oQueFazerAgora,
   resumoDoGiro,
   rotuloStatus,
-  somarMinutos,
   type LinhaGiro,
 } from '../dominio/giro'
 import { desde, fmtPct, totais } from '../dominio/log'
+import { ajustarNoGiro } from '../dominio/sessoes'
 import { Passo } from '../componentes/Minutos'
 import { OQueFazer } from '../componentes/OQueFazer'
 import { Dica, IntroTela } from '../componentes/Ajuda'
@@ -158,7 +157,7 @@ export function Giro() {
             <Passo
               rotulo="caderno de erros"
               valor={resumo.errosMin}
-              onDelta={(d) => atualizar((e) => definirErros(e, (e.giro.errosMin ?? 0) + d))}
+              onDelta={(d) => atualizar((e) => ajustarNoGiro(e, null, 'erros', d, hojeISO()))}
             />
           </div>
           <p className="discreto" style={{ margin: '10px 0 0' }}>
@@ -266,7 +265,7 @@ export function Giro() {
                         rotulo={`${l.materia.temCauda ? 'núcleo' : 'questões'} de ${l.materia.nome}`}
                         valor={l.marcacao.nucleo}
                         max={m.nucleoMax}
-                        onDelta={(d) => atualizar((e) => somarMinutos(e, l.materia.id, 'nucleo', d))}
+                        onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'nucleo', d, hojeISO()))}
                       />
                     </div>
                     {l.materia.temCauda && (
@@ -276,7 +275,7 @@ export function Giro() {
                           rotulo={`cauda de ${l.materia.nome}`}
                           valor={l.marcacao.cauda}
                           max={m.caudaMax}
-                          onDelta={(d) => atualizar((e) => somarMinutos(e, l.materia.id, 'cauda', d))}
+                          onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'cauda', d, hojeISO()))}
                         />
                       </div>
                     )}
@@ -286,7 +285,7 @@ export function Giro() {
                         <Passo
                           rotulo={`revisão de ${l.materia.nome}`}
                           valor={l.marcacao.revisao}
-                          onDelta={(d) => atualizar((e) => somarMinutos(e, l.materia.id, 'revisao', d))}
+                          onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'revisao', d, hojeISO()))}
                         />
                       </div>
                     )}
