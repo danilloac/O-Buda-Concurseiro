@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { AbasAjustes } from '../componentes/AbasAjustes'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -37,6 +38,7 @@ export function Configuracao() {
 
   return (
     <>
+      <AbasAjustes />
       <header className="topo">
         <div>
           <div className="sobre">Formulário e configuração inicial</div>

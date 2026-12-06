@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AbasAjustes } from '../componentes/AbasAjustes'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
@@ -24,6 +25,7 @@ export function Conta() {
 
   return (
     <>
+      <AbasAjustes />
       <header className="topo">
         <h1>Conta</h1>
       </header>

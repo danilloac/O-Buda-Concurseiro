@@ -53,6 +53,9 @@ interface Tela {
   icone: ReactNode
   elemento: ReactNode
   naBarra?: boolean // aparece direto na barra do celular
+  foraDoMenu?: boolean // abre pelas abas de outra tela (Ajustes)
+  /** Outras rotas em que o item do menu fica aceso. */
+  acesaEm?: string[]
 }
 
 const TELAS: Tela[] = [
@@ -67,10 +70,10 @@ const TELAS: Tela[] = [
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
   { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova com as regras do edital', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
-  { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias /> },
-  { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
-  { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
-  { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização e zerar registros', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
+  { rota: '/configuracao', nome: 'Ajustes', descricao: 'Configuração, planos, Tec × edital e conta', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao />, acesaEm: ['/planos', '/equivalencias', '/conta'] },
+  { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos />, foraDoMenu: true },
+  { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias />, foraDoMenu: true },
+  { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização e zerar registros', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta />, foraDoMenu: true },
 ]
 const GRUPOS: Grupo[] = ['Estudar', 'Acompanhar', 'Ajustes']
 const CHAVE_TOUR = 'buda:tour:v1'
@@ -98,8 +101,10 @@ function Casca() {
     setTour(false)
   }, [])
   const classe = ({ isActive }: { isActive: boolean }) => (isActive ? 'ativo' : '')
-  const foraDaBarra = TELAS.filter((t) => !t.naBarra)
-  const emOutra = foraDaBarra.some((t) => t.rota === local.pathname)
+  const classeDe = (t: Tela) => ({ isActive }: { isActive: boolean }) => (isActive || t.acesaEm?.includes(local.pathname) ? 'ativo' : '')
+  const noMenu = TELAS.filter((t) => !t.foraDoMenu)
+  const foraDaBarra = noMenu.filter((t) => !t.naBarra)
+  const emOutra = TELAS.filter((t) => !t.naBarra).some((t) => t.rota === local.pathname)
   const barra = TELAS.filter((t) => t.naBarra)
 
   return (
@@ -119,8 +124,8 @@ function Casca() {
         {GRUPOS.map((g) => (
           <div key={g} className="grupo-nav">
             <div className="grupo-titulo">{g}</div>
-            {TELAS.filter((t) => t.grupo === g).map((t) => (
-              <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={classe} title={t.descricao}>
+            {noMenu.filter((t) => t.grupo === g).map((t) => (
+              <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={classeDe(t)} title={t.descricao}>
                 {t.icone} {t.nome}
               </NavLink>
             ))}
@@ -174,7 +179,7 @@ function Casca() {
                 <div key={g} className="grupo-nav">
                   <div className="grupo-titulo">{g}</div>
                   {itens.map((t) => (
-                    <NavLink key={t.rota} to={t.rota} className={classe} role="menuitem">
+                    <NavLink key={t.rota} to={t.rota} className={classeDe(t)} role="menuitem">
                       {t.icone}
                       <span className="item-texto">
                         {t.nome}

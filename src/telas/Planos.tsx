@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AbasAjustes } from '../componentes/AbasAjustes'
 import { useNavigate } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { estadoInicial } from '../dados/inicial'
@@ -21,6 +22,7 @@ export function Planos() {
 
   return (
     <>
+      <AbasAjustes />
       <header className="topo">
         <div>
           <div className="sobre">Um plano para cada edital</div>

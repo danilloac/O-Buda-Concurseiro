@@ -1562,3 +1562,10 @@ button.pd-mais { background: none; border: 0; padding: 0; text-decoration: under
   .cfg-lista li.prova-cfg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
 }
 .aviso-giro { margin: 0 0 var(--e4); }
+.abas-ajustes { margin-bottom: var(--e4); max-width: 560px; }
+.abas-ajustes a {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-sm); padding: 8px 10px; min-height: 36px;
+  font-size: var(--t-sm); font-weight: 600; color: var(--texto-2); text-decoration: none; transition: background var(--transicao), color var(--transicao);
+}
+.abas-ajustes a:hover { color: var(--texto); }
+.abas-ajustes a.ativo { background: var(--seg-ativo); color: var(--primaria); box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }

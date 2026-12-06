@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { AbasAjustes } from '../componentes/AbasAjustes'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { equivalenciasComIA } from '../dados/ia'
@@ -55,6 +56,7 @@ export function Equivalencias() {
 
   return (
     <>
+      <AbasAjustes />
       <header className="topo">
         <div>
           <div className="sobre">Árvore do Tec × edital</div>
