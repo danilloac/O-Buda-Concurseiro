@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
-import { ajustarNoGiro, datarMinutosSemData, filaDoDia, minutosNoDia, minutosSemData, registrarSessao } from './sessoes'
+import { ajustarNoGiro, apagarSemData, datarMinutosSemData, editarSemData, filaDoDia, minutosNoDia, minutosSemData, registrarSessao } from './sessoes'
 
 const base = () => {
   const e = estadoInicial()
@@ -122,5 +122,23 @@ describe('minutos do giro no dia a dia', () => {
     expect(e.giro.errosMin).toBe(5)
     expect(e.sessoes.at(-1)).toMatchObject({ frente: 'erros', materiaId: null, minutos: 5 })
     expect(ajustarNoGiro(e, null, 'erros', -5, '2026-12-06').sessoes.filter((s) => s.frente === 'erros')).toEqual([])
+  })
+})
+
+describe('corrigir minutos sem data', () => {
+  const base = () => estadoInicial()
+  const pt = { materiaId: 'portugues', frente: 'nucleo' } as const
+
+  it('editar vira sessão com os dados novos e acerta o giro', () => {
+    const e = editarSemData(base(), pt, { ...pt, minutos: 20, data: '2026-11-29', topico: 'Crase', obs: '' })
+    expect(e.giro.marcacoes.portugues.nucleo).toBe(20)
+    expect(e.sessoes.at(-1)).toMatchObject({ data: '2026-11-29', minutos: 20, topico: 'Crase', giro: 7 })
+    expect(minutosSemData(e).some((x) => x.materiaId === 'portugues')).toBe(false)
+  })
+
+  it('apagar tira os minutos do giro', () => {
+    const e = apagarSemData(base(), pt)
+    expect(e.giro.marcacoes.portugues.nucleo).toBe(0)
+    expect(e.sessoes).toEqual([])
   })
 })
