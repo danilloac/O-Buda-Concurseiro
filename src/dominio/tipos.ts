@@ -187,7 +187,7 @@ export interface SessaoEstudo {
   minutos: number
   topico: string
   obs: string
-  origem: 'registro' | 'foco'
+  origem: 'registro' | 'foco' | 'giro' // giro = +5/−5 na tela Giro ou minutos antigos que ganharam data
   giro: number // giro em que somou (0 = antes do giro atual, só fica no histórico)
 }
 
