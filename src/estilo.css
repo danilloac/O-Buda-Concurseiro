@@ -1582,3 +1582,17 @@ a.sessao { text-decoration: none; }
 .folha-tempos { margin: -2px 0 0; }
 .cfg-tempos { margin-top: 6px; }
 .tq-nome .tp-tempos { display: flex; margin-top: 4px; }
+
+/* Mudar a ordem: coluna única, arrastar o cartão */
+.ordem-arrastavel { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 720px; }
+.item-ordem { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 6px; user-select: none; -webkit-user-select: none; position: relative; }
+@media (pointer: fine) { .item-ordem { cursor: grab; } }
+.ordem-arrastavel.arrastando, .ordem-arrastavel.arrastando * { cursor: grabbing; }
+.item-ordem.ativo { z-index: 2; box-shadow: 0 12px 28px rgb(0 0 0 / 0.22); border-color: var(--primaria); transition: box-shadow var(--transicao); }
+.item-ordem .alca { touch-action: none; width: 40px; height: 44px; display: grid; place-items: center; flex: none; border: 0; background: transparent; color: var(--texto-2); border-radius: var(--r-sm); cursor: grab; }
+.item-ordem .alca:hover, .item-ordem .alca:focus-visible { color: var(--primaria); background: var(--superficie-2); }
+.item-ordem .ordem { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--superficie-2); color: var(--texto-2); font-weight: 700; font-size: var(--t-sm); flex: none; font-variant-numeric: tabular-nums; }
+.item-ordem .nome { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.item-ordem .nome b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-ordem .nome .discreto { font-size: var(--t-xs); }
+.ordem-arrastavel .cartao + .cartao { margin-top: 0; }

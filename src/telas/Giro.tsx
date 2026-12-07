@@ -9,7 +9,7 @@ import {
   intercalarOrdem,
   linhasDoGiro,
   metaEmDestaque,
-  moverNaOrdem,
+  definirOrdem,
   oQueFazerAgora,
   ordemIntercalada,
   resumoDoGiro,
@@ -25,6 +25,7 @@ import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RoscaGiro } from '../componentes/Rosca'
 import { TresTempos } from '../componentes/TresTempos'
+import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 
 /** Régua de minutos: faixa até o mínimo, até o ideal e até o máximo, com o feito por cima. */
@@ -210,7 +211,7 @@ export function Giro() {
         <div className="cartao intercalar">
           <p>
             Como na planilha, a ordem intercala matérias <b>difíceis</b> e <b>fáceis</b> para não juntar duas ou três pesadas seguidas. A cada giro novo ela é
-            refeita pelo nível do momento (o acerto muda o nível). Mexa à vontade com as setas: a troca vale até o próximo giro, e quem fica à frente dentro de cada
+            refeita pelo nível do momento (o acerto muda o nível). Arraste os cartões pela alça ⠿ para mudar a ordem: a troca vale até o próximo giro, e quem fica à frente dentro de cada
             grupo continua à frente.
           </p>
           <div className="intercalar-acoes">
@@ -237,6 +238,9 @@ export function Giro() {
         <p className="vazio cartao">{filtroEfetivo === 'pendentes' ? 'Todas as matérias chegaram ao mínimo. Bom trabalho!' : 'Nenhuma matéria no mínimo ainda.'}</p>
       )}
 
+      {editando ? (
+        <OrdemArrastavel linhas={linhas} onOrdem={(ids) => atualizar((e) => definirOrdem(e, ids))} />
+      ) : (
       <div className="materias">
         {visiveis.map(({ l, i }) => {
           const ehProxima = resumo.proxima?.id === l.materia.id && l.status === 'a-fazer'
@@ -259,32 +263,14 @@ export function Giro() {
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
                   </span>
                 </button>
-                {editando ? null : ehProxima ? (
+                {ehProxima ? (
                   <span className="status proxima">Próxima</span>
                 ) : (
                   <span className={`status ${l.status}`}>{rotuloStatus(l.status, l.minutos, m)}</span>
                 )}
-                {editando ? (
-                  <div className="mover">
-                    <span className={`selo ${l.nivel === 'Facilidade' ? 'bem' : 'atencao'}`} title={l.nivel}>
-                      {l.nivel === 'Facilidade' ? 'Fácil' : l.nivel === 'Lei seca' ? 'Lei seca' : 'Difícil'}
-                    </span>
-                    <button aria-label={`Subir ${l.materia.nome}`} disabled={i === 0} onClick={() => atualizar((e) => moverNaOrdem(e, l.materia.id, -1))}>
-                      ↑
-                    </button>
-                    <button
-                      aria-label={`Descer ${l.materia.nome}`}
-                      disabled={i === linhas.length - 1}
-                      onClick={() => atualizar((e) => moverNaOrdem(e, l.materia.id, 1))}
-                    >
-                      ↓
-                    </button>
-                  </div>
-                ) : (
-                  <span className="seta" aria-hidden="true">
-                    {expandida ? '▴' : '▾'}
-                  </span>
-                )}
+                <span className="seta" aria-hidden="true">
+                  {expandida ? '▴' : '▾'}
+                </span>
               </div>
 
               <Regua l={l} />
@@ -357,6 +343,7 @@ export function Giro() {
           )
         })}
       </div>
+      )}
 
       {estado.historico.length > 0 && (
         <p className="discreto" style={{ marginTop: 18 }}>

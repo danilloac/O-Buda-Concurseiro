@@ -3,6 +3,7 @@ import { estadoInicial } from '../dados/inicial'
 import {
   arred,
   definirErros,
+  definirOrdem,
   faixaDaParte,
   fecharGiro,
   horasDoDia,
@@ -269,5 +270,14 @@ describe('ordem intercalando fáceis e difíceis (coluna Ordem do Diário)', () 
     const manual = { ...bagunca, parametros: { ...bagunca.parametros, intercalarNoGiro: false } }
     expect(fecharGiro(manual, '2026-12-07').giro.ordem).toEqual(bagunca.giro.ordem)
     expect(intercalarOrdem(bagunca).giro.ordem).toEqual(novo.giro.ordem)
+  })
+})
+
+describe('ordem arrastada', () => {
+  it('grava a nova ordem e deixa no fim as matérias fora da lista', () => {
+    const e = estadoInicial()
+    const [a, b, c, ...resto] = e.giro.ordem
+    const novo = definirOrdem({ ...e, giro: { ...e.giro, ordem: [a, b, c, ...resto, 'fora'] } }, [c, a, b, ...resto])
+    expect(novo.giro.ordem).toEqual([c, a, b, ...resto, 'fora'])
   })
 })
