@@ -3,10 +3,12 @@ import { estadoInicial } from '../dados/inicial'
 import {
   arred,
   definirErros,
+  faixaDaParte,
   fecharGiro,
   horasDoDia,
   linhasDoGiro,
   materiaDaRevisao,
+  metaEmDestaque,
   metasComDivisao,
   metasDoGiro,
   oQueFazerAgora,
@@ -195,5 +197,35 @@ describe('regras isoladas', () => {
   it('contagem regressiva', () => {
     expect(contagemRegressiva('2027-01-17', '2026-11-26')).toMatchObject({ dias: 52, texto: '7 sem + 3 d' })
     expect(contagemRegressiva('2026-11-26', '2026-11-26').texto).toBe('É hoje!')
+  })
+})
+
+describe('três tempos (mínimo, ideal e máximo)', () => {
+  it('destaca o próximo alvo: mínimo, depois ideal, depois máximo', () => {
+    const f = { minimo: 60, ideal: 100, maximo: 140 }
+    expect(metaEmDestaque(0, f)).toBe('minimo')
+    expect(metaEmDestaque(59, f)).toBe('minimo')
+    expect(metaEmDestaque(60, f)).toBe('ideal')
+    expect(metaEmDestaque(100, f)).toBe('maximo')
+    expect(metaEmDestaque(200, f)).toBe('maximo')
+  })
+
+  it('cada frente de matéria no "O que fazer agora" traz os três tempos', () => {
+    const estado = estadoInicial()
+    const linhas = linhasDoGiro(estado)
+    for (const x of oQueFazerAgora(estado, linhas)) {
+      if (!x.materia) continue
+      const l = linhas.find((y) => y.materia.id === x.materia!.id)!
+      const esperado = x.tipo === 'questoes' ? faixaDaParte(l) : faixaDaParte(l, x.tipo === 'cauda' ? 'cauda' : 'nucleo')
+      expect(x.faixa).toEqual(esperado)
+      expect(x.faixa!.minimo).toBeLessThanOrEqual(x.faixa!.ideal)
+      expect(x.faixa!.ideal).toBeLessThanOrEqual(x.faixa!.maximo)
+    }
+    const l = linhas.find((y) => y.materia.temCauda)!
+    const n = faixaDaParte(l, 'nucleo')
+    const c = faixaDaParte(l, 'cauda')
+    expect(n.minimo + c.minimo).toBe(l.metas.minimo)
+    expect(n.ideal + c.ideal).toBe(l.metas.ideal)
+    expect(n.maximo + c.maximo).toBe(l.metas.maximo)
   })
 })

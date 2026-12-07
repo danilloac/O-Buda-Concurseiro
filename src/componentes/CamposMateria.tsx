@@ -3,6 +3,7 @@ import { useEstado } from '../dados/Estado'
 import { alterarMateria } from '../dominio/config'
 import { renomearMateria } from '../dominio/materias'
 import { acertoDaMateria, CORTE_FACILIDADE, metasDoGiro, pesosDoGiro } from '../dominio/giro'
+import { TresTempos } from './TresTempos'
 import type { Materia, NivelMateria } from '../dominio/tipos'
 
 const NIVEIS_MATERIA: NivelMateria[] = ['Facilidade', 'Dificuldade', 'Lei seca']
@@ -139,9 +140,16 @@ export function CamposMateria({ m }: { m: Materia }) {
             ? hist.resolvidas
               ? ` (automático: acerto ${peso.nivel === 'Facilidade' ? '≥' : '<'} ${Math.round(CORTE_FACILIDADE * 100)}% em ${hist.resolvidas} questões${estado.historicoBase?.length ? ', somando o histórico trazido' : ''})`
               : ' (automático: ainda sem questões, conta como Facilidade)'
-            : ''}. O giro pede{' '}
-          {metas.minimo} · {metas.ideal} · {metas.maximo} min
-          {m.temCauda ? `, com núcleo ${metas.nucleoIdeal} + cauda ${metas.caudaIdeal} no ideal` : ''}.
+            : ''}. O giro pede:
+          <span className="linha-tempos cfg-tempos">
+            <TresTempos rotulo="por semana" faixa={metas} />
+            {m.temCauda && (
+              <>
+                <TresTempos rotulo="núcleo" faixa={{ minimo: metas.nucleoMin, ideal: metas.nucleoIdeal, maximo: metas.nucleoMax }} pequeno />
+                <TresTempos rotulo="cauda" faixa={{ minimo: metas.caudaMin, ideal: metas.caudaIdeal, maximo: metas.caudaMax }} pequeno />
+              </>
+            )}
+          </span>
         </p>
       ) : (
         <p className="discreto cfg-nota">Fora do giro: estude por fora (audioaula, leitura) e registre as questões no Log se fizer.</p>

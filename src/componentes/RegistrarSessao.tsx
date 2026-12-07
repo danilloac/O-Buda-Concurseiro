@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useEstado } from '../dados/Estado'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { sugestoesDeTopico } from '../dominio/edital'
-import { linhasDoGiro, resumoDoGiro } from '../dominio/giro'
+import { faixaDaParte, linhasDoGiro, metaEmDestaque, resumoDoGiro } from '../dominio/giro'
+import { TresTempos } from './TresTempos'
 import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
 import { agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
@@ -380,6 +381,9 @@ function Folha({
       : `Tem ${feito} min${nome ? ' ' + nome : ''}. Faltam ${min - feito} min para o mínimo da semana.`
   })()
 
+  // Os três tempos da semana da frente escolhida (matéria inteira, núcleo ou cauda).
+  const faixaSituacao = !foraDoGiro && !ehErros && linha && parteValida !== 'revisao' ? faixaDaParte(linha, temCauda ? (parteValida === 'cauda' ? 'cauda' : 'nucleo') : undefined) : null
+
   const salvar = () => {
     if (!data || data > hoje) {
       setErro('Escolha uma data até hoje.')
@@ -506,6 +510,14 @@ function Folha({
           </div>
         )}
         {situacao && <p className={`discreto folha-situacao${foraDoGiro ? ' fora' : ''}`}>{situacao}</p>}
+        {faixaSituacao && (
+          <TresTempos
+            className="folha-tempos"
+            rotulo={`Semana${temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
+            faixa={faixaSituacao}
+            destaque={metaEmDestaque(faixaSituacao.feito, faixaSituacao)}
+          />
+        )}
 
         <div className="campo">
           <span>{doFoco ? 'Tempo no relógio' : 'Quanto tempo?'}</span>

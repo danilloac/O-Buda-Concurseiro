@@ -9,6 +9,7 @@ import { alterarMateria, novaMateria } from '../dominio/config'
 import { marcarItem, proximoStatus, statusDe } from '../dominio/edital'
 import { fmtMin } from '../dominio/evolucao'
 import { acertoDaMateria, metasDoGiro, pesosDoGiro } from '../dominio/giro'
+import { TresTempos } from '../componentes/TresTempos'
 import { fmtPct, totais } from '../dominio/log'
 import { acertoPorItem, alterarTopico, moverTopico, type AcertoTopicos, novoTopico, removerMateria, removerTopico, topicosDe, usoDaMateria } from '../dominio/materias'
 import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/tipos'
@@ -132,9 +133,9 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
                 <b>{m.nome}</b>
                 <span className={`chip ${m.entraNoGiro ? 'primaria' : ''}`}>{m.entraNoGiro ? `${(ordem.get(m.id) ?? 0) + 1}º no giro` : 'fora do giro'}</span>
               </span>
-              <span className="mc-linha discreto">
-                {nivel}
-                {me ? ` · ideal ${me.ideal} min/giro` : ''}
+              <span className="mc-linha discreto linha-tempos">
+                <span>{nivel}</span>
+                {me && <TresTempos faixa={me} pequeno />}
               </span>
               <span className="mc-numeros">
                 <span>
