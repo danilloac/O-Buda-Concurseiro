@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
+import { useAoAbrir } from './useAoAbrir'
 
 /** Bloco de anotações rápidas: uma nota geral e uma por matéria, salvas sozinhas. */
 export function PainelNotas({ inicial, fechar }: { inicial: string; fechar: () => void }) {
@@ -31,12 +32,7 @@ export function PainelNotas({ inicial, fechar }: { inicial: string; fechar: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texto, salvo])
 
-  useEffect(() => {
-    area.current?.focus()
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [fechar])
+  useAoAbrir(area, fechar)
 
   const trocar = (nova: string) => {
     if (!salvo) gravar(qual, texto)

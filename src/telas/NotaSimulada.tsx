@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
@@ -8,6 +8,7 @@ import type { RegraBloco, RegrasNota } from '../dominio/tipos'
 import { IntroTela } from '../componentes/Ajuda'
 import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IconeConfig } from '../componentes/Icones'
+import { useAoAbrir } from '../componentes/useAoAbrir'
 
 const ddmm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 const COTAS = ['PcD', 'Negros(as)', 'Indígenas', 'Quilombolas']
@@ -403,12 +404,7 @@ function Linha({ l, meta, mudaESe, anula }: { l: LinhaNota; meta: number; mudaES
 
 function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; regras: RegrasNota; fechar: () => void; mudar: (p: Partial<RegrasNota>) => void }) {
   const caixa = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    caixa.current?.focus()
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [fechar])
+  useAoAbrir(caixa, fechar)
   const mudaBloco = (nome: string, p: Partial<RegraBloco>) => {
     const atual: RegraBloco = regras.blocos[nome] ?? { questoes: null, peso: null, minimo: null }
     mudar({ blocos: { ...regras.blocos, [nome]: { ...atual, ...p } } })

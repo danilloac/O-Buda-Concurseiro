@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { IconeFolha, IconeGiro, IconeHoje, IconeSomar } from './Icones'
+import { useAoAbrir } from './useAoAbrir'
 
 const PASSOS = [
   {
@@ -30,12 +31,7 @@ export function BoasVindas({ fechar }: { fechar: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const p = PASSOS[i]
   const ultimo = i === PASSOS.length - 1
-  useEffect(() => {
-    ref.current?.focus()
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [fechar])
+  useAoAbrir(ref, fechar)
   return (
     <div className="folha-fundo centro">
       <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-titulo" tabIndex={-1} ref={ref}>
