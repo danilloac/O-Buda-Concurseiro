@@ -110,8 +110,8 @@ export function Constancia({ hoje }: { hoje: string }) {
         {dias.map((d) => (
           <li
             key={d.data}
-            className={`cd n${nivel(d.minutos)}${d.data === hoje ? ' hoje' : ''}${d.estimado ? ' estimado' : ''}`}
-            title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : 'sem estudo'}${d.estimado ? ' (estimado pelas questões)' : ''}`}
+            className={`cd n${nivel(d.minutos)}${d.data === hoje ? ' hoje' : ''}`}
+            title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : 'sem estudo'}`}
           >
             <span className="sr-only">
               {curto(d.data)}: {d.minutos} min
@@ -152,7 +152,7 @@ export function SemanaEmDias({ hoje }: { hoje: string }) {
             <div key={d.data} className={`sd-dia${d.data === hoje ? ' hoje' : ''}${d.futuro ? ' futuro' : ''}`} title={`${curto(d.data)}: ${fmtMin(d.minutos)} de ${fmtMin(alvo)} da rotina`}>
               <div className="sd-trilho">
                 {alvo > 0 && <span className="sd-alvo" style={{ bottom: `${Math.min(100, (alvo / max) * 100)}%` }} />}
-                <span className={`sd-barra${d.estimado ? ' estimado' : ''}${alvo && d.minutos >= alvo ? ' batida' : ''}`} style={{ height: `${(d.minutos / max) * 100}%` }} />
+                <span className={`sd-barra${alvo && d.minutos >= alvo ? ' batida' : ''}`} style={{ height: `${(d.minutos / max) * 100}%` }} />
               </div>
               <span className="sd-min">{d.minutos ? fmtMin(d.minutos) : '·'}</span>
               <span className="sd-rotulo">{d.rotulo}</span>

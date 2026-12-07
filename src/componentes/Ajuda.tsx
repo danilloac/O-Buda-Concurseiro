@@ -27,10 +27,6 @@ export const GLOSSARIO = {
     titulo: 'Revisão de teoria',
     texto: 'Tópicos com acerto baixo entram na fila. Você volta à teoria, marca se entendeu e o tópico sai da fila. Sai ao marcar Compreendido e só volta depois de 2 giros.',
   },
-  espacada: {
-    titulo: 'Revisão espaçada',
-    texto: 'Matéria vista algumas posições atrás no ciclo, que é boa para revisar enquanto você estuda esta.',
-  },
   prioridades: {
     titulo: 'Mais atrasado na semana',
     texto: 'O que está mais longe do mínimo da semana. Não tem ordem obrigatória: escolha pela energia do momento. Toque num item para registrar o que estudou.',

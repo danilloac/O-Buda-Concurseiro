@@ -1189,7 +1189,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .cd.n2 { background: color-mix(in srgb, var(--ideal) 45%, var(--superficie)); border-color: transparent; }
 .cd.n3 { background: color-mix(in srgb, var(--ideal) 72%, var(--superficie)); border-color: transparent; }
 .cd.n4 { background: var(--ideal); border-color: transparent; }
-.cd.estimado { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 28%) 3px 5px); }
 .cd.hoje { outline: 2px solid var(--primaria); outline-offset: 1px; }
 .constancia-rodape { margin: var(--e3) 0 0; }
 .constancia-rodape .ok { color: var(--ideal-tx); font-weight: 600; }
@@ -1201,7 +1200,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .sd-trilho { position: relative; width: 100%; max-width: 30px; height: 84px; border-radius: 8px; background: var(--superficie-2); overflow: hidden; display: flex; align-items: flex-end; }
 .sd-barra { display: block; width: 100%; background: color-mix(in srgb, var(--ideal) 60%, var(--superficie)); border-radius: 8px 8px 0 0; min-height: 0; }
 .sd-barra.batida { background: var(--ideal); }
-.sd-barra.estimado { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 30%) 3px 5px); }
 .sd-alvo { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--texto-3); opacity: 0.55; z-index: 1; }
 .sd-min { font-size: 10.5px; font-weight: 700; color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sd-rotulo { font-size: 10.5px; font-weight: 700; color: var(--texto-3); letter-spacing: 0.04em; }

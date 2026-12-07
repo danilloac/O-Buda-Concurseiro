@@ -116,19 +116,6 @@ export function Configuracao() {
         </section>
       </div>
 
-      <section className="cartao formulario" style={{ marginTop: 14 }}>
-        <h2>Tempos e regras</h2>
-        <div className="linha-campos">
-          <Numero rotulo="Por inédita" valor={p.minPorInedita} passo={0.5} min={0.5} onValor={(v) => par({ minPorInedita: v })} sufixo="min" />
-          <Numero rotulo="Por erro" valor={p.minPorErro} passo={0.5} onValor={(v) => par({ minPorErro: v })} sufixo="min" />
-          <Numero rotulo="Sessão de revisão" valor={p.minPorRevisao} min={5} onValor={(v) => par({ minPorRevisao: v })} sufixo="min" />
-          <Numero rotulo="Revisa a matéria de" valor={p.espacamentoRevisao} min={1} max={20} onValor={(v) => par({ espacamentoRevisao: v })} sufixo="atrás" />
-        </div>
-        <p className="discreto cfg-nota">
-          O tempo por inédita só estima quantas questões cabem nos minutos. A revisão espaçada aponta a matéria que ficou essa quantidade de posições atrás no ciclo.
-        </p>
-      </section>
-
       <section className="cartao" style={{ marginTop: 14 }}>
         <div className="secao-titulo">
           <h2>Matérias</h2>

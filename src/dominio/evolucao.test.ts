@@ -17,17 +17,17 @@ describe('evolução', () => {
     expect(somarDias('2026-03-01', -1)).toBe('2026-02-28')
   })
 
-  it('constância: o dia conta a partir do mínimo e o Log estima os dias sem sessão', () => {
+  it('constância: o dia conta a partir do mínimo e questões do Log não contam tempo', () => {
     let e = estudar(base(), '2026-12-04', 15)
     e = estudar(e, '2026-12-03', 30)
-    e = { ...e, log: [{ id: 'q', data: '2026-12-02', materiaId: 'x', topico: '', resolvidas: 5, acertos: 4, obs: '' }] } // 5 × 7 = 35 min
+    e = { ...e, log: [{ id: 'q', data: '2026-12-02', materiaId: 'x', topico: '', resolvidas: 50, acertos: 40, obs: '' }] }
     const f = faixaConstancia(e, '2026-12-04', 5)
-    expect(f.map((d) => d.conta)).toEqual([false, false, true, true, false])
-    expect(f[2]).toMatchObject({ minutos: 35, estimado: true })
+    expect(f.map((d) => d.conta)).toEqual([false, false, false, true, false])
+    expect(f[2]).toMatchObject({ minutos: 0 })
     const s = sequencias(e, '2026-12-04')
-    expect(s).toEqual({ atual: 2, recorde: 2, hojeConta: false })
+    expect(s).toEqual({ atual: 1, recorde: 1, hojeConta: false })
     const s2 = sequencias(estudar(e, '2026-12-04', 10), '2026-12-04')
-    expect(s2.atual).toBe(3)
+    expect(s2.atual).toBe(2)
   })
 
   it('resumo do topo e semana do giro', () => {
@@ -60,16 +60,14 @@ describe('evolução', () => {
   })
 })
 
-describe('Tempo estimado e a planilha do Tec', () => {
-  it('questões importadas pela planilha não viram minutos do dia', () => {
+describe('Tempo só pelos registros', () => {
+  it('soma só as sessões do dia', () => {
     const m = minutosPorDia({
-      sessoes: [],
-      parametros: { minPorInedita: 7 } as never,
-      log: [
-        { id: 'a', data: '2026-12-05', materiaId: 'redes', topico: 'x', resolvidas: 100, acertos: 50, obs: 'Tec (planilha)' },
-        { id: 'b', data: '2026-12-05', materiaId: 'redes', topico: 'x', resolvidas: 2, acertos: 1, obs: '' },
-      ],
+      sessoes: [
+        { id: '1', data: '2026-12-05', materiaId: 'redes', frente: 'nucleo', minutos: 25 },
+        { id: '2', data: '2026-12-05', materiaId: null, frente: 'erros', minutos: 15 },
+      ] as never,
     })
-    expect(m.get('2026-12-05')!.log).toBe(14)
+    expect(m.get('2026-12-05')).toBe(40)
   })
 })

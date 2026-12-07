@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
-import { blocosDaFila, intercalarRevisoes, partesDoCaderno, parteDeHoje, revisoesDeHoje } from './blocosDoDia'
+import { blocosDaFila, intercalarRevisoes, revisoesDeHoje, textoDoCaderno } from './blocosDoDia'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
 import { filaDoDia, registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'
@@ -29,31 +29,10 @@ const base = (): EstadoApp => {
   }
 }
 
-describe('caderno de erros em partes', () => {
-  it('divide o caderno no tempo de erros do dia e matéria grande vira várias partes', () => {
-    const e = base()
-    // 30 min ÷ 1,5 = 20 erros por dia
-    const partes = partesDoCaderno(e, 30)
-    expect(partes.map((p) => p.questoes)).toEqual([20, 20, 10, 18])
-    expect(partes[0].pedacos[0].fatia).toBe('1 de 3')
-    expect(partes[3].pedacos).toHaveLength(2)
-    expect(partes.every((p) => p.noCaderno === 68 && p.total === 4)).toBe(true)
-  })
-
-  it('avança uma parte por dia em que fez erros (o dia de hoje não conta)', () => {
-    let e = base()
-    expect(parteDeHoje(e, 30, HOJE)?.numero).toBe(1)
-    e = registrarSessao(e, { data: '2026-12-02', materiaId: null, frente: 'erros', minutos: 20 })
-    e = registrarSessao(e, { data: '2026-12-02', materiaId: null, frente: 'erros', minutos: 10 })
-    e = registrarSessao(e, { data: '2026-12-04', materiaId: null, frente: 'erros', minutos: 30 })
-    expect(parteDeHoje(e, 30, HOJE)?.numero).toBe(3)
-    e = registrarSessao(e, { data: HOJE, materiaId: null, frente: 'erros', minutos: 10 })
-    expect(parteDeHoje(e, 30, HOJE)?.numero).toBe(3)
-  })
-
-  it('sem leitura do Tec não há partes', () => {
-    const e = { ...base(), errosTec: { leitura: '', materias: [], topicos: [] } }
-    expect(parteDeHoje(e, 30, HOJE)).toBeNull()
+describe('caderno de erros', () => {
+  it('é um bloco só, de todas as matérias em ordem aleatória, com o total do caderno', () => {
+    expect(textoDoCaderno(base())).toBe('Todas as matérias juntas, em ordem aleatória · 68 erros no caderno')
+    expect(textoDoCaderno({ ...base(), errosTec: { leitura: '', materias: [], topicos: [] } })).toBe('Todas as matérias juntas, em ordem aleatória')
   })
 })
 
@@ -91,7 +70,7 @@ describe('revisões do dia', () => {
 })
 
 describe('fila do dia com erros e revisão', () => {
-  it('intercala a parte de erros e a revisão entre as matérias e desconta o que já foi feito', () => {
+  it('intercala o caderno de erros e a revisão entre as matérias e desconta o que já foi feito', () => {
     let e = base()
     const [a] = e.giro.ordem
     e.agendadas = [{ id: 'r1', materiaId: a, topico: 'Crase', estudadoEm: '2026-11-28', data: HOJE, intervalo: 7, status: 'pendente' }]
@@ -99,7 +78,7 @@ describe('fila do dia com erros e revisão', () => {
     const plano = planoDoDia(e, 5, linhas)
     const fila = filaDoDia(plano, oQueFazerAgora(e, linhas), undefined, [], blocosDaFila(e, plano, HOJE))
     expect(fila[1].chave).toBe('erros')
-    expect(fila[1].detalhe).toMatch(/^Parte 1 de \d+:/)
+    expect(fila[1].detalhe).toMatch(/^Todas as matérias juntas, em ordem aleatória/)
     expect(fila[3]).toMatchObject({ chave: 'rev:a:r1', frente: 'revisao', topico: 'Crase' })
     expect(fila[1].minutos).toBe(plano.erros)
 
