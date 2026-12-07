@@ -434,7 +434,9 @@ export function fecharGiro(estado: EstadoApp, hoje: string): EstadoApp {
   const novo: GiroAtual = {
     numero: resumo.numero + 1,
     inicio: hoje,
-    ordem: estado.giro.ordem,
+    // Como no Diário da planilha: a cada giro novo a ordem é refeita intercalando
+    // fáceis e difíceis (o nível pode ter mudado com o acerto do giro que fechou).
+    ordem: estado.parametros.intercalarNoGiro === false ? estado.giro.ordem : ordemIntercalada(estado),
     marcacoes: {},
     errosMin: 0,
   }
@@ -464,6 +466,65 @@ export function moverNaOrdem(estado: EstadoApp, materiaId: string, delta: -1 | 1
   if (i < 0 || j < 0 || j >= ordem.length) return estado
   ;[ordem[i], ordem[j]] = [ordem[j], ordem[i]]
   return { ...estado, giro: { ...estado.giro, ordem } }
+}
+
+/** Fácil (Facilidade) ou pesada (Dificuldade e Lei seca), para intercalar. */
+export const ehLeve = (n: NivelMateria) => n === 'Facilidade'
+
+/**
+ * Intercala leves e pesadas para não cair em duas ou três pesadas seguidas,
+ * como a coluna "Ordem" do Diário ("Dificuldade alternando com facilidade").
+ * O grupo menor é espalhado por igual entre o maior; dentro de cada grupo a
+ * ordem anterior é mantida (o que você ajustou à mão continua valendo).
+ * Com mais pesadas, a lista começa e termina numa leve (como na planilha:
+ * F D D F D D … F), assim a volta do ciclo também não junta pesadas.
+ */
+export function intercalarPorNivel(ids: string[], leve: (id: string) => boolean): string[] {
+  const leves = ids.filter(leve)
+  const pesadas = ids.filter((id) => !leve(id))
+  const n = ids.length
+  if (!leves.length || !pesadas.length) return [...ids]
+  const posicoes = new Set<number>()
+  let menor: string[]
+  let maior: string[]
+  if (leves.length === pesadas.length) {
+    menor = leves
+    maior = pesadas
+    for (let i = 0; i < menor.length; i++) posicoes.add(i * 2)
+  } else if (leves.length < pesadas.length) {
+    // Leves nas pontas e espalhadas entre as pesadas.
+    menor = leves
+    maior = pesadas
+    const m = leves.length
+    if (m === 1) posicoes.add(0)
+    else for (let i = 0; i < m; i++) posicoes.add(Math.round((i * (n - 1)) / (m - 1)))
+  } else {
+    // Poucas pesadas: uma a cada tantas leves, com espaço igual também na volta.
+    menor = pesadas
+    maior = leves
+    const m = pesadas.length
+    for (let i = 0; i < m; i++) posicoes.add(Math.floor((i * n) / m))
+  }
+  const out: string[] = []
+  let a = 0
+  let b = 0
+  for (let k = 0; k < n; k++) out.push(posicoes.has(k) ? menor[a++] : maior[b++])
+  return out
+}
+
+/** A ordem do ciclo refeita intercalando fáceis e difíceis pelo nível em uso. */
+export function ordemIntercalada(estado: EstadoApp): string[] {
+  const porId = new Map(estado.materias.map((m) => [m.id, m]))
+  const pesos = pesosDoGiro(estado)
+  const noGiro = estado.giro.ordem.filter((id) => porId.get(id)?.entraNoGiro)
+  const fora = estado.giro.ordem.filter((id) => !porId.get(id)?.entraNoGiro)
+  const nivel = (id: string) => pesos.get(id)?.nivel ?? nivelDaMateria(porId.get(id)!, estado.log, estado.historicoBase)
+  return [...intercalarPorNivel(noGiro, (id) => ehLeve(nivel(id))), ...fora]
+}
+
+/** Botão "Intercalar fáceis e difíceis" do Giro. */
+export function intercalarOrdem(estado: EstadoApp): EstadoApp {
+  return { ...estado, giro: { ...estado.giro, ordem: ordemIntercalada(estado) } }
 }
 
 /** "1 giro = 1 semana — 15h (900 min totais) — …" do Formulário inicial. */

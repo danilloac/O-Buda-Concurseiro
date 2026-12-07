@@ -36,6 +36,8 @@ export interface Parametros {
   pctNucleo: number
   tamanhoBloco: number // só para estimar questões a partir dos minutos
   espacamentoRevisao: number // posições no ciclo
+  /** Refaz a ordem do ciclo intercalando fáceis e difíceis a cada giro novo (padrão: sim). */
+  intercalarNoGiro?: boolean
   /** Minutos para o dia contar na constância (desde a v9). */
   minConstancia: number
   /** Dias depois do estudo para as revisões agendadas (desde a v9). */

@@ -1,5 +1,5 @@
 import { errosPorMateria } from './erros'
-import { arred } from './giro'
+import { arred, ehLeve, nivelDaMateria } from './giro'
 import type { PlanoDoDia } from './giro'
 import type { BlocosDaFila, ItemFila } from './sessoes'
 import type { EstadoApp, SessaoEstudo } from './tipos'
@@ -154,7 +154,38 @@ export function revisoesPendentes(estado: EstadoApp, hoje: string): RevisaoDoDia
       topico: x.t.topico,
       recorrente: x.t.recorrente,
     }))
-  return [...agendadas, ...fila]
+  return intercalarRevisoes(estado, [...agendadas, ...fila])
+}
+
+/**
+ * Mesma regra do ciclo para a sequência da revisão: depois de uma matéria pesada
+ * (Dificuldade) vem uma leve (Facilidade), e a mesma matéria não se repete em
+ * seguida. Escolhe sempre o primeiro da lista (a prioridade) que respeita isso;
+ * se nenhum respeita, segue a prioridade.
+ */
+export function intercalarRevisoes<T extends { materiaId?: string; materia: string }>(estado: EstadoApp, itens: T[]): T[] {
+  const cache = new Map<string, boolean>()
+  const leve = (x: T) => {
+    const m = estado.materias.find((mm) => mm.id === x.materiaId) ?? estado.materias.find((mm) => sem(mm.nome) === sem(x.materia))
+    if (!m) return true
+    if (!cache.has(m.id)) cache.set(m.id, ehLeve(nivelDaMateria(m, estado.log, estado.historicoBase)))
+    return cache.get(m.id)!
+  }
+  const chave = (x: T) => x.materiaId ?? sem(x.materia)
+  const resto = [...itens]
+  const out: T[] = []
+  while (resto.length) {
+    const ant = out[out.length - 1]
+    let k = 0
+    if (ant) {
+      const outra = (x: T) => chave(x) !== chave(ant)
+      const k1 = leve(ant) ? resto.findIndex(outra) : resto.findIndex((x) => outra(x) && leve(x))
+      const k2 = k1 < 0 ? resto.findIndex(outra) : k1
+      k = k2 < 0 ? 0 : k2
+    }
+    out.push(resto.splice(k, 1)[0])
+  }
+  return out
 }
 
 export interface RevisoesHoje {

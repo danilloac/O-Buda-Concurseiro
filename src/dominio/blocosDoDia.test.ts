@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
-import { blocosDaFila, partesDoCaderno, parteDeHoje, revisoesDeHoje } from './blocosDoDia'
+import { blocosDaFila, intercalarRevisoes, partesDoCaderno, parteDeHoje, revisoesDeHoje } from './blocosDoDia'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
 import { filaDoDia, registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'
@@ -114,5 +114,18 @@ describe('fila do dia com erros e revisão', () => {
     const cheio = planoDoDia(e, 5, linhas)
     const resto = planoDoDia(e, 5, linhas, 60)
     expect(resto.ineditas).toBe(cheio.ineditas - 60)
+  })
+})
+
+describe('sequência da revisão intercalada', () => {
+  it('depois de uma difícil vem uma fácil, e a mesma matéria não se repete em seguida', () => {
+    const e = base()
+    const [d1, d2, f1] = e.materias.slice(0, 3)
+    e.materias = e.materias.map((m) =>
+      m.id === f1.id ? { ...m, nivel: 'Facilidade' as const, nivelAuto: false } : [d1.id, d2.id].includes(m.id) ? { ...m, nivel: 'Dificuldade' as const, nivelAuto: false } : m,
+    )
+    const it = (k: string, materiaId: string) => ({ k, materiaId, materia: '' })
+    const r = intercalarRevisoes(e, [it('1', d1.id), it('2', d1.id), it('3', d2.id), it('4', f1.id), it('5', d2.id), it('6', f1.id)])
+    expect(r.map((x) => x.k)).toEqual(['1', '4', '2', '6', '3', '5'])
   })
 })
