@@ -36,8 +36,13 @@ const ehDiscursiva = (s: string) => /discursiv|redac/.test(semAcento(s))
 /** Nome do bloco da matéria: o do edital importado; sem edital, pelo peso (1 = Gerais, 2 = Específicos). */
 export function blocoDaMateria(e: Pick<EstadoApp, 'editalItens'>, m: Materia): string {
   const doEdital = e.editalItens.find((i) => i.materiaId === m.id && i.bloco)?.bloco ?? ''
+  if (!semAcento(doEdital)) return m.pesoBloco === 1 ? GERAIS : ESPECIFICOS
+  return nomeDoBloco(doEdital)
+}
+
+/** Nome do bloco como a Nota simulada o guarda ("Gerais", "Conhecimentos Básicos" → Conhecimentos Gerais). */
+export function nomeDoBloco(doEdital: string): string {
   const b = semAcento(doEdital)
-  if (!b) return m.pesoBloco === 1 ? GERAIS : ESPECIFICOS
   if (ehDiscursiva(b)) return doEdital
   if (b === 'gerais' || b === 'conhecimentos gerais' || b === 'basicos' || b === 'conhecimentos basicos') return GERAIS
   if (b === 'especificos' || b === 'conhecimentos especificos') return ESPECIFICOS

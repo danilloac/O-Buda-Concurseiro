@@ -1,5 +1,6 @@
 import { religar } from './planos'
-import type { EstadoApp, ItemEdital, Materia } from './tipos'
+import type { EstadoApp, ItemEdital, Materia, RegrasNota } from './tipos'
+import { regrasDe } from './notaSimulada'
 import { idDoNome, materiaNova, ordenarProvas } from './config'
 import { materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
@@ -34,7 +35,13 @@ export interface Rascunho {
   banca: string
   data: string // AAAA-MM-DD ou ''
   materias: MateriaRascunho[]
+  /** Regras da Nota simulada lidas do edital (pela IA por fora); ausente = ficam as atuais. */
+  regras?: Partial<RegrasNota> | null
 }
+
+/** As regras do rascunho entram no plano? Ao somar outro concurso, só se o plano ainda não tem regras. */
+export const regrasEntram = (e: Pick<EstadoApp, 'notaSimulada'>, r: Rascunho, modo: OpcoesAplicar['modo']) =>
+  !!r.regras && (modo !== 'acrescentar' || !e.notaSimulada)
 
 export const semAcento = (s: string) =>
   s
@@ -796,9 +803,16 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     provas = ordenarProvas([...provas.filter((p) => p.id !== prova.id), prova])
   }
 
+  let notaSimulada = e.notaSimulada
+  if (r.regras && regrasEntram(e, r, o.modo)) {
+    const atual = regrasDe(e)
+    notaSimulada = { ...atual, ...r.regras, blocos: { ...(substituir ? {} : atual.blocos), ...r.regras.blocos } }
+  }
+
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
   return religar({
     ...e,
+    notaSimulada,
     parametros: (substituir || atualizar) && concurso ? { ...e.parametros, concurso } : e.parametros,
     provas,
     materias,
