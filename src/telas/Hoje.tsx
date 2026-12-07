@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataPorExtenso, hojeISO } from '../dominio/datas'
 import { cartoesDasProvas } from '../dominio/cartaoProva'
-import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
+import { horasDoDia, linhasDoGiro, metaEmDestaque, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
+import { TresTempos } from '../componentes/TresTempos'
 import { OQueFazer } from '../componentes/OQueFazer'
 import { doDia, fmtPct, totais } from '../dominio/log'
 import { Anel } from '../componentes/Anel'
@@ -86,6 +87,7 @@ export function Hoje() {
   const ajustado = estado.horasHoje?.data === hoje
   const horas = ajustado ? estado.horasHoje!.horas : daRotina
   const linhas = linhasDoGiro(estado)
+  const porId = new Map(linhas.map((l) => [l.materia.id, l]))
   const resumo = resumoDoGiro(estado, linhas)
   const plano = planoDoDia(estado, horas, linhas)
   const urgencias = oQueFazerAgora(estado, linhas, resumo)
@@ -217,9 +219,21 @@ export function Hoje() {
                           >
                             <span className="pm-nome">{m.materia.nome}</span>
                             <span className="pm-detalhe">
-                              {m.materia.temCauda
-                                ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
-                                : `${m.minutos} min`}
+                              <span>
+                                Hoje:{' '}
+                                {m.materia.temCauda
+                                  ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
+                                  : `${m.minutos} min`}
+                              </span>
+                              {porId.get(m.materia.id) && (
+                                <TresTempos
+                                  rotulo="semana"
+                                  className="pm-tempos"
+                                  faixa={porId.get(m.materia.id)!.metas}
+                                  destaque={metaEmDestaque(porId.get(m.materia.id)!.minutos, porId.get(m.materia.id)!.metas)}
+                                  pequeno
+                                />
+                              )}
                             </span>
                             <span className="pm-mais" aria-hidden="true"><IconeSomar /></span>
                           </button>

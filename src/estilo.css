@@ -1540,3 +1540,41 @@ a.sessao { text-decoration: none; }
 .eq-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); min-width: 0; }
 .eq-escolha .filtro { max-width: 100%; width: 100%; min-width: 0; }
 .eq-acoes { flex-wrap: wrap; align-items: center; }
+
+/* Três tempos: mínimo · ideal · máximo, sempre juntos, com um em destaque */
+.tres-tempos {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; font-size: var(--t-xs); color: var(--texto-2);
+  font-variant-numeric: tabular-nums; line-height: 1.2; vertical-align: middle; max-width: 100%;
+}
+.tres-tempos .tt-rotulo { font-weight: 600; margin-right: 2px; }
+.tres-tempos .tt {
+  display: inline-flex; align-items: baseline; gap: 3px; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid var(--borda); background: var(--superficie); white-space: nowrap;
+}
+.tres-tempos .tt small { font-size: 10.5px; font-weight: 500; color: var(--texto-3); }
+.tres-tempos .tt b { font-weight: 600; color: var(--texto-2); }
+.tres-tempos .tt.ativo { border-color: transparent; }
+.tres-tempos .tt.ativo small { color: inherit; opacity: 0.85; }
+.tres-tempos .tt.ativo b { color: inherit; font-weight: 800; }
+.tres-tempos .tt-minimo.ativo { background: color-mix(in srgb, var(--minimo) 34%, transparent); color: var(--texto); }
+.tres-tempos .tt-ideal.ativo { background: color-mix(in srgb, var(--ideal) 20%, transparent); color: var(--ideal-tx); }
+.tres-tempos .tt-maximo.ativo { background: color-mix(in srgb, var(--extra) 18%, transparent); color: var(--extra-tx); }
+.tres-tempos .tt-unidade { margin-left: 1px; }
+.tres-tempos.pequeno { gap: 2px; }
+.tres-tempos.pequeno .tt { padding: 1px 6px; }
+.tres-tempos.pequeno .tt small { font-size: 10px; }
+.linha-tempos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.urg .urg-tempos { grid-column: 2 / 4; margin-top: -4px; }
+.pm-detalhe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.plano-materia { grid-template-columns: minmax(0, 1fr) auto; }
+@media (max-width: 559px) { .tres-tempos.pequeno .tt-unidade, .pm-tempos .tt-rotulo { display: none; } }
+.proximo-tempos { margin: 4px 0 var(--e3); }
+.proximo .tres-tempos { color: rgba(255, 255, 255, 0.85); }
+.proximo .tres-tempos .tt { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.28); }
+.proximo .tres-tempos .tt small, .proximo .tres-tempos .tt b { color: rgba(255, 255, 255, 0.85); }
+.proximo .tres-tempos .tt.ativo { background: #fff; color: #2d2463; }
+.proximo .tres-tempos .tt.ativo small, .proximo .tres-tempos .tt.ativo b { color: inherit; }
+.pd-txt .tres-tempos { margin-top: 3px; }
+.folha-tempos { margin: -2px 0 0; }
+.cfg-tempos { margin-top: 6px; }
+.tq-nome .tp-tempos { display: flex; margin-top: 4px; }

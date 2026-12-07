@@ -1,4 +1,5 @@
-import type { ItemUrgencia } from '../dominio/giro'
+import { metaEmDestaque, type ItemUrgencia } from '../dominio/giro'
+import { TresTempos } from './TresTempos'
 import { Dica } from './Ajuda'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
 import { IconeAlvo, IconeCheck, IconeLapis, IconePeca, IconeRevisao, IconeSomar } from './Icones'
@@ -48,6 +49,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false }: { itens: ItemUr
                 <span className="urg-mais" aria-hidden="true">
                   <IconeSomar />
                 </span>
+                {x.faixa && <TresTempos className="urg-tempos" faixa={x.faixa} destaque={metaEmDestaque(x.faixa.feito, x.faixa)} pequeno />}
               </button>
             </li>
           ))}

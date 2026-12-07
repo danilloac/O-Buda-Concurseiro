@@ -27,7 +27,7 @@ export function RoscaGiro({ linhas, pct }: { linhas: LinhaGiro[]; pct: number })
         <g transform="rotate(-90 66 66)">
           {fatias.map(({ l, inicio, tam, feito }) => (
             <g key={l.materia.id}>
-              <title>{`${l.materia.nome}: ${l.minutos} de ${l.metas.ideal} min (${Math.round((l.metas.ideal / total) * 100)}% da semana)`}</title>
+              <title>{`${l.materia.nome}: ${l.minutos} min feitos · mín ${l.metas.minimo} · ideal ${l.metas.ideal} · máx ${l.metas.maximo} min (${Math.round((l.metas.ideal / total) * 100)}% da semana)`}</title>
               <circle className="rg-trilho" cx="66" cy="66" r={R} strokeDasharray={`${tam} ${C}`} strokeDashoffset={-inicio} />
               {feito > 0 && (
                 <circle

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
-import { horasDoDia, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from '../dominio/giro'
+import { faixaDaParte, horasDoDia, linhasDoGiro, metaEmDestaque, oQueFazerAgora, planoDoDia, resumoDoGiro, type FaixaMinutos, type LinhaGiro } from '../dominio/giro'
+import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
 import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
@@ -49,12 +50,25 @@ export function useFilaDoDia() {
       /* ignora */
     }
   }
-  return { fila, pular }
+  return { fila, pular, linhas }
+}
+
+/** Mínimo, ideal e máximo da semana de um item de inéditas da fila (núcleo ou cauda da matéria). */
+export function faixaDoItem(x: ItemFila, linhas: LinhaGiro[]): FaixaMinutos | null {
+  if (x.frente !== 'nucleo' && x.frente !== 'cauda') return null
+  const l = linhas.find((y) => y.materia.id === x.materiaId)
+  return l ? faixaDaParte(l, x.frente) : null
+}
+
+function TemposDoItem({ x, linhas, pequeno, className }: { x: ItemFila; linhas: LinhaGiro[]; pequeno?: boolean; className?: string }) {
+  const f = faixaDoItem(x, linhas)
+  if (!f) return null
+  return <TresTempos className={className} rotulo={pequeno ? undefined : 'semana'} faixa={f} destaque={metaEmDestaque(f.feito, f)} pequeno={pequeno} />
 }
 
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
-  const { fila, pular } = useFilaDoDia()
+  const { fila, pular, linhas } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
   const [x, ...resto] = fila
   if (!x) return null
@@ -67,6 +81,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         </div>
         <h2 className="proximo-titulo">{x.titulo}</h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
+        <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
             <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
@@ -90,6 +105,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
                 <span className="pd-txt">
                   <b>{y.titulo}</b>
                   <small>{y.detalhe}</small>
+                  <TemposDoItem x={y} linhas={linhas} pequeno />
                 </span>
                 <span className="pd-min">{y.minutos} min</span>
                 <button type="button" className="pd-play" aria-label={`Iniciar ${y.titulo}`} onClick={() => iniciar(presetDaFila(y))}>

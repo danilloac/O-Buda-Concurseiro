@@ -4,6 +4,7 @@ import { useEstado } from '../dados/Estado'
 import { linhasDoPdf } from '../dados/pdf'
 import { classificarComIA } from '../dados/ia'
 import { metasDoGiro } from '../dominio/giro'
+import { TresTempos } from '../componentes/TresTempos'
 import {
   aplicarContagens,
   aplicarQuadro,
@@ -829,6 +830,7 @@ function PassoPrevia(p: {
                   {fx.includes('cauda') ? ` · ${fx.filter((f) => f === 'núcleo').length} núcleo / ${fx.filter((f) => f === 'cauda').length} cauda` : ''}
                   {!daqui ? ' · fora deste edital' : ''}
                 </span>
+                {novo && <TresTempos faixa={novo} fmt={horas} unidade="" pequeno className="tp-tempos" />}
               </span>
               <span role="cell" className="tp-ajuste">
                 {daqui && (

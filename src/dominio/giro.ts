@@ -274,6 +274,33 @@ export interface ItemUrgencia {
   materia?: Materia
   rotulo: string
   faltam: number // minutos
+  /** Mínimo, ideal e máximo da frente na semana (só nas frentes de matéria). */
+  faixa?: FaixaMinutos
+}
+
+/** Os três tempos de uma frente (matéria inteira, núcleo ou cauda) e o quanto já foi feito na semana. */
+export interface FaixaMinutos {
+  minimo: number
+  ideal: number
+  maximo: number
+  feito: number
+}
+
+export type QualMeta = 'minimo' | 'ideal' | 'maximo'
+
+/** O próximo alvo da frente: o mínimo até chegar nele, depois o ideal, depois o máximo. */
+export function metaEmDestaque(feito: number, f: { minimo: number; ideal: number }): QualMeta {
+  if (feito < f.minimo) return 'minimo'
+  if (feito < f.ideal) return 'ideal'
+  return 'maximo'
+}
+
+/** Faixa da matéria inteira ou de uma parte dela (núcleo, cauda). Sem cauda, núcleo é a matéria toda. */
+export function faixaDaParte(l: LinhaGiro, parte?: 'nucleo' | 'cauda'): FaixaMinutos {
+  const m = l.metas
+  if (!l.materia.temCauda || !parte) return { minimo: m.minimo, ideal: m.ideal, maximo: m.maximo, feito: l.minutos }
+  if (parte === 'cauda') return { minimo: m.caudaMin, ideal: m.caudaIdeal, maximo: m.caudaMax, feito: l.marcacao.cauda }
+  return { minimo: m.nucleoMin, ideal: m.nucleoIdeal, maximo: m.nucleoMax, feito: l.marcacao.nucleo }
 }
 
 /**
@@ -286,10 +313,10 @@ export function oQueFazerAgora(estado: EstadoApp, linhas = linhasDoGiro(estado),
   for (const l of linhas) {
     if (concluida(l.status)) continue
     if (l.materia.temCauda) {
-      itens.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — núcleo`, faltam: Math.max(0, l.metas.nucleoMin - l.marcacao.nucleo) })
-      itens.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — cauda`, faltam: Math.max(0, l.metas.caudaMin - l.marcacao.cauda) })
+      itens.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — núcleo`, faltam: Math.max(0, l.metas.nucleoMin - l.marcacao.nucleo), faixa: faixaDaParte(l, 'nucleo') })
+      itens.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — cauda`, faltam: Math.max(0, l.metas.caudaMin - l.marcacao.cauda), faixa: faixaDaParte(l, 'cauda') })
     } else {
-      itens.push({ tipo: 'questoes', materia: l.materia, rotulo: `${l.materia.nome} — questões`, faltam: Math.max(0, l.metas.minimo - l.minutos) })
+      itens.push({ tipo: 'questoes', materia: l.materia, rotulo: `${l.materia.nome} — questões`, faltam: Math.max(0, l.metas.minimo - l.minutos), faixa: faixaDaParte(l) })
     }
   }
   itens.push({ tipo: 'erros', rotulo: 'Caderno de erros', faltam: Math.max(0, resumo.errosMeta - resumo.errosMin) })

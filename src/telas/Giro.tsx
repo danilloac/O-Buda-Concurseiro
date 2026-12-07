@@ -4,8 +4,10 @@ import { useEstado } from '../dados/Estado'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import {
   concluida,
+  faixaDaParte,
   fecharGiro,
   linhasDoGiro,
+  metaEmDestaque,
   moverNaOrdem,
   oQueFazerAgora,
   resumoDoGiro,
@@ -20,6 +22,7 @@ import { Dica, IntroTela } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RoscaGiro } from '../componentes/Rosca'
+import { TresTempos } from '../componentes/TresTempos'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 
 /** Régua de minutos: faixa até o mínimo, até o ideal e até o máximo, com o feito por cima. */
@@ -221,8 +224,9 @@ export function Giro() {
                   disabled={editando}
                 >
                   <h3>{l.materia.nome}</h3>
-                  <span className="discreto">
-                    {l.minutos} de {m.ideal} min · mínimo {m.minimo}
+                  <span className="linha-tempos">
+                    <span className="discreto">{l.minutos} min feitos</span>
+                    <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
                   </span>
                 </button>
                 {ehProxima ? (
@@ -254,11 +258,18 @@ export function Giro() {
 
               {expandida && (
                 <div className="detalhe-materia">
-                  <p className="discreto metas-texto">
-                    {l.nivel} · mínimo {m.minimo} · ideal {m.ideal} · máximo {m.maximo} min
-                    {l.materia.temCauda ? ` · núcleo ${m.nucleoIdeal} + cauda ${m.caudaIdeal} no ideal` : ' · caderno único'}{' '}
-                    {l.materia.temCauda ? <Dica termo="nucleo" /> : <Dica termo="metas" />}
-                  </p>
+                  <div className="discreto metas-texto linha-tempos">
+                    <span>
+                      {l.nivel}
+                      {l.materia.temCauda ? '' : ' · caderno único'} {l.materia.temCauda ? <Dica termo="nucleo" /> : <Dica termo="metas" />}
+                    </span>
+                    {l.materia.temCauda && (
+                      <>
+                        <TresTempos rotulo="núcleo" faixa={faixaDaParte(l, 'nucleo')} destaque={metaEmDestaque(l.marcacao.nucleo, faixaDaParte(l, 'nucleo'))} pequeno />
+                        <TresTempos rotulo="cauda" faixa={faixaDaParte(l, 'cauda')} destaque={metaEmDestaque(l.marcacao.cauda, faixaDaParte(l, 'cauda'))} pequeno />
+                      </>
+                    )}
+                  </div>
                   <div className="minutos-materia">
                     <div className="campo-min">
                       <span>{l.materia.temCauda ? 'Núcleo' : 'Questões'}</span>
