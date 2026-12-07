@@ -115,9 +115,15 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
         <section className="cartao vazio-grande">
           <h2>Nenhuma matéria neste plano</h2>
           <p className="discreto">Adicione as matérias acima ou importe o edital, que o app monta matérias e tópicos sozinho.</p>
-          <Link className="botao" to="/importar">
-            Importar edital
-          </Link>
+          <div className="acoes-vazio">
+            <Link className="botao" to="/importar">
+              Importar edital
+            </Link>
+            <Link className="botao secundario" to="/importar?ia=1">
+              Usar uma IA por fora
+            </Link>
+          </div>
+          <p className="discreto">Com a IA por fora, o app gera um prompt para o ChatGPT, Claude ou Gemini e a resposta preenche tudo.</p>
         </section>
       )}
       {estado.materias.length > 0 && lista.length === 0 && <p className="vazio">Nenhuma matéria com esse filtro.</p>}

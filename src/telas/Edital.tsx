@@ -91,9 +91,15 @@ export function Edital() {
         <section className="cartao vazio-edital">
           <h2>Comece pelo edital</h2>
           <p className="discreto">Suba o PDF do edital e, se quiser, as últimas provas. O app monta as matérias e os itens e balanceia o tempo do giro.</p>
-          <Link className="botao" to="/importar">
-            Importar edital
-          </Link>
+          <div className="acoes-vazio">
+            <Link className="botao" to="/importar">
+              Importar edital
+            </Link>
+            <Link className="botao secundario" to="/importar?ia=1">
+              Usar uma IA por fora
+            </Link>
+          </div>
+          <p className="discreto">Com a IA por fora, o app gera um prompt para o ChatGPT, Claude ou Gemini e a resposta preenche tudo.</p>
         </section>
       )}
       {EDITAL.length > 0 && (

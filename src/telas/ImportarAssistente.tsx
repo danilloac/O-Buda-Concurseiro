@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { linhasDoPdf } from '../dados/pdf'
 import { classificarComIA } from '../dados/ia'
@@ -24,6 +24,7 @@ import {
   pctDosItens,
   promptParaIA,
   rascunhoDoEstado,
+  regrasEntram,
   repartir,
   sugerirQuadro,
   textoParaArvore,
@@ -36,6 +37,8 @@ import {
   vinculos,
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
+import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResposta, type RespostaEdital } from '../dominio/iaExterna'
+import { fmtNota } from '../dominio/notaSimulada'
 
 /** 95 → "1h35"; 40 → "40 min". */
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`)
@@ -75,8 +78,11 @@ export function ImportarAssistente() {
   const { estado, atualizar } = useEstado()
   const navegar = useNavigate()
   const salvo = useMemo(lerSalvo, [])
+  const [params] = useSearchParams()
+  const pedirIA = params.get('ia') === '1'
   const temEdital = estado.editalItens.length > 0
-  const [passo, setPasso] = useState(salvo?.passo ?? 0)
+  const [passo, setPasso] = useState(pedirIA ? 0 : (salvo?.passo ?? 0))
+  const [daIA, setDaIA] = useState<{ resumo: string; avisos: string[] } | null>(null)
   const [r, setR] = useState<Rascunho>(salvo?.r ?? { ...VAZIO, banca: estado.provas[0]?.banca ?? '' })
   const [modo, setModo] = useState<OpcoesAplicar['modo']>(salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir'))
   const [fonte, setFonte] = useState(salvo?.fonte ?? '') // texto inteiro do edital (para o quadro)
@@ -103,8 +109,25 @@ export function ImportarAssistente() {
     true,
   ][passo]
 
+  const usarRespostaIA = (res: RespostaEdital) => {
+    const novo: Rascunho = {
+      ...res.rascunho,
+      concurso: res.rascunho.concurso || r.concurso,
+      banca: res.rascunho.banca || r.banca,
+      data: res.rascunho.data || r.data,
+      regras: res.regras,
+    }
+    setR(novo)
+    setArvore(arvoreParaTexto(novo.materias))
+    setFonte('')
+    setDaIA({ resumo: resumoDaResposta(res), avisos: res.avisos })
+    setPasso(1)
+    window.scrollTo({ top: 0 })
+  }
+
   const recomecar = () => {
     gravarSalvo(null)
+    setDaIA(null)
     setPasso(0)
     setR({ ...VAZIO })
     setFonte('')
@@ -157,7 +180,36 @@ export function ImportarAssistente() {
         ))}
       </ol>
 
-      {passo === 0 && <PassoConcurso r={r} setR={setR} modo={modo} setModo={setModo} temEdital={temEdital} revisarAtual={revisarAtual} />}
+      {daIA && (
+        <section className="cartao ia-preencheu" aria-live="polite">
+          <div className="secao-titulo">
+            <h2>A IA preencheu o assistente</h2>
+            <button className="botao secundario pequeno" onClick={() => setDaIA(null)}>
+              Entendi
+            </button>
+          </div>
+          <p>
+            Veio {daIA.resumo}. Confira cada passo (árvore, incidência, quadro de provas) e salve na prévia.
+          </p>
+          {daIA.avisos.length > 0 && (
+            <>
+              <p className="discreto">Ajustei ou deixei de fora:</p>
+              <ul className="ia-avisos">
+                {daIA.avisos.map((a, k) => (
+                  <li key={k}>{a}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+
+      {passo === 0 && (
+        <>
+          <PassoConcurso r={r} setR={setR} modo={modo} setModo={setModo} temEdital={temEdital} revisarAtual={revisarAtual} />
+          <CartaoIAExterna r={r} aberto={pedirIA} usar={usarRespostaIA} />
+        </>
+      )}
       {passo === 1 && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
       {passo === 3 && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
       {passo === 2 && <PassoIncidencia r={r} mudar={mudarMaterias} />}
@@ -572,6 +624,7 @@ function PassoIncidencia({ r, mudar }: { r: Rascunho; mudar: (m: MateriaRascunho
   const [tec, setTec] = useState('')
   const [soltas, setSoltas] = useState<Contagem[]>([])
   const [copiado, setCopiado] = useState(false)
+  const [conferencia, setConferencia] = useState<{ erros: string[]; avisos: string[] }>({ erros: [], avisos: [] })
   const materias = r.materias
   const total = materias.reduce((s, m) => s + m.itens.reduce((t, i) => t + i.incid, 0), 0)
 
@@ -675,9 +728,29 @@ function PassoIncidencia({ r, mudar }: { r: Rascunho; mudar: (m: MateriaRascunho
             {copiado ? 'Prompt copiado' : 'Copiar prompt'}
           </button>
           <textarea rows={4} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder={'1.3: 4\n2.10: 1'} aria-label="Resposta da IA" />
-          <button className="botao" disabled={!resposta.trim()} onClick={() => (aplicar(resposta, 'Resposta da IA'), setResposta(''))}>
+          <button
+            className="botao"
+            disabled={!resposta.trim()}
+            onClick={() => {
+              const c = conferirContagens(resposta, materias)
+              setConferencia({ erros: c.erros, avisos: c.avisos })
+              if (c.erros.length) return
+              aplicar(c.boas, 'Resposta da IA')
+              setResposta('')
+            }}
+          >
             Usar a resposta
           </button>
+          {conferencia.erros.map((x, k) => (
+            <p key={k} className="erro">
+              {x}
+            </p>
+          ))}
+          {conferencia.avisos.map((x, k) => (
+            <p key={k} className="discreto aviso-ia">
+              {x}
+            </p>
+          ))}
         </section>
 
         <section className="cartao formulario">
@@ -766,6 +839,28 @@ function MateriaIncidencia({ m, total }: { m: MateriaRascunho; total: number }) 
 
 // ---------------------------------------------------------------- 5. Prévia
 
+function ResumoRegras({ r, modo }: { r: Rascunho; modo: OpcoesAplicar['modo'] }) {
+  const { estado } = useEstado()
+  if (!r.regras) return null
+  const g = r.regras
+  const entram = regrasEntram(estado, r, modo)
+  const partes = [
+    g.formula && (g.formula === 'blocos' ? 'média das notas dos blocos' : 'soma de pontos'),
+    g.anulaErrada !== undefined && (g.anulaErrada ? 'errada anula certa' : 'errada não desconta'),
+    g.notaMinima !== undefined && (g.notaMinima === null ? 'sem nota mínima' : `mínimo ${fmtNota(g.notaMinima, 1)}`),
+    g.cota && `${g.cota.nome} ${fmtNota(g.cota.nota, 1)}`,
+    ...Object.entries(g.blocos ?? {}).map(
+      ([nome, b]) => `${nome}: ${b.questoes ?? '?'} questões × ${b.peso ?? '?'}${b.minimo !== null ? `, mínimo ${fmtNota(b.minimo, 1)}` : ''}`,
+    ),
+  ].filter(Boolean)
+  return (
+    <div className="regras-ia">
+      <strong>Regras da nota simulada {entram ? '(entram ao salvar)' : '(não entram: este plano já tem regras)'}</strong>
+      <p className="discreto">{partes.join(' · ')}</p>
+    </div>
+  )
+}
+
 function PassoPrevia(p: {
   r: Rascunho
   mudar: (m: MateriaRascunho[]) => void
@@ -811,6 +906,7 @@ function PassoPrevia(p: {
           )}
         </div>
       )}
+      <ResumoRegras r={p.r} modo={p.modo} />
       <div className="tabela-previa" role="table" aria-label="Prévia do balanceamento">
         <div role="row" className="tp-cab">
           <span role="columnheader">Matéria</span>
@@ -855,5 +951,100 @@ function PassoPrevia(p: {
         })}
       </div>
     </section>
+  )
+}
+
+// ---------------------------------------------------------------- IA por fora (edital inteiro)
+
+function CartaoIAExterna({ r, aberto, usar }: { r: Rascunho; aberto: boolean; usar: (res: RespostaEdital) => void }) {
+  const [cargo, setCargo] = useState('')
+  const [resposta, setResposta] = useState('')
+  const [erros, setErros] = useState<string[]>([])
+  const [copiado, setCopiado] = useState(false)
+  const [verPrompt, setVerPrompt] = useState(false)
+  const prompt = promptEditalExterno({ concurso: r.concurso, banca: r.banca, cargo })
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2500)
+    } catch {
+      setVerPrompt(true)
+      setErros(['Não consegui copiar sozinho. Abra “Ver o prompt”, selecione o texto e copie.'])
+    }
+  }
+
+  const preencher = () => {
+    const l = lerRespostaEdital(resposta)
+    if (!l.ok) {
+      setErros(l.erros)
+      return
+    }
+    setErros([])
+    setResposta('')
+    usar(l.resposta)
+  }
+
+  return (
+    <details className="cartao formulario ia-externa" open={aberto || undefined}>
+      <summary>
+        <span className="ia-externa-titulo">Fazer tudo numa IA por fora</span>
+        <span className="discreto">ChatGPT, Claude ou Gemini, grátis: a resposta preenche todos os passos</span>
+      </summary>
+      <ol className="ia-passos">
+        <li>
+          <p>
+            <b>Copie o prompt.</b> Ele pede matérias e itens do edital, quadro de provas (questões e peso), relevância de cada item, data da prova e as
+            regras da nota.
+          </p>
+          <label className="campo">
+            <span>Seu cargo (ajuda quando o edital tem vários)</span>
+            <input value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex.: Analista Judiciário – Tecnologia da Informação" />
+          </label>
+          <div className="acoes-form">
+            <button className="botao" onClick={copiar}>
+              {copiado ? 'Prompt copiado' : 'Copiar prompt'}
+            </button>
+            <button className="botao secundario pequeno" onClick={() => setVerPrompt(!verPrompt)}>
+              {verPrompt ? 'Esconder o prompt' : 'Ver o prompt'}
+            </button>
+          </div>
+          {verPrompt && <textarea className="ia-prompt" rows={10} readOnly value={prompt} aria-label="Prompt para a IA" onFocus={(e) => e.target.select()} />}
+        </li>
+        <li>
+          <p>
+            <b>Na IA:</b> cole o prompt e anexe o PDF do edital. Se quiser a incidência de verdade, anexe também as últimas provas da banca: a IA conta
+            as questões de cada item.
+          </p>
+        </li>
+        <li>
+          <p>
+            <b>Cole aqui a resposta inteira</b> (o JSON) e toque em Preencher. Se algo vier errado, eu digo o quê e onde.
+          </p>
+          <textarea
+            rows={6}
+            value={resposta}
+            onChange={(e) => (setResposta(e.target.value), setErros([]))}
+            placeholder={'```json\n{ "concurso": "…", "materias": [ … ] }\n```'}
+            aria-label="Resposta da IA"
+            spellCheck={false}
+          />
+          <button className="botao" disabled={!resposta.trim()} onClick={preencher}>
+            Preencher tudo
+          </button>
+          {erros.length > 0 && (
+            <div className="ia-erros" role="alert">
+              <p className="erro">Não deu para usar a resposta:</p>
+              <ul>
+                {erros.map((x, k) => (
+                  <li key={k}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </li>
+      </ol>
+    </details>
   )
 }

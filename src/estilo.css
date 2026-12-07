@@ -1594,3 +1594,26 @@ a.sessao { text-decoration: none; }
 .item-ordem .nome b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-ordem .nome .discreto { font-size: var(--t-xs); }
 .ordem-arrastavel .cartao + .cartao { margin-top: 0; }
+
+/* IA por fora: prompt para copiar e resposta em JSON que preenche o assistente */
+.acoes-vazio { display: flex; flex-wrap: wrap; gap: var(--e2); justify-content: center; margin-top: var(--e3); }
+.ia-externa { margin-top: var(--e4); }
+.ia-externa > summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.ia-externa > summary::-webkit-details-marker { display: none; }
+.ia-externa-titulo::before { content: '✦ '; color: var(--primaria); }
+.ia-passos p { margin: 0; }
+.ia-externa-titulo { font-size: var(--t-lg); font-weight: 700; color: var(--texto); }
+.ia-externa[open] > summary { margin-bottom: var(--e3); }
+.ia-passos { margin: 0; padding-left: 1.4em; display: grid; gap: var(--e4); }
+.ia-passos > li { display: grid; gap: var(--e2); line-height: 1.5; }
+.ia-passos > li::marker { color: var(--primaria); font-weight: 700; }
+.ia-prompt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-xs) !important; }
+.ia-erros { border: 1px solid var(--perigo); border-radius: var(--r-sm); padding: var(--e3); }
+.ia-erros ul, .ia-avisos { margin: var(--e2) 0 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: var(--t-sm); }
+.ia-erros li { color: var(--texto); }
+.ia-preencheu { border-color: var(--primaria); background: var(--primaria-suave); margin-bottom: var(--e4); }
+.ia-preencheu p { margin: var(--e2) 0 0; }
+.aviso-ia { margin: 0; font-size: var(--t-sm); }
+.regras-ia { border: 1px dashed var(--borda); border-radius: var(--r-sm); padding: var(--e3); margin: var(--e3) 0; }
+.regras-ia p { margin: 4px 0 0; }
+.vazio-edital .acoes-vazio { justify-content: flex-start; margin-top: 0; }
