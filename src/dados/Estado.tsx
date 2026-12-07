@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from '@supabase/supabase-js'
 import type { EstadoApp } from '../dominio/tipos'
 import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../dominio/tec'
-import { comId, desserializar, religar, serializar, type Cofre } from '../dominio/planos'
+import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
+import { carimbar, nuvemMudou, reaplicar, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { hojeISO } from '../dominio/datas'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
-import { baixarEstado, enviarEstado, supabase } from './supabase'
+import { baixarEstado, carimboDaNuvem, enviarEstado, supabase } from './supabase'
 
 const CHAVE_LOCAL = 'buda:estado:v1'
 
@@ -60,9 +61,26 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
   const [cofre, setCofre] = useState<Cofre>(lerLocal)
   const estado = cofre.atual
   const [sessao, setSessao] = useState<Session | null>(null)
+  const uid = sessao?.user.id ?? null
   const [sync, setSync] = useState<Sync>('local')
   const pronto = useRef(false) // só envia depois de baixar a versão da nuvem
   const timer = useRef<number | undefined>(undefined)
+  // A versão mais recente do cofre, sem esperar o React redesenhar.
+  const cofreRef = useRef(cofre)
+  const uidRef = useRef(uid)
+  uidRef.current = uid
+  // Carimbo (atualizadoEm) da versão da nuvem que este aparelho já conhece.
+  const base = useRef<string | null>(null)
+  // Mudanças feitas aqui que a nuvem ainda não confirmou (ver sincronia.ts).
+  const pendentes = useRef<Mudanca[]>([])
+  const ocupado = useRef(false)
+  const deNovo = useRef(false)
+
+  const trocar = useCallback((c: Cofre) => {
+    cofreRef.current = c
+    gravarLocal(c)
+    setCofre(c)
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -71,50 +89,115 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  /**
+   * Confere a nuvem e envia o que falta. Se outro aparelho gravou depois da última vez
+   * que este viu a nuvem, baixa essa versão e refaz em cima dela as mudanças daqui,
+   * em vez de gravar por cima (era assim que um registro do celular sumia).
+   */
+  const sincronizar = useCallback(async () => {
+    const id = uidRef.current
+    if (!id || !pronto.current) return
+    if (ocupado.current) {
+      deNovo.current = true
+      return
+    }
+    ocupado.current = true
+    setSync('sincronizando')
+    try {
+      let voltas = 0
+      do {
+        deNovo.current = false
+        const carimbo = await carimboDaNuvem(id)
+        if (nuvemMudou(carimbo, base.current)) {
+          const salvo = await baixarEstado(id)
+          if (salvo) {
+            const nuvem = desserializar(salvo, migrar)
+            base.current = nuvem.atual.atualizadoEm
+            trocar(reaplicar(nuvem, pendentes.current))
+          }
+        }
+        const n = pendentes.current.length
+        if (n > 0) {
+          const enviado = cofreRef.current
+          await enviarEstado(id, serializar(enviado))
+          base.current = enviado.atual.atualizadoEm
+          pendentes.current = pendentes.current.slice(n)
+        }
+      } while ((deNovo.current || pendentes.current.length > 0) && ++voltas < 5)
+      setSync(pendentes.current.length ? 'sincronizando' : 'sincronizado')
+    } catch {
+      setSync('erro')
+    } finally {
+      ocupado.current = false
+    }
+  }, [trocar])
+
   // Ao entrar: fica com a versão mais recente (nuvem ou aparelho).
   useEffect(() => {
     pronto.current = false
-    if (!sessao) {
+    base.current = null
+    if (!uid) {
       setSync('local')
       return
     }
     setSync('sincronizando')
-    baixarEstado(sessao.user.id)
+    let vivo = true
+    baixarEstado(uid)
       .then((salvo) => {
+        if (!vivo) return
         const remoto = salvo ? desserializar(salvo, migrar) : null
-        setCofre((local) => {
-          const fica = remoto && remoto.atual.atualizadoEm > local.atual.atualizadoEm ? remoto : local
-          gravarLocal(fica)
-          if (fica === local) enviarEstado(sessao.user.id, serializar(local)).catch(() => setSync('erro'))
-          return fica
-        })
+        const local = cofreRef.current
+        if (remoto) base.current = remoto.atual.atualizadoEm
+        if (remoto && remoto.atual.atualizadoEm > local.atual.atualizadoEm) {
+          // Mudanças feitas enquanto baixava são refeitas em cima da nuvem.
+          trocar(reaplicar(remoto, pendentes.current))
+        } else if (!pendentes.current.length) {
+          // O aparelho é mais novo (mudou sem internet): manda a versão dele.
+          pendentes.current = [(c) => c]
+        }
         pronto.current = true
-        setSync('sincronizado')
+        return sincronizar()
       })
       .catch(() => setSync('erro'))
-  }, [sessao])
+    return () => {
+      vivo = false
+    }
+  }, [uid, trocar, sincronizar])
+
+  // Aba aberta há tempo (computador) ou app voltando do fundo (celular): confere a nuvem
+  // ao voltar para a tela e a cada minuto, para não trabalhar numa versão velha.
+  useEffect(() => {
+    if (!uid) return
+    const conferir = () => {
+      if (document.visibilityState === 'visible') void sincronizar()
+    }
+    document.addEventListener('visibilitychange', conferir)
+    window.addEventListener('focus', conferir)
+    window.addEventListener('online', conferir)
+    const t = window.setInterval(conferir, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', conferir)
+      window.removeEventListener('focus', conferir)
+      window.removeEventListener('online', conferir)
+      window.clearInterval(t)
+    }
+  }, [uid, sincronizar])
 
   const atualizarCofre = useCallback(
     (f: (c: Cofre) => Cofre) => {
-      setCofre((anterior) => {
-        const mudado = f(anterior)
-        if (mudado === anterior) return anterior
-        // Toda mudança marca o plano ativo como o mais novo: é por ele que nuvem e aparelho se comparam.
-        const novo: Cofre = { ...mudado, atual: { ...religar(mudado.atual), atualizadoEm: new Date().toISOString() } }
-        gravarLocal(novo)
-        if (sessao && pronto.current) {
-          window.clearTimeout(timer.current)
-          setSync('sincronizando')
-          timer.current = window.setTimeout(() => {
-            enviarEstado(sessao.user.id, serializar(novo))
-              .then(() => setSync('sincronizado'))
-              .catch(() => setSync('erro'))
-          }, 800)
-        }
-        return novo
-      })
+      const anterior = cofreRef.current
+      const mudado = f(anterior)
+      if (mudado === anterior) return
+      // Toda mudança marca o plano ativo como o mais novo: é por ele que nuvem e aparelho se comparam.
+      trocar(carimbar(mudado))
+      if (!uidRef.current) return
+      pendentes.current.push(f)
+      if (!pronto.current) return
+      window.clearTimeout(timer.current)
+      setSync('sincronizando')
+      timer.current = window.setTimeout(() => void sincronizar(), 800)
     },
-    [sessao],
+    [trocar, sincronizar],
   )
 
   const atualizar = useCallback(
@@ -129,8 +212,6 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
 
   const estadoRef = useRef(estado)
   estadoRef.current = estado
-  const cofreRef = useRef(cofre)
-  cofreRef.current = cofre
   const syncRef = useRef(sync)
   syncRef.current = sync
 
@@ -139,14 +220,15 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       const vazio = { ok: false, questoes: 0, resolvidas: 0, acertos: 0, topicosErros: 0, materiasNovas: [] }
       // Logado, espera baixar a versão da nuvem para não gravar por cima do que veio do celular.
       if (sessao && !pronto.current) return { ...vazio, erro: 'Aguarde a sincronização terminar e tente de novo.' }
-      const r = aplicarLeituraTec(cofreRef.current.atual, d)
+      const visto = cofreRef.current
+      const r = aplicarLeituraTec(visto.atual, d)
       if (r.resumo.ok && !r.resumo.repetido) {
         // Os outros planos recebem só as matérias que já têm (sem criar matérias novas neles).
-        const outros = cofreRef.current.outros.map((o) => aplicarLeituraTec(o, d, false).estado)
-        const novo = { atual: r.estado, outros }
-        cofreRef.current = novo
-        estadoRef.current = r.estado
-        atualizarCofre(() => novo)
+        atualizarCofre((c) => ({
+          atual: c === visto ? r.estado : aplicarLeituraTec(c.atual, d).estado,
+          outros: c.outros.map((o) => aplicarLeituraTec(o, d, false).estado),
+        }))
+        estadoRef.current = cofreRef.current.atual
       }
       return r.resumo
     },

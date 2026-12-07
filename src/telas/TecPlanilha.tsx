@@ -161,8 +161,13 @@ export function TecPlanilha() {
     const p = previaPlanilha(c.atual, tabela!.linhas, destinos)
     const r = aplicarPlanilha(c.atual, p, o)
     // Os outros planos recebem nas matérias que já têm, cada um com seu ponto de partida.
-    const novo = { atual: r.estado, outros: c.outros.map((x) => aplicarPlanilhaEmOutro(x, c.atual, p, o)) }
-    atualizarCofre(() => novo)
+    // Em forma de mudança (e não do resultado pronto) para a sincronia poder refazê-la por cima
+    // de uma versão mais nova que tenha vindo de outro aparelho.
+    atualizarCofre((c2) => {
+      const p2 = c2 === c ? p : previaPlanilha(c2.atual, tabela!.linhas, destinos)
+      const atual = c2 === c ? r.estado : aplicarPlanilha(c2.atual, p2, o).estado
+      return { atual, outros: c2.outros.map((x) => aplicarPlanilhaEmOutro(x, c2.atual, p2, o)) }
+    })
     const resumo = r.resumo
     setFeito(resumo)
     setAbas(null)
