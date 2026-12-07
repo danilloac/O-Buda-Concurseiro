@@ -6,10 +6,12 @@ import {
   concluida,
   faixaDaParte,
   fecharGiro,
+  intercalarOrdem,
   linhasDoGiro,
   metaEmDestaque,
   moverNaOrdem,
   oQueFazerAgora,
+  ordemIntercalada,
   resumoDoGiro,
   rotuloStatus,
   type LinhaGiro,
@@ -56,6 +58,7 @@ export function Giro() {
   const { estado, atualizar } = useEstado()
   const { abrir, iniciar } = useRegistrarSessao()
   const [editando, setEditando] = useState(false)
+  const jaIntercalada = ordemIntercalada(estado).join('|') === estado.giro.ordem.join('|')
   const [confirmar, setConfirmar] = useState(false)
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
@@ -203,6 +206,33 @@ export function Giro() {
         </span>
       </div>
 
+      {editando && (
+        <div className="cartao intercalar">
+          <p>
+            Como na planilha, a ordem intercala matérias <b>difíceis</b> e <b>fáceis</b> para não juntar duas ou três pesadas seguidas. A cada giro novo ela é
+            refeita pelo nível do momento (o acerto muda o nível). Mexa à vontade com as setas: a troca vale até o próximo giro, e quem fica à frente dentro de cada
+            grupo continua à frente.
+          </p>
+          <div className="intercalar-acoes">
+            <button
+              className="botao pequeno"
+              disabled={jaIntercalada}
+              onClick={() => atualizar((e) => intercalarOrdem(e))}
+            >
+              {jaIntercalada ? 'Já está intercalada' : 'Intercalar fáceis e difíceis agora'}
+            </button>
+            <label className="intercalar-caixa">
+              <input
+                type="checkbox"
+                checked={estado.parametros.intercalarNoGiro !== false}
+                onChange={(ev) => atualizar((e) => ({ ...e, parametros: { ...e.parametros, intercalarNoGiro: ev.target.checked } }))}
+              />
+              Refazer a ordem a cada giro novo
+            </label>
+          </div>
+        </div>
+      )}
+
       {visiveis.length === 0 && (
         <p className="vazio cartao">{filtroEfetivo === 'pendentes' ? 'Todas as matérias chegaram ao mínimo. Bom trabalho!' : 'Nenhuma matéria no mínimo ainda.'}</p>
       )}
@@ -229,13 +259,16 @@ export function Giro() {
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
                   </span>
                 </button>
-                {ehProxima ? (
+                {editando ? null : ehProxima ? (
                   <span className="status proxima">Próxima</span>
                 ) : (
                   <span className={`status ${l.status}`}>{rotuloStatus(l.status, l.minutos, m)}</span>
                 )}
                 {editando ? (
                   <div className="mover">
+                    <span className={`selo ${l.nivel === 'Facilidade' ? 'bem' : 'atencao'}`} title={l.nivel}>
+                      {l.nivel === 'Facilidade' ? 'Fácil' : l.nivel === 'Lei seca' ? 'Lei seca' : 'Difícil'}
+                    </span>
                     <button aria-label={`Subir ${l.materia.nome}`} disabled={i === 0} onClick={() => atualizar((e) => moverNaOrdem(e, l.materia.id, -1))}>
                       ↑
                     </button>

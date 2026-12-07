@@ -642,7 +642,11 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .rodape-materia { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; justify-content: space-between; }
 .rodape-materia .discreto { display: inline-flex; align-items: center; gap: 6px; }
 .checks { display: flex; gap: var(--e2); flex-wrap: wrap; }
-.mover { display: flex; gap: var(--e1); }
+.mover { display: flex; gap: var(--e1); align-items: center; }
+.intercalar { margin-bottom: var(--e3); display: grid; gap: var(--e2); }
+.intercalar p { margin: 0; color: var(--texto-2); font-size: var(--t-sm); }
+.intercalar-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); }
+.intercalar-caixa { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-sm);  flex-direction: row; white-space: nowrap; }
 .mover button { width: 34px; height: 34px; border-radius: var(--r-sm); border: 1px solid var(--borda); background: transparent; color: var(--texto-2); transition: border-color var(--transicao); }
 .mover button:hover:not(:disabled) { border-color: var(--primaria); color: var(--primaria); }
 .mover button:disabled { opacity: 0.3; }

@@ -6,12 +6,15 @@ import {
   faixaDaParte,
   fecharGiro,
   horasDoDia,
+  intercalarOrdem,
+  intercalarPorNivel,
   linhasDoGiro,
   materiaDaRevisao,
   metaEmDestaque,
   metasComDivisao,
   metasDoGiro,
   oQueFazerAgora,
+  ordemIntercalada,
   pesosDoGiro,
   planoDoDia,
   resumoDoGiro,
@@ -227,5 +230,44 @@ describe('três tempos (mínimo, ideal e máximo)', () => {
     expect(n.minimo + c.minimo).toBe(l.metas.minimo)
     expect(n.ideal + c.ideal).toBe(l.metas.ideal)
     expect(n.maximo + c.maximo).toBe(l.metas.maximo)
+  })
+})
+
+describe('ordem intercalando fáceis e difíceis (coluna Ordem do Diário)', () => {
+  // Ordem do Diário em 07/12/2026: 6 Facilidade e 10 Dificuldade.
+  const diario: [string, 'F' | 'D'][] = [
+    ['Português', 'F'], ['Dev', 'D'], ['Constitucional', 'D'], ['EngSw', 'F'], ['Redes', 'D'], ['Administrativo', 'D'],
+    ['Governança', 'F'], ['Inglês', 'D'], ['DH', 'D'], ['RLM', 'F'], ['SO', 'D'], ['PcD', 'D'],
+    ['BD', 'F'], ['CD&IA', 'D'], ['Segurança', 'D'], ['Sustentabilidade', 'F'],
+  ]
+  const leve = (id: string) => diario.find(([n]) => n === id)![1] === 'F'
+
+  it('reproduz o padrão da planilha (F D D F D D … F) a partir de qualquer ordem', () => {
+    const embaralhada = [...diario.filter(([, n]) => n === 'D'), ...diario.filter(([, n]) => n === 'F')].map(([id]) => id)
+    expect(intercalarPorNivel(embaralhada, leve)).toEqual(diario.map(([id]) => id))
+  })
+
+  it('nunca junta três difíceis e espalha poucas difíceis entre muitas fáceis', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const r = intercalarPorNivel(ids, (id) => !['a', 'b', 'c'].includes(id))
+    expect(r.map((id) => (['a', 'b', 'c'].includes(id) ? 'D' : 'F')).join('')).toBe('DFDFFDFF')
+    expect(intercalarPorNivel(['a', 'b', 'c', 'd'], (id) => id < 'c')).toEqual(['a', 'c', 'b', 'd'])
+    expect(intercalarPorNivel(['a', 'b'], () => true)).toEqual(['a', 'b'])
+  })
+
+  it('é refeita ao fechar o giro, e pode ser desligada', () => {
+    const e = estadoInicial()
+    const linhas = linhasDoGiro(e)
+    const leves = linhas.filter((l) => l.nivel === 'Facilidade').map((l) => l.materia.id)
+    const pesadas = linhas.filter((l) => l.nivel !== 'Facilidade').map((l) => l.materia.id)
+    const bagunca = { ...e, giro: { ...e.giro, ordem: [...pesadas, ...leves] } }
+    const novo = fecharGiro(bagunca, '2026-12-07')
+    expect(novo.giro.ordem).toEqual(ordemIntercalada(bagunca))
+    expect(novo.giro.ordem).not.toEqual(bagunca.giro.ordem)
+    const n = linhasDoGiro(novo).map((l) => l.nivel)
+    for (let i = 2; i < n.length; i++) expect([n[i - 2], n[i - 1], n[i]].every((x) => x !== 'Facilidade')).toBe(false)
+    const manual = { ...bagunca, parametros: { ...bagunca.parametros, intercalarNoGiro: false } }
+    expect(fecharGiro(manual, '2026-12-07').giro.ordem).toEqual(bagunca.giro.ordem)
+    expect(intercalarOrdem(bagunca).giro.ordem).toEqual(novo.giro.ordem)
   })
 })
