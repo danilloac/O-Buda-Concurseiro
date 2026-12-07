@@ -12,6 +12,7 @@ import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
 import { ModoFocoTela, PilulaFoco, type TelaFoco } from './Foco'
 import { IconePlay } from './Icones'
 import { PainelNotas } from './Notas'
+import { useAoAbrir } from './useAoAbrir'
 
 export type Parte = keyof MarcacaoMateria
 /** O que abrir já escolhido: uma matéria (e a parte), o caderno de erros ou "revisão" sem matéria. */
@@ -350,17 +351,7 @@ function Folha({
   const data = quando === 'hoje' ? hoje : quando === 'ontem' ? ontem : outroDia
   const foraDoGiro = !!data && !noGiroAtual(estado, data)
 
-  useEffect(() => {
-    painel.current?.focus()
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
-    document.addEventListener('keydown', esc)
-    const antes = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', esc)
-      document.body.style.overflow = antes
-    }
-  }, [fechar])
+  useAoAbrir(painel, fechar, true)
 
   const situacao = (() => {
     if (foraDoGiro) return `Esse dia é antes do Giro ${estado.giro.numero} (começou em ${dataCurta(estado.giro.inicio)}): fica no histórico, sem somar no giro.`

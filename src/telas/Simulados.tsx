@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { apagarSimulado, materiasNosSimulados, salvarSimulado, totaisSimulado } from '../dominio/agendadas'
@@ -7,6 +7,7 @@ import type { LinhaSimulado, Simulado } from '../dominio/tipos'
 import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IntroTela } from '../componentes/Ajuda'
 import { IconeSomar } from '../componentes/Icones'
+import { useAoAbrir } from '../componentes/useAoAbrir'
 
 const pct0 = (v: number) => `${Math.round(v * 100)}%`
 const fmtTempo = (m: number) => (m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : '—')
@@ -233,12 +234,7 @@ function FormSimulado({ inicial, fechar, salvar }: { inicial: Simulado | null; f
   const fora = estado.materias.filter((m) => !linhas.some((l) => l.materiaId === m.id))
   const t = totaisSimulado({ linhas })
 
-  useEffect(() => {
-    caixa.current?.focus()
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [fechar])
+  useAoAbrir(caixa, fechar)
 
   const muda = (i: number, campo: keyof LinhaSimulado, v: string) =>
     setLinhas((ls) => ls.map((l, j) => (j === i ? { ...l, [campo]: Math.max(0, Number(v) || 0) } : l)))
