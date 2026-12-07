@@ -37,3 +37,15 @@ export async function enviarEstado(userId: string, estado: EstadoApp & { outrosP
     .upsert({ user_id: userId, dados: estado, atualizado_em: estado.atualizadoEm })
   if (error) throw error
 }
+
+/** Só o carimbo de quando a nuvem mudou (o atualizadoEm do plano ativo), sem baixar tudo. */
+export async function carimboDaNuvem(userId: string): Promise<string | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase
+    .from('estado_app')
+    .select('carimbo:dados->>atualizadoEm')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  return ((data as { carimbo?: string | null } | null)?.carimbo ?? null) || null
+}
