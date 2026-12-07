@@ -459,6 +459,12 @@ export function definirErros(estado: EstadoApp, minutos: number): EstadoApp {
   return { ...estado, giro: { ...estado.giro, errosMin: Math.max(0, Math.round(minutos)) } }
 }
 
+/** Grava a ordem arrastada; matérias fora da lista (fora do giro) vão para o fim, como estavam. */
+export function definirOrdem(estado: EstadoApp, ids: string[]): EstadoApp {
+  const resto = estado.giro.ordem.filter((id) => !ids.includes(id))
+  return { ...estado, giro: { ...estado.giro, ordem: [...ids, ...resto] } }
+}
+
 export function moverNaOrdem(estado: EstadoApp, materiaId: string, delta: -1 | 1): EstadoApp {
   const ordem = [...estado.giro.ordem]
   const i = ordem.indexOf(materiaId)
