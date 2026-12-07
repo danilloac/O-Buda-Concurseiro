@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import type { EstadoApp } from '../dominio/tipos'
 import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../dominio/tec'
 import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
-import { carimbar, nuvemMudou, reaplicar, type Mudanca } from './sincronia'
+import { carimbar, faltandoDaCopia, ficaALocal, nuvemMudou, reaplicar, recuperarCopia, type CopiaLocal, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { hojeISO } from '../dominio/datas'
 import { estadoInicial } from './inicial'
@@ -20,6 +20,59 @@ function lerLocal(): Cofre {
     /* navegador sem armazenamento: segue com o inicial */
   }
   return { atual: comId(estadoInicial()), outros: [] }
+}
+
+// O que esta cópia sabe da nuvem, guardado junto dela para valer depois de recarregar
+// (cada atualização do app recarrega a página em todos os aparelhos).
+const CHAVE_BASE = 'buda:nuvem-base' // carimbo da versão da nuvem de onde esta cópia veio
+const CHAVE_SUJO = 'buda:nao-enviado' // '1' = esta cópia tem mudanças que a nuvem ainda não tem
+const CHAVE_COPIA = 'buda:copia-antes-da-nuvem' // sessões e Log que só existiam aqui, antes de trocar pela nuvem
+
+function lerChave(k: string): string | null {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
+  }
+}
+function gravarChave(k: string, v: string | null) {
+  try {
+    if (v == null) localStorage.removeItem(k)
+    else localStorage.setItem(k, v)
+  } catch {
+    /* ignora */
+  }
+}
+
+/** Antes de trocar a cópia daqui pela da nuvem, guarda o que só existia aqui (para dar para recuperar). */
+function lerCopia(): CopiaLocal | null {
+  try {
+    const b = lerChave(CHAVE_COPIA)
+    return b ? (JSON.parse(b) as CopiaLocal) : null
+  } catch {
+    return null
+  }
+}
+
+function guardarCopia(local: Cofre, nuvem: Cofre): CopiaLocal | null {
+  const ids = new Set(nuvem.atual.sessoes?.map((s) => s.id) ?? [])
+  const logIds = new Set(nuvem.atual.log.map((l) => l.id))
+  const sessoes = (local.atual.sessoes ?? []).filter((s) => !ids.has(s.id))
+  const log = local.atual.log.filter((l) => !logIds.has(l.id))
+  if (!sessoes.length && !log.length) return null
+  // Soma com o que já estava guardado e ainda não foi recuperado.
+  const antes = lerCopia()
+  const mesma = antes && antes.planoId === local.atual.planoId
+  const sIds = new Set(sessoes.map((s) => s.id))
+  const lIds = new Set(log.map((l) => l.id))
+  const c: CopiaLocal = {
+    em: new Date().toISOString(),
+    planoId: local.atual.planoId,
+    sessoes: [...(mesma ? antes.sessoes.filter((s) => !sIds.has(s.id)) : []), ...sessoes],
+    log: [...(mesma ? antes.log.filter((l) => !lIds.has(l.id)) : []), ...log],
+  }
+  gravarChave(CHAVE_COPIA, JSON.stringify(c))
+  return c
 }
 
 function gravarLocal(c: Cofre) {
@@ -42,6 +95,10 @@ interface Contexto {
   sessao: Session | null
   sync: Sync
   restaurarInicial: () => void
+  /** Registros que só existiam neste aparelho quando a cópia da nuvem entrou no lugar. */
+  copia: CopiaLocal | null
+  recuperarCopia: () => void
+  descartarCopia: () => void
   importarTec: (d: LeituraTec) => ResumoImportacao
 }
 
@@ -73,6 +130,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
   const base = useRef<string | null>(null)
   // Mudanças feitas aqui que a nuvem ainda não confirmou (ver sincronia.ts).
   const pendentes = useRef<Mudanca[]>([])
+  const [copiaGuardada, setCopiaGuardada] = useState<CopiaLocal | null>(lerCopia)
   const ocupado = useRef(false)
   const deNovo = useRef(false)
 
@@ -113,6 +171,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
           if (salvo) {
             const nuvem = desserializar(salvo, migrar)
             base.current = nuvem.atual.atualizadoEm
+            gravarChave(CHAVE_BASE, base.current)
             trocar(reaplicar(nuvem, pendentes.current))
           }
         }
@@ -121,7 +180,9 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
           const enviado = cofreRef.current
           await enviarEstado(id, serializar(enviado))
           base.current = enviado.atual.atualizadoEm
+          gravarChave(CHAVE_BASE, base.current)
           pendentes.current = pendentes.current.slice(n)
+          if (!pendentes.current.length) gravarChave(CHAVE_SUJO, null)
         }
       } while ((deNovo.current || pendentes.current.length > 0) && ++voltas < 5)
       setSync(pendentes.current.length ? 'sincronizando' : 'sincronizado')
@@ -147,13 +208,26 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
         if (!vivo) return
         const remoto = salvo ? desserializar(salvo, migrar) : null
         const local = cofreRef.current
-        if (remoto) base.current = remoto.atual.atualizadoEm
-        if (remoto && remoto.atual.atualizadoEm > local.atual.atualizadoEm) {
-          // Mudanças feitas enquanto baixava são refeitas em cima da nuvem.
-          trocar(reaplicar(remoto, pendentes.current))
-        } else if (!pendentes.current.length) {
-          // O aparelho é mais novo (mudou sem internet): manda a versão dele.
-          pendentes.current = [(c) => c]
+        if (!remoto) {
+          // Nuvem vazia: manda a cópia daqui.
+          if (!pendentes.current.length) pendentes.current = [(c) => c]
+        } else {
+          // Antes ficava a cópia com o carimbo mais novo. Mas o próprio app mexe no estado ao
+          // abrir (antes de baixar), o que deixava a cópia velha do aparelho "mais nova" e ela
+          // ia por cima da nuvem, apagando o que outro aparelho tinha registrado. Agora a cópia
+          // daqui só vale se tem mudanças não enviadas E a nuvem não mudou desde que ela foi
+          // baixada; senão fica a nuvem, com as mudanças desta abertura refeitas em cima.
+          const carimbo = remoto.atual.atualizadoEm
+          const soAqui = ficaALocal(lerChave(CHAVE_SUJO) === '1', lerChave(CHAVE_BASE), carimbo)
+          if (soAqui) {
+            if (!pendentes.current.length) pendentes.current = [(c) => c]
+          } else {
+            const c = guardarCopia(local, remoto)
+            if (c) setCopiaGuardada(c)
+            trocar(reaplicar(remoto, pendentes.current))
+          }
+          base.current = carimbo
+          gravarChave(CHAVE_BASE, carimbo)
         }
         pronto.current = true
         return sincronizar()
@@ -190,9 +264,13 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       if (mudado === anterior) return
       // Toda mudança marca o plano ativo como o mais novo: é por ele que nuvem e aparelho se comparam.
       trocar(carimbar(mudado))
-      if (!uidRef.current) return
+      if (!supabase) return
+      // Guarda a mudança mesmo antes de saber se há login: se a nuvem tiver uma versão
+      // mais nova, ela é refeita em cima dela em vez de a cópia daqui ir por cima.
       pendentes.current.push(f)
-      if (!pronto.current) return
+      if (pendentes.current.length > 500) pendentes.current = pendentes.current.slice(-500)
+      gravarChave(CHAVE_SUJO, '1')
+      if (!uidRef.current || !pronto.current) return
       window.clearTimeout(timer.current)
       setSync('sincronizando')
       timer.current = window.setTimeout(() => void sincronizar(), 800)
@@ -209,6 +287,18 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     () => atualizar((e) => ({ ...estadoInicial(), planoId: e.planoId, criadoEm: e.criadoEm })),
     [atualizar],
   )
+
+  const copia = faltandoDaCopia(estado, copiaGuardada)
+  const recuperar = useCallback(() => {
+    const c = copiaGuardada
+    if (c) atualizar((e) => recuperarCopia(e, c))
+    gravarChave(CHAVE_COPIA, null)
+    setCopiaGuardada(null)
+  }, [copiaGuardada, atualizar])
+  const descartarCopia = useCallback(() => {
+    gravarChave(CHAVE_COPIA, null)
+    setCopiaGuardada(null)
+  }, [])
 
   const estadoRef = useRef(estado)
   estadoRef.current = estado
@@ -263,7 +353,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     }
   }, [sessao, importarTec])
 
-  return <Ctx.Provider value={{ estado, atualizar, cofre, atualizarCofre, sessao, sync, restaurarInicial, importarTec }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ estado, atualizar, cofre, atualizarCofre, sessao, sync, restaurarInicial, importarTec, copia, recuperarCopia: recuperar, descartarCopia }}>{children}</Ctx.Provider>
 }
 
 export function useEstado() {

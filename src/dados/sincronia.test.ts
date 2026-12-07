@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from './inicial'
-import { carimbar, nuvemMudou, reaplicar, type Mudanca } from './sincronia'
+import { carimbar, ficaALocal, nuvemMudou, reaplicar, recuperarCopia, faltandoDaCopia, type Mudanca } from './sincronia'
 import { registrarSessao } from '../dominio/sessoes'
 import { comId, type Cofre } from '../dominio/planos'
 
@@ -40,5 +40,34 @@ describe('sincronia entre aparelhos', () => {
     expect(nuvemMudou(null, '2026-12-07T10:00:00.000Z')).toBe(false)
     expect(nuvemMudou('2026-12-07T10:00:00.000Z', '2026-12-07T10:00:00.000Z')).toBe(false)
     expect(nuvemMudou('2026-12-07T10:00:00.000Z', null)).toBe(true)
+  })
+
+  it('ao entrar, a cópia velha do aparelho não vai mais por cima da nuvem', () => {
+    // Aparelho com carimbo "mais novo" por ter mexido ao abrir, mas sem nada pendente de envio.
+    expect(ficaALocal(false, '2026-12-07T10:00:00.000Z', '2026-12-07T15:00:00.000Z')).toBe(false)
+    // Mudou sem internet, mas a nuvem mudou depois disso: fica a nuvem.
+    expect(ficaALocal(true, '2026-12-07T10:00:00.000Z', '2026-12-07T15:00:00.000Z')).toBe(false)
+    // Primeira abertura com esta versão (sem base guardada): fica a nuvem.
+    expect(ficaALocal(true, null, '2026-12-07T15:00:00.000Z')).toBe(false)
+    // Mudou sem internet e a nuvem é a mesma de onde veio: manda a daqui.
+    expect(ficaALocal(true, '2026-12-07T15:00:00.000Z', '2026-12-07T15:00:00.000Z')).toBe(true)
+  })
+
+  it('recupera sessões e Log que só existiam no aparelho, somando no giro', () => {
+    const base = cofreBase().atual
+    const materia = base.materias[0].id
+    const comSessoes = registrarSessao(registrarSessao(base, { data: hoje, materiaId: null, frente: 'erros', minutos: 40 }), { data: hoje, materiaId: materia, frente: 'nucleo', minutos: 25 })
+    const linha = { id: 'l-x', data: hoje, materiaId: materia, topico: 'Crase', resolvidas: 10, acertos: 7, obs: '' }
+    const copia = { em: hoje, planoId: base.planoId, sessoes: comSessoes.sessoes, log: [linha] }
+    const volta = recuperarCopia(base, copia)
+    expect(volta.sessoes.map((s) => s.id).sort()).toEqual(comSessoes.sessoes.map((s) => s.id).sort())
+    expect(volta.giro.errosMin).toBe(comSessoes.giro.errosMin)
+    expect(volta.giro.marcacoes[materia].nucleo).toBe(comSessoes.giro.marcacoes[materia].nucleo)
+    expect(volta.log.some((l) => l.id === 'l-x')).toBe(true)
+    // Depois de recuperar não falta mais nada; recuperar de novo não soma em dobro.
+    expect(faltandoDaCopia(volta, copia)).toBeNull()
+    expect(recuperarCopia(volta, copia)).toBe(volta)
+    // Cópia de outro plano não entra.
+    expect(faltandoDaCopia(base, { ...copia, planoId: 'outro' })).toBeNull()
   })
 })
