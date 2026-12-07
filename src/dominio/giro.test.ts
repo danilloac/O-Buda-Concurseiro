@@ -65,6 +65,29 @@ describe('metas em minutos, como na planilha', () => {
     expect(trio('sustentabilidade')).toEqual([10, 15, 20])
   })
 
+  it('com os mesmos níveis da planilha em 07/12/2026, dá exatamente o mesmo mínimo · ideal · máximo', () => {
+    // Níveis da coluna C da Configuração inicial em 07/12/2026 (Logs Questões até 04/12).
+    // A fórmula é a mesma; o que muda os números é só o nível automático de cada matéria.
+    const niveis: Record<string, 'Facilidade' | 'Dificuldade'> = {
+      'banco-dados': 'Facilidade', 'ciencia-dados': 'Dificuldade', 'dev-sistemas': 'Dificuldade', 'dir-adm': 'Dificuldade',
+      'dir-const': 'Dificuldade', pcd: 'Dificuldade', 'dir-humanos': 'Dificuldade', 'eng-software': 'Facilidade',
+      governanca: 'Facilidade', ingles: 'Dificuldade', portugues: 'Facilidade', redes: 'Dificuldade', rlm: 'Facilidade',
+      seguranca: 'Dificuldade', 'sistemas-op': 'Dificuldade', sustentabilidade: 'Facilidade',
+    }
+    const e = { ...estado, materias: estado.materias.map((m) => (niveis[m.id] ? { ...m, nivelAuto: false, nivel: niveis[m.id] } : m)) }
+    const m = metasDoGiro(e)
+    const planilha: Record<string, [number, number, number]> = {
+      'banco-dados': [15, 25, 35], 'ciencia-dados': [20, 30, 40], 'dev-sistemas': [55, 90, 130], 'dir-adm': [40, 65, 90],
+      'dir-const': [20, 30, 40], pcd: [15, 25, 35], 'dir-humanos': [20, 35, 50], 'eng-software': [25, 40, 55],
+      governanca: [15, 25, 35], ingles: [15, 25, 35], portugues: [25, 40, 55], redes: [40, 65, 90], rlm: [10, 20, 30],
+      seguranca: [35, 55, 75], 'sistemas-op': [25, 40, 55], sustentabilidade: [10, 15, 20],
+    }
+    for (const [id, trio] of Object.entries(planilha)) {
+      const x = m.get(id)!
+      expect([id, x.minimo, x.ideal, x.maximo]).toEqual([id, ...trio])
+    }
+  })
+
   it('divide núcleo e cauda (67%) como o texto "Como estudar"', () => {
     const dev = metasDoGiro(estado).get('dev-sistemas')!
     expect([dev.nucleoIdeal, dev.caudaIdeal]).toEqual([65, 30])
