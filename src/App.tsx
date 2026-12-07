@@ -42,6 +42,7 @@ import {
 } from './componentes/Icones'
 import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
 import { BoasVindas } from './componentes/BoasVindas'
+import { AvisoCopia } from './componentes/AvisoCopia'
 import { gravarFlag, lerFlag } from './componentes/Ajuda'
 import { BotaoTema, useTema } from './componentes/Tema'
 
@@ -216,6 +217,7 @@ function Casca() {
       )}
 
       <main className="conteudo">
+        <AvisoCopia />
         <Routes>
           {TELAS.map((t) => (
             <Route key={t.rota} path={t.rota} element={t.elemento} />
