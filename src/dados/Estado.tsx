@@ -132,6 +132,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
   const pendentes = useRef<Mudanca[]>([])
   const [copiaGuardada, setCopiaGuardada] = useState<CopiaLocal | null>(lerCopia)
   const ocupado = useRef(false)
+  const avisar = useRef<(() => void) | null>(null)
   const deNovo = useRef(false)
 
   const trocar = useCallback((c: Cofre) => {
@@ -160,13 +161,14 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       return
     }
     ocupado.current = true
-    setSync('sincronizando')
+    let enviou = false
     try {
       let voltas = 0
       do {
         deNovo.current = false
         const carimbo = await carimboDaNuvem(id)
         if (nuvemMudou(carimbo, base.current)) {
+          setSync('sincronizando')
           const salvo = await baixarEstado(id)
           if (salvo) {
             const nuvem = desserializar(salvo, migrar)
@@ -178,14 +180,18 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
         const n = pendentes.current.length
         if (n > 0) {
           const enviado = cofreRef.current
+          setSync('sincronizando')
           await enviarEstado(id, serializar(enviado))
           base.current = enviado.atual.atualizadoEm
           gravarChave(CHAVE_BASE, base.current)
           pendentes.current = pendentes.current.slice(n)
           if (!pendentes.current.length) gravarChave(CHAVE_SUJO, null)
+          enviou = true
         }
       } while ((deNovo.current || pendentes.current.length > 0) && ++voltas < 5)
       setSync(pendentes.current.length ? 'sincronizando' : 'sincronizado')
+      // Avisa os outros aparelhos abertos para buscarem a versão nova na hora.
+      if (enviou) avisar.current?.()
     } catch {
       setSync('erro')
     } finally {
@@ -238,8 +244,22 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     }
   }, [uid, trocar, sincronizar])
 
-  // Aba aberta há tempo (computador) ou app voltando do fundo (celular): confere a nuvem
-  // ao voltar para a tela e a cada minuto, para não trabalhar numa versão velha.
+  // Registro feito num aparelho aparece nos outros abertos em segundos: quem grava avisa
+  // por um canal do Supabase Realtime (só o aviso, sem dados) e quem recebe busca a nuvem.
+  // Se o aviso não chegar, a conferência a cada 15 s (só o carimbo, bem leve) cobre, e
+  // também ao voltar para a aba ou para o app.
+  useEffect(() => {
+    if (!uid || !supabase) return
+    const sb = supabase
+    const canal = sb.channel(`buda-estado-${uid}`, { config: { broadcast: { self: false } } })
+    canal.on('broadcast', { event: 'mudou' }, () => void sincronizar()).subscribe()
+    avisar.current = () => void canal.send({ type: 'broadcast', event: 'mudou', payload: {} })
+    return () => {
+      avisar.current = null
+      void sb.removeChannel(canal)
+    }
+  }, [uid, sincronizar])
+
   useEffect(() => {
     if (!uid) return
     const conferir = () => {
@@ -248,7 +268,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', conferir)
     window.addEventListener('focus', conferir)
     window.addEventListener('online', conferir)
-    const t = window.setInterval(conferir, 60_000)
+    const t = window.setInterval(conferir, 15_000)
     return () => {
       document.removeEventListener('visibilitychange', conferir)
       window.removeEventListener('focus', conferir)
