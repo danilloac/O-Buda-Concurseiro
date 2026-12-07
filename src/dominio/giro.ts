@@ -182,13 +182,6 @@ export function rotuloStatus(status: StatusMateria, minutos: number, metas: Meta
 
 export const concluida = (s: StatusMateria) => s === 'minimo' || s === 'ideal' || s === 'maximo'
 
-/** Matéria a revisar: a que está N posições antes no ciclo (com volta). */
-export function materiaDaRevisao(ordem: string[], indice: number, espacamento: number): string | undefined {
-  const n = ordem.length
-  if (n === 0) return undefined
-  return ordem[(((indice - espacamento) % n) + n) % n]
-}
-
 export const marcacaoVazia = (): MarcacaoMateria => ({ nucleo: 0, cauda: 0, revisao: 0 })
 
 export interface LinhaGiro {
@@ -198,19 +191,18 @@ export interface LinhaGiro {
   marcacao: MarcacaoMateria
   minutos: number // núcleo + cauda
   status: StatusMateria
-  revisarMateria: Materia | undefined
   /** A matéria tem tópicos na fila de revisão (só então conta minutos de revisão). */
   naFilaDeRevisao: boolean
 }
 
 export function linhasDoGiro(estado: EstadoApp): LinhaGiro[] {
-  const { giro, materias, parametros: p } = estado
+  const { giro, materias } = estado
   const porId = new Map(materias.map((m) => [m.id, m]))
   const ordem = giro.ordem.filter((id) => porId.get(id)?.entraNoGiro)
   const pesos = pesosDoGiro(estado)
   const metas = metasDoGiro(estado, pesos)
   const naFila = new Set(estado.revisao.filter((t) => t.status !== 'Compreendido').map((t) => t.materia))
-  return ordem.map((id, i) => {
+  return ordem.map((id) => {
     const materia = porId.get(id)!
     const m = metas.get(id)!
     const salvo = giro.marcacoes[id]
@@ -220,7 +212,6 @@ export function linhasDoGiro(estado: EstadoApp): LinhaGiro[] {
       revisao: salvo?.revisao ?? 0,
     }
     const minutos = marcacao.nucleo + marcacao.cauda
-    const revisarId = materiaDaRevisao(ordem, i, p.espacamentoRevisao)
     return {
       materia,
       nivel: pesos.get(id)!.nivel,
@@ -228,7 +219,6 @@ export function linhasDoGiro(estado: EstadoApp): LinhaGiro[] {
       marcacao,
       minutos,
       status: statusDaMateria(minutos, m),
-      revisarMateria: revisarId ? porId.get(revisarId) : undefined,
       naFilaDeRevisao: naFila.has(materia.nome),
     }
   })
@@ -334,14 +324,12 @@ export interface PlanoMateria {
   minutos: number
   nucleo: number
   cauda: number
-  questoes: number // estimativa: minutos ÷ tempo por inédita
 }
 
 export interface PlanoDoDia {
   horas: number
   minutosTotais: number
   erros: number // min
-  questoesErros: number
   revisao: number // min
   ineditas: number // min
   materias: PlanoMateria[]
@@ -399,7 +387,6 @@ export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGi
         minutos,
         nucleo,
         cauda: minutos - nucleo,
-        questoes: Math.max(1, Math.round(minutos / p.minPorInedita)),
       }
     })
 
@@ -408,7 +395,6 @@ export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGi
     horas: h,
     minutosTotais: total,
     erros,
-    questoesErros: p.minPorErro > 0 ? Math.round(erros / p.minPorErro) : 0,
     revisao,
     ineditas,
     materias,

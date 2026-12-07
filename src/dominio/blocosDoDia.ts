@@ -4,10 +4,10 @@ import type { PlanoDoDia } from './giro'
 import type { BlocosDaFila, ItemFila } from './sessoes'
 import type { EstadoApp, SessaoEstudo } from './tipos'
 
-// Caderno de erros e revisões são longos demais para caber num dia. Aqui eles
-// viram "a parte de hoje": um pedaço do caderno de erros (girando entre as
-// matérias dia após dia) e algumas revisões (as agendadas vencidas primeiro,
-// depois os tópicos da fila de teoria revisados há mais tempo).
+// O caderno de erros entra no dia pelo tempo (todas as matérias juntas, em
+// ordem aleatória). As revisões são fatiadas: só as que cabem no tempo de hoje
+// (as agendadas vencidas primeiro, depois os tópicos da fila de teoria
+// revisados há mais tempo).
 
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
@@ -29,74 +29,16 @@ export function feitoHoje(sessoes: SessaoEstudo[] | undefined, hoje: string): Fe
   return f
 }
 
-export interface PedacoErros {
-  materiaId: string
-  nome: string
-  questoes: number
-  /** Quando a matéria sozinha não cabe num dia: "1 de 3". */
-  fatia?: string
+/** Erros no caderno (última leitura do Tec), de todas as matérias. */
+export function errosNoCaderno(estado: EstadoApp): number {
+  return errosPorMateria(estado.errosTec).reduce((s, l) => s + Math.max(0, l.noCaderno), 0)
 }
 
-export interface ParteErros {
-  numero: number // 1…total
-  total: number
-  pedacos: PedacoErros[]
-  questoes: number // erros desta parte
-  noCaderno: number // erros no caderno todo
-}
-
-/**
- * Divide o caderno de erros (última leitura do Tec) em partes que cabem no tempo
- * de erros de um dia, começando pelas matérias em que mais erra para o peso.
- */
-export function partesDoCaderno(estado: EstadoApp, minutosDoDia: number): Omit<ParteErros, 'numero'>[] {
-  const cap = Math.max(1, Math.floor(minutosDoDia / Math.max(0.5, estado.parametros.minPorErro || 1.5)))
-  const nome = (id: string) => estado.materias.find((m) => m.id === id)?.nome ?? id
-  const linhas = errosPorMateria(estado.errosTec).filter((l) => l.noCaderno > 0)
-  const noCaderno = linhas.reduce((s, l) => s + l.noCaderno, 0)
-  const partes: PedacoErros[][] = []
-  let atual: PedacoErros[] = []
-  let soma = 0
-  const fechar = () => {
-    if (atual.length) partes.push(atual)
-    atual = []
-    soma = 0
-  }
-  for (const l of linhas) {
-    if (l.noCaderno > cap) {
-      // Matéria grande: vira várias partes só dela.
-      fechar()
-      const n = Math.ceil(l.noCaderno / cap)
-      for (let i = 0; i < n; i++) {
-        const q = i < n - 1 ? cap : l.noCaderno - cap * (n - 1)
-        partes.push([{ materiaId: l.materiaId, nome: nome(l.materiaId), questoes: q, fatia: `${i + 1} de ${n}` }])
-      }
-      continue
-    }
-    if (soma + l.noCaderno > cap) fechar()
-    atual.push({ materiaId: l.materiaId, nome: nome(l.materiaId), questoes: l.noCaderno })
-    soma += l.noCaderno
-  }
-  fechar()
-  return partes.map((p) => ({ total: partes.length, pedacos: p, questoes: p.reduce((s, x) => s + x.questoes, 0), noCaderno }))
-}
-
-/**
- * A parte do caderno de erros de hoje. Avança uma parte a cada dia em que você
- * fez caderno de erros (dia sem erros não pula parte) e volta ao começo no fim.
- */
-export function parteDeHoje(estado: EstadoApp, minutosDoDia: number, hoje: string): ParteErros | null {
-  const partes = partesDoCaderno(estado, minutosDoDia)
-  if (!partes.length) return null
-  const dias = new Set((estado.sessoes ?? []).filter((s) => s.frente === 'erros' && s.data < hoje).map((s) => s.data))
-  const i = dias.size % partes.length
-  return { ...partes[i], numero: i + 1 }
-}
-
-export function textoDaParte(p: ParteErros): string {
-  const nomes = p.pedacos.map((x) => (x.fatia ? `${x.nome} (${x.fatia})` : x.nome))
-  const lista = nomes.length > 2 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes.join(' e ')
-  return `${lista} · ${p.questoes} ${p.questoes === 1 ? 'erro' : 'erros'}`
+/** Texto do caderno de erros: todas as matérias juntas, em ordem aleatória. */
+export function textoDoCaderno(estado: EstadoApp): string {
+  const n = errosNoCaderno(estado)
+  const base = 'Todas as matérias juntas, em ordem aleatória'
+  return n > 0 ? `${base} · ${n} ${n === 1 ? 'erro' : 'erros'} no caderno` : base
 }
 
 export interface RevisaoDoDia {
@@ -220,12 +162,11 @@ export function blocosDaFila(estado: EstadoApp, plano: Pick<PlanoDoDia, 'erros' 
   let erros: ItemFila | null = null
   const faltaErros = plano.erros - feito.erros
   if (plano.erros > 0 && faltaErros >= 5) {
-    const parte = parteDeHoje(estado, plano.erros, hoje)
     erros = {
       chave: 'erros',
       frente: 'erros',
       titulo: 'Caderno de erros',
-      detalhe: parte ? `Parte ${parte.numero} de ${parte.total}: ${textoDaParte(parte)}` : 'Refazer as questões erradas',
+      detalhe: textoDoCaderno(estado),
       minutos: Math.max(5, arred(faltaErros)),
     }
   }

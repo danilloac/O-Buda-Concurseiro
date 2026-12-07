@@ -322,9 +322,6 @@ export function Giro() {
                     )}
                   </div>
                   <div className="rodape-materia">
-                    <span className="discreto">
-                      Revisão espaçada: {l.revisarMateria?.nome ?? '—'} <Dica termo="espacada" />
-                    </span>
                     <span className="acoes-linha">
                       <button className="botao secundario pequeno" onClick={() => abrir({ alvo: l.materia.id })}>
                         <IconeSomar /> Registrar

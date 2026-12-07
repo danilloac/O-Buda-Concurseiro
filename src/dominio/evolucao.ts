@@ -19,35 +19,19 @@ export interface DiaDeEstudo {
   data: string
   minutos: number // o maior entre sessões e a estimativa pelo Log
   sessoes: number // minutos registrados em sessões
-  estimado: boolean // sem sessões: só a estimativa pelas questões
   conta: boolean // chegou ao mínimo da constância
 }
 
-/** Minutos estudados em cada dia (só dias com algo registrado). */
-export function minutosPorDia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros'>): Map<string, { sessoes: number; log: number }> {
-  const m = new Map<string, { sessoes: number; log: number }>()
-  for (const s of e.sessoes ?? []) {
-    const x = m.get(s.data) ?? { sessoes: 0, log: 0 }
-    x.sessoes += s.minutos
-    m.set(s.data, x)
-  }
-  const porQuestao = e.parametros.minPorInedita || 0
-  for (const l of e.log) {
-    // A planilha do Tec soma de uma vez questões de vários dias: não vira tempo estimado do dia.
-    if (l.obs === 'Tec (planilha)') continue
-    const x = m.get(l.data) ?? { sessoes: 0, log: 0 }
-    x.log += l.resolvidas * porQuestao
-    m.set(l.data, x)
-  }
+/** Minutos estudados em cada dia: só os registros (sessões) contam tempo; questões do Log não viram tempo. */
+export function minutosPorDia(e: Pick<EstadoApp, 'sessoes'>): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const s of e.sessoes ?? []) m.set(s.data, (m.get(s.data) ?? 0) + s.minutos)
   return m
 }
 
 export function diaDeEstudo(mapa: ReturnType<typeof minutosPorDia>, data: string, minimo: number): DiaDeEstudo {
-  const x = mapa.get(data)
-  const sessoes = x?.sessoes ?? 0
-  const log = Math.round(x?.log ?? 0)
-  const minutos = Math.max(sessoes, log)
-  return { data, minutos, sessoes, estimado: sessoes === 0 && log > 0, conta: minutos >= minimo && minutos > 0 }
+  const minutos = mapa.get(data) ?? 0
+  return { data, minutos, sessoes: minutos, conta: minutos >= minimo && minutos > 0 }
 }
 
 /** Os últimos `n` dias até hoje (o mais antigo primeiro). */
@@ -146,7 +130,6 @@ export interface DiaDaSemana {
   data: string
   rotulo: string // SEG, TER…
   minutos: number
-  estimado: boolean
   futuro: boolean
 }
 
@@ -161,7 +144,7 @@ export function diasDoGiro(e: EstadoApp, hoje: string): DiaDaSemana[] {
   return Array.from({ length: n }, (_, i) => {
     const data = somarDias(inicio, i)
     const d = diaDeEstudo(mapa, data, minimo)
-    return { data, rotulo: SIGLAS[new Date(paraUTC(data)).getUTCDay()], minutos: d.minutos, estimado: d.estimado, futuro: data > hoje }
+    return { data, rotulo: SIGLAS[new Date(paraUTC(data)).getUTCDay()], minutos: d.minutos, futuro: data > hoje }
   })
 }
 

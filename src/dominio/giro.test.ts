@@ -10,7 +10,6 @@ import {
   intercalarOrdem,
   intercalarPorNivel,
   linhasDoGiro,
-  materiaDaRevisao,
   metaEmDestaque,
   metasComDivisao,
   metasDoGiro,
@@ -117,12 +116,6 @@ describe('Diário do giro', () => {
     expect(porId['dev-sistemas'].status).toBe('a-fazer')
   })
 
-  it('aponta a matéria da revisão espaçada 5 posições antes', () => {
-    expect(porId['portugues'].revisarMateria?.nome).toBe('Direito Constitucional')
-    expect(porId['eng-software'].revisarMateria?.nome).toBe('Direito Administrativo')
-    expect(porId['dev-sistemas'].revisarMateria?.nome).toBe('Direitos Humanos')
-    expect(materiaDaRevisao(['a', 'b', 'c'], 0, 5)).toBe('b')
-  })
 
   it('resume o giro como o painel do Diário', () => {
     const r = resumoDoGiro(estado)
@@ -155,7 +148,6 @@ describe('Diário do giro', () => {
       ['Governança de TI', 15, 5],
       ['Redes', 25, 15],
     ])
-    expect(p.questoesErros).toBe(13)
     expect(p.topicos).toHaveLength(1)
   })
 

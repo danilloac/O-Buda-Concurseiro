@@ -15,7 +15,7 @@ import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../compone
 import { IconeSomar } from '../componentes/Icones'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
-import { detalheDaRevisao, parteDeHoje, revisoesDeHoje, textoDaParte } from '../dominio/blocosDoDia'
+import { detalheDaRevisao, revisoesDeHoje, textoDoCaderno } from '../dominio/blocosDoDia'
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
@@ -94,7 +94,6 @@ export function Hoje() {
   const [a, mes, d] = hoje.split('-').map(Number)
   const diaSemana = DIAS[(new Date(Date.UTC(a, mes - 1, d)).getUTCDay() + 6) % 7]
   const logHoje = totais(doDia(estado.log, hoje))
-  const parteErros = plano.erros > 0 ? parteDeHoje(estado, plano.erros, hoje) : null
   const revHoje = revisoesDeHoje(estado, plano.revisao, hoje)
   const revisaoAlvo = revHoje.itens[0]?.materiaId
 
@@ -257,21 +256,13 @@ export function Hoje() {
                   </h3>
                   <span className="num">{plano.erros} min</span>
                 </div>
-                {parteErros && (
-                  <div className="detalhe">
-                    <b>Parte de hoje ({parteErros.numero} de {parteErros.total}):</b> {textoDaParte(parteErros)}
-                  </div>
-                )}
                 <div className="detalhe">
-                  {parteErros
-                    ? `O caderno tem ${parteErros.noCaderno} erros, dividido em ${parteErros.total} ${parteErros.total === 1 ? 'parte' : 'partes'}; cada dia com erros feitos avança uma`
-                    : 'Questões erradas de todas as matérias'}{' '}
-                  · semana: {resumo.errosMin} de {resumo.errosMeta} min
+                  {textoDoCaderno(estado)} · semana: {resumo.errosMin} de {resumo.errosMeta} min
                 </div>
                 {plano.erros > 0 && (
                   <button
                     className="botao secundario pequeno"
-                    onClick={() => abrir({ alvo: 'erros', minutos: plano.erros, detalhe: parteErros ? textoDaParte(parteErros) : undefined })}
+                    onClick={() => abrir({ alvo: 'erros', minutos: plano.erros })}
                   >
                     + Registrar erros
                   </button>
