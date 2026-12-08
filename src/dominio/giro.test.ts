@@ -18,6 +18,7 @@ import {
   tempoDoGiro,
 } from './giro'
 import { contagemRegressiva } from './datas'
+import type { EstadoApp } from './tipos'
 
 // Os valores esperados são os que a planilha mostra em 30/11/2026
 // (Formulário inicial, Configuração inicial e Diário, já com metas em minutos).
@@ -128,6 +129,31 @@ describe('Diário do giro', () => {
     ])
     expect(p.questoesErros).toBe(13)
     expect(p.topicos).toHaveLength(1)
+  })
+
+  it('o núcleo já registrado sai da divisão (sobra só a cauda)', () => {
+    // Redes: 25 + 15 no plano; registrou os 25 de núcleo e o resto do dia é só cauda.
+    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
+    const id = antes.materia.id
+    const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
+    const depois: EstadoApp = {
+      ...estado,
+      giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, nucleo: marc.nucleo + antes.nucleo } } },
+    }
+    const redes = planoDoDia(depois, 3, undefined, antes.nucleo).materias.find((m) => m.materia.id === id)!
+    expect([redes.nucleo, redes.cauda]).toEqual([0, antes.cauda])
+  })
+
+  it('a cauda já registrada também sai da divisão (sobra só o núcleo)', () => {
+    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Dev. Sistemas')!
+    const id = antes.materia.id
+    const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
+    const depois: EstadoApp = {
+      ...estado,
+      giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, cauda: marc.cauda + antes.cauda } } },
+    }
+    const dev = planoDoDia(depois, 3, undefined, antes.cauda).materias.find((m) => m.materia.id === id)!
+    expect([dev.nucleo, dev.cauda]).toEqual([antes.nucleo, 0])
   })
 
   it('horas do dia vêm da rotina da semana', () => {
