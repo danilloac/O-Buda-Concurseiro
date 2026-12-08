@@ -44,6 +44,10 @@ describe('evolução', () => {
     expect(dias[1].minutos).toBe(70)
     expect(dias[6].futuro).toBe(true)
     expect(fmtMin(125)).toBe('2h05')
+    const longo = { ...e, giro: { ...e.giro, inicio: '2026-11-27' } }
+    const ultimos = diasDoGiro(longo, '2026-12-08')
+    expect(ultimos.map((d) => d.data)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'])
+    expect(new Set(ultimos.map((d) => d.rotulo)).size).toBe(7)
   })
 
   it('giro a giro e período', () => {
