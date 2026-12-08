@@ -1194,7 +1194,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .constancia-rodape .ok { color: var(--ideal-tx); font-weight: 600; }
 .constancia-rodape .ok svg { width: 16px; height: 16px; }
 
-.semana-dias { margin-top: var(--e4); }
+.semana-dias { margin-top: var(--e4); container-type: inline-size; }
 .sd-colunas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; }
 .sd-dia { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .sd-trilho { position: relative; width: 100%; max-width: 30px; height: 84px; border-radius: 8px; background: var(--superficie-2); overflow: hidden; display: flex; align-items: flex-end; }
@@ -1206,6 +1206,18 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .sd-dia.hoje .sd-rotulo { color: var(--primaria); }
 .sd-dia.hoje .sd-trilho { box-shadow: inset 0 0 0 2px var(--primaria); }
 .sd-dia.futuro { opacity: 0.45; }
+/* Giro com mais de 7 dias: uma semana por linha, para as siglas e os minutos não se encostarem */
+.sd-colunas.duas-semanas { grid-auto-flow: row; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 14px; }
+.sd-colunas.duas-semanas .sd-trilho { height: 60px; }
+@container (min-width: 620px) {
+  .sd-colunas.duas-semanas { grid-auto-flow: column; grid-template-columns: none; }
+  .sd-colunas.duas-semanas .sd-trilho { height: 84px; }
+}
+@container (max-width: 300px) {
+  .sd-colunas { gap: 3px; }
+  .sd-min, .sd-rotulo { font-size: 9.5px; letter-spacing: 0; }
+}
+.sd-min, .sd-rotulo { max-width: 100%; overflow: hidden; text-overflow: clip; }
 .giros-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--e4); }
 .giros-meta .discreto { margin-right: 4px; font-size: var(--t-xs); font-weight: 600; }
 .gm { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; font-variant-numeric: tabular-nums; }
