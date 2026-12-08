@@ -1622,3 +1622,41 @@ a.sessao { text-decoration: none; }
 .regras-ia { border: 1px dashed var(--borda); border-radius: var(--r-sm); padding: var(--e3); margin: var(--e3) 0; }
 .regras-ia p { margin: 4px 0 0; }
 .vazio-edital .acoes-vazio { justify-content: flex-start; margin-top: 0; }
+
+/* ===== Giro responsivo (08/12): tablet e telas médias ===== */
+/* Progresso + O que fazer só ficam lado a lado quando há espaço de verdade */
+@media (min-width: 720px) and (max-width: 1199px) { .grade.duas.giro-topo { grid-template-columns: minmax(0, 1fr); } }
+
+/* Os 4 números do progresso: 2 por linha em cartão estreito, 4 quando cabem */
+.progresso-giro { container: progresso / inline-size; }
+.progresso-giro .resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.progresso-giro .resumo b { font-size: clamp(18px, 5.2cqi, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container progresso (min-width: 540px) { .progresso-giro .resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container progresso (min-width: 540px) { .progresso-giro .resumo b { font-size: 22px; } }
+@container progresso (max-width: 290px) { .rosca-giro { flex-wrap: wrap; justify-content: center; } }
+
+/* O que fazer agora: nome em cima, "faltam" e os três tempos embaixo, sem nada sobreposto */
+.urgencias { container: urgencias / inline-size; }
+.urg {
+  grid-template-columns: 32px minmax(0, 1fr) 30px; grid-template-areas: 'ic txt mais' 'ic min mais' 'ic tt mais';
+  row-gap: 2px; column-gap: 10px;
+}
+.urg-ic { grid-area: ic; align-self: center; }
+.urg-txt { grid-area: txt; overflow-wrap: anywhere; }
+.urg-min { grid-area: min; white-space: normal; }
+.urg-mais { grid-area: mais; align-self: center; }
+.urg .urg-tempos { grid-area: tt; grid-column: auto; margin-top: 4px; }
+@container urgencias (min-width: 460px) {
+  .urg { grid-template-columns: 32px minmax(0, 1fr) auto 30px; grid-template-areas: 'ic txt min mais' 'ic tt tt mais'; column-gap: 12px; }
+  .urg-min { white-space: nowrap; }
+}
+
+/* Abas Faltando/No mínimo/Todas e o botão Mudar a ordem: abas não quebram, botão desce se faltar espaço */
+.barra-materias .segmentado { flex: 1 1 300px; flex-wrap: nowrap; min-width: 0; }
+.barra-materias .segmentado button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-inline: 8px; }
+.barra-materias-acoes { margin-left: auto; }
+@media (max-width: 380px) { .barra-materias .segmentado button { font-size: 12.5px; padding-inline: 4px; } }
+
+/* Com o relógio minimizado aberto, sobra espaço no fim da tela para a pílula não cobrir o último cartão */
+.casca:has(.pilula-foco) .conteudo { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) { .casca:has(.pilula-foco) .conteudo { padding-bottom: 110px; } }
