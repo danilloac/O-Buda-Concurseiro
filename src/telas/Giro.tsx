@@ -122,8 +122,8 @@ export function Giro() {
       <ProximoEstudo depois={0} />
 
 
-      <div className="grade duas">
-        <section className="cartao">
+      <div className="grade duas giro-topo">
+        <section className="cartao progresso-giro">
           <div className="secao-titulo">
             <h2>Progresso da semana</h2>
             <span className="discreto">{pct}% do ideal</span>
