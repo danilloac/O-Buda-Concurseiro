@@ -145,7 +145,7 @@ export function SemanaEmDias({ hoje }: { hoje: string }) {
   }
   return (
     <div className="semana-dias">
-      <div className={`sd-colunas${dias.length > 7 ? ' duas-semanas' : ''}`} role="img" aria-label={`Minutos por dia no giro: ${dias.map((d) => `${d.rotulo} ${d.minutos}`).join(', ')}`}>
+      <div className="sd-colunas" role="img" aria-label={`Minutos por dia no giro: ${dias.map((d) => `${d.rotulo} ${d.minutos}`).join(', ')}`}>
         {dias.map((d) => {
           const alvo = daRotina(d.data)
           return (

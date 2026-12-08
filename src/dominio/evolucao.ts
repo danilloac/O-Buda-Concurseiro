@@ -135,13 +135,13 @@ export interface DiaDaSemana {
 
 const SIGLAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
 
-/** Os 7 dias do giro atual (a partir do início do giro), com os minutos de cada um. */
+/** Sempre 7 dias, um de cada dia da semana: a partir do início do giro; se o giro já passou de 7 dias, os últimos 7 até hoje. */
 export function diasDoGiro(e: EstadoApp, hoje: string): DiaDaSemana[] {
   const mapa = minutosPorDia(e)
   const minimo = e.parametros.minConstancia ?? 20
-  const inicio = e.giro.inicio
-  const n = Math.max(7, Math.min(14, Math.floor((paraUTC(hoje) - paraUTC(inicio)) / 86_400_000) + 1))
-  return Array.from({ length: n }, (_, i) => {
+  const seteAtras = somarDias(hoje, -6)
+  const inicio = e.giro.inicio < seteAtras ? seteAtras : e.giro.inicio
+  return Array.from({ length: 7 }, (_, i) => {
     const data = somarDias(inicio, i)
     const d = diaDeEstudo(mapa, data, minimo)
     return { data, rotulo: SIGLAS[new Date(paraUTC(data)).getUTCDay()], minutos: d.minutos, futuro: data > hoje }
