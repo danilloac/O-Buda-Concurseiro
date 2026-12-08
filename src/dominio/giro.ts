@@ -381,7 +381,10 @@ export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGi
     .filter((l) => (dado.get(l.materia.id) ?? 0) > 0)
     .map((l) => {
       const minutos = dado.get(l.materia.id)!
-      const nucleo = l.materia.temCauda ? Math.min(minutos, arred(minutos * p.pctNucleo)) : minutos
+      // A divisão vale para o total da matéria no giro (o já registrado + o de hoje):
+      // o que já foi feito de núcleo sai da parte de núcleo, e o resto vai para a cauda.
+      const alvoNucleo = arred((l.minutos + minutos) * p.pctNucleo)
+      const nucleo = l.materia.temCauda ? Math.min(minutos, Math.max(0, alvoNucleo - l.marcacao.nucleo)) : minutos
       return {
         materia: l.materia,
         minutos,
