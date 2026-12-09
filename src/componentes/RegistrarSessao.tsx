@@ -73,7 +73,7 @@ export function descrever(estado: EstadoApp, p: Preset): { titulo: string; detal
   if (p.alvo === 'erros') return { titulo: 'Caderno de erros', detalhe: p.detalhe ?? 'Todas as matérias' }
   const m = estado.materias.find((x) => x.id === p.alvo)
   if (!m) return { titulo: 'Revisão de teoria', detalhe: p.detalhe ?? '' }
-  const parte = p.parte === 'revisao' ? 'Revisão de teoria' : m.temCauda ? (p.parte === 'cauda' ? 'Questões da cauda' : 'Questões do núcleo') : 'Questões inéditas'
+  const parte = p.parte === 'revisao' ? 'Revisão de teoria' : p.parte === 'aula' ? 'Aula/Áudio' : m.temCauda ? (p.parte === 'cauda' ? 'Questões da cauda' : 'Questões do núcleo') : 'Questões inéditas'
   return { titulo: m.nome, detalhe: p.detalhe ? `${parte} · ${p.detalhe}` : parte }
 }
 
@@ -364,7 +364,11 @@ function Folha({
     if (!linha) return null
     const m = linha.metas
     if (parteValida === 'revisao') return `${linha.marcacao.revisao} min de revisão nesta matéria na semana.`
-    const feito = parteValida === 'cauda' ? linha.marcacao.cauda : linha.marcacao.nucleo
+    if (parteValida === 'aula') {
+      const aula = linha.marcacao.aula ?? 0
+      return `${aula} min de aula/áudio na semana. Conta no tempo da matéria (${linha.minutos} de ${m.minimo} min do mínimo), sem mexer no núcleo e na cauda.`
+    }
+    const feito = parteValida === 'cauda' ? linha.marcacao.cauda : temCauda ? linha.marcacao.nucleo : linha.minutos
     const min = temCauda ? (parteValida === 'cauda' ? m.caudaMin : m.nucleoMin) : m.minimo
     const nome = temCauda ? (parteValida === 'cauda' ? 'da cauda' : 'do núcleo') : ''
     return feito >= min
@@ -373,7 +377,11 @@ function Folha({
   })()
 
   // Os três tempos da semana da frente escolhida (matéria inteira, núcleo ou cauda).
-  const faixaSituacao = !foraDoGiro && !ehErros && linha && parteValida !== 'revisao' ? faixaDaParte(linha, temCauda ? (parteValida === 'cauda' ? 'cauda' : 'nucleo') : undefined) : null
+  // Aula/áudio mostra os da matéria inteira, onde ela conta.
+  const faixaSituacao =
+    !foraDoGiro && !ehErros && linha && parteValida !== 'revisao'
+      ? faixaDaParte(linha, temCauda && parteValida !== 'aula' ? (parteValida === 'cauda' ? 'cauda' : 'nucleo') : undefined)
+      : null
 
   const salvar = () => {
     if (!data || data > hoje) {
@@ -417,7 +425,7 @@ function Folha({
     })
     const onde = ehErros
       ? 'no caderno de erros'
-      : `em ${linha?.materia.nome}${parteValida === 'revisao' ? ' (revisão)' : temCauda ? ` (${parteValida === 'cauda' ? 'cauda' : 'núcleo'})` : ''}`
+      : `em ${linha?.materia.nome}${parteValida === 'revisao' ? ' (revisão)' : parteValida === 'aula' ? ' (aula/áudio)' : temCauda ? ` (${parteValida === 'cauda' ? 'cauda' : 'núcleo'})` : ''}`
     const dia = quando === 'hoje' ? '' : quando === 'ontem' ? ' ontem' : ` em ${dataCurta(data)}`
     const partes = [
       minutos > 0 ? `${minutos} min ${onde}${dia}` : '',
@@ -498,13 +506,16 @@ function Folha({
             <button type="button" role="radio" aria-checked={parteValida === 'revisao'} onClick={() => setParte('revisao')}>
               Revisão de teoria
             </button>
+            <button type="button" role="radio" aria-checked={parteValida === 'aula'} onClick={() => setParte('aula')}>
+              Aula/Áudio
+            </button>
           </div>
         )}
         {situacao && <p className={`discreto folha-situacao${foraDoGiro ? ' fora' : ''}`}>{situacao}</p>}
         {faixaSituacao && (
           <TresTempos
             className="folha-tempos"
-            rotulo={`Semana${temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
+            rotulo={`Semana${parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
             faixa={faixaSituacao}
             destaque={metaEmDestaque(faixaSituacao.feito, faixaSituacao)}
           />

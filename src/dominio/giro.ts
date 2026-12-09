@@ -182,14 +182,14 @@ export function rotuloStatus(status: StatusMateria, minutos: number, metas: Meta
 
 export const concluida = (s: StatusMateria) => s === 'minimo' || s === 'ideal' || s === 'maximo'
 
-export const marcacaoVazia = (): MarcacaoMateria => ({ nucleo: 0, cauda: 0, revisao: 0 })
+export const marcacaoVazia = (): MarcacaoMateria => ({ nucleo: 0, cauda: 0, revisao: 0, aula: 0 })
 
 export interface LinhaGiro {
   materia: Materia
   nivel: NivelMateria
   metas: Metas
   marcacao: MarcacaoMateria
-  minutos: number // núcleo + cauda
+  minutos: number // núcleo + cauda + aula/áudio
   status: StatusMateria
   /** A matéria tem tópicos na fila de revisão (só então conta minutos de revisão). */
   naFilaDeRevisao: boolean
@@ -210,8 +210,10 @@ export function linhasDoGiro(estado: EstadoApp): LinhaGiro[] {
       nucleo: salvo?.nucleo ?? 0,
       cauda: materia.temCauda ? (salvo?.cauda ?? 0) : 0,
       revisao: salvo?.revisao ?? 0,
+      aula: salvo?.aula ?? 0,
     }
-    const minutos = marcacao.nucleo + marcacao.cauda
+    // Aula/áudio conta no tempo da matéria (mín/ideal/máx), mas fica fora do núcleo e da cauda.
+    const minutos = marcacao.nucleo + marcacao.cauda + (marcacao.aula ?? 0)
     return {
       materia,
       nivel: pesos.get(id)!.nivel,
@@ -383,7 +385,8 @@ export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGi
       const minutos = dado.get(l.materia.id)!
       // A divisão vale para o total da matéria no giro (o já registrado + o de hoje):
       // o que já foi feito de núcleo sai da parte de núcleo, e o resto vai para a cauda.
-      const alvoNucleo = arred((l.minutos + minutos) * p.pctNucleo)
+      // Aula/áudio fica fora dessa conta: só questões entram na divisão.
+      const alvoNucleo = arred((l.marcacao.nucleo + l.marcacao.cauda + minutos) * p.pctNucleo)
       const nucleo = l.materia.temCauda ? Math.min(minutos, Math.max(0, alvoNucleo - l.marcacao.nucleo)) : minutos
       return {
         materia: l.materia,
@@ -432,7 +435,7 @@ export function fecharGiro(estado: EstadoApp, hoje: string): EstadoApp {
   return { ...estado, giro: novo, historico: [...estado.historico, fechado] }
 }
 
-/** Grava os minutos de núcleo, cauda ou revisão de uma matéria (de 5 em 5, nunca negativo). */
+/** Grava os minutos de núcleo, cauda, revisão ou aula/áudio de uma matéria (de 5 em 5, nunca negativo). */
 export function definirMinutos(estado: EstadoApp, materiaId: string, campo: keyof MarcacaoMateria, minutos: number): EstadoApp {
   const atual = estado.giro.marcacoes[materiaId] ?? marcacaoVazia()
   const marc = { ...marcacaoVazia(), ...atual, [campo]: Math.max(0, Math.round(minutos)) }

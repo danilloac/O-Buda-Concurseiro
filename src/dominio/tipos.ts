@@ -64,6 +64,8 @@ export interface MarcacaoMateria {
   nucleo: number
   cauda: number
   revisao: number
+  /** Aula ou áudio: conta no tempo da matéria, fora da divisão núcleo/cauda. Ausente nos estados antigos. */
+  aula?: number
 }
 
 export interface GiroAtual {
@@ -177,8 +179,8 @@ export interface ItemEdital {
 }
 export type StatusEdital = 'Não visto' | 'Teoria' | 'Questões' | 'Revisado'
 
-/** Frente de uma sessão de estudo: questões do núcleo, da cauda, revisão de teoria ou caderno de erros. */
-export type FrenteSessao = 'nucleo' | 'cauda' | 'revisao' | 'erros'
+/** Frente de uma sessão de estudo: questões do núcleo, da cauda, revisão de teoria, caderno de erros ou aula/áudio. */
+export type FrenteSessao = 'nucleo' | 'cauda' | 'revisao' | 'erros' | 'aula'
 
 /** Uma sessão de estudo registrada (pela folha Registrar ou pelo modo foco), com data. */
 export interface SessaoEstudo {

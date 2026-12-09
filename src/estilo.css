@@ -39,6 +39,7 @@
   --cauda: #7a5cc9;
   --cauda-tx: #5b3fa8;
   --sobre-cauda: #ffffff;
+  --aula: #2a9d8f;
   --extra: #3474bb;
   --extra-tx: #245d9c;
   --sobre-extra: #ffffff;
@@ -107,6 +108,7 @@
     --cauda: #a48cf0;
     --cauda-tx: #bba9f5;
     --sobre-cauda: #150a2c;
+    --aula: #4fc4b6;
     --extra: #6aa8ec;
     --extra-tx: #8dbcf0;
     --sobre-extra: #03172c;
@@ -149,6 +151,7 @@
   --cauda: #a48cf0;
   --cauda-tx: #bba9f5;
   --sobre-cauda: #150a2c;
+  --aula: #4fc4b6;
   --extra: #6aa8ec;
   --extra-tx: #8dbcf0;
   --sobre-extra: #03172c;
@@ -660,6 +663,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .regua-feito { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 99px; transition: width 0.25s ease, left 0.25s ease; }
 .regua-feito.nucleo { background: var(--primaria); }
 .regua-feito.cauda { background: var(--cauda); }
+.regua-feito.aula { background: var(--aula); }
 .regua-marcas { position: relative; height: 16px; font-size: 11px; color: var(--texto-3); font-variant-numeric: tabular-nums; }
 .regua-marcas span { position: absolute; transform: translateX(-100%); padding-right: 2px; }
 .minutos-materia { display: flex; flex-wrap: wrap; gap: 10px var(--e4); margin: 6px 0 10px; }
@@ -1234,6 +1238,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .sessao-ponto.cauda { background: var(--cauda); }
 .sessao-ponto.revisao { background: var(--extra); }
 .sessao-ponto.erros { background: var(--perigo); }
+.sessao-ponto.aula { background: var(--aula); }
 .sessao-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .sessao-txt b { font-size: var(--t-md); }
 .sessao-txt small { font-size: var(--t-xs); color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1268,6 +1273,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .frente.cauda { background: var(--cauda); }
 .frente.revisao { background: var(--extra); }
 .frente.erros { background: var(--perigo); }
+.frente.aula { background: var(--aula); }
 .frentes-legenda { list-style: none; margin: var(--e3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-sm); }
 .frentes-legenda li { display: flex; align-items: center; gap: 8px; }
 

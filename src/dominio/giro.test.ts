@@ -177,6 +177,22 @@ describe('Diário do giro', () => {
     expect([dev.nucleo, dev.cauda]).toEqual([antes.nucleo, 0])
   })
 
+  it('aula/áudio conta no tempo da matéria, mas fica fora do núcleo e da cauda', () => {
+    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
+    const id = antes.materia.id
+    const linhaAntes = linhasDoGiro(estado).find((l) => l.materia.id === id)!
+    const depois = somarMinutos(estado, id, 'aula', 20)
+    const l = linhasDoGiro(depois).find((x) => x.materia.id === id)!
+    expect(l.minutos).toBe(linhaAntes.minutos + 20)
+    expect([l.marcacao.nucleo, l.marcacao.cauda]).toEqual([linhaAntes.marcacao.nucleo, linhaAntes.marcacao.cauda])
+    expect(faixaDaParte(l, 'nucleo').feito).toBe(linhaAntes.marcacao.nucleo)
+    // A matéria pede 20 min a menos hoje, e a divisão núcleo/cauda olha só as questões.
+    const redes = planoDoDia(depois, 3).materias.find((m) => m.materia.id === id)!
+    expect(redes.minutos).toBe(antes.minutos - 20)
+    const p = depois.parametros.pctNucleo
+    expect(redes.nucleo).toBe(Math.min(redes.minutos, Math.max(0, arred((l.marcacao.nucleo + l.marcacao.cauda + redes.minutos) * p) - l.marcacao.nucleo)))
+  })
+
   it('horas do dia vêm da rotina da semana', () => {
     expect(horasDoDia(estado.parametros, '2026-11-30')).toBe(3) // segunda
     expect(horasDoDia(estado.parametros, '2026-12-05')).toBe(0) // sábado
@@ -204,7 +220,7 @@ describe('regras isoladas', () => {
     let e = somarMinutos(estadoInicial(), 'banco-dados', 'nucleo', 15)
     e = somarMinutos(e, 'banco-dados', 'cauda', 5)
     e = somarMinutos(e, 'banco-dados', 'cauda', -10)
-    expect(e.giro.marcacoes['banco-dados']).toEqual({ nucleo: 15, cauda: 0, revisao: 0 })
+    expect(e.giro.marcacoes['banco-dados']).toEqual({ nucleo: 15, cauda: 0, revisao: 0, aula: 0 })
     e = definirErros(e, 45)
     expect(resumoDoGiro(e).errosMin).toBe(45)
   })

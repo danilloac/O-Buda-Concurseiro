@@ -23,7 +23,7 @@ export interface ContagemZerar {
 
 /** Quantos registros cada parte tem hoje, para mostrar antes de zerar. */
 export function contarRegistros(e: EstadoApp): ContagemZerar {
-  const minutosGiro = Object.values(e.giro.marcacoes).some((m) => m.nucleo + m.cauda + m.revisao > 0) || e.giro.errosMin > 0
+  const minutosGiro = Object.values(e.giro.marcacoes).some((m) => m.nucleo + m.cauda + m.revisao + (m.aula ?? 0) > 0) || e.giro.errosMin > 0
   return {
     estudos: (e.sessoes ?? []).length + (e.agendadas ?? []).length + (minutosGiro && !(e.sessoes ?? []).length ? 1 : 0),
     questoes: e.log.length,
