@@ -89,7 +89,13 @@ export function filaDoDia(
       frente: parte,
       materiaId: m.materia.id,
       titulo: m.materia.nome,
-      detalhe: m.materia.temCauda ? (m.cauda && m.nucleo ? `Questões do núcleo, depois ${m.cauda} min de cauda` : parte === 'cauda' ? 'Questões da cauda' : 'Questões do núcleo') : 'Questões inéditas',
+      detalhe: m.materia.temCauda
+        ? m.cauda && m.nucleo
+          ? `${m.nucleo} min de questões do núcleo, depois ${m.cauda} min de cauda`
+          : parte === 'cauda'
+            ? `${m.cauda || m.minutos} min de questões da cauda`
+            : `${m.nucleo || m.minutos} min de questões do núcleo`
+        : `${m.minutos} min de questões inéditas`,
       minutos: m.minutos,
     })
   }

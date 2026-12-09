@@ -221,7 +221,7 @@ export function Hoje() {
                               <span>
                                 Hoje:{' '}
                                 {m.materia.temCauda
-                                  ? `núcleo ${m.nucleo} min${m.cauda ? ` + cauda ${m.cauda} min` : ''}`
+                                  ? [m.nucleo || !m.cauda ? `núcleo ${m.nucleo} min` : '', m.cauda ? `cauda ${m.cauda} min` : ''].filter(Boolean).join(' + ')
                                   : `${m.minutos} min`}
                               </span>
                               {porId.get(m.materia.id) && (

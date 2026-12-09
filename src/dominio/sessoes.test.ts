@@ -55,6 +55,15 @@ describe('fila do próximo estudo', () => {
     expect(pulada).toHaveLength(fila.length)
   })
 
+  it('mostra os minutos de cada parte (núcleo e cauda)', () => {
+    const e = base()
+    const plano = planoDoDia(e, 4, linhasDoGiro(e))
+    const pm = (nucleo: number, cauda: number) => ({ ...plano, materias: [{ ...plano.materias[0], materia: { ...plano.materias[0].materia, temCauda: true }, nucleo, cauda, minutos: nucleo + cauda }] })
+    expect(filaDoDia(pm(10, 5), [], 'x')[0].detalhe).toBe('10 min de questões do núcleo, depois 5 min de cauda')
+    expect(filaDoDia(pm(0, 5), [], 'x')[0].detalhe).toBe('5 min de questões da cauda')
+    expect(filaDoDia(pm(12, 0), [], 'x')[0].detalhe).toBe('12 min de questões do núcleo')
+  })
+
   it('sem horas hoje, usa o que falta para o mínimo', () => {
     const e = base()
     const linhas = linhasDoGiro(e)
