@@ -35,6 +35,7 @@ function Regua({ l }: { l: LinhaGiro }) {
   const pos = (v: number) => `${Math.min(100, (v / topo) * 100)}%`
   const nucleo = Math.min(l.marcacao.nucleo, topo)
   const cauda = Math.min(l.marcacao.cauda, topo - nucleo)
+  const aula = Math.min(l.marcacao.aula ?? 0, topo - nucleo - cauda)
   return (
     <div className="regua" aria-hidden="true">
       <div className="regua-trilho">
@@ -43,6 +44,7 @@ function Regua({ l }: { l: LinhaGiro }) {
         <span className="regua-faixa extra" style={{ left: pos(ideal), width: `calc(${pos(maximo)} - ${pos(ideal)})` }} />
         <span className="regua-feito nucleo" style={{ width: pos(nucleo) }} />
         <span className="regua-feito cauda" style={{ left: pos(nucleo), width: pos(cauda) }} />
+        <span className="regua-feito aula" style={{ left: pos(nucleo + cauda), width: pos(aula) }} />
       </div>
       <div className="regua-marcas">
         <span style={{ left: pos(minimo) }}>{minimo}</span>
@@ -310,6 +312,14 @@ export function Giro() {
                         />
                       </div>
                     )}
+                    <div className="campo-min">
+                      <span>Aula/Áudio</span>
+                      <Passo
+                        rotulo={`aula ou áudio de ${l.materia.nome}`}
+                        valor={l.marcacao.aula ?? 0}
+                        onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'aula', d, hojeISO()))}
+                      />
+                    </div>
                     {(l.naFilaDeRevisao || l.marcacao.revisao > 0) && (
                       <div className="campo-min">
                         <span>Revisão</span>

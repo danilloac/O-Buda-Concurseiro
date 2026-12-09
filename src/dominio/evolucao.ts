@@ -201,7 +201,7 @@ export function tempoNoPeriodo(e: EstadoApp, hoje: string, periodo: Periodo): Te
     porMateria: [...pm]
       .map(([k, minutos]) => ({ materiaId: k === 'erros' ? null : k, nome: k === 'erros' ? 'Caderno de erros' : (nomes.get(k) ?? k), minutos }))
       .sort((a, b) => b.minutos - a.minutos),
-    porFrente: (['nucleo', 'cauda', 'revisao', 'erros'] as FrenteSessao[]).map((f) => ({ frente: f, minutos: pf.get(f) ?? 0 })).filter((x) => x.minutos > 0),
+    porFrente: (['nucleo', 'cauda', 'revisao', 'erros', 'aula'] as FrenteSessao[]).map((f) => ({ frente: f, minutos: pf.get(f) ?? 0 })).filter((x) => x.minutos > 0),
     semanas,
   }
 }
@@ -211,4 +211,5 @@ export const NOME_FRENTE: Record<FrenteSessao, string> = {
   cauda: 'Questões (cauda)',
   revisao: 'Revisão de teoria',
   erros: 'Caderno de erros',
+  aula: 'Aula/Áudio',
 }

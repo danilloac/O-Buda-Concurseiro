@@ -222,7 +222,7 @@ export function minutosSemData(e: EstadoApp): MinutosSemData[] {
   for (const id of ordem) {
     const m = e.giro.marcacoes[id]
     if (!m || !e.materias.some((x) => x.id === id)) continue
-    for (const f of ['nucleo', 'cauda', 'revisao'] as const) {
+    for (const f of ['nucleo', 'cauda', 'revisao', 'aula'] as const) {
       const sobra = (m[f] ?? 0) - (emSessao.get(chave(id, f)) ?? 0)
       if (sobra > 0) fora.push({ materiaId: id, frente: f, minutos: sobra })
     }
