@@ -357,9 +357,10 @@ function Folha({
     if (foraDoGiro) return `Esse dia é antes do Giro ${estado.giro.numero} (começou em ${dataCurta(estado.giro.inicio)}): fica no histórico, sem somar no giro.`
     if (ehErros) {
       const r = resumoDoGiro(estado, linhas)
-      return r.errosMin >= r.errosMeta
-        ? `Caderno de erros da semana completo (${r.errosMin} de ${r.errosMeta} min).`
-        : `${r.errosMin} de ${r.errosMeta} min de caderno de erros na semana.`
+      const f = r.errosFaixa
+      if (r.errosMin >= f.maximo) return `Caderno de erros no máximo da semana (${r.errosMin} min).`
+      if (r.errosMin >= f.minimo) return `${r.errosMin} min de caderno de erros na semana: mínimo alcançado (${f.minimo} min).`
+      return `${r.errosMin} min de caderno de erros na semana. Faltam ${f.minimo - r.errosMin} min para o mínimo.`
     }
     if (!linha) return null
     const m = linha.metas
@@ -378,10 +379,15 @@ function Folha({
 
   // Os três tempos da semana da frente escolhida (matéria inteira, núcleo ou cauda).
   // Aula/áudio mostra os da matéria inteira, onde ela conta.
-  const faixaSituacao =
-    !foraDoGiro && !ehErros && linha && parteValida !== 'revisao'
-      ? faixaDaParte(linha, temCauda && parteValida !== 'aula' ? (parteValida === 'cauda' ? 'cauda' : 'nucleo') : undefined)
-      : null
+  // Caderno de erros e revisão mostram os da semana inteira (todas as matérias).
+  const faixaSituacao = (() => {
+    if (foraDoGiro) return null
+    if (ehErros || parteValida === 'revisao') {
+      const r = resumoDoGiro(estado, linhas)
+      return ehErros ? { ...r.errosFaixa, feito: r.errosMin } : { ...r.revisaoFaixa, feito: r.revisaoMin }
+    }
+    return linha ? faixaDaParte(linha, temCauda && parteValida !== 'aula' ? (parteValida === 'cauda' ? 'cauda' : 'nucleo') : undefined) : null
+  })()
 
   const salvar = () => {
     if (!data || data > hoje) {
@@ -515,7 +521,7 @@ function Folha({
         {faixaSituacao && (
           <TresTempos
             className="folha-tempos"
-            rotulo={`Semana${parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
+            rotulo={`Semana${ehErros ? ' (caderno de erros)' : parteValida === 'revisao' ? ' (revisão, todas as matérias)' : parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
             faixa={faixaSituacao}
             destaque={metaEmDestaque(faixaSituacao.feito, faixaSituacao)}
           />

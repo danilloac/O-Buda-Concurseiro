@@ -461,6 +461,10 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .resumo div { background: var(--superficie-2); border-radius: var(--r-md); padding: var(--e3) 14px; min-width: 0; }
 .resumo b { display: block; font-family: var(--fonte-titulo); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .resumo span { font-size: var(--t-xs); color: var(--texto-2); line-height: 1.35; display: block; }
+.resumo .resumo-tempos { display: inline-flex; margin-top: 6px; }
+.resumo .resumo-tempos span { display: inline-flex; line-height: 1.2; }
+.resumo .resumo-tempos .tt b { display: inline; font-family: inherit; font-size: inherit; line-height: inherit; white-space: nowrap; overflow: visible; }
+.resumo .resumo-tempos .tt-unidade { display: none; }
 .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--t-xs); color: var(--texto-2); margin: 18px 0 10px; }
 .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
 .aviso { margin-top: var(--e3); padding: 14px var(--e4); border-radius: var(--r-md); background: var(--acento-suave); border: 1px solid color-mix(in srgb, var(--acento) 25%, transparent); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
@@ -556,6 +560,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .plano-linha h3 { display: inline-flex; align-items: center; gap: 6px; }
 .plano .num { font-family: var(--fonte-titulo); font-size: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .plano .detalhe { color: var(--texto-2); font-size: var(--t-sm); }
+.plano .frente-semana { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--e2); margin-top: 4px; }
 .plano .topicos { padding-left: 0; list-style: none; margin: 0; display: grid; gap: 2px; font-size: var(--t-sm); color: var(--texto-2); }
 .topicos { margin: 6px 0 0; padding-left: 18px; font-size: var(--t-sm); color: var(--texto-2); }
 .plano .botao.secundario { background: var(--superficie); }
@@ -1048,6 +1053,8 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
   font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px;
   background: var(--acento); color: #2b1f00;
 }
+.proximo-faixa { margin-right: auto; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: rgb(255 255 255 / 16%); color: #fff; white-space: nowrap; }
+.proximo.descanso .proximo-selo { background: #b9f3d0; color: #0d3b22; }
 .proximo-min { font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0.9; }
 .proximo-titulo { margin: var(--e2) 0 2px; font-size: 24px; line-height: 1.2; color: #fff; }
 .proximo-detalhe { margin: 0 0 var(--e4); color: rgb(255 255 255 / 82%); font-size: var(--t-md); }
@@ -1666,3 +1673,10 @@ a.sessao { text-decoration: none; }
 /* Com o relógio minimizado aberto, sobra espaço no fim da tela para a pílula não cobrir o último cartão */
 .casca:has(.pilula-foco) .conteudo { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 @media (min-width: 900px) { .casca:has(.pilula-foco) .conteudo { padding-bottom: 110px; } }
+
+/* Metas da semana do caderno de erros e da revisão (Configuração) */
+.cfg-metas-frentes { display: grid; gap: 0 var(--e5); }
+@media (min-width: 820px) { .cfg-metas-frentes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cfg-meta-frente { border-top: 1px solid var(--borda); padding-top: var(--e3); margin-top: var(--e3); display: grid; gap: var(--e2); }
+.cfg-meta-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e2); }
+.cfg-meta-frente .cfg-nota { margin: 0; }

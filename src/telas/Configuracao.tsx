@@ -4,13 +4,55 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { Numero } from '../componentes/CamposMateria'
 import { alterarLembrete, alterarParametros, novoLembrete, removerLembrete, removerProva, salvarProva, validarDivisao } from '../dominio/config'
-import { ritmoEstimado, tempoDoGiro } from '../dominio/giro'
-import type { Materia, NivelExperiencia, Parametros } from '../dominio/tipos'
+import { faixaAutomatica, faixaDeErros, faixaDeRevisao, ritmoEstimado, tempoDoGiro } from '../dominio/giro'
+import { TresTempos } from '../componentes/TresTempos'
+import type { FaixaMeta, Materia, NivelExperiencia, Parametros } from '../dominio/tipos'
 import { provasDoPlano } from '../dominio/cartaoProva'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const virgula = (v: number, casas = 1) => String(Math.round(v * 10 ** casas) / 10 ** casas).replace('.', ',')
+
+/** Mínimo, ideal e máximo da semana de uma frente (caderno de erros ou revisão): automático ou à mão. */
+function MetaDaFrente({
+  nome,
+  auto,
+  atual,
+  manual,
+  onManual,
+}: {
+  nome: string
+  auto: FaixaMeta
+  atual: FaixaMeta
+  manual: FaixaMeta | null
+  onManual: (f: FaixaMeta | null) => void
+}) {
+  const campo = (q: keyof FaixaMeta, rotulo: string) => (
+    <Numero rotulo={rotulo} valor={manual![q]} passo={5} max={6000} onValor={(v) => onManual({ ...manual!, [q]: v })} sufixo="min" />
+  )
+  return (
+    <div className="cfg-meta-frente">
+      <div className="cfg-meta-cabeca">
+        <strong>{nome}</strong>
+        <TresTempos faixa={atual} destaque="ideal" />
+      </div>
+      <button className={`check${manual ? ' feito' : ''}`} aria-pressed={!!manual} onClick={() => onManual(manual ? null : atual)}>
+        <span className="caixa">{manual ? '✓' : ''}</span> Definir à mão
+      </button>
+      {manual ? (
+        <div className="linha-campos">
+          {campo('minimo', 'Mínimo')}
+          {campo('ideal', 'Ideal')}
+          {campo('maximo', 'Máximo')}
+        </div>
+      ) : (
+        <p className="discreto cfg-nota">
+          Automático pelo % da divisão: ideal {auto.ideal} min na semana, mínimo 60% e máximo 140%.
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function Configuracao() {
   const { estado, atualizar } = useEstado()
@@ -115,6 +157,32 @@ export function Configuracao() {
           </p>
         </section>
       </div>
+
+      <section className="cartao formulario" style={{ marginTop: 14 }}>
+        <div className="secao-titulo">
+          <h2>Metas da semana: caderno de erros e revisão</h2>
+        </div>
+        <p className="discreto cfg-nota">
+          Como as matérias, cada um tem mínimo, ideal e máximo. Batidos todos os mínimos, o Próximo passa a sugerir as matérias mais difíceis rumo ao
+          ideal, alternando com caderno de erros e revisão; depois, rumo ao máximo. Tudo no máximo, ele sugere descanso.
+        </p>
+        <div className="cfg-metas-frentes">
+          <MetaDaFrente
+            nome="Caderno de erros"
+            auto={faixaAutomatica(tempo.erros)}
+            atual={faixaDeErros(p)}
+            manual={p.metasErros ?? null}
+            onManual={(f) => par({ metasErros: f })}
+          />
+          <MetaDaFrente
+            nome="Revisão"
+            auto={faixaAutomatica(tempo.revisao)}
+            atual={faixaDeRevisao(p)}
+            manual={p.metasRevisao ?? null}
+            onManual={(f) => par({ metasRevisao: f })}
+          />
+        </div>
+      </section>
 
       <section className="cartao" style={{ marginTop: 14 }}>
         <div className="secao-titulo">

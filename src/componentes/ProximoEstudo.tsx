@@ -32,14 +32,16 @@ export function useFilaDoDia() {
   const horas = estado.horasHoje?.data === hoje ? estado.horasHoje.horas : horasDoDia(estado.parametros, hoje)
   const linhas = linhasDoGiro(estado)
   // O que já foi de inéditas hoje sai da fila; erros e revisão vêm fatiados (a parte de hoje).
-  const plano = planoDoDia(estado, horas, linhas, feitoHoje(estado.sessoes, hoje).ineditas)
-  const urgencias = oQueFazerAgora(estado, linhas, resumoDoGiro(estado, linhas))
+  const feito = feitoHoje(estado.sessoes, hoje)
+  const plano = planoDoDia(estado, horas, linhas, feito.ineditas, feito)
+  const fase = plano.fase
+  const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumoDoGiro(estado, linhas), fase)
   const nomeRevisao = plano.topicos[0]?.materia
   const revisaoId = nomeRevisao ? estado.materias.find((m) => m.nome === nomeRevisao)?.id : linhas.find((l) => l.naFilaDeRevisao)?.materia.id
   // Dia sem horas na rotina: erros e revisão em partes do tamanho de um dia comum.
   const diasComHoras = estado.parametros.horasSemana.filter((h) => h > 0)
   const horasComuns = diasComHoras.length ? diasComHoras.reduce((a, b) => a + b, 0) / diasComHoras.length : 0
-  const tamanho = plano.minutosTotais > 0 ? plano : planoDoDia(estado, horasComuns, linhas)
+  const tamanho = plano.minutosTotais > 0 ? plano : planoDoDia(estado, horasComuns, linhas, 0, feito)
   const fila = filaDoDia(plano, urgencias, revisaoId, pulados, blocosDaFila(estado, tamanho, hoje))
   const pular = (chave: string) => {
     const novo = [...pulados.filter((c) => c !== chave), chave]
@@ -50,7 +52,7 @@ export function useFilaDoDia() {
       /* ignora */
     }
   }
-  return { fila, pular, linhas }
+  return { fila, pular, linhas, fase }
 }
 
 /** Mínimo, ideal e máximo da semana de um item de inéditas da fila (núcleo ou cauda da matéria). */
@@ -66,17 +68,47 @@ function TemposDoItem({ x, linhas, pequeno, className }: { x: ItemFila; linhas: 
   return <TresTempos className={className} rotulo={pequeno ? undefined : 'semana'} faixa={f} destaque={metaEmDestaque(f.feito, f)} pequeno={pequeno} />
 }
 
+export const TEXTO_FASE = {
+  ideal: 'Todos os mínimos batidos: rumo ao ideal, matérias mais difíceis primeiro, alternando com caderno de erros e revisão.',
+  maximo: 'Todos os ideais batidos: rumo ao máximo, matérias mais difíceis primeiro, alternando com caderno de erros e revisão.',
+} as const
+
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
-  const { fila, pular, linhas } = useFilaDoDia()
+  const { fila, pular, linhas, fase } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
   const [x, ...resto] = fila
+  if (fase === 'descanso')
+    return (
+      <section className="proximo descanso" aria-label="Próximo estudo">
+        <div className="proximo-principal">
+          <div className="proximo-cabeca">
+            <span className="proximo-selo">Descanso</span>
+          </div>
+          <h2 className="proximo-titulo">Tudo no máximo da semana</h2>
+          <p className="proximo-detalhe">
+            Todas as matérias, o caderno de erros e a revisão bateram o máximo. Hora de descansar: o descanso também faz parte do giro. Se quiser estudar
+            mais, pode registrar normalmente.
+          </p>
+          <div className="proximo-acoes">
+            <button type="button" className="botao secundario" onClick={() => abrir()}>
+              <IconeSomar /> Registrar mesmo assim
+            </button>
+          </div>
+        </div>
+      </section>
+    )
   if (!x) return null
   return (
     <section className="proximo" aria-label="Próximo estudo">
       <div className="proximo-principal">
         <div className="proximo-cabeca">
           <span className="proximo-selo">Próximo</span>
+          {fase !== 'minimo' && (
+            <span className="proximo-faixa" title={TEXTO_FASE[fase]}>
+              {fase === 'ideal' ? 'Rumo ao ideal' : 'Rumo ao máximo'}
+            </span>
+          )}
           <span className="proximo-min">{x.minutos} min</span>
         </div>
         <h2 className="proximo-titulo">{x.titulo}</h2>
