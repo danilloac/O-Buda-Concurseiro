@@ -42,6 +42,17 @@ export interface Parametros {
   minConstancia: number
   /** Dias depois do estudo para as revisões agendadas (desde a v9). */
   intervalosRevisao: number[]
+  /** Mínimo, ideal e máximo da semana do caderno de erros, à mão (min). null/ausente = automático. */
+  metasErros?: FaixaMeta | null
+  /** Mínimo, ideal e máximo da semana da revisão, à mão (min). null/ausente = automático. */
+  metasRevisao?: FaixaMeta | null
+}
+
+/** Três tempos da semana, em minutos. */
+export interface FaixaMeta {
+  minimo: number
+  ideal: number
+  maximo: number
 }
 
 export interface Materia {

@@ -1,4 +1,4 @@
-import type { BaseHistorica, EstadoApp, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
+import type { BaseHistorica, EstadoApp, FaixaMeta, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
 
 // Regras do Diário da planilha (versão de 27/11/2026): as metas de cada matéria
 // são em MINUTOS por giro (um giro = uma semana), repartidos pelo peso no edital
@@ -78,6 +78,34 @@ export function tempoDoGiro(p: Parametros): TempoDoGiro {
     revisao: Math.round(total * p.pctRevisao),
     erros: Math.round(total * p.pctErros),
   }
+}
+
+/** Faixa automática a partir do ideal: mínimo = 60% e máximo = 140%, como nas matérias. */
+export function faixaAutomatica(ideal: number): FaixaMeta {
+  return { minimo: arred(ideal * 0.6), ideal, maximo: arred(ideal * 1.4) }
+}
+
+/** Arruma uma faixa digitada: nada negativo e mínimo ≤ ideal ≤ máximo. */
+export function faixaArrumada(f: FaixaMeta): FaixaMeta {
+  const minimo = Math.max(0, Math.round(f.minimo || 0))
+  const ideal = Math.max(minimo, Math.round(f.ideal || 0))
+  const maximo = Math.max(ideal, Math.round(f.maximo || 0))
+  return { minimo, ideal, maximo }
+}
+
+/** Mínimo, ideal e máximo da semana do caderno de erros (à mão ou pelo % do tempo do giro). */
+export function faixaDeErros(p: Parametros): FaixaMeta {
+  return p.metasErros ? faixaArrumada(p.metasErros) : faixaAutomatica(tempoDoGiro(p).erros)
+}
+
+/** Mínimo, ideal e máximo da semana da revisão (à mão ou pelo % do tempo do giro). */
+export function faixaDeRevisao(p: Parametros): FaixaMeta {
+  return p.metasRevisao ? faixaArrumada(p.metasRevisao) : faixaAutomatica(tempoDoGiro(p).revisao)
+}
+
+/** Há o que revisar? (tópico na fila de teoria ou revisão agendada pendente) */
+export function temRevisaoPendente(estado: EstadoApp): boolean {
+  return estado.revisao.some((t) => t.status !== 'Compreendido') || (estado.agendadas ?? []).some((r) => r.status === 'pendente')
 }
 
 export interface PesoMateria {
@@ -235,15 +263,20 @@ export interface ResumoGiro {
   minutos: number
   meta: number // soma dos ideais
   errosMin: number
+  /** Ideal da semana do caderno de erros. */
   errosMeta: number
+  errosFaixa: FaixaMeta
   revisaoMin: number
+  /** Ideal da semana da revisão. */
   revisaoMeta: number
+  revisaoFaixa: FaixaMeta
   podeFechar: boolean
 }
 
 export function resumoDoGiro(estado: EstadoApp, linhas = linhasDoGiro(estado)): ResumoGiro {
   const concluidas = linhas.filter((l) => concluida(l.status)).length
-  const tempo = tempoDoGiro(estado.parametros)
+  const errosFaixa = faixaDeErros(estado.parametros)
+  const revisaoFaixa = faixaDeRevisao(estado.parametros)
   return {
     numero: estado.giro.numero,
     inicio: estado.giro.inicio,
@@ -253,9 +286,11 @@ export function resumoDoGiro(estado: EstadoApp, linhas = linhasDoGiro(estado)): 
     minutos: linhas.reduce((s, l) => s + l.minutos, 0),
     meta: linhas.reduce((s, l) => s + l.metas.ideal, 0),
     errosMin: estado.giro.errosMin ?? 0,
-    errosMeta: tempo.erros,
+    errosMeta: errosFaixa.ideal,
+    errosFaixa,
     revisaoMin: linhas.reduce((s, l) => s + l.marcacao.revisao, 0),
-    revisaoMeta: tempo.revisao,
+    revisaoMeta: revisaoFaixa.ideal,
+    revisaoFaixa,
     podeFechar: linhas.length > 0 && concluidas === linhas.length,
   }
 }
@@ -266,8 +301,10 @@ export interface ItemUrgencia {
   materia?: Materia
   rotulo: string
   faltam: number // minutos
-  /** Mínimo, ideal e máximo da frente na semana (só nas frentes de matéria). */
+  /** Mínimo, ideal e máximo da frente na semana. */
   faixa?: FaixaMinutos
+  /** Para qual meta é a falta (mínimo, ideal ou máximo). */
+  alvo?: QualMeta
 }
 
 /** Os três tempos de uma frente (matéria inteira, núcleo ou cauda) e o quanto já foi feito na semana. */
@@ -295,26 +332,95 @@ export function faixaDaParte(l: LinhaGiro, parte?: 'nucleo' | 'cauda'): FaixaMin
   return { minimo: m.nucleoMin, ideal: m.nucleoIdeal, maximo: m.nucleoMax, feito: l.marcacao.nucleo }
 }
 
+/** Em que faixa a semana está: a primeira meta (mín → ideal → máx) que alguma frente ainda não bateu. */
+export type FaseDoGiro = QualMeta | 'descanso'
+
+const METAS: QualMeta[] = ['minimo', 'ideal', 'maximo']
+
+export const ROTULO_META: Record<QualMeta, string> = { minimo: 'mínimo', ideal: 'ideal', maximo: 'máximo' }
+
 /**
- * "🎯 O que fazer agora" do Diário: o que falta para o mínimo de cada frente
- * (núcleo e cauda de cada matéria, caderno de erros e revisão da semana),
- * da maior falta para a menor. Sem ordem fixa: escolha pela energia do momento.
+ * Faixa da semana. Enquanto alguma frente (matéria do giro, caderno de erros, revisão)
+ * não bateu o mínimo, a fase é 'minimo'; batidos todos os mínimos, 'ideal'; batidos
+ * todos os ideais, 'maximo'; tudo no máximo, 'descanso'. A revisão só conta quando há
+ * o que revisar, e uma frente com meta zero não segura a fase.
  */
-export function oQueFazerAgora(estado: EstadoApp, linhas = linhasDoGiro(estado), resumo = resumoDoGiro(estado, linhas)): ItemUrgencia[] {
-  const itens: ItemUrgencia[] = []
-  for (const l of linhas) {
-    if (concluida(l.status)) continue
+export function faseDoGiro(estado: EstadoApp, linhas = linhasDoGiro(estado), resumo = resumoDoGiro(estado, linhas)): FaseDoGiro {
+  if (!linhas.length) return 'minimo'
+  const frentes: { feito: number; faixa: FaixaMeta }[] = linhas.map((l) => ({ feito: l.minutos, faixa: l.metas }))
+  frentes.push({ feito: resumo.errosMin, faixa: resumo.errosFaixa })
+  if (temRevisaoPendente(estado)) frentes.push({ feito: resumo.revisaoMin, faixa: resumo.revisaoFaixa })
+  for (const q of METAS) if (frentes.some((x) => x.feito < x.faixa[q])) return q
+  return 'descanso'
+}
+
+/**
+ * Matérias da mais difícil para a mais fácil: primeiro as pesadas (Dificuldade e Lei
+ * seca), depois as fáceis; dentro de cada grupo, a de menor acerto primeiro (sem
+ * questões fica no meio); empate segue a ordem do giro.
+ */
+export function ordemPorDificuldade(estado: EstadoApp, linhas: LinhaGiro[]): LinhaGiro[] {
+  const acerto = (l: LinhaGiro) => {
+    const { resolvidas, acertos } = acertoDaMateria(l.materia, estado.log, estado.historicoBase)
+    return resolvidas ? acertos / resolvidas : 0.5
+  }
+  return linhas
+    .map((l, i) => ({ l, i, leve: ehLeve(l.nivel) ? 1 : 0, a: acerto(l) }))
+    .sort((x, y) => x.leve - y.leve || x.a - y.a || x.i - y.i)
+    .map((x) => x.l)
+}
+
+/** Uma matéria, um extra (erros ou revisão), outra matéria, outro extra… */
+export function intercalarExtras<T>(base: T[], extras: T[]): T[] {
+  const itens: T[] = []
+  const resto = [...base]
+  if (resto.length) itens.push(resto.shift()!)
+  for (const x of extras) {
+    itens.push(x)
+    if (resto.length) itens.push(resto.shift()!)
+  }
+  itens.push(...resto)
+  return itens
+}
+
+/**
+ * "🎯 O que fazer agora" do Diário: o que falta para a meta `alvo` de cada frente
+ * (núcleo e cauda de cada matéria, caderno de erros e revisão da semana).
+ * No mínimo, da maior falta para a menor (escolha pela energia do momento).
+ * Batidos os mínimos (alvo ideal ou máximo), as matérias mais difíceis primeiro,
+ * alternando com caderno de erros e revisão.
+ */
+export function oQueFazerAgora(
+  estado: EstadoApp,
+  linhas = linhasDoGiro(estado),
+  resumo = resumoDoGiro(estado, linhas),
+  alvo: QualMeta = 'minimo',
+): ItemUrgencia[] {
+  const ordem = alvo === 'minimo' ? linhas : ordemPorDificuldade(estado, linhas)
+  const materias: ItemUrgencia[] = []
+  for (const l of ordem) {
+    if (alvo === 'minimo' ? concluida(l.status) : l.minutos >= l.metas[alvo]) continue
     if (l.materia.temCauda) {
-      itens.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — núcleo`, faltam: Math.max(0, l.metas.nucleoMin - l.marcacao.nucleo), faixa: faixaDaParte(l, 'nucleo') })
-      itens.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — cauda`, faltam: Math.max(0, l.metas.caudaMin - l.marcacao.cauda), faixa: faixaDaParte(l, 'cauda') })
+      const fn = faixaDaParte(l, 'nucleo')
+      const fc = faixaDaParte(l, 'cauda')
+      materias.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — núcleo`, faltam: Math.max(0, fn[alvo] - fn.feito), faixa: fn, alvo })
+      materias.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — cauda`, faltam: Math.max(0, fc[alvo] - fc.feito), faixa: fc, alvo })
     } else {
-      itens.push({ tipo: 'questoes', materia: l.materia, rotulo: `${l.materia.nome} — questões`, faltam: Math.max(0, l.metas.minimo - l.minutos), faixa: faixaDaParte(l) })
+      const f = faixaDaParte(l)
+      materias.push({ tipo: 'questoes', materia: l.materia, rotulo: `${l.materia.nome} — questões`, faltam: Math.max(0, f[alvo] - f.feito), faixa: f, alvo })
     }
   }
-  itens.push({ tipo: 'erros', rotulo: 'Caderno de erros', faltam: Math.max(0, resumo.errosMeta - resumo.errosMin) })
-  itens.push({ tipo: 'revisao', rotulo: 'Revisão', faltam: Math.max(0, resumo.revisaoMeta - resumo.revisaoMin) })
+  const extras: ItemUrgencia[] = [
+    { tipo: 'erros', rotulo: 'Caderno de erros', faltam: Math.max(0, resumo.errosFaixa[alvo] - resumo.errosMin), faixa: { ...resumo.errosFaixa, feito: resumo.errosMin }, alvo },
+  ]
+  if (alvo === 'minimo' || temRevisaoPendente(estado))
+    extras.push({ tipo: 'revisao', rotulo: 'Revisão', faltam: Math.max(0, resumo.revisaoFaixa[alvo] - resumo.revisaoMin), faixa: { ...resumo.revisaoFaixa, feito: resumo.revisaoMin }, alvo })
+  if (alvo !== 'minimo') {
+    const com = (x: ItemUrgencia) => x.faltam > 0
+    return intercalarExtras(materias.filter(com), extras.filter(com))
+  }
   // Ordem estável: maior falta primeiro; empate fica na ordem do ciclo.
-  return itens
+  return [...materias, ...extras]
     .map((x, i) => [x, i] as const)
     .filter(([x]) => x.faltam > 0)
     .sort((a, b) => b[0].faltam - a[0].faltam || a[1] - b[1])
@@ -337,6 +443,8 @@ export interface PlanoDoDia {
   materias: PlanoMateria[]
   sobra: number // inéditas sem matéria para receber (giro todo no máximo)
   topicos: TopicoRevisao[]
+  /** Faixa da semana que o plano persegue (ver faseDoGiro). */
+  fase: FaseDoGiro
 }
 
 /** Horas do dia da semana no Formulário inicial (segunda = 0). */
@@ -348,38 +456,71 @@ export function horasDoDia(p: Parametros, iso: string): number {
 
 /**
  * "Programe seu dia" do Diário: caderno de erros e revisão levam a % do tempo do
- * dia; o resto vai para inéditas, distribuídas na ordem do ciclo entre as matérias
- * ainda não concluídas: primeiro até o mínimo, depois até o ideal, depois até o máximo.
+ * dia; o resto vai para inéditas.
+ * - Fase mínimo (alguma frente abaixo do mínimo): inéditas na ordem do ciclo entre as
+ *   matérias ainda não concluídas, primeiro até o mínimo, depois o ideal, depois o máximo.
+ * - Fase ideal/máximo (todos os mínimos batidos): caderno de erros e revisão só entram
+ *   até a meta da fase; inéditas vão primeiro para as matérias mais difíceis, até a meta
+ *   da fase e depois até o máximo. A fila alterna essas matérias com erros e revisão.
+ * - Descanso (tudo no máximo): nada a sugerir.
+ * `feitoHoje` (erros e revisão já registrados hoje) mantém o tamanho do dia: a falta da
+ * semana é contada desde o começo do dia, e a fila desconta o que já foi feito.
  */
-export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGiro(estado), ineditasFeitasHoje = 0): PlanoDoDia {
+export function planoDoDia(
+  estado: EstadoApp,
+  horas: number,
+  linhas = linhasDoGiro(estado),
+  ineditasFeitasHoje = 0,
+  feitoHoje: { erros: number; revisao: number } = { erros: 0, revisao: 0 },
+): PlanoDoDia {
   const p = estado.parametros
   const h = Math.max(0, horas)
   const total = h * 60
-  const erros = Math.max(0, arred(total * p.pctErros))
-  const revisao = Math.max(0, arred(total * p.pctRevisao))
+  const resumo = resumoDoGiro(estado, linhas)
+  const fase = faseDoGiro(estado, linhas, resumo)
+  let erros = Math.max(0, arred(total * p.pctErros))
+  let revisao = Math.max(0, arred(total * p.pctRevisao))
+  if (fase === 'descanso') {
+    erros = 0
+    revisao = 0
+  } else if (fase !== 'minimo') {
+    const faltaErros = resumo.errosFaixa[fase] - (resumo.errosMin - feitoHoje.erros)
+    erros = Math.min(erros, Math.max(0, faltaErros))
+    const faltaRevisao = temRevisaoPendente(estado) ? resumo.revisaoFaixa[fase] - (resumo.revisaoMin - feitoHoje.revisao) : 0
+    revisao = Math.min(revisao, Math.max(0, faltaRevisao))
+  }
   // Para a fila do dia: o que já foi de inéditas hoje sai do tempo que ainda falta distribuir.
   const ineditas = Math.max(0, total - erros - revisao - Math.max(0, ineditasFeitasHoje))
 
-  const abertas = linhas.filter((l) => !concluida(l.status))
+  const alvos: QualMeta[] = fase === 'descanso' ? [] : METAS.slice(METAS.indexOf(fase))
+  const abertas =
+    fase === 'minimo'
+      ? linhas.filter((l) => !concluida(l.status))
+      : ordemPorDificuldade(estado, linhas.filter((l) => l.minutos < l.metas.maximo))
   const dado = new Map<string, number>()
-  let resta = ineditas
-  const passo = (alvo: (l: LinhaGiro) => number) => {
+  // Em que passada a matéria recebeu tempo pela primeira vez: quem vai rumo à meta da
+  // fase vem antes de quem já passou dela e só vai rumo ao máximo.
+  const passada = new Map<string, number>()
+  let resta = fase === 'descanso' ? 0 : ineditas
+  alvos.forEach((q, k) => {
     for (const l of abertas) {
       if (resta <= 0) return
       const ja = dado.get(l.materia.id) ?? 0
-      const falta = Math.max(0, alvo(l) - l.minutos - ja)
+      const falta = Math.max(0, l.metas[q] - l.minutos - ja)
       const v = Math.min(falta, resta)
       if (v > 0) {
         dado.set(l.materia.id, ja + v)
+        if (!passada.has(l.materia.id)) passada.set(l.materia.id, k)
         resta -= v
       }
     }
-  }
-  passo((l) => l.metas.minimo)
-  passo((l) => l.metas.ideal)
-  passo((l) => l.metas.maximo)
+  })
+  const ordenadas = abertas
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => (passada.get(a.l.materia.id) ?? 9) - (passada.get(b.l.materia.id) ?? 9) || a.i - b.i)
+    .map((x) => x.l)
 
-  const materias: PlanoMateria[] = abertas
+  const materias: PlanoMateria[] = ordenadas
     .filter((l) => (dado.get(l.materia.id) ?? 0) > 0)
     .map((l) => {
       const minutos = dado.get(l.materia.id)!
@@ -404,8 +545,9 @@ export function planoDoDia(estado: EstadoApp, horas: number, linhas = linhasDoGi
     revisao,
     ineditas,
     materias,
-    sobra: Math.max(0, resta),
+    sobra: fase === 'descanso' ? ineditas : Math.max(0, resta),
     topicos: estado.revisao.filter((t) => t.status !== 'Compreendido').slice(0, sessoes),
+    fase,
   }
 }
 

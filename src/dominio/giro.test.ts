@@ -130,11 +130,11 @@ describe('Diário do giro', () => {
     expect(r.podeFechar).toBe(false)
   })
 
-  it('"O que fazer agora" em ordem de urgência', () => {
+  it('"O que fazer agora" em ordem de urgência (erros e revisão até o mínimo: 60% do ideal)', () => {
     const top = oQueFazerAgora(estado).slice(0, 4).map((x) => [x.rotulo, x.faltam])
     expect(top).toEqual([
-      ['Revisão', 180],
-      ['Caderno de erros', 90],
+      ['Revisão', 110],
+      ['Caderno de erros', 55],
       ['Dev. Sistemas — núcleo', 35],
       ['Redes — núcleo', 25],
     ])

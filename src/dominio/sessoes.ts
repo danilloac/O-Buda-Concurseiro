@@ -1,4 +1,4 @@
-import { definirErros, somarMinutos, type ItemUrgencia, type PlanoDoDia } from './giro'
+import { definirErros, intercalarExtras, ROTULO_META, somarMinutos, type ItemUrgencia, type PlanoDoDia } from './giro'
 import type { EstadoApp, FrenteSessao, SessaoEstudo } from './tipos'
 
 // Sessões de estudo com data (v9). Cada registro (folha Registrar ou modo foco)
@@ -73,6 +73,7 @@ export interface BlocosDaFila {
  * com a parte de hoje do caderno de erros e as revisões do dia intercaladas entre elas
  * (para não ficarem escondidas no fim). Itens já pulados hoje vão para o fim.
  * Sem plano para hoje (sem horas ou giro no máximo), usa "O que fazer agora".
+ * Tudo no máximo (fase descanso): fila vazia, o card sugere descansar.
  */
 export function filaDoDia(
   plano: PlanoDoDia,
@@ -81,6 +82,7 @@ export function filaDoDia(
   pulados: string[] = [],
   blocos?: BlocosDaFila,
 ): ItemFila[] {
+  if (plano.fase === 'descanso') return []
   const materias: ItemFila[] = []
   for (const m of plano.materias) {
     const parte: FrenteSessao = m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda'
@@ -125,20 +127,14 @@ export function filaDoDia(
         frente,
         materiaId: frente === 'revisao' ? revisaoMateriaId : u.materia?.id,
         titulo: u.rotulo.replace(' — ', ': '),
-        detalhe: `Faltam ${u.faltam} min para o mínimo da semana`,
+        detalhe: `Faltam ${u.faltam} min para o ${ROTULO_META[u.alvo ?? 'minimo']} da semana`,
         minutos: Math.max(5, Math.min(60, Math.round(u.faltam / 5) * 5)),
       })
     }
   }
   // Uma matéria, um bloco (erros ou revisão), outra matéria, outro bloco…
-  const itens: ItemFila[] = []
-  const resto = [...base]
-  if (resto.length) itens.push(resto.shift()!)
-  for (const x of extras) {
-    itens.push(x)
-    if (resto.length) itens.push(resto.shift()!)
-  }
-  itens.push(...resto)
+  // Batidos os mínimos, as matérias já vêm das mais difíceis para as mais fáceis.
+  const itens = intercalarExtras(base, extras)
   const pul = new Set(pulados)
   return [...itens.filter((x) => !pul.has(x.chave)), ...pulados.map((c) => itens.find((x) => x.chave === c)).filter((x): x is ItemFila => !!x)]
 }

@@ -11,6 +11,7 @@ import {
   metaEmDestaque,
   definirOrdem,
   oQueFazerAgora,
+  faseDoGiro,
   ordemIntercalada,
   resumoDoGiro,
   rotuloStatus,
@@ -66,7 +67,8 @@ export function Giro() {
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
-  const urgencias = oQueFazerAgora(estado, linhas, resumo)
+  const fase = faseDoGiro(estado, linhas, resumo)
+  const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumo, fase)
   const noLog = totais(desde(estado.log, resumo.inicio))
   const pct = resumo.meta ? Math.min(100, Math.round((resumo.minutos / resumo.meta) * 100)) : 0
   const pendentes = linhas.filter((l) => !concluida(l.status)).length
@@ -145,16 +147,14 @@ export function Giro() {
               <span>min de questões (ideal)</span>
             </div>
             <div>
-              <b>
-                {resumo.revisaoMin}/{resumo.revisaoMeta}
-              </b>
-              <span>min de revisão</span>
+              <b>{resumo.revisaoMin} min</b>
+              <span>de revisão</span>
+              <TresTempos className="resumo-tempos" faixa={resumo.revisaoFaixa} destaque={metaEmDestaque(resumo.revisaoMin, resumo.revisaoFaixa)} pequeno />
             </div>
             <div>
-              <b>
-                {resumo.errosMin}/{resumo.errosMeta}
-              </b>
-              <span>min de caderno de erros</span>
+              <b>{resumo.errosMin} min</b>
+              <span>de caderno de erros</span>
+              <TresTempos className="resumo-tempos" faixa={resumo.errosFaixa} destaque={metaEmDestaque(resumo.errosMin, resumo.errosFaixa)} pequeno />
             </div>
           </div>
           <div className="linha-erros">
@@ -175,7 +175,7 @@ export function Giro() {
           </p>
         </section>
 
-        <OQueFazer itens={urgencias} naGiro />
+        <OQueFazer itens={urgencias} naGiro fase={fase} />
       </div>
 
       <div className="barra-materias">

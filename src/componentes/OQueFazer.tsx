@@ -1,4 +1,4 @@
-import { metaEmDestaque, type ItemUrgencia } from '../dominio/giro'
+import { metaEmDestaque, ROTULO_META, type FaseDoGiro, type ItemUrgencia } from '../dominio/giro'
 import { TresTempos } from './TresTempos'
 import { Dica } from './Ajuda'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
@@ -21,8 +21,18 @@ export function presetDe(x: ItemUrgencia): Preset {
   return { alvo: x.materia?.id, parte: x.tipo === 'cauda' ? 'cauda' : 'nucleo', minutos: sugestao(x.faltam) }
 }
 
-/** "O que fazer agora": as frentes com mais minutos faltando para o mínimo da semana. Toque para registrar. */
-export function OQueFazer({ itens, limite = 4, naGiro = false }: { itens: ItemUrgencia[]; limite?: number; naGiro?: boolean }) {
+const SUBTITULO: Record<FaseDoGiro, string> = {
+  minimo: 'O que está mais longe do mínimo da semana. Escolha pela energia e toque para registrar.',
+  ideal: 'Todos os mínimos batidos. Rumo ao ideal: matérias mais difíceis primeiro, alternando com caderno de erros e revisão.',
+  maximo: 'Todos os ideais batidos. Rumo ao máximo: matérias mais difíceis primeiro, alternando com caderno de erros e revisão.',
+  descanso: 'Tudo no máximo da semana.',
+}
+
+/**
+ * "O que fazer agora": no mínimo, as frentes com mais minutos faltando; batidos os mínimos,
+ * o que falta para o ideal (depois o máximo), das matérias mais difíceis. Toque para registrar.
+ */
+export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo' }: { itens: ItemUrgencia[]; limite?: number; naGiro?: boolean; fase?: FaseDoGiro }) {
   const { abrir } = useRegistrarSessao()
   return (
     <section className="cartao">
@@ -31,10 +41,13 @@ export function OQueFazer({ itens, limite = 4, naGiro = false }: { itens: ItemUr
           O que fazer agora <Dica termo="prioridades" />
         </h2>
       </div>
-      <p className="discreto subtitulo">O que está mais longe do mínimo da semana. Escolha pela energia e toque para registrar.</p>
+      <p className="discreto subtitulo">{SUBTITULO[fase]}</p>
       {itens.length === 0 ? (
         <p className="aviso-ok com-icone" style={{ margin: 0 }}>
-          <IconeCheck /> Giro completo: tudo no mínimo. Hora de fechar o giro.
+          <IconeCheck />{' '}
+          {fase === 'descanso'
+            ? 'Matérias, caderno de erros e revisão no máximo. Hora de descansar; se quiser estudar mais, registre normalmente.'
+            : 'Giro completo: tudo no mínimo. Hora de fechar o giro.'}
         </p>
       ) : (
         <ol className="urgencias">
@@ -55,7 +68,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false }: { itens: ItemUr
           ))}
         </ol>
       )}
-      {itens.length > limite && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {itens.length - limite} frentes abaixo do mínimo, {naGiro ? 'na lista abaixo' : 'na tela Giro'}.</p>}
+      {itens.length > limite && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {itens.length - limite} frentes abaixo do {ROTULO_META[fase === 'descanso' ? 'maximo' : fase]}, {naGiro ? 'na lista abaixo' : 'na tela Giro'}.</p>}
     </section>
   )
 }

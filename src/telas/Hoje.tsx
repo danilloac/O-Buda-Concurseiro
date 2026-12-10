@@ -15,7 +15,7 @@ import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../compone
 import { IconeSomar } from '../componentes/Icones'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
-import { detalheDaRevisao, revisoesDeHoje, textoDoCaderno } from '../dominio/blocosDoDia'
+import { detalheDaRevisao, feitoHoje, revisoesDeHoje, textoDoCaderno } from '../dominio/blocosDoDia'
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
@@ -89,8 +89,9 @@ export function Hoje() {
   const linhas = linhasDoGiro(estado)
   const porId = new Map(linhas.map((l) => [l.materia.id, l]))
   const resumo = resumoDoGiro(estado, linhas)
-  const plano = planoDoDia(estado, horas, linhas)
-  const urgencias = oQueFazerAgora(estado, linhas, resumo)
+  const plano = planoDoDia(estado, horas, linhas, 0, feitoHoje(estado.sessoes, hoje))
+  const fase = plano.fase
+  const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumo, fase)
   const [a, mes, d] = hoje.split('-').map(Number)
   const diaSemana = DIAS[(new Date(Date.UTC(a, mes - 1, d)).getUTCDay() + 6) % 7]
   const logHoje = totais(doDia(estado.log, hoje))
@@ -207,7 +208,11 @@ export function Hoje() {
                 </div>
                 {plano.materias.length > 0 ? (
                   <>
-                    <div className="detalhe">Na ordem do giro. Toque numa matéria quando terminar o bloco.</div>
+                    <div className="detalhe">
+                      {fase === 'minimo'
+                        ? 'Na ordem do giro. Toque numa matéria quando terminar o bloco.'
+                        : `Todos os ${fase === 'ideal' ? 'mínimos' : 'ideais'} batidos: rumo ao ${fase === 'ideal' ? 'ideal' : 'máximo'}, as matérias mais difíceis primeiro. Toque numa matéria quando terminar o bloco.`}
+                    </div>
                     <ul className="plano-materias">
                       {plano.materias.map((m) => (
                         <li key={m.materia.id}>
@@ -242,7 +247,13 @@ export function Hoje() {
                   </>
                 ) : (
                   <div className="detalhe">
-                    {resumo.totalMaterias === 0 ? 'Nenhuma matéria no giro.' : plano.ineditas ? 'Todas as matérias já estão no máximo da semana.' : 'Sem tempo de inéditas hoje.'}
+                    {resumo.totalMaterias === 0
+                      ? 'Nenhuma matéria no giro.'
+                      : fase === 'descanso'
+                        ? 'Tudo no máximo da semana: matérias, caderno de erros e revisão. Hora de descansar; se quiser estudar mais, registre normalmente.'
+                        : plano.ineditas
+                          ? 'Todas as matérias já estão no máximo da semana.'
+                          : 'Sem tempo de inéditas hoje.'}
                   </div>
                 )}
               </div>
@@ -256,8 +267,10 @@ export function Hoje() {
                   </h3>
                   <span className="num">{plano.erros} min</span>
                 </div>
-                <div className="detalhe">
-                  {textoDoCaderno(estado)} · semana: {resumo.errosMin} de {resumo.errosMeta} min
+                <div className="detalhe">{textoDoCaderno(estado)}</div>
+                <div className="detalhe frente-semana">
+                  <span>Semana: {resumo.errosMin} min</span>
+                  <TresTempos faixa={resumo.errosFaixa} destaque={metaEmDestaque(resumo.errosMin, resumo.errosFaixa)} pequeno />
                 </div>
                 {plano.erros > 0 && (
                   <button
@@ -292,8 +305,14 @@ export function Hoje() {
                     </div>
                   </>
                 ) : (
-                  <div className="detalhe">{plano.revisao ? 'Nenhuma revisão pendente.' : 'Sem revisão hoje.'}</div>
+                  <div className="detalhe">
+                    {revHoje.pendentes === 0 ? 'Nenhuma revisão pendente.' : fase !== 'minimo' ? `Revisão já no ${fase === 'ideal' ? 'ideal' : 'máximo'} da semana.` : 'Sem revisão hoje.'}
+                  </div>
                 )}
+                <div className="detalhe frente-semana">
+                  <span>Semana: {resumo.revisaoMin} min</span>
+                  <TresTempos faixa={resumo.revisaoFaixa} destaque={metaEmDestaque(resumo.revisaoMin, resumo.revisaoFaixa)} pequeno />
+                </div>
                 {plano.revisao > 0 && revHoje.itens.length > 0 && (
                   <span className="acoes-linha">
                     <button className="botao secundario pequeno" onClick={() => abrir({ alvo: revisaoAlvo ?? 'revisao', parte: 'revisao', minutos: revHoje.itens[0]?.minutos ?? plano.revisao, topico: revHoje.itens[0]?.topico })}>
@@ -363,7 +382,7 @@ export function Hoje() {
 
           <RevisoesDoDia />
 
-          <OQueFazer itens={urgencias} />
+          <OQueFazer itens={urgencias} fase={fase} />
 
           {estado.lembretes.length > 0 && (
             <section className="cartao">
