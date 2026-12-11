@@ -60,7 +60,7 @@ export function zerarRegistros(e: EstadoApp, partes: ParteZerar[], hoje: string)
 export interface OpcoesZerarQuestoes {
   /** Só desta matéria; ausente = todas. */
   materiaId?: string
-  /** Também esquece o ponto de partida do Tec (a próxima planilha volta a somar tudo). Padrão: não. */
+  /** Também esquece o ponto de partida do Tec (a próxima planilha volta a lançar tudo). Padrão: sim. */
   tecBase?: boolean
 }
 
@@ -73,10 +73,10 @@ export function contarQuestoes(e: EstadoApp, materiaId?: string): { linhas: numb
 /**
  * Zera só as questões lançadas no Log (de uma matéria ou de todas), sem mexer em
  * estudos, simulados, giros, edital nem no caderno de erros. Por padrão o ponto de
- * partida do Tec fica, para a próxima planilha somar só o que for novo.
+ * partida do Tec também sai, para a próxima planilha lançar de novo tudo o que o Tec tem.
  */
 export function zerarQuestoes(e: EstadoApp, op: OpcoesZerarQuestoes = {}): EstadoApp {
-  const { materiaId, tecBase = false } = op
+  const { materiaId, tecBase = true } = op
   const nomeDa = materiaId ? e.materias.find((m) => m.id === materiaId)?.nome : undefined
   const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
   const log = materiaId ? e.log.filter((l) => l.materiaId !== materiaId) : []

@@ -38,13 +38,13 @@ describe('zerar questões', () => {
   it('zera o Log todo e mantém o resto', () => {
     const e = { ...estadoInicial(), tecBase: { 'x|a': [1, 2] as [number, number] } }
     expect(e.log.length).toBeGreaterThan(0)
-    const z = zerarQuestoes(e)
+    const z = zerarQuestoes(e, { tecBase: false })
     expect(z.log).toEqual([])
     expect(z.tecBase).toEqual(e.tecBase)
     expect(z.sessoes).toEqual(e.sessoes)
     expect(z.errosTec).toEqual(e.errosTec)
     expect(z.historico).toEqual(e.historico)
-    expect(zerarQuestoes(e, { tecBase: true }).tecBase).toBeUndefined()
+    expect(zerarQuestoes(e).tecBase).toBeUndefined()
   })
 
   it('zera só uma matéria', () => {

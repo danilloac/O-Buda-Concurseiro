@@ -15,6 +15,7 @@ import {
   lerCsv,
   lerTabela,
   linkCsvDoSheets,
+  logAtrasDaBase,
   previaPlanilha,
   reconhecerColunas,
   sugerirMateria,
@@ -82,6 +83,9 @@ export function TecPlanilha() {
   const primeiraVez = !estado.tecBase || Object.keys(estado.tecBase).length === 0
   const [modo, setModo] = useState<OpcoesPlanilha['modo']>('diferenca')
   const [todos, setTodos] = useState(false)
+  const atras = logAtrasDaBase(estado)
+  const [contraLogManual, setContraLog] = useState<boolean | null>(null)
+  const contraLog = !primeiraVez && (contraLogManual ?? atras)
   const [feito, setFeito] = useState<ResumoPlanilha | null>(null)
 
   const linhasAba = abas?.[abaN]?.linhas ?? []
@@ -105,7 +109,7 @@ export function TecPlanilha() {
     return d
   }, [materiasArquivo, escolhas, estado.materias])
 
-  const previa = useMemo(() => (tabela ? previaPlanilha(estado, tabela.linhas, destinos) : []), [estado, tabela, destinos])
+  const previa = useMemo(() => (tabela ? previaPlanilha(estado, tabela.linhas, destinos, contraLog) : []), [estado, tabela, destinos, contraLog])
   const novas = previa.filter((p) => p.novas > 0)
   const totalNovas = novas.reduce((s, p) => s + p.novas, 0)
   const totalAcertos = novas.reduce((s, p) => s + p.novosAcertos, 0)
@@ -158,13 +162,13 @@ export function TecPlanilha() {
   const confirmar = () => {
     const o: OpcoesPlanilha = { data, modo }
     const c = cofre
-    const p = previaPlanilha(c.atual, tabela!.linhas, destinos)
+    const p = previaPlanilha(c.atual, tabela!.linhas, destinos, contraLog)
     const r = aplicarPlanilha(c.atual, p, o)
     // Os outros planos recebem nas matérias que já têm, cada um com seu ponto de partida.
     // Em forma de mudança (e não do resultado pronto) para a sincronia poder refazê-la por cima
     // de uma versão mais nova que tenha vindo de outro aparelho.
     atualizarCofre((c2) => {
-      const p2 = c2 === c ? p : previaPlanilha(c2.atual, tabela!.linhas, destinos)
+      const p2 = c2 === c ? p : previaPlanilha(c2.atual, tabela!.linhas, destinos, contraLog)
       const atual = c2 === c ? r.estado : aplicarPlanilha(c2.atual, p2, o).estado
       return { atual, outros: c2.outros.map((x) => aplicarPlanilhaEmOutro(x, c2.atual, p2, o)) }
     })
@@ -374,6 +378,28 @@ export function TecPlanilha() {
               </div>
             )}
 
+            {!primeiraVez && (contraLog || atras || contraLogManual !== null) && (
+              <div className="campo">
+                <span>{atras ? 'O Log tem bem menos questões do que o Tec já contou (você zerou as questões?)' : 'Com o que comparar'}</span>
+                <div className="opcoes-historico" role="radiogroup" aria-label="Com o que comparar">
+                  {(
+                    [
+                      [true, 'Comparar com o Log', 'Lança tudo o que o Tec tem e o Log não tem. Use depois de zerar as questões.'],
+                      [false, 'Comparar com a última importação', 'Lança só o que mudou no Tec desde a última planilha ou leitura.'],
+                    ] as const
+                  ).map(([v, t, sub]) => (
+                    <button key={String(v)} type="button" role="radio" aria-checked={contraLog === v} className="opcao-radio" onClick={() => setContraLog(v)}>
+                      <span className="bolinha" aria-hidden="true" />
+                      <span>
+                        <b>{t}</b>
+                        <small>{sub}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="filtros">
               <label className="campo tec-data">
                 <span>Data dos lançamentos</span>
@@ -416,7 +442,18 @@ export function TecPlanilha() {
                 </table>
               </div>
             ) : (
-              <p className="vazio">Nenhuma questão nova desde a última importação.</p>
+              <p className="vazio">
+                Nenhuma questão nova desde a última importação.
+                {!contraLog && (
+                  <>
+                    {' '}
+                    Zerou as questões?{' '}
+                    <button type="button" className="link-discreto" onClick={() => setContraLog(true)}>
+                      Comparar com o Log
+                    </button>
+                  </>
+                )}
+              </p>
             )}
             {previa.length > novas.length && (
               <button type="button" className="link-discreto" onClick={() => setTodos((v) => !v)}>

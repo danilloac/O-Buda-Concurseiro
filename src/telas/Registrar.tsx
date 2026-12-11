@@ -378,7 +378,7 @@ function ZerarQuestoes({ filtro }: { filtro: string }) {
   const { estado, atualizar } = useEstado()
   const [aberto, setAberto] = useState(false)
   const [materiaId, setMateriaId] = useState('')
-  const [tecBase, setTecBase] = useState(false)
+  const [manterBase, setManterBase] = useState(false)
   const [texto, setTexto] = useState('')
   const [feito, setFeito] = useState('')
   const comQuestoes = estado.materias.filter((m) => estado.log.some((l) => l.materiaId === m.id))
@@ -389,7 +389,7 @@ function ZerarQuestoes({ filtro }: { filtro: string }) {
   const fechar = () => {
     setAberto(false)
     setTexto('')
-    setTecBase(false)
+    setManterBase(false)
   }
 
   if (!estado.log.length && !feito) return null
@@ -437,13 +437,13 @@ function ZerarQuestoes({ filtro }: { filtro: string }) {
           </p>
           {temBase && (
             <label className="alternar">
-              <input type="checkbox" checked={tecBase} onChange={(ev) => setTecBase(ev.target.checked)} />
+              <input type="checkbox" checked={manterBase} onChange={(ev) => setManterBase(ev.target.checked)} />
               <span>
-                Esquecer também o ponto de partida do Tec
+                Começar do zero daqui para frente
                 <small className="discreto" style={{ display: 'block', fontWeight: 400 }}>
-                  {tecBase
-                    ? 'A próxima planilha do Tec traz de novo tudo o que já foi resolvido lá (bom para refazer o Log do zero, sem duplicar).'
-                    : 'Desmarcado: a próxima planilha do Tec soma só o que você resolver daqui para frente.'}
+                  {manterBase
+                    ? 'Marcado: a próxima planilha do Tec lança só o que você resolver depois de hoje. O que já está no Tec não volta.'
+                    : 'Desmarcado: a próxima planilha do Tec lança de novo tudo o que você já resolveu lá, sem duplicar.'}
                 </small>
               </span>
             </label>
@@ -460,7 +460,7 @@ function ZerarQuestoes({ filtro }: { filtro: string }) {
               className="botao perigo"
               disabled={!pode}
               onClick={() => {
-                atualizar((e) => zerarQuestoes(e, { materiaId: materiaId || undefined, tecBase }))
+                atualizar((e) => zerarQuestoes(e, { materiaId: materiaId || undefined, tecBase: !manterBase }))
                 setFeito(`${c.questoes} ${c.questoes === 1 ? 'questão zerada' : 'questões zeradas'}${nome ? ` de ${nome}` : ''}.`)
                 fechar()
               }}
