@@ -346,8 +346,20 @@ export interface OpcoesPlanilha {
 
 export const ID_NOVA = 'nova'
 
-export function previaPlanilha(e: EstadoApp, linhas: LinhaTec[], destinos: Destinos): LinhaPrevia[] {
-  const base = e.tecBase ?? {}
+/**
+ * O Log tem bem menos questões do que o ponto de partida do Tec (ex.: as questões foram
+ * zeradas sem esquecer o ponto de partida). Aí a planilha não acharia nada novo.
+ */
+export function logAtrasDaBase(e: EstadoApp): boolean {
+  const base = Object.values(e.tecBase ?? {}).reduce((s, [a, er]) => s + a + er, 0)
+  if (base === 0) return false
+  const log = e.log.filter((l) => !l.materiaNome).reduce((s, l) => s + l.resolvidas, 0)
+  return log < base * 0.5
+}
+
+/** contraLog: ignora o ponto de partida e compara cada assunto com o que o Log tem. */
+export function previaPlanilha(e: EstadoApp, linhas: LinhaTec[], destinos: Destinos, contraLog = false): LinhaPrevia[] {
+  const base = contraLog ? {} : (e.tecBase ?? {})
   const log = somasDoLog(e.log)
   const vistos = new Map<string, LinhaPrevia>()
   for (const l of linhas) {

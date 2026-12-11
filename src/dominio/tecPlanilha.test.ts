@@ -191,3 +191,24 @@ describe('Somar a planilha às estatísticas', () => {
     expect(r.log).toEqual([expect.objectContaining({ materiaId: 'redes', resolvidas: 8, acertos: 7 })])
   })
 })
+
+describe('planilha depois de zerar as questões', () => {
+  it('com o Log zerado e o ponto de partida mantido, compara com o Log e lança tudo', async () => {
+    const { estadoInicial } = await import('../dados/inicial')
+    const { zerarQuestoes } = await import('./zerar')
+    const { previaPlanilha: previa, aplicarPlanilha: aplicar, logAtrasDaBase } = await import('./tecPlanilha')
+    const e0 = estadoInicial()
+    const m = e0.materias[0]
+    const linhas = [{ materia: 'X', topico: 'Assunto A', acertos: 70, erros: 30 }]
+    const dest = { X: m.id }
+    const r1 = aplicar(e0, previa(e0, linhas, dest), { data: '2026-12-05', modo: 'partida' }).estado
+    const z = zerarQuestoes(r1, { tecBase: false })
+    expect(logAtrasDaBase(z)).toBe(true)
+    expect(previa(z, linhas, dest)[0].novas).toBe(0)
+    const p = previa(z, linhas, dest, true)
+    expect(p[0].novas).toBe(100)
+    const r2 = aplicar(z, p, { data: '2026-12-11', modo: 'diferenca' }).estado
+    expect(r2.log.reduce((s, l) => s + l.resolvidas, 0)).toBe(100)
+    expect(logAtrasDaBase(r2)).toBe(false)
+  })
+})
