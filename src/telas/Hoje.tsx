@@ -12,10 +12,33 @@ import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RevisoesDoDia } from './Agendadas'
 import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
-import { IconeSomar } from '../componentes/Icones'
+import { IconeAbrir, IconeSomar } from '../componentes/Icones'
+import { linkDaParte, linkValido } from '../dominio/cadernos'
+import type { Materia } from '../dominio/tipos'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
 import { detalheDaRevisao, feitoHoje, revisoesDeHoje, textoDoCaderno } from '../dominio/blocosDoDia'
+
+/** Atalhos para abrir o caderno do núcleo e da cauda da matéria em outra aba. */
+function LinksDoPlano({ materia, nucleo, cauda }: { materia: Materia; nucleo: boolean; cauda: boolean }) {
+  const ln = nucleo ? linkDaParte(materia, 'nucleo') : undefined
+  const lc = cauda && materia.temCauda ? linkDaParte(materia, 'cauda') : undefined
+  if (!ln && !lc) return null
+  return (
+    <span className="plano-links">
+      {ln && (
+        <a href={ln} target="_blank" rel="noopener noreferrer" title={`Abrir o caderno ${materia.temCauda ? 'do núcleo ' : ''}de ${materia.nome}`}>
+          <IconeAbrir /> {materia.temCauda ? 'Núcleo' : 'Caderno'}
+        </a>
+      )}
+      {lc && (
+        <a href={lc} target="_blank" rel="noopener noreferrer" title={`Abrir o caderno da cauda de ${materia.nome}`}>
+          <IconeAbrir /> Cauda
+        </a>
+      )}
+    </span>
+  )
+}
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
@@ -90,6 +113,7 @@ export function Hoje() {
   const porId = new Map(linhas.map((l) => [l.materia.id, l]))
   const resumo = resumoDoGiro(estado, linhas)
   const plano = planoDoDia(estado, horas, linhas, 0, feitoHoje(estado.sessoes, hoje))
+  const linkErros = linkValido(estado.parametros.linkCadernoErros)
   const fase = plano.fase
   const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumo, fase)
   const [a, mes, d] = hoje.split('-').map(Number)
@@ -215,7 +239,7 @@ export function Hoje() {
                     </div>
                     <ul className="plano-materias">
                       {plano.materias.map((m) => (
-                        <li key={m.materia.id}>
+                        <li key={m.materia.id} className="plano-materia-linha">
                           <button
                             type="button"
                             className="plano-materia"
@@ -241,6 +265,7 @@ export function Hoje() {
                             </span>
                             <span className="pm-mais" aria-hidden="true"><IconeSomar /></span>
                           </button>
+                          <LinksDoPlano materia={m.materia} nucleo={m.nucleo > 0 || !m.cauda} cauda={m.cauda > 0} />
                         </li>
                       ))}
                     </ul>
@@ -272,13 +297,19 @@ export function Hoje() {
                   <span>Semana: {resumo.errosMin} min</span>
                   <TresTempos faixa={resumo.errosFaixa} destaque={metaEmDestaque(resumo.errosMin, resumo.errosFaixa)} pequeno />
                 </div>
-                {plano.erros > 0 && (
-                  <button
-                    className="botao secundario pequeno"
-                    onClick={() => abrir({ alvo: 'erros', minutos: plano.erros })}
-                  >
-                    + Registrar erros
-                  </button>
+                {(plano.erros > 0 || linkErros) && (
+                  <div className="acoes-linha" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {plano.erros > 0 && (
+                      <button className="botao secundario pequeno" onClick={() => abrir({ alvo: 'erros', minutos: plano.erros })}>
+                        + Registrar erros
+                      </button>
+                    )}
+                    {linkErros && (
+                      <a className="botao secundario pequeno" href={linkErros} target="_blank" rel="noopener noreferrer">
+                        <IconeAbrir /> Abrir caderno de erros
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
             </li>

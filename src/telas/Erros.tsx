@@ -1,5 +1,6 @@
 import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useMemo, useState } from 'react'
+import { LinkCadernoErros } from '../componentes/LinksCadernos'
 import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -51,6 +52,10 @@ export function Erros() {
             Tec (Atualizar do Tec → Importar planilha).
           </p>
         </section>
+      <section className="cartao link-erros">
+        <LinkCadernoErros />
+        <p className="discreto" style={{ margin: '6px 0 0' }}>Com o link, o caderno de erros na fila do Hoje abre direto no Tec.</p>
+      </section>
         <ImportarTec />
       </>
     )
@@ -71,6 +76,10 @@ export function Erros() {
       <IntroTela id="erros" titulo="O caderno de erros do Tec">
         <p>Fotografia do seu caderno de erros na última leitura do Tec: quantas erradas estão guardadas, quantas você já refez e quais erros se repetem. Refazer os recorrentes primeiro rende mais.</p>
       </IntroTela>
+      <section className="cartao link-erros">
+        <LinkCadernoErros />
+        <p className="discreto" style={{ margin: '6px 0 0' }}>Com o link, o caderno de erros na fila do Hoje abre direto no Tec.</p>
+      </section>
       {daPlanilha && (
         <p className="discreto legenda-meta">
           Montado com as erradas da planilha do Tec (total de erros por tópico). Recorrentes e acerto ao refazer só aparecem quando a

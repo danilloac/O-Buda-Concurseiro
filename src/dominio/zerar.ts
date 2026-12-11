@@ -56,3 +56,37 @@ export function zerarRegistros(e: EstadoApp, partes: ParteZerar[], hoje: string)
   if (z.has('edital')) n = { ...n, edital: {} }
   return { ...n, atualizadoEm: new Date().toISOString() }
 }
+
+export interface OpcoesZerarQuestoes {
+  /** Só desta matéria; ausente = todas. */
+  materiaId?: string
+  /** Também esquece o ponto de partida do Tec (a próxima planilha volta a somar tudo). Padrão: não. */
+  tecBase?: boolean
+}
+
+/** Quantas linhas e questões o Log tem (de uma matéria ou de todas). */
+export function contarQuestoes(e: EstadoApp, materiaId?: string): { linhas: number; questoes: number } {
+  const ls = materiaId ? e.log.filter((l) => l.materiaId === materiaId) : e.log
+  return { linhas: ls.length, questoes: ls.reduce((s, l) => s + l.resolvidas, 0) }
+}
+
+/**
+ * Zera só as questões lançadas no Log (de uma matéria ou de todas), sem mexer em
+ * estudos, simulados, giros, edital nem no caderno de erros. Por padrão o ponto de
+ * partida do Tec fica, para a próxima planilha somar só o que for novo.
+ */
+export function zerarQuestoes(e: EstadoApp, op: OpcoesZerarQuestoes = {}): EstadoApp {
+  const { materiaId, tecBase = false } = op
+  const nomeDa = materiaId ? e.materias.find((m) => m.id === materiaId)?.nome : undefined
+  const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+  const log = materiaId ? e.log.filter((l) => l.materiaId !== materiaId) : []
+  const historicoBase = materiaId
+    ? e.historicoBase?.filter((h) => !nomeDa || semAcento(h.materia) !== semAcento(nomeDa))
+    : undefined
+  let n: EstadoApp = { ...e, log, historicoBase: historicoBase?.length ? historicoBase : undefined }
+  if (tecBase && e.tecBase) {
+    const base = materiaId ? Object.fromEntries(Object.entries(e.tecBase).filter(([k]) => !k.startsWith(materiaId + '|'))) : {}
+    n = { ...n, tecBase: Object.keys(base).length ? base : undefined, tecPlanilhaEm: Object.keys(base).length ? n.tecPlanilhaEm : undefined }
+  }
+  return { ...n, atualizadoEm: new Date().toISOString() }
+}
