@@ -1,5 +1,6 @@
 import { religar, type Cofre } from '../dominio/planos'
 import { definirErros, somarMinutos } from '../dominio/giro'
+import { removerSessao } from '../dominio/sessoes'
 import type { EstadoApp, LogQuestao, SessaoEstudo } from '../dominio/tipos'
 
 // Sincronia entre aparelhos. A nuvem guarda um documento só (todos os planos), e antes
@@ -16,8 +17,13 @@ export function carimbar(c: Cofre, agora = new Date()): Cofre {
   return { ...c, atual: { ...religar(c.atual), atualizadoEm: agora.toISOString() } }
 }
 
-/** A nuvem mudou depois da versão que este aparelho conhece? */
-export const nuvemMudou = (carimboNuvem: string | null | undefined, base: string | null) => !!carimboNuvem && (!base || carimboNuvem > base)
+/**
+ * A nuvem mudou desde a versão que este aparelho conhece? Qualquer carimbo diferente conta.
+ * Antes só contava um carimbo "mais novo", e o carimbo vem do relógio de cada aparelho: se
+ * o relógio do celular estava atrás do computador, o que o celular gravava (zerar questões,
+ * por exemplo) parecia "mais velho" e o computador nunca baixava.
+ */
+export const nuvemMudou = (carimboNuvem: string | null | undefined, base: string | null) => !!carimboNuvem && carimboNuvem !== base
 
 /**
  * Refaz em cima da versão da nuvem as mudanças deste aparelho que ela ainda não tem.
@@ -30,6 +36,66 @@ export function reaplicar(nuvem: Cofre, pendentes: Mudanca[], agora = new Date()
     if (n !== c) c = n
   }
   return c === nuvem ? nuvem : carimbar(c, agora)
+}
+
+/** Ids das sessões e linhas do Log de todos os planos (o que a nuvem tinha na última vez que este aparelho a viu). */
+export function idsRegistros(c: Cofre): string[] {
+  return [c.atual, ...c.outros].flatMap((p) => [...(p.sessoes ?? []).map((s) => s.id), ...p.log.map((l) => l.id)])
+}
+
+/**
+ * Sessões e Log do plano ativo daqui que só existem neste aparelho: não estão na nuvem e
+ * também não estavam nela da última vez que este aparelho a viu. O que a nuvem tinha e
+ * agora não tem foi apagado em outro aparelho (zerar, excluir) e não volta. Antes tudo o
+ * que faltava na nuvem era oferecido para "Recuperar", e o que foi zerado num aparelho
+ * voltava pelo outro. Sem mudanças não enviadas, ou sem saber o que a nuvem tinha, nada
+ * aqui conta como só daqui.
+ */
+export function soDesteAparelho(local: Cofre, nuvem: Cofre, naoEnviado: boolean, conhecidos: Set<string> | null): { sessoes: SessaoEstudo[]; log: LogQuestao[] } {
+  if (!naoEnviado || !conhecidos) return { sessoes: [], log: [] }
+  const naNuvem = new Set(idsRegistros(nuvem))
+  const novo = (id: string) => !naNuvem.has(id) && !conhecidos.has(id)
+  return { sessoes: (local.atual.sessoes ?? []).filter((s) => novo(s.id)), log: local.atual.log.filter((l) => novo(l.id)) }
+}
+
+/**
+ * Desfazer um registro sem levar junto o que chegou de outro aparelho depois dele.
+ * Antes o Desfazer trocava o estado inteiro pelo de antes, e refeito sobre a nuvem apagava
+ * o que os outros aparelhos tinham gravado. Agora tira só o que o registro pôs (sessões,
+ * Log, revisões agendadas) e volta só o que ele mudou e ninguém mudou de novo.
+ */
+export function desfazer(anterior: EstadoApp, depois: EstadoApp): (e: EstadoApp) => EstadoApp {
+  return (e) => {
+    if (e === depois) return anterior
+    let n: EstadoApp = { ...e }
+    const ids = <T extends { id: string }>(xs: T[] | undefined) => new Set((xs ?? []).map((x) => x.id))
+    // Sessões: tira as que o registro criou (descontando do giro) e devolve as que ele tirou.
+    const antesS = ids(anterior.sessoes)
+    for (const s of depois.sessoes ?? []) if (!antesS.has(s.id)) n = removerSessao(n, s.id)
+    const depoisS = ids(depois.sessoes)
+    const agoraS = ids(n.sessoes)
+    const voltam = (anterior.sessoes ?? []).filter((s) => !depoisS.has(s.id) && !agoraS.has(s.id))
+    if (voltam.length) n = { ...n, sessoes: [...n.sessoes, ...voltam].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)) }
+    // Log e revisões agendadas: o mesmo, sem mexer no giro.
+    for (const k of ['log', 'agendadas'] as const) {
+      const a = (anterior[k] ?? []) as { id: string }[]
+      const d = (depois[k] ?? []) as { id: string }[]
+      const ia = ids(a)
+      const id = ids(d)
+      const criados = new Set(d.filter((x) => !ia.has(x.id)).map((x) => x.id))
+      const atual = ((n[k] ?? []) as { id: string }[]).filter((x) => !criados.has(x.id))
+      const ja = ids(atual)
+      const devolver = a.filter((x) => !id.has(x.id) && !ja.has(x.id))
+      if (criados.size || devolver.length) n = { ...n, [k]: [...atual, ...devolver] }
+    }
+    // O resto: volta o que o registro mudou, se ninguém mudou de novo depois.
+    const fora = new Set(['sessoes', 'log', 'agendadas', 'giro', 'atualizadoEm'])
+    for (const k of Object.keys({ ...anterior, ...depois }) as (keyof EstadoApp)[]) {
+      if (fora.has(k)) continue
+      if (depois[k] !== anterior[k] && e[k] === depois[k]) n = { ...n, [k]: anterior[k] }
+    }
+    return n
+  }
 }
 
 /** Sessões e linhas do Log que só existiam neste aparelho quando ele trocou sua cópia pela da nuvem. */
