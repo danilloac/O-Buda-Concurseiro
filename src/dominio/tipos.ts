@@ -46,6 +46,8 @@ export interface Parametros {
   metasErros?: FaixaMeta | null
   /** Mínimo, ideal e máximo da semana da revisão, à mão (min). null/ausente = automático. */
   metasRevisao?: FaixaMeta | null
+  /** Link do caderno de erros (todas as matérias juntas). */
+  linkCadernoErros?: string
 }
 
 /** Três tempos da semana, em minutos. */
@@ -68,6 +70,13 @@ export interface Materia {
   itensEdital: number
   pesoBloco: number // Conhecimentos Gerais = 1, Específicos = 2
   questoesProva: number | null
+  /** Links dos cadernos (Tec ou outro site). Sem cauda, o do núcleo é o caderno único. */
+  cadernos?: CadernosMateria
+}
+
+export interface CadernosMateria {
+  nucleo?: string
+  cauda?: string
 }
 
 /** Minutos estudados numa matéria no giro atual. */

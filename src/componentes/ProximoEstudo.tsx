@@ -6,7 +6,8 @@ import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
 import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
-import { IconePlay, IconePular, IconeSomar } from './Icones'
+import { IconeAbrir, IconePlay, IconePular, IconeSomar } from './Icones'
+import { linkDoItem, rotuloDoLink } from '../dominio/cadernos'
 
 const chavePulados = (dia: string) => `buda:pulados:${dia}`
 
@@ -75,6 +76,7 @@ export const TEXTO_FASE = {
 
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
+  const { estado } = useEstado()
   const { fila, pular, linhas, fase } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
   const [x, ...resto] = fila
@@ -99,6 +101,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
       </section>
     )
   if (!x) return null
+  const link = linkDoItem(estado, x)
   return (
     <section className="proximo" aria-label="Próximo estudo">
       <div className="proximo-principal">
@@ -111,7 +114,16 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           )}
           <span className="proximo-min">{x.minutos} min</span>
         </div>
-        <h2 className="proximo-titulo">{x.titulo}</h2>
+        <h2 className="proximo-titulo">
+          {link ? (
+            <a href={link} target="_blank" rel="noopener noreferrer" title="Abrir o caderno em outra aba">
+              {x.titulo}
+              <IconeAbrir />
+            </a>
+          ) : (
+            x.titulo
+          )}
+        </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <div className="proximo-acoes">
@@ -121,6 +133,11 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x))}>
             <IconeSomar /> Já estudei
           </button>
+          {link && (
+            <a className="botao secundario" href={link} target="_blank" rel="noopener noreferrer">
+              <IconeAbrir /> {rotuloDoLink(estado, x)}
+            </a>
+          )}
           {resto.length > 0 && (
             <button type="button" className="proximo-pular" onClick={() => pular(x.chave)} title="Manda para o fim da fila de hoje">
               <IconePular /> Pular
@@ -132,19 +149,33 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         <div className="proximo-depois">
           <div className="proximo-depois-titulo">Depois</div>
           <ol>
-            {resto.slice(0, depois).map((y) => (
+            {resto.slice(0, depois).map((y) => {
+              const ly = linkDoItem(estado, y)
+              return (
               <li key={y.chave}>
                 <span className="pd-txt">
-                  <b>{y.titulo}</b>
+                  {ly ? (
+                    <a className="pd-link" href={ly} target="_blank" rel="noopener noreferrer" title="Abrir o caderno em outra aba">
+                      <b>{y.titulo}</b>
+                    </a>
+                  ) : (
+                    <b>{y.titulo}</b>
+                  )}
                   <small>{y.detalhe}</small>
                   <TemposDoItem x={y} linhas={linhas} pequeno />
                 </span>
                 <span className="pd-min">{y.minutos} min</span>
+                {ly && (
+                  <a className="pd-abrir" href={ly} target="_blank" rel="noopener noreferrer" aria-label={`${rotuloDoLink(estado, y)}: ${y.titulo}`} title={rotuloDoLink(estado, y)}>
+                    <IconeAbrir />
+                  </a>
+                )}
                 <button type="button" className="pd-play" aria-label={`Iniciar ${y.titulo}`} onClick={() => iniciar(presetDaFila(y))}>
                   <IconePlay />
                 </button>
               </li>
-            ))}
+              )
+            })}
           </ol>
           {resto.length > depois && <p className="discreto pd-mais">e mais {resto.length - depois} na fila de hoje</p>}
         </div>

@@ -1516,6 +1516,9 @@ button.link-discreto { border: 0; background: transparent; padding: 2px 0; curso
 .zerar-form fieldset { border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .zerar-form legend { font-size: var(--t-sm); font-weight: 600; color: var(--texto-2); padding: 0 6px; }
 .zerar-form .campo input { max-width: 240px; letter-spacing: 0.08em; }
+.zerar-form .campo select { max-width: 360px; }
+.zerar-conta { margin: 0; font-weight: 600; }
+.zerar-questoes { margin-top: var(--e4); }
 
 /* Importar planilha do Tec */
 .tec-pop .tec-pop-titulo { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texto-3); margin-top: var(--e2); }
@@ -1680,3 +1683,34 @@ a.sessao { text-decoration: none; }
 .cfg-meta-frente { border-top: 1px solid var(--borda); padding-top: var(--e3); margin-top: var(--e3); display: grid; gap: var(--e2); }
 .cfg-meta-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e2); }
 .cfg-meta-frente .cfg-nota { margin: 0; }
+
+/* Links dos cadernos (núcleo, cauda, erros) */
+.com-botao { display: flex; gap: 6px; align-items: center; }
+.com-botao input { flex: 1 1 auto; min-width: 0; }
+.abrir-caderno { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 10px; }
+.abrir-caderno svg { width: 18px; height: 18px; }
+.erro-campo { color: var(--perigo-tx); font-weight: 500; }
+.links-cadernos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e3); }
+.links-lista { display: flex; flex-direction: column; gap: var(--e3); margin-top: var(--e3); }
+.links-item { display: flex; flex-direction: column; gap: 6px; padding-top: var(--e3); border-top: 1px solid var(--borda); }
+.links-item:first-child { border-top: 0; padding-top: 0; }
+.links-cartao { margin-top: var(--e4); }
+.cfg-links { margin-top: var(--e3); }
+.cfg-links > span { display: block; font-size: var(--t-sm); font-weight: 600; color: var(--texto-2); margin-bottom: 6px; }
+/* Fila do Hoje: abrir o caderno do item */
+.proximo-titulo a, .pd-txt a.pd-link { color: inherit; text-decoration: none; }
+.proximo-titulo a:hover, .pd-txt a.pd-link:hover { text-decoration: underline; }
+.proximo-titulo a svg, .pd-link svg { width: 0.7em; height: 0.7em; margin-left: 6px; vertical-align: 0.05em; opacity: 0.7; }
+.pd-abrir { width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid rgb(255 255 255 / 40%); color: #fff; display: grid; place-items: center; }
+.pd-abrir:hover { background: #fff; color: #2d2463; }
+.pd-abrir svg { width: 14px; height: 14px; }
+.plano-materia-linha { display: flex; gap: 6px; align-items: stretch; }
+.plano-materia-linha .plano-materia { flex: 1 1 auto; min-width: 0; }
+.plano-links { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.plano-links a { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-xs); font-weight: 600; white-space: nowrap; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda); color: var(--texto-2); text-decoration: none; }
+.plano-links a svg { width: 12px; height: 12px; }
+.link-erros { margin-bottom: var(--e4); }
+@media (max-width: 559px) {
+  .plano-materia-linha { flex-direction: column; gap: 4px; }
+  .plano-links { flex-direction: row; justify-content: flex-start; padding-left: 4px; }
+}

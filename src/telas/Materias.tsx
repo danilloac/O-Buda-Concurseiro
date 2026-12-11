@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { CamposMateria } from '../componentes/CamposMateria'
+import { CartaoLinksCadernos } from '../componentes/LinksCadernos'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { alterarMateria, novaMateria } from '../dominio/config'
 import { marcarItem, proximoStatus, statusDe } from '../dominio/edital'
@@ -172,6 +173,8 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
           )
         })}
       </div>
+
+      {estado.materias.length > 0 && <CartaoLinksCadernos />}
     </>
   )
 }

@@ -166,6 +166,9 @@ function ZerarRegistros() {
         Apaga os registros do plano <b>{estado.parametros.concurso || 'atual'}</b> para começar do zero. Matérias, edital, horas, provas,
         lembretes e anotações continuam. Os outros planos não mudam.
       </p>
+      <p className="discreto">
+        Quer apagar só as questões, de todas as matérias ou de uma? Use <Link to="/registrar">Questões → Zerar questões</Link>.
+      </p>
       {feito && !aberto && <p className="aviso-ok" role="status">{feito}</p>}
       {!aberto ? (
         <button

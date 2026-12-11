@@ -4,6 +4,7 @@ import { alterarMateria } from '../dominio/config'
 import { renomearMateria } from '../dominio/materias'
 import { acertoDaMateria, CORTE_FACILIDADE, metasDoGiro, pesosDoGiro } from '../dominio/giro'
 import { TresTempos } from './TresTempos'
+import { LinksDaMateria } from './LinksCadernos'
 import type { Materia, NivelMateria } from '../dominio/tipos'
 
 const NIVEIS_MATERIA: NivelMateria[] = ['Facilidade', 'Dificuldade', 'Lei seca']
@@ -114,6 +115,10 @@ export function CamposMateria({ m }: { m: Materia }) {
         <button className={`check${m.temCauda ? ' feito' : ''}`} aria-pressed={m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })}>
           <span className="caixa">{m.temCauda ? '✓' : ''}</span> Núcleo + cauda (cadernos separados)
         </button>
+      </div>
+      <div className="cfg-links">
+        <span>Links dos cadernos</span>
+        <LinksDaMateria m={m} />
       </div>
       <div className="linha-campos cfg-metas-campos">
         <Numero rotulo="Itens no edital" valor={m.itensEdital} onValor={(v) => muda({ itensEdital: v })} />
