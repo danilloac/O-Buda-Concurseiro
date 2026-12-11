@@ -3,12 +3,12 @@ import type { Session } from '@supabase/supabase-js'
 import type { EstadoApp } from '../dominio/tipos'
 import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../dominio/tec'
 import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
-import { carimbar, faltandoDaCopia, ficaALocal, nuvemMudou, reaplicar, recuperarCopia, type CopiaLocal, type Mudanca } from './sincronia'
+import { carimbar, faltandoDaCopia, ficaALocal, idsRegistros, nuvemMudou, reaplicar, recuperarCopia, soDesteAparelho, type CopiaLocal, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { hojeISO } from '../dominio/datas'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
-import { baixarEstado, carimboDaNuvem, enviarEstado, supabase } from './supabase'
+import { baixarEstado, carimboDaNuvem, enviarSeNaoMudou, supabase } from './supabase'
 
 const CHAVE_LOCAL = 'buda:estado:v1'
 
@@ -26,7 +26,31 @@ function lerLocal(): Cofre {
 // (cada atualização do app recarrega a página em todos os aparelhos).
 const CHAVE_BASE = 'buda:nuvem-base' // carimbo da versão da nuvem de onde esta cópia veio
 const CHAVE_SUJO = 'buda:nao-enviado' // '1' = esta cópia tem mudanças que a nuvem ainda não tem
-const CHAVE_COPIA = 'buda:copia-antes-da-nuvem' // sessões e Log que só existiam aqui, antes de trocar pela nuvem
+// Sessões e Log que só existiam aqui, antes de trocar pela nuvem. A chave antiga (sem :v2)
+// guardava também o que tinha sido apagado em outro aparelho (zerar questões, excluir) e
+// oferecia "Recuperar" para isso; ela é descartada.
+const CHAVE_COPIA = 'buda:copia-antes-da-nuvem:v2'
+const CHAVE_IDS = 'buda:ids-nuvem' // ids das sessões e do Log que a nuvem tinha na última vez que este aparelho a viu
+try {
+  localStorage.removeItem('buda:copia-antes-da-nuvem')
+} catch {
+  /* ignora */
+}
+
+function lerIds(): Set<string> | null {
+  try {
+    const b = lerChave(CHAVE_IDS)
+    return b ? new Set(JSON.parse(b) as string[]) : null
+  } catch {
+    return null
+  }
+}
+
+/** Guarda a versão da nuvem que este aparelho conhece: o carimbo e os ids dos registros. */
+function lembrarNuvem(c: Cofre) {
+  gravarChave(CHAVE_BASE, c.atual.atualizadoEm)
+  gravarChave(CHAVE_IDS, JSON.stringify(idsRegistros(c)))
+}
 
 function lerChave(k: string): string | null {
   try {
@@ -55,10 +79,7 @@ function lerCopia(): CopiaLocal | null {
 }
 
 function guardarCopia(local: Cofre, nuvem: Cofre): CopiaLocal | null {
-  const ids = new Set(nuvem.atual.sessoes?.map((s) => s.id) ?? [])
-  const logIds = new Set(nuvem.atual.log.map((l) => l.id))
-  const sessoes = (local.atual.sessoes ?? []).filter((s) => !ids.has(s.id))
-  const log = local.atual.log.filter((l) => !logIds.has(l.id))
+  const { sessoes, log } = soDesteAparelho(local, nuvem, lerChave(CHAVE_SUJO) === '1', lerIds())
   if (!sessoes.length && !log.length) return null
   // Soma com o que já estava guardado e ainda não foi recuperado.
   const antes = lerCopia()
@@ -89,6 +110,8 @@ interface Contexto {
   /** O plano de estudo ativo. */
   estado: EstadoApp
   atualizar: (f: (e: EstadoApp) => EstadoApp) => void
+  /** O plano ativo como está agora, já com a última mudança (sem esperar redesenhar). */
+  lerEstado: () => EstadoApp
   /** Todos os planos (o ativo e os guardados). */
   cofre: Cofre
   atualizarCofre: (f: (c: Cofre) => Cofre) => void
@@ -167,13 +190,14 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       do {
         deNovo.current = false
         const carimbo = await carimboDaNuvem(id)
+        if (!carimbo) base.current = null // nuvem vazia: a próxima gravação cria de novo
         if (nuvemMudou(carimbo, base.current)) {
           setSync('sincronizando')
           const salvo = await baixarEstado(id)
           if (salvo) {
             const nuvem = desserializar(salvo, migrar)
             base.current = nuvem.atual.atualizadoEm
-            gravarChave(CHAVE_BASE, base.current)
+            lembrarNuvem(nuvem)
             trocar(reaplicar(nuvem, pendentes.current))
           }
         }
@@ -181,9 +205,14 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
         if (n > 0) {
           const enviado = cofreRef.current
           setSync('sincronizando')
-          await enviarEstado(id, serializar(enviado))
+          // Só grava se a nuvem continua como este aparelho a viu; se outro aparelho gravou no
+          // meio tempo, a próxima volta baixa a versão dele e refaz as mudanças daqui em cima.
+          if (!(await enviarSeNaoMudou(id, serializar(enviado), base.current))) {
+            deNovo.current = true
+            continue
+          }
           base.current = enviado.atual.atualizadoEm
-          gravarChave(CHAVE_BASE, base.current)
+          lembrarNuvem(enviado)
           pendentes.current = pendentes.current.slice(n)
           if (!pendentes.current.length) gravarChave(CHAVE_SUJO, null)
           enviou = true
@@ -233,7 +262,8 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
             trocar(reaplicar(remoto, pendentes.current))
           }
           base.current = carimbo
-          gravarChave(CHAVE_BASE, carimbo)
+          if (soAqui) gravarChave(CHAVE_BASE, carimbo)
+          else lembrarNuvem(remoto)
         }
         pronto.current = true
         return sincronizar()
@@ -308,6 +338,8 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     [atualizar],
   )
 
+  const lerEstado = useCallback(() => cofreRef.current.atual, [])
+
   const copia = faltandoDaCopia(estado, copiaGuardada)
   const recuperar = useCallback(() => {
     const c = copiaGuardada
@@ -373,7 +405,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     }
   }, [sessao, importarTec])
 
-  return <Ctx.Provider value={{ estado, atualizar, cofre, atualizarCofre, sessao, sync, restaurarInicial, importarTec, copia, recuperarCopia: recuperar, descartarCopia }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ estado, atualizar, lerEstado, cofre, atualizarCofre, sessao, sync, restaurarInicial, importarTec, copia, recuperarCopia: recuperar, descartarCopia }}>{children}</Ctx.Provider>
 }
 
 export function useEstado() {

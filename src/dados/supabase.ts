@@ -38,6 +38,27 @@ export async function enviarEstado(userId: string, estado: EstadoApp & { outrosP
   if (error) throw error
 }
 
+/**
+ * Grava só se a nuvem ainda está na versão que este aparelho conhece (carimbo igual à base).
+ * Devolve false quando outro aparelho gravou no meio tempo: aí quem chamou baixa a versão
+ * nova, refaz as mudanças daqui em cima e tenta de novo, em vez de gravar por cima.
+ */
+export async function enviarSeNaoMudou(userId: string, estado: EstadoApp & { outrosPlanos?: EstadoApp[] }, base: string | null): Promise<boolean> {
+  if (!supabase) return true
+  if (!base) {
+    await enviarEstado(userId, estado)
+    return true
+  }
+  const { data, error } = await supabase
+    .from('estado_app')
+    .update({ dados: estado, atualizado_em: estado.atualizadoEm })
+    .eq('user_id', userId)
+    .eq('dados->>atualizadoEm', base)
+    .select('user_id')
+  if (error) throw error
+  return (data?.length ?? 0) > 0
+}
+
 /** Só o carimbo de quando a nuvem mudou (o atualizadoEm do plano ativo), sem baixar tudo. */
 export async function carimboDaNuvem(userId: string): Promise<string | null> {
   if (!supabase) return null

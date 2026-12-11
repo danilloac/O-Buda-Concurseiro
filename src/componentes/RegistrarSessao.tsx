@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useEstado } from '../dados/Estado'
+import { desfazer } from '../dados/sincronia'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { sugestoesDeTopico } from '../dominio/edital'
 import { faixaDaParte, linhasDoGiro, metaEmDestaque, resumoDoGiro } from '../dominio/giro'
@@ -112,7 +113,7 @@ const AVISOS: Record<Rel.EventoFoco, string> = {
 /** Provedor do botão "Registrar estudo" e do modo foco, disponíveis em qualquer tela. */
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [preset, setPreset] = useState<Preset | null>(null)
-  const [aviso, setAviso] = useState<{ texto: string; anterior: EstadoApp } | null>(null)
+  const [aviso, setAviso] = useState<{ texto: string; desfazer: (e: EstadoApp) => EstadoApp } | null>(null)
   const [foco, setFoco] = useState<Foco | null>(() => {
     const f = lerJSON<Foco>(CHAVE_FOCO)
     return f ? { ...f, minimizado: true, salvando: false } : null
@@ -269,11 +270,11 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
             if (preset.origem === 'foco') setFoco((x) => (x ? { ...x, salvando: false } : x)) // volta para o relógio
             setPreset(null)
           }}
-          salvo={(texto, anterior, continuar) => {
+          salvo={(texto, desfazer, continuar) => {
             if (preset.origem === 'foco') setFoco(null)
             if (!continuar) setPreset(null)
             else if (preset.origem === 'foco') setPreset({ ...preset, origem: undefined, minutos: 30 })
-            setAviso({ texto, anterior })
+            setAviso({ texto, desfazer })
           }}
         />
       )}
@@ -284,8 +285,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => {
-              const a = aviso.anterior
-              atualizar(() => a)
+              // Tira só o que este registro pôs, sem apagar o que outro aparelho gravou depois.
+              atualizar(aviso.desfazer)
               setAviso(null)
             }}
           >
@@ -314,11 +315,11 @@ function Folha({
 }: {
   preset: Preset
   fechar: () => void
-  salvo: (texto: string, anterior: EstadoApp, continuar: boolean) => void
+  salvo: (texto: string, desfazer: (e: EstadoApp) => EstadoApp, continuar: boolean) => void
   iniciar: (p: Preset) => void
   temFoco: boolean
 }) {
-  const { estado, atualizar } = useEstado()
+  const { estado, atualizar, lerEstado } = useEstado()
   const linhas = useMemo(() => linhasDoGiro(estado), [estado])
   const primeiraNaFila = linhas.find((l) => l.naFilaDeRevisao) ?? linhas[0]
   const alvoInicial =
@@ -447,7 +448,7 @@ function Folha({
       setErro(null)
       painel.current?.scrollTo?.({ top: 0 })
     }
-    salvo(partes.join(' · '), anterior, continuar)
+    salvo(partes.join(' · '), desfazer(anterior, lerEstado()), continuar)
   }
 
   const previa = (() => {
