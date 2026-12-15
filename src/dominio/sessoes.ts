@@ -1,4 +1,4 @@
-import { definirErros, intercalarExtras, ROTULO_META, somarMinutos, type ItemUrgencia, type PlanoDoDia } from './giro'
+import { definirErros, intercalarExtras, ROTULO_META, somarMinutos, type ItemUrgencia, type PlanoDoDia, type QualMeta } from './giro'
 import type { EstadoApp, FrenteSessao, SessaoEstudo } from './tipos'
 
 // Sessões de estudo com data (v9). Cada registro (folha Registrar ou modo foco)
@@ -60,6 +60,8 @@ export interface ItemFila {
   minutos: number
   /** Tópico já preenchido ao registrar (revisões). */
   topico?: string
+  /** Com ciclos curtos: passada k de n da matéria rumo à meta da semana. */
+  passada?: { atual: number; total: number; alvo: QualMeta }
 }
 
 /** Caderno de erros e revisões já fatiados para hoje (ver blocosDoDia.ts). */
@@ -84,7 +86,19 @@ export function filaDoDia(
 ): ItemFila[] {
   if (plano.fase === 'descanso') return []
   const materias: ItemFila[] = []
-  for (const m of plano.materias) {
+  for (const x of plano.passadas ?? []) {
+    const parte: FrenteSessao = x.nucleo > 0 || !x.cauda ? 'nucleo' : 'cauda'
+    materias.push({
+      chave: `m:${x.materia.id}:p${x.atual}-${x.alvo}`,
+      frente: parte,
+      materiaId: x.materia.id,
+      titulo: x.materia.nome,
+      detalhe: `Passada ${x.atual} de ${x.total} rumo ao ${ROTULO_META[x.alvo]} · ${textoDasQuestoes(x)}`,
+      minutos: x.minutos,
+      passada: { atual: x.atual, total: x.total, alvo: x.alvo },
+    })
+  }
+  for (const m of plano.passadas?.length ? [] : plano.materias) {
     const parte: FrenteSessao = m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda'
     materias.push({
       chave: `m:${m.materia.id}`,
@@ -128,7 +142,8 @@ export function filaDoDia(
         materiaId: frente === 'revisao' ? revisaoMateriaId : u.materia?.id,
         titulo: u.rotulo.replace(' — ', ': '),
         detalhe: `Faltam ${u.faltam} min para o ${ROTULO_META[u.alvo ?? 'minimo']} da semana`,
-        minutos: Math.max(5, Math.min(60, Math.round(u.faltam / 5) * 5)),
+        // Com ciclos curtos, o bloco é uma passada (5, 10 ou 15 min).
+        minutos: Math.max(5, Math.min(plano.passada ?? 60, Math.round(u.faltam / 5) * 5)),
       })
     }
   }
@@ -137,6 +152,13 @@ export function filaDoDia(
   const itens = intercalarExtras(base, extras)
   const pul = new Set(pulados)
   return [...itens.filter((x) => !pul.has(x.chave)), ...pulados.map((c) => itens.find((x) => x.chave === c)).filter((x): x is ItemFila => !!x)]
+}
+
+/** "10 min de questões do núcleo", "5 min de núcleo, depois 5 min de cauda"… */
+function textoDasQuestoes(x: { materia: { temCauda: boolean }; minutos: number; nucleo: number; cauda: number }): string {
+  if (!x.materia.temCauda) return `${x.minutos} min de questões inéditas`
+  if (x.nucleo && x.cauda) return `${x.nucleo} min de núcleo, depois ${x.cauda} min de cauda`
+  return x.cauda ? `${x.cauda} min de questões da cauda` : `${x.nucleo || x.minutos} min de questões do núcleo`
 }
 
 /** Tira a sessão e, se ela somou no giro atual, desconta os minutos do giro. */

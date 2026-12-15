@@ -15,6 +15,7 @@ import {
   ordemIntercalada,
   resumoDoGiro,
   rotuloStatus,
+  tamanhoDaPassada,
   type LinhaGiro,
 } from '../dominio/giro'
 import { desde, fmtPct, totais } from '../dominio/log'
@@ -26,6 +27,7 @@ import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RoscaGiro } from '../componentes/Rosca'
 import { TresTempos } from '../componentes/TresTempos'
+import { Passadas } from '../componentes/Passadas'
 import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 
@@ -66,6 +68,7 @@ export function Giro() {
   const [confirmar, setConfirmar] = useState(false)
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
+  const passada = tamanhoDaPassada(estado.parametros)
   const resumo = resumoDoGiro(estado, linhas)
   const fase = faseDoGiro(estado, linhas, resumo)
   const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumo, fase)
@@ -263,6 +266,7 @@ export function Giro() {
                   <span className="linha-tempos">
                     <span className="discreto">{l.minutos} min feitos</span>
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
+                    {passada && <Passadas feito={l.minutos} faixa={m} tamanho={passada} />}
                   </span>
                 </button>
                 {ehProxima ? (
@@ -338,7 +342,12 @@ export function Giro() {
                       </button>
                       <button
                         className="botao pequeno"
-                        onClick={() => iniciar({ alvo: l.materia.id, minutos: Math.max(15, Math.min(90, l.metas.minimo - l.minutos || 30)) })}
+                        onClick={() =>
+                          iniciar({
+                            alvo: l.materia.id,
+                            minutos: passada ?? Math.max(15, Math.min(90, l.metas.minimo - l.minutos || 30)),
+                          })
+                        }
                       >
                         <IconePlay /> Iniciar
                       </button>

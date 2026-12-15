@@ -112,6 +112,11 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
               {fase === 'ideal' ? 'Rumo ao ideal' : 'Rumo ao máximo'}
             </span>
           )}
+          {x.passada && (
+            <span className="proximo-passada" title="Prefiro ciclos curtos: a matéria vem em várias passadas curtas até fechar a meta">
+              Passada {x.passada.atual} de {x.passada.total}
+            </span>
+          )}
           <span className="proximo-min">{x.minutos} min</span>
         </div>
         <h2 className="proximo-titulo">
@@ -124,7 +129,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             x.titulo
           )}
         </h2>
-        <p className="proximo-detalhe">{x.detalhe}</p>
+        <p className="proximo-detalhe">{x.passada ? x.detalhe.replace(/^Passada \d+ de \d+ r/, 'R') : x.detalhe}</p>
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>

@@ -15,16 +15,21 @@ export interface FeitoHoje {
   ineditas: number
   erros: number
   revisao: number
+  /** Minutos de inéditas (núcleo, cauda, aula) de hoje em cada matéria. */
+  porMateria: Record<string, number>
 }
 
 /** Minutos já registrados hoje em cada frente. */
 export function feitoHoje(sessoes: SessaoEstudo[] | undefined, hoje: string): FeitoHoje {
-  const f: FeitoHoje = { ineditas: 0, erros: 0, revisao: 0 }
+  const f: FeitoHoje = { ineditas: 0, erros: 0, revisao: 0, porMateria: {} }
   for (const s of sessoes ?? []) {
     if (s.data !== hoje) continue
     if (s.frente === 'erros') f.erros += s.minutos
     else if (s.frente === 'revisao') f.revisao += s.minutos
-    else f.ineditas += s.minutos
+    else {
+      f.ineditas += s.minutos
+      if (s.materiaId) f.porMateria[s.materiaId] = (f.porMateria[s.materiaId] ?? 0) + s.minutos
+    }
   }
   return f
 }

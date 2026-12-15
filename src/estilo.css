@@ -1714,3 +1714,17 @@ a.sessao { text-decoration: none; }
   .plano-materia-linha { flex-direction: column; gap: 4px; }
   .plano-links { flex-direction: row; justify-content: flex-start; padding-left: 4px; }
 }
+
+/* Prefiro ciclos curtos: passadas da matéria */
+.passadas { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-xs); color: var(--texto-2); font-weight: 600; }
+.passadas-bolinhas { display: inline-flex; gap: 3px; flex-wrap: nowrap; flex: none; }
+.passadas-texto { white-space: nowrap; }
+.passadas-bolinhas i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--primaria); background: transparent; }
+.passadas-bolinhas i.feita { background: var(--primaria); }
+.passadas-bolinhas i.atual { background: color-mix(in srgb, var(--primaria) 35%, transparent); }
+.proximo-passada { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: rgb(255 255 255 / 16%); color: #fff; white-space: nowrap; }
+.proximo-selo + .proximo-passada, .proximo-faixa + .proximo-passada { margin-right: auto; }
+.proximo-faixa:has(+ .proximo-passada) { margin-right: 0; }
+.proximo-cabeca:has(.proximo-passada) { justify-content: flex-start; flex-wrap: wrap; }
+.proximo-cabeca:has(.proximo-passada) .proximo-min { margin-left: auto; }
+.cfg-passadas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e2); }

@@ -48,6 +48,12 @@ export interface Parametros {
   metasRevisao?: FaixaMeta | null
   /** Link do caderno de erros (todas as matérias juntas). */
   linkCadernoErros?: string
+  /**
+   * "Prefiro ciclos curtos": tamanho de cada passada pela matéria (5, 10 ou 15 min).
+   * Não muda as metas da matéria no giro, só divide o tempo dela em várias passadas.
+   * null/ausente = desligado (a matéria vem de uma vez, como antes).
+   */
+  passadaCurta?: number | null
 }
 
 /** Três tempos da semana, em minutos. */

@@ -234,7 +234,9 @@ export function Hoje() {
                   <>
                     <div className="detalhe">
                       {fase === 'minimo'
-                        ? 'Na ordem do giro. Toque numa matéria quando terminar o bloco.'
+                        ? plano.passada
+                          ? `Em passadas curtas de ${plano.passada} min, voltando às matérias até fechar o mínimo. Toque numa matéria quando terminar a passada.`
+                          : 'Na ordem do giro. Toque numa matéria quando terminar o bloco.'
                         : `Todos os ${fase === 'ideal' ? 'mínimos' : 'ideais'} batidos: rumo ao ${fase === 'ideal' ? 'ideal' : 'máximo'}, as matérias mais difíceis primeiro. Toque numa matéria quando terminar o bloco.`}
                     </div>
                     <ul className="plano-materias">
@@ -243,7 +245,13 @@ export function Hoje() {
                           <button
                             type="button"
                             className="plano-materia"
-                            onClick={() => abrir({ alvo: m.materia.id, parte: m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda', minutos: m.nucleo || m.minutos })}
+                            onClick={() =>
+                              abrir({
+                                alvo: m.materia.id,
+                                parte: m.nucleo > 0 || !m.cauda ? 'nucleo' : 'cauda',
+                                minutos: Math.min(plano.passada ?? Infinity, m.nucleo || m.minutos),
+                              })
+                            }
                           >
                             <span className="pm-nome">{m.materia.nome}</span>
                             <span className="pm-detalhe">
@@ -252,6 +260,7 @@ export function Hoje() {
                                 {m.materia.temCauda
                                   ? [m.nucleo || !m.cauda ? `núcleo ${m.nucleo} min` : '', m.cauda ? `cauda ${m.cauda} min` : ''].filter(Boolean).join(' + ')
                                   : `${m.minutos} min`}
+                                {m.passadas && m.passadas > 1 ? ` em ${m.passadas} passadas` : ''}
                               </span>
                               {porId.get(m.materia.id) && (
                                 <TresTempos
