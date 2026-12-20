@@ -30,6 +30,8 @@ import { TresTempos } from '../componentes/TresTempos'
 import { Passadas } from '../componentes/Passadas'
 import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
+import { EtiquetasRitmo } from '../componentes/AtencaoMaterias'
+import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
 
 /** Régua de minutos: faixa até o mínimo, até o ideal e até o máximo, com o feito por cima. */
 function Regua({ l }: { l: LinhaGiro }) {
@@ -70,6 +72,7 @@ export function Giro() {
   const linhas = linhasDoGiro(estado)
   const passada = tamanhoDaPassada(estado.parametros)
   const resumo = resumoDoGiro(estado, linhas)
+  const ritmos = new Map(ritmoDasMaterias(estado, linhas, hojeISO()).map((r) => [r.materiaId, r]))
   const fase = faseDoGiro(estado, linhas, resumo)
   const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumo, fase)
   const noLog = totais(desde(estado.log, resumo.inicio))
@@ -267,6 +270,7 @@ export function Giro() {
                     <span className="discreto">{l.minutos} min feitos</span>
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
                     {passada && <Passadas feito={l.minutos} faixa={m} tamanho={passada} />}
+                    <EtiquetasRitmo r={ritmos.get(l.materia.id)} />
                   </span>
                 </button>
                 {ehProxima ? (
@@ -288,6 +292,16 @@ export function Giro() {
                       {l.nivel}
                       {l.materia.temCauda ? '' : ' · caderno único'} {l.materia.temCauda ? <Dica termo="nucleo" /> : <Dica termo="metas" />}
                     </span>
+                    {(() => {
+                      const r = ritmos.get(l.materia.id)
+                      if (!r) return null
+                      return (
+                        <span className="ritmo-detalhe">
+                          {r.faltaIdeal > 0 ? `Faltam ${r.faltaIdeal} min para o ideal` : 'Ideal batido'}
+                          {r.ultimo ? ` · último estudo ${r.dias === 0 ? 'hoje' : r.dias === 1 ? 'ontem' : `há ${r.dias} dias`}` : ' · sem estudo registrado'}
+                        </span>
+                      )
+                    })()}
                     {l.materia.temCauda && (
                       <>
                         <TresTempos rotulo="núcleo" faixa={faixaDaParte(l, 'nucleo')} destaque={metaEmDestaque(l.marcacao.nucleo, faixaDaParte(l, 'nucleo'))} pequeno />

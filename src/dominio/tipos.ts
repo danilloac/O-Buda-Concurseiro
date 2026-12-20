@@ -54,6 +54,8 @@ export interface Parametros {
    * null/ausente = desligado (a matéria vem de uma vez, como antes).
    */
   passadaCurta?: number | null
+  /** Avisa quando uma matéria do giro fica esse número de dias sem estudo (ausente = 7). */
+  diasMateriaParada?: number | null
 }
 
 /** Três tempos da semana, em minutos. */

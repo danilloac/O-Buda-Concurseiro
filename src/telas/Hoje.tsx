@@ -11,6 +11,7 @@ import { Dica } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RevisoesDoDia } from './Agendadas'
+import { AtencaoMaterias } from '../componentes/AtencaoMaterias'
 import { AvisoEdital, Constancia, NumerosDoTopo, SemanaEmDias } from '../componentes/Ritmo'
 import { IconeAbrir, IconeSomar } from '../componentes/Icones'
 import { linkDaParte, linkValido } from '../dominio/cadernos'
@@ -419,6 +420,8 @@ export function Hoje() {
           </section>
 
           <RegistradoHoje hoje={hoje} />
+
+          <AtencaoMaterias linhas={linhas} hoje={hoje} />
 
           <RevisoesDoDia />
 
