@@ -187,6 +187,26 @@ export function Configuracao() {
         </div>
       </section>
 
+      <section className="cartao formulario" style={{ marginTop: 14 }} id="reta-final">
+        <div className="secao-titulo">
+          <h2>Reta final</h2>
+        </div>
+        <button
+          className={`check${p.retaFinal !== false ? ' feito' : ''}`}
+          aria-pressed={p.retaFinal !== false}
+          onClick={() => par({ retaFinal: p.retaFinal === false })}
+        >
+          <span className="caixa">{p.retaFinal !== false ? '✓' : ''}</span> Ligar o modo reta final
+        </button>
+        <p className="discreto cfg-nota">
+          Nas últimas semanas antes da prova deste plano, o dia troca matéria nova por caderno de erros (25%) e revisão (35%), puxa as matérias pela Zona de pontos
+          e lembra de fazer simulado. O balanceamento do dia continua o mesmo. Precisa de uma prova com data, com o nome do plano.
+        </p>
+        {p.retaFinal !== false && (
+          <Numero rotulo="Começa quantos dias antes da prova" valor={p.diasRetaFinal ?? 21} passo={1} min={7} max={60} onValor={(v) => par({ diasRetaFinal: v })} sufixo="dias" />
+        )}
+      </section>
+
       <div className="grade duas" style={{ marginTop: 14 }}>
         <section className="cartao">
           <div className="secao-titulo">

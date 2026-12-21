@@ -1,3 +1,5 @@
+import { hojeISO } from './datas'
+import { pesosDasMaterias, retaFinalDe } from './retaFinal'
 import type { BaseHistorica, EstadoApp, FaixaMeta, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
 
 // Regras do Diário da planilha (versão de 27/11/2026): as metas de cada matéria
@@ -477,15 +479,20 @@ export function planoDoDia(
   linhas = linhasDoGiro(estado),
   ineditasFeitasHoje = 0,
   feitoHoje: { erros: number; revisao: number; porMateria?: Record<string, number> } = { erros: 0, revisao: 0 },
+  hojeDia = hojeISO(),
 ): PlanoDoDia {
   const p = estado.parametros
   const h = Math.max(0, horas)
   const total = h * 60
   const resumo = resumoDoGiro(estado, linhas)
   const fase = faseDoGiro(estado, linhas, resumo)
-  let erros = Math.max(0, arred(total * p.pctErros))
-  let revisao = Math.max(0, arred(total * p.pctRevisao))
-  if (fase === 'descanso') {
+  // Reta final: erros e revisão levam mais do dia e não esperam as metas da semana.
+  const reta = retaFinalDe(estado, hojeDia)
+  let erros = Math.max(0, arred(total * (reta ? reta.pctErros : p.pctErros)))
+  let revisao = Math.max(0, arred(total * (reta ? reta.pctRevisao : p.pctRevisao)))
+  if (reta) {
+    if (!temRevisaoPendente(estado)) revisao = 0
+  } else if (fase === 'descanso') {
     erros = 0
     revisao = 0
   } else if (fase !== 'minimo') {
@@ -513,10 +520,12 @@ export function planoDoDia(
   // Quem já teve registro hoje segue na lista só até fechar a passada de hoje (a meta da fase);
   // as vagas que sobram vão para as matérias mais longe da meta.
   const continuam = abertas.filter((l) => jaHoje.has(l.materia.id) && l.metas[meta0] > l.minutos && hoje[l.materia.id] < MAX_PASSADA_MIN)
+  const pesos = reta ? pesosDasMaterias(estado) : null
   const novas = abertas
     .filter((l) => !jaHoje.has(l.materia.id))
-    .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos) }))
-    .sort((a, b) => b.longe - a.longe || a.i - b.i)
+    .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos), peso: pesos?.get(l.materia.id) }))
+    // Na reta final a Zona de pontos vem primeiro (as maiores da prova antes); depois, a mais longe da meta.
+    .sort((a, b) => Number(!!b.peso?.dinheiro) - Number(!!a.peso?.dinheiro) || (b.peso?.parte ?? 0) - (a.peso?.parte ?? 0) || b.longe - a.longe || a.i - b.i)
     .slice(0, vagas)
     .map((x) => x.l)
   const escolhidas = [...continuam, ...novas]

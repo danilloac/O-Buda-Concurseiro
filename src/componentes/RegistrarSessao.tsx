@@ -9,10 +9,12 @@ import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
 import { agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
 import * as Rel from '../dominio/foco'
+import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
 import { ModoFocoTela, PilulaFoco, type TelaFoco } from './Foco'
 import { IconePlay } from './Icones'
 import { PainelNotas } from './Notas'
+import { mostrarAviso, pedirAviso, situacaoDoAviso, type SituacaoAviso } from './avisoFoco'
 import { useAoAbrir } from './useAoAbrir'
 
 export type Parte = keyof MarcacaoMateria
@@ -106,6 +108,12 @@ function bipar(vezes = 2) {
   navigator.vibrate?.([200, 100, 200])
 }
 
+const TITULO_AVISO: Record<Rel.EventoFoco, string> = {
+  'fim-timer': 'Meta da sessão cumprida',
+  'fim-foco': 'Fim do foco',
+  'fim-pausa': 'Fim da pausa',
+}
+
 const AVISOS: Record<Rel.EventoFoco, string> = {
   'fim-timer': 'Meta da sessão cumprida! Salve ou continue no tempo extra.',
   'fim-foco': 'Fim do bloco de foco: hora da pausa.',
@@ -122,6 +130,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   })
   const [alerta, setAlerta] = useState<string | null>(null)
   const [telaAcesa, setTelaAcesa] = useState(false)
+  const [avisoSistema, setAvisoSistema] = useState<SituacaoAviso>(situacaoDoAviso)
   const { estado, atualizar, lerEstado } = useEstado()
   const abrir = useCallback((p: Preset = {}) => setPreset(p), [])
   const comDesfazer = useCallback(
@@ -181,11 +190,27 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         const ultimo = a.eventos[a.eventos.length - 1]
         setAlerta(AVISOS[ultimo])
         bipar(ultimo === 'fim-pausa' ? 1 : 2)
+        // Com a tela apagada ou em outro app, só a notificação chega até a pessoa.
+        if (document.visibilityState !== 'visible') void mostrarAviso(TITULO_AVISO[ultimo], AVISOS[ultimo])
       }
+      // Marca o instante exato do próximo fim, para não depender só do intervalo (que o navegador
+      // espaça em segundo plano).
+      window.clearTimeout(fim.current)
+      const ms = Rel.msAteProximoEvento(focoRef.current?.relogio ?? a.relogio)
+      if (ms !== null) fim.current = window.setTimeout(passo, ms + 30)
     }
+    const fim = { current: undefined as number | undefined }
     passo()
     const t = window.setInterval(passo, 500)
-    return () => window.clearInterval(t)
+    const voltou = () => {
+      if (document.visibilityState === 'visible') passo()
+    }
+    document.addEventListener('visibilitychange', voltou)
+    return () => {
+      window.clearInterval(t)
+      window.clearTimeout(fim.current)
+      document.removeEventListener('visibilitychange', voltou)
+    }
   }, [rodando])
 
   // Tela acesa enquanto o relógio corre (onde o navegador permite).
@@ -229,6 +254,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const mudar = useCallback((f: (r: Rel.Relogio) => Rel.Relogio) => setFoco((x) => (x ? { ...x, relogio: f(x.relogio) } : x)), [])
   const tocar = useCallback(() => {
     setAlerta(null)
+    // Primeira vez que o relógio dispara: pede a permissão do aviso (precisa de um toque).
+    if (situacaoDoAviso() === 'pergunta') void pedirAviso().then(setAvisoSistema)
     mudar((r) => (r.rodando ? Rel.pausar(r, Date.now()) : Rel.iniciar(r, Date.now())))
   }, [mudar])
   const minimizar = useCallback(() => setFoco((x) => (x ? { ...x, minimizado: true } : x)), [])
@@ -244,6 +271,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         <ModoFocoTela
           foco={tela}
           telaAcesa={telaAcesa}
+          avisoSistema={avisoSistema}
+          ativarAviso={() => void pedirAviso().then(setAvisoSistema)}
           tocar={tocar}
           minimizar={minimizar}
           zerar={() => {
@@ -348,6 +377,7 @@ function Folha({
   const [completo, setCompleto] = useState(!doFoco)
   const [topico, setTopico] = useState(preset.topico ?? '')
   const [obs, setObs] = useState('')
+  const [parei, setParei] = useState<string | null>(null) // null = não mexeu (mostra o que já está anotado)
   const [resolvidas, setResolvidas] = useState('')
   const [acertos, setAcertos] = useState('')
   const [continuar, setContinuar] = useState(false)
@@ -436,6 +466,7 @@ function Folha({
           origem: doFoco ? 'foco' : 'registro',
         })
       if (r) n = registrar(n, r)
+      if (!ehErros && linha && parei !== null && parei.trim()) n = definirPareiEm(n, linha.materia.id, parei, hoje)
       if (!ehErros && linha) {
         if (parteValida === 'revisao') n = concluirPelaSessao(n, linha.materia.id, topico, data)
         if (agendar) n = agendarRevisoes(n, { materiaId: linha.materia.id, topico, estudadoEm: data, intervalos })
@@ -660,6 +691,18 @@ function Folha({
                       <option key={t} value={t} />
                     ))}
                   </datalist>
+                </label>
+              )}
+              {!ehErros && linha && (
+                <label className="campo">
+                  <span>Parei em</span>
+                  <input
+                    value={parei ?? pareiEmDe(estado, linha.materia.id)?.texto ?? ''}
+                    maxLength={MAX_PAREI_EM}
+                    onChange={(e) => setParei(e.target.value)}
+                    placeholder="Ex.: cap. 3, art. 54, questão 12"
+                    autoComplete="off"
+                  />
                 </label>
               )}
               <label className="campo">

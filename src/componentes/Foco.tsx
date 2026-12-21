@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmtRelogio, minutosEstudados, mostrador, progresso, type ModoFoco, type Relogio } from '../dominio/foco'
+import type { SituacaoAviso } from './avisoFoco'
 import { IconeNota, IconeMinimizar, IconePausa, IconePlay, IconeRelogio, IconeZerar } from './Icones'
 
 export interface TelaFoco {
@@ -20,6 +21,8 @@ interface Props {
   trocarModo: (m: ModoFoco) => void
   ajustar: (campo: 'alvoMin' | 'focoMin' | 'pausaMin', delta: number) => void
   telaAcesa: boolean
+  avisoSistema: SituacaoAviso
+  ativarAviso: () => void
 }
 
 const MODOS: { id: ModoFoco; nome: string }[] = [
@@ -29,7 +32,7 @@ const MODOS: { id: ModoFoco; nome: string }[] = [
 ]
 
 /** Modo foco em tela cheia: relógio grande, um botão principal e salvar no fim. */
-export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, descartar, trocarModo, ajustar, telaAcesa }: Props) {
+export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, descartar, trocarModo, ajustar, telaAcesa, avisoSistema, ativarAviso }: Props) {
   const r = foco.relogio
   const [confirmar, setConfirmar] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
@@ -200,6 +203,17 @@ export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, des
       <p className="foco-rodape">
         <span className="so-teclado">Espaço inicia e pausa · Esc minimiza · </span>
         {telaAcesa ? 'A tela fica acesa enquanto o relógio corre. ' : ''}O tempo continua mesmo se você trocar de aba.
+        {avisoSistema === 'ligado' && ' Ao fim do foco, o aparelho avisa por notificação se o app estiver em segundo plano.'}
+        {avisoSistema === 'pergunta' && (
+          <>
+            {' '}
+            <button type="button" className="link-discreto" onClick={ativarAviso}>
+              Ativar aviso por notificação
+            </button>
+          </>
+        )}
+        {avisoSistema === 'bloqueado' && ' As notificações estão bloqueadas neste navegador: libere nas configurações do site para ser avisado com a tela apagada.'}
+        {avisoSistema === 'indisponivel' && ' Este navegador não mostra notificações: deixe o app aberto e a tela acesa para ouvir o aviso.'}
       </p>
     </div>
   )

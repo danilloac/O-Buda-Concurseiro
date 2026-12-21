@@ -91,6 +91,15 @@ export function avancar(r: Relogio, agora: number): { relogio: Relogio; eventos:
   return { relogio: n, eventos }
 }
 
+/** Milissegundos até o próximo aviso do relógio (fim do timer ou da fase do pomodoro), ou null se não há. */
+export function msAteProximoEvento(r: Relogio): number | null {
+  if (!r.rodando) return null
+  if (r.modo === 'cronometro') return null
+  if (r.modo === 'timer') return r.avisouFim ? null : Math.max(0, r.alvoMin * 60000 - r.estudoMs)
+  const dur = (r.fase === 'foco' ? r.focoMin : r.pausaMin) * 60000
+  return Math.max(0, dur - r.faseMs)
+}
+
 /** O que o mostrador exibe, em ms, e se é tempo extra (timer passou da meta). */
 export function mostrador(r: Relogio): { ms: number; extra: boolean; total: number } {
   if (r.modo === 'cronometro') return { ms: r.estudoMs, extra: false, total: 0 }

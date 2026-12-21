@@ -8,6 +8,7 @@ import { ajustarNoGiro } from '../dominio/sessoes'
 import { porMateria, porSemana, resumoGeral, semanasDoLog } from '../dominio/painel'
 import { Anel } from './Anel'
 import { Dica } from './Ajuda'
+import { ParouEm } from './ParouEm'
 import { useRegistrarSessao } from './RegistrarSessao'
 import { presetDaFila, useFilaDoDia } from './ProximoEstudo'
 import { AvisoAtencao } from './AtencaoMaterias'
@@ -127,6 +128,7 @@ function TrilhaDeHoje({ horas, daRotina, ajustado, diaSemana }: { horas: number;
               <span className="trilha-txt">
                 <b>{x.titulo}</b>
                 <small>{x.detalhe}</small>
+                {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} soLer className="pequeno" />}
               </span>
               <span className="pd-min">{x.minutos} min</span>
               <button type="button" className="pd-play" aria-label={`Iniciar ${x.titulo}`} onClick={() => iniciar(presetDaFila(x))}>

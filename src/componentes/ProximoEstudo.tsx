@@ -12,6 +12,7 @@ import {
   type FaixaMinutos,
   type LinhaGiro,
 } from '../dominio/giro'
+import { ParouEm } from './ParouEm'
 import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
 import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
@@ -144,6 +145,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           )}
         </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
+        {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos)} />
         <div className="proximo-acoes">
@@ -192,6 +194,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
                       <b>{y.titulo}</b>
                     )}
                     <small>{y.detalhe}</small>
+                    {y.frente !== 'erros' && <ParouEm materiaId={y.materiaId} soLer className="pequeno" />}
                     <TemposDoItem x={y} linhas={linhas} pequeno />
                   </span>
                   <span className="pd-min">{y.minutos} min</span>
