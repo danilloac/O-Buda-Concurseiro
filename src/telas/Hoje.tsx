@@ -16,7 +16,7 @@ export function Hoje() {
   const { estado, cofre } = useEstado()
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
-  const blocos = ['provas', 'numeros', 'proximo', 'aviso-edital', 'trilha', 'semana', 'registrado', 'constancia', 'edital-visto', 'lembretes'].map(bloco)
+  const blocos = ['provas', 'numeros', 'proximo', 'aviso-edital', 'trilha', 'semana', 'sequencia', 'edital-visto', 'lembretes'].map(bloco)
 
   return (
     <>

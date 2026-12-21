@@ -134,25 +134,9 @@ export function NotaSimulada() {
             )}
           </div>
 
-          {rende.length > 0 && res.nota !== null && (
-            <section className="cartao ns-rende" aria-label="Onde estudar rende mais nota">
-              <div className="secao-titulo">
-                <h2>Onde +10% de acerto rende mais</h2>
-                <span className="discreto">pelo número de questões e pelo peso</span>
-              </div>
-              <ol className="ns-rende-lista">
-                {rende.map((l) => (
-                  <li key={l.materia.id}>
-                    <span>{l.materia.nome}</span>
-                    <b>+{fmtNota(l.valor10)}</b>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-
           <GanhoPorTopico
             linhas={pontos}
+            rende={res.nota !== null ? rende : []}
             meta={meta}
             simulados={eSe}
             simular={(l) => l.pctMateriaSimulado !== null && mudaESe(l.materiaId, Math.round(l.pctMateriaSimulado * 1000) / 10)}
@@ -605,6 +589,7 @@ const fmtGanho = (v: number) => (v >= 0.095 ? `+${fmtNota(v, 1)}` : `+${fmtNota(
 /** "Onde ganho mais pontos": tópicos do Log pelo quanto a nota sobe se chegarem à meta. */
 function GanhoPorTopico({
   linhas,
+  rende,
   meta,
   simulados,
   simular,
@@ -612,6 +597,7 @@ function GanhoPorTopico({
   mandarParaRevisao,
 }: {
   linhas: LinhaPontos[]
+  rende: LinhaNota[]
   meta: number
   simulados: Record<string, number>
   simular: (l: LinhaPontos) => void
@@ -619,15 +605,41 @@ function GanhoPorTopico({
   mandarParaRevisao: (l: LinhaPontos) => void
 }) {
   const [todos, setTodos] = useState(false)
+  const [modo, setModo] = useState<'topicos' | 'materias'>('topicos')
+  const porMateria = modo === 'materias' && rende.length > 0
   const N = 8
   const vistos = todos ? linhas : linhas.slice(0, N)
   return (
     <section className="cartao ns-pontos" id="pontos" aria-label="Onde ganho mais pontos">
       <div className="secao-titulo">
         <h2>Onde ganho mais pontos</h2>
-        <span className="discreto">tópicos que mais sobem a nota se chegarem a {Math.round(meta * 100)}%</span>
+        {rende.length > 0 ? (
+          <div className="seg-modos" role="group" aria-label="Ver por">
+            <button type="button" className={!porMateria ? 'ativo' : ''} aria-pressed={!porMateria} onClick={() => setModo('topicos')}>
+              Tópicos
+            </button>
+            <button type="button" className={porMateria ? 'ativo' : ''} aria-pressed={porMateria} onClick={() => setModo('materias')}>
+              Matérias
+            </button>
+          </div>
+        ) : (
+          <span className="discreto">tópicos que mais sobem a nota se chegarem a {Math.round(meta * 100)}%</span>
+        )}
       </div>
-      {linhas.length === 0 ? (
+      {porMateria ? (
+        <>
+          <p className="discreto">Quanto a nota sobe com +10% de acerto na matéria, pelo número de questões e pelo peso.</p>
+          <ol className="ns-rende-lista">
+            {rende.map((l) => (
+              <li key={l.materia.id}>
+                <span>{l.materia.nome}</span>
+                <b>+{fmtNota(l.valor10)}</b>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {porMateria ? null : linhas.length === 0 ? (
         <p className="vazio">
           Nenhum tópico abaixo da meta com {MINIMO_QUESTOES_PONTOS} ou mais questões. Lance questões por tópico (pela folha ou pela planilha do Tec) para ver o ranking.
         </p>

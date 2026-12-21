@@ -24,7 +24,6 @@ import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { TresTempos } from '../componentes/TresTempos'
 import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
-import { EtiquetasRitmo } from '../componentes/AtencaoMaterias'
 import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
 import { mudancasDoGiro, type MudancasDoGiro } from '../dominio/mudancasGiro'
 import { GiroFechadoAviso } from '../componentes/GiroFechadoAviso'
@@ -167,7 +166,6 @@ export function Giro() {
                   <span className="linha-tempos">
                     <span className="discreto">{l.minutos} min feitos</span>
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
-                    <EtiquetasRitmo r={ritmos.get(l.materia.id)} uma />
                   </span>
                 </button>
                 {ehProxima ? (

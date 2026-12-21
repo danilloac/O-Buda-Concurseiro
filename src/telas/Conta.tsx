@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
 import { EscolhaTema } from '../componentes/Tema'
 import { hojeISO } from '../dominio/datas'
+import { ZerarQuestoes } from '../componentes/ZerarQuestoes'
 import { contarRegistros, PARTES_ZERAR, zerarRegistros, type ParteZerar } from '../dominio/zerar'
 
 const TEXTO_SYNC = {
@@ -17,6 +18,10 @@ const TEXTO_SYNC = {
 export function Conta() {
   const { estado, sessao, sync, restaurarInicial } = useEstado()
   const [confirmar, setConfirmar] = useState(false)
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [hash])
   const [textoRestaurar, setTextoRestaurar] = useState('')
   const p = estado.parametros
   const tempo = tempoDoGiro(p)
@@ -104,6 +109,7 @@ export function Conta() {
       </section>
 
       <ZerarRegistros />
+      <ZerarQuestoes />
 
       <section className="cartao conta">
         <h2>Dados</h2>
@@ -167,7 +173,7 @@ function ZerarRegistros() {
         lembretes e anotações continuam. Os outros planos não mudam.
       </p>
       <p className="discreto">
-        Quer apagar só as questões, de todas as matérias ou de uma? Use <Link to="/registrar">Questões → Zerar questões</Link>.
+        Quer apagar só as questões, de todas as matérias ou de uma? Use <a href="#zerar-questoes">Zerar questões</a>, logo abaixo.
       </p>
       {feito && !aberto && <p className="aviso-ok" role="status">{feito}</p>}
       {!aberto ? (
