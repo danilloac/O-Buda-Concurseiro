@@ -7,12 +7,14 @@ import { editarSessao, removerSessao } from '../dominio/sessoes'
 import type { FrenteSessao, LogQuestao, SessaoEstudo } from '../dominio/tipos'
 import { IconeRelogio } from './Icones'
 import { ItemEquivalente } from './TopicoTec'
+import { useRegistrarSessao } from './RegistrarSessao'
 
 const FRENTES = Object.keys(NOME_FRENTE) as FrenteSessao[]
 
 /** Sessões de estudo tocáveis: um toque abre a correção (matéria, frente, minutos, data, tópico, comentário) ou apaga. */
 export function ListaSessoes({ sessoes, mostrarData = false }: { sessoes: SessaoEstudo[]; mostrarData?: boolean }) {
   const { estado, atualizar } = useEstado()
+  const { comDesfazer } = useRegistrarSessao()
   const [editando, setEditando] = useState<string | null>(null)
   const nome = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const titulo = (s: SessaoEstudo) => (s.materiaId ? (nome.get(s.materiaId) ?? s.materiaId) : 'Caderno de erros')
@@ -29,7 +31,7 @@ export function ListaSessoes({ sessoes, mostrarData = false }: { sessoes: Sessao
               setEditando(null)
             }}
             apagar={() => {
-              atualizar((e) => removerSessao(e, s.id))
+              comDesfazer('Registro apagado', (e) => removerSessao(e, s.id))
               setEditando(null)
             }}
           />
@@ -83,7 +85,6 @@ export function EditarSessao({
   const [obs, setObs] = useState(s.obs)
   const [frente, setFrente] = useState<FrenteSessao>(s.frente)
   const [materiaId, setMateriaId] = useState<string>(s.materiaId ?? estado.giro.ordem[0] ?? estado.materias[0]?.id ?? '')
-  const [confirmar, setConfirmar] = useState(false)
   const precisaMateria = frente !== 'erros'
   const ok = !!data && minutos > 0 && (!precisaMateria || !!materiaId)
   return (
@@ -145,35 +146,23 @@ export function EditarSessao({
         Mudar matéria, frente, minutos ou data acerta o giro atual sozinho.
       </p>
       <div className="sessao-acoes">
-        {confirmar ? (
-          <>
-            <span>Apagar este registro?</span>
-            <button type="button" className="botao secundario pequeno" onClick={() => setConfirmar(false)}>
-              Não
-            </button>
-            <button type="button" className="botao perigo pequeno" onClick={apagar}>
-              Apagar
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="link-discreto perigo-link" onClick={() => setConfirmar(true)}>
-              Apagar
-            </button>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="botao secundario pequeno" onClick={fechar}>
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="botao pequeno"
-              disabled={!ok}
-              onClick={() => salvar({ minutos, data, topico: precisaMateria ? topico : '', obs, frente, materiaId: precisaMateria ? materiaId : null })}
-            >
-              Salvar
-            </button>
-          </>
-        )}
+        <>
+          <button type="button" className="link-discreto perigo-link" onClick={apagar}>
+            Apagar
+          </button>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="botao secundario pequeno" onClick={fechar}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="botao pequeno"
+            disabled={!ok}
+            onClick={() => salvar({ minutos, data, topico: precisaMateria ? topico : '', obs, frente, materiaId: precisaMateria ? materiaId : null })}
+          >
+            Salvar
+          </button>
+        </>
       </div>
     </li>
   )
@@ -182,6 +171,7 @@ export function EditarSessao({
 /** Linhas de questões do Log, tocáveis para corrigir ou apagar. */
 export function ListaQuestoes({ linhas, mostrarData = false }: { linhas: LogQuestao[]; mostrarData?: boolean }) {
   const { estado, atualizar } = useEstado()
+  const { comDesfazer } = useRegistrarSessao()
   const [editando, setEditando] = useState<string | null>(null)
   const nome = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   return (
@@ -197,7 +187,7 @@ export function ListaQuestoes({ linhas, mostrarData = false }: { linhas: LogQues
               setEditando(null)
             }}
             apagar={() => {
-              atualizar((e) => removerLinha(e, l.id))
+              comDesfazer('Questões apagadas', (e) => removerLinha(e, l.id))
               setEditando(null)
             }}
           />
@@ -231,7 +221,6 @@ export function ListaQuestoes({ linhas, mostrarData = false }: { linhas: LogQues
 function EditarQuestoes({ l, fechar, salvar, apagar }: { l: LogQuestao; fechar: () => void; salvar: (r: Parameters<typeof validar>[0]) => void; apagar: () => void }) {
   const { estado } = useEstado()
   const [r, setR] = useState({ data: l.data, materiaId: l.materiaId, topico: l.topico, resolvidas: l.resolvidas, acertos: l.acertos, obs: l.obs })
-  const [confirmar, setConfirmar] = useState(false)
   const erro = validar(r)
   const num = (v: string) => (v === '' ? 0 : Math.max(0, Math.floor(Number(v)) || 0))
   return (
@@ -270,30 +259,18 @@ function EditarQuestoes({ l, fechar, salvar, apagar }: { l: LogQuestao; fechar: 
       </div>
       {erro && <p className="erro" style={{ margin: 0 }}>{erro}</p>}
       <div className="sessao-acoes">
-        {confirmar ? (
-          <>
-            <span>Apagar estas questões?</span>
-            <button type="button" className="botao secundario pequeno" onClick={() => setConfirmar(false)}>
-              Não
-            </button>
-            <button type="button" className="botao perigo pequeno" onClick={apagar}>
-              Apagar
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="link-discreto perigo-link" onClick={() => setConfirmar(true)}>
-              Apagar
-            </button>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="botao secundario pequeno" onClick={fechar}>
-              Cancelar
-            </button>
-            <button type="button" className="botao pequeno" disabled={!!erro} onClick={() => salvar(r)}>
-              Salvar
-            </button>
-          </>
-        )}
+        <>
+          <button type="button" className="link-discreto perigo-link" onClick={apagar}>
+            Apagar
+          </button>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="botao secundario pequeno" onClick={fechar}>
+            Cancelar
+          </button>
+          <button type="button" className="botao pequeno" disabled={!!erro} onClick={() => salvar(r)}>
+            Salvar
+          </button>
+        </>
       </div>
     </li>
   )

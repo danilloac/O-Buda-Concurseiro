@@ -20,6 +20,35 @@ export interface DiaDeEstudo {
   minutos: number // o maior entre sessões e a estimativa pelo Log
   sessoes: number // minutos registrados em sessões
   conta: boolean // chegou ao mínimo da constância
+  folga?: boolean // dia de folga marcado (e sem estudo que conte)
+}
+
+// ---------- folgas: dias que não quebram a sequência ----------
+
+/** Segunda-feira da semana de uma data. */
+export function inicioDaSemana(iso: string): string {
+  const dow = new Date(paraUTC(iso)).getUTCDay() // 0 = domingo
+  return somarDias(iso, -((dow + 6) % 7))
+}
+export const limiteDeFolgas = (e: Pick<EstadoApp, 'parametros'>) => Math.max(0, e.parametros.folgasPorSemana ?? 1)
+export const ehFolga = (e: Pick<EstadoApp, 'folgas'>, data: string) => (e.folgas ?? []).includes(data)
+/** Folgas marcadas na semana (segunda a domingo) da data. */
+export function folgasNaSemana(e: Pick<EstadoApp, 'folgas'>, data: string): number {
+  const ini = inicioDaSemana(data)
+  const fim = somarDias(ini, 6)
+  return (e.folgas ?? []).filter((d) => d >= ini && d <= fim).length
+}
+/** Dá para marcar folga nesse dia? Só de hoje em diante e dentro do limite da semana. */
+export function podeMarcarFolga(e: Pick<EstadoApp, 'folgas' | 'parametros'>, data: string, hoje: string): boolean {
+  if (data < hoje) return false
+  return ehFolga(e, data) || folgasNaSemana(e, data) < limiteDeFolgas(e)
+}
+/** Marca ou tira a folga de um dia. */
+export function alternarFolga<T extends Pick<EstadoApp, 'folgas' | 'parametros'>>(e: T, data: string, hoje: string): T {
+  const atual = e.folgas ?? []
+  if (atual.includes(data)) return { ...e, folgas: atual.filter((d) => d !== data) }
+  if (!podeMarcarFolga(e, data, hoje)) return e
+  return { ...e, folgas: [...atual, data].sort() }
 }
 
 /** Minutos estudados em cada dia: só os registros (sessões) contam tempo; questões do Log não viram tempo. */
@@ -29,16 +58,17 @@ export function minutosPorDia(e: Pick<EstadoApp, 'sessoes'>): Map<string, number
   return m
 }
 
-export function diaDeEstudo(mapa: ReturnType<typeof minutosPorDia>, data: string, minimo: number): DiaDeEstudo {
+export function diaDeEstudo(mapa: ReturnType<typeof minutosPorDia>, data: string, minimo: number, folgas: string[] = []): DiaDeEstudo {
   const minutos = mapa.get(data) ?? 0
-  return { data, minutos, sessoes: minutos, conta: minutos >= minimo && minutos > 0 }
+  const conta = minutos >= minimo && minutos > 0
+  return { data, minutos, sessoes: minutos, conta, folga: !conta && folgas.includes(data) }
 }
 
 /** Os últimos `n` dias até hoje (o mais antigo primeiro). */
-export function faixaConstancia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros'>, hoje: string, n = 30): DiaDeEstudo[] {
+export function faixaConstancia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros' | 'folgas'>, hoje: string, n = 30): DiaDeEstudo[] {
   const mapa = minutosPorDia(e)
   const minimo = e.parametros.minConstancia ?? 20
-  return Array.from({ length: n }, (_, i) => diaDeEstudo(mapa, somarDias(hoje, i - n + 1), minimo))
+  return Array.from({ length: n }, (_, i) => diaDeEstudo(mapa, somarDias(hoje, i - n + 1), minimo, e.folgas))
 }
 
 export interface Sequencias {
@@ -47,23 +77,42 @@ export interface Sequencias {
   hojeConta: boolean
 }
 
-export function sequencias(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros'>, hoje: string): Sequencias {
+export function sequencias(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros' | 'folgas'>, hoje: string): Sequencias {
   const mapa = minutosPorDia(e)
   const minimo = e.parametros.minConstancia ?? 20
+  const folgas = e.folgas ?? []
   const conta = (d: string) => diaDeEstudo(mapa, d, minimo).conta
+  // Dia de folga segura a sequência: não soma, mas também não quebra.
+  const segura = (d: string) => conta(d) || folgas.includes(d)
   const hojeConta = conta(hoje)
   let atual = 0
-  for (let d = hojeConta ? hoje : somarDias(hoje, -1); conta(d); d = somarDias(d, -1)) atual++
+  for (let d = segura(hoje) ? hoje : somarDias(hoje, -1); segura(d); d = somarDias(d, -1)) if (conta(d)) atual++
   const datas = [...mapa.keys()].filter((d) => d <= hoje && conta(d)).sort()
   let recorde = 0
   let corrida = 0
   let anterior = ''
   for (const d of datas) {
-    corrida = anterior && somarDias(anterior, 1) === d ? corrida + 1 : 1
+    let emendou = !!anterior
+    for (let x = anterior ? somarDias(anterior, 1) : d; emendou && x < d; x = somarDias(x, 1)) if (!folgas.includes(x)) emendou = false
+    corrida = emendou ? corrida + 1 : 1
     recorde = Math.max(recorde, corrida)
     anterior = d
   }
   return { atual, recorde: Math.max(recorde, atual), hojeConta }
+}
+
+/** Recado curto e sem cobrança sobre a constância de hoje (ou null se não há o que dizer). */
+export function recadoDeConstancia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros' | 'folgas'>, hoje: string): string | null {
+  const mapa = minutosPorDia(e)
+  const minimo = e.parametros.minConstancia ?? 20
+  const dia = (d: string) => diaDeEstudo(mapa, d, minimo, e.folgas)
+  const h = dia(hoje)
+  if (h.conta) return null
+  if (h.folga) return 'Hoje é dia de folga: a sequência segue de pé.'
+  const o = dia(somarDias(hoje, -1))
+  const s = sequencias(e, hoje)
+  if (!o.conta && !o.folga && s.atual === 0 && s.recorde > 0) return 'Ontem ficou de fora, e tudo bem. Hoje é um novo dia.'
+  return null
 }
 
 export interface ResumoTopo {

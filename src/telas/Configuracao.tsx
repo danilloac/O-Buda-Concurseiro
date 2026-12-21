@@ -136,6 +136,7 @@ export function Configuracao() {
           </div>
           <Numero rotulo="Meta de acerto" valor={Math.round(p.metaAcerto * 100)} max={100} onValor={(v) => par({ metaAcerto: v / 100 })} sufixo="%" />
           <Numero rotulo="Dia conta na constância a partir de" valor={p.minConstancia ?? 20} passo={5} min={5} max={240} onValor={(v) => par({ minConstancia: v })} sufixo="min" />
+          <Numero rotulo="Folgas por semana (não quebram a sequência)" valor={p.folgasPorSemana ?? 1} passo={1} min={0} max={3} onValor={(v) => par({ folgasPorSemana: v })} sufixo="dias" />
           <Numero rotulo="Avisar matéria parada depois de" valor={diasParada(p)} passo={1} min={2} max={30} onValor={(v) => par({ diasMateriaParada: v })} sufixo="dias" />
           <p className="discreto cfg-nota">{ritmoEstimado(estado)}.</p>
         </section>

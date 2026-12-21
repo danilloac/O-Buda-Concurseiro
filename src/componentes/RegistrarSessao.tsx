@@ -37,8 +37,10 @@ interface Ctx {
   focoAberto: boolean
   /** Abre as anotações rápidas (de uma matéria ou a geral). */
   abrirNotas: (materiaId?: string) => void
+  /** Faz a mudança na hora e mostra "Desfazer" por 10 s, em vez de perguntar "tem certeza?". */
+  comDesfazer: (texto: string, mudar: (e: EstadoApp) => EstadoApp) => void
 }
-const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, abrirNotas: () => {} })
+const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, abrirNotas: () => {}, comDesfazer: () => {} })
 export const useRegistrarSessao = () => useContext(SessaoCtx)
 
 const CHIPS = [15, 25, 30, 45, 60, 90]
@@ -120,8 +122,16 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   })
   const [alerta, setAlerta] = useState<string | null>(null)
   const [telaAcesa, setTelaAcesa] = useState(false)
-  const { estado, atualizar } = useEstado()
+  const { estado, atualizar, lerEstado } = useEstado()
   const abrir = useCallback((p: Preset = {}) => setPreset(p), [])
+  const comDesfazer = useCallback(
+    (texto: string, mudar: (e: EstadoApp) => EstadoApp) => {
+      const anterior = lerEstado()
+      atualizar(mudar)
+      setAviso({ texto, desfazer: desfazer(anterior, lerEstado()) })
+    },
+    [atualizar, lerEstado],
+  )
   const [notas, setNotas] = useState<string | null>(null)
   const abrirNotas = useCallback((m?: string) => setNotas(m ?? 'geral'), [])
 
@@ -130,7 +140,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!aviso) return
-    const t = window.setTimeout(() => setAviso(null), 6000)
+    const t = window.setTimeout(() => setAviso(null), 10000)
     return () => window.clearTimeout(t)
   }, [aviso])
 
@@ -225,7 +235,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const tela: TelaFoco | null = foco ? { ...descrever(estado, foco.preset), relogio: foco.relogio, aviso: alerta } : null
 
-  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas }), [abrir, iniciar, foco, abrirNotas])
+  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas, comDesfazer }), [abrir, iniciar, foco, abrirNotas, comDesfazer])
 
   return (
     <SessaoCtx.Provider value={ctx}>
@@ -334,6 +344,8 @@ function Folha({
   const [outroDia, setOutroDia] = useState(ontem)
   const [comQuestoes, setComQuestoes] = useState(false)
   const [detalhes, setDetalhes] = useState(false)
+  // Vindo do relógio: só confere e salva; "Mudar algo" abre o formulário inteiro.
+  const [completo, setCompleto] = useState(!doFoco)
   const [topico, setTopico] = useState(preset.topico ?? '')
   const [obs, setObs] = useState('')
   const [resolvidas, setResolvidas] = useState('')
@@ -468,6 +480,18 @@ function Folha({
           </button>
         </div>
 
+        {!completo && (
+          <div className="folha-resumo">
+            <strong>{descrever(estado, { alvo, parte: ehErros ? undefined : parteValida }).titulo}</strong>
+            <span>{descrever(estado, { alvo, parte: ehErros ? undefined : parteValida }).detalhe}</span>
+            <span className="folha-resumo-min">
+              {minutos} min · hoje
+            </span>
+          </div>
+        )}
+
+        {completo && (
+        <>
         <div className="segmentado quando" role="radiogroup" aria-label="Quando você estudou">
           {(['hoje', 'ontem', 'outro'] as Quando[]).map((q) => (
             <button key={q} type="button" role="radio" aria-checked={quando === q} onClick={() => { setQuando(q); setErro(null) }}>
@@ -518,8 +542,10 @@ function Folha({
             </button>
           </div>
         )}
+        </>
+        )}
         {situacao && <p className={`discreto folha-situacao${foraDoGiro ? ' fora' : ''}`}>{situacao}</p>}
-        {faixaSituacao && (
+        {completo && faixaSituacao && (
           <TresTempos
             className="folha-tempos"
             rotulo={`Semana${ehErros ? ' (caderno de erros)' : parteValida === 'revisao' ? ' (revisão, todas as matérias)' : parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
@@ -528,6 +554,7 @@ function Folha({
           />
         )}
 
+        {completo && (<>
         <div className="campo">
           <span>{doFoco ? 'Tempo no relógio' : 'Quanto tempo?'}</span>
           <div className="folha-minutos">
@@ -643,6 +670,8 @@ function Folha({
           )}
         </div>
 
+        </>)}
+
         {erro && (
           <p className="erro" role="alert">
             {erro}
@@ -651,10 +680,16 @@ function Folha({
         <button type="button" className="botao largo grande-botao" onClick={salvar}>
           {minutos > 0 ? `Salvar ${minutos} min` : 'Lançar questões'}
         </button>
-        <label className="alternar folha-continuar">
-          <input type="checkbox" checked={continuar} onChange={(e) => setContinuar(e.target.checked)} />
-          <span>Salvar e registrar outro</span>
-        </label>
+        {completo ? (
+          <label className="alternar folha-continuar">
+            <input type="checkbox" checked={continuar} onChange={(e) => setContinuar(e.target.checked)} />
+            <span>Salvar e registrar outro</span>
+          </label>
+        ) : (
+          <button type="button" className="link-discreto folha-mudar" onClick={() => setCompleto(true)}>
+            Mudar algo (matéria, tipo, dia, tópico, questões)
+          </button>
+        )}
       </div>
     </div>
   )
