@@ -251,6 +251,8 @@ export interface EstadoApp {
   folgas?: string[]
   /** Ordem dos blocos de cada tela, escolhida arrastando (tela → ids dos blocos). Ausente = ordem padrão. */
   layouts?: Record<string, string[]>
+  /** Largura escolhida de cada bloco (tela → bloco → tela inteira ou meia tela). Ausente = a padrão do bloco. */
+  larguras?: Record<string, Record<string, 'cheia' | 'meia'>>
   sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
   agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)
   simulados: Simulado[] // desde a v9

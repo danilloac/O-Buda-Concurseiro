@@ -1941,3 +1941,7 @@ a.sessao { text-decoration: none; }
 .setas-organizar { display: flex; gap: 4px; }
 .setas-organizar button { width: 36px; height: 36px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto-2); border-radius: var(--r-sm); cursor: pointer; }
 .setas-organizar button:disabled { opacity: 0.35; cursor: default; }
+.largura-organizar { display: flex; flex: none; border: 1px solid var(--borda); border-radius: var(--r-sm); overflow: hidden; }
+.largura-organizar button { border: 0; background: var(--superficie); color: var(--texto-2); padding: 0 10px; height: 36px; font-size: var(--t-sm); cursor: pointer; }
+.largura-organizar button[aria-pressed='true'] { background: var(--primaria); color: var(--sobre-primaria, #fff); font-weight: 600; }
+@media (max-width: 520px) { .item-organizar { flex-wrap: wrap; } .item-organizar .nome { flex-basis: calc(100% - 60px); } }
