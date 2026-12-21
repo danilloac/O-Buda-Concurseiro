@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
-import { alternarFolga, folgasNaSemana, podeMarcarFolga, recadoDeConstancia, diasDoGiro, minutosPorDia, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias, somarDias, tempoNoPeriodo } from './evolucao'
+import { alternarFolga, diaDaSemanaSeg, diasEntre, ultimoDiaDoMes, folgasNaSemana, podeMarcarFolga, recadoDeConstancia, diasDoGiro, minutosPorDia, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias, somarDias, tempoNoPeriodo } from './evolucao'
 import { registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'
 
@@ -107,5 +107,18 @@ describe('Tempo só pelos registros', () => {
     e = { ...e, folgas: ['2026-12-04'] }
     expect(recadoDeConstancia(e, '2026-12-05')).toBeNull() // ontem foi folga
     expect(recadoDeConstancia(e, '2026-12-04')).toMatch(/folga/)
+  })
+})
+
+describe('diasEntre', () => {
+  it('lista todos os dias do intervalo e marca os que contaram', () => {
+    const e = { sessoes: [{ id: 'a', data: '2026-02-02', materiaId: 'x', frente: 'nucleo', minutos: 30, topico: '', obs: '', origem: 'registro', giro: 1 }], log: [], parametros: { minConstancia: 20 }, folgas: [] } as never
+    const dias = diasEntre(e, '2026-02-01', '2026-02-28')
+    expect(dias).toHaveLength(28)
+    expect(dias.filter((d) => d.conta).map((d) => d.data)).toEqual(['2026-02-02'])
+  })
+  it('dia da semana começa na segunda e o último dia do mês acerta fevereiro', () => {
+    expect(diaDaSemanaSeg('2026-12-21')).toBe(0)
+    expect(ultimoDiaDoMes(2028, 2)).toBe('2028-02-29')
   })
 })

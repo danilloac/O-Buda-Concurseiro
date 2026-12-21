@@ -71,6 +71,26 @@ export function faixaConstancia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametr
   return Array.from({ length: n }, (_, i) => diaDeEstudo(mapa, somarDias(hoje, i - n + 1), minimo, e.folgas))
 }
 
+/** Todos os dias de `de` até `ate` (inclusive), com minutos, folga e se contou. */
+export function diasEntre(e: Pick<EstadoApp, 'sessoes' | 'log' | 'parametros' | 'folgas'>, de: string, ate: string): DiaDeEstudo[] {
+  const mapa = minutosPorDia(e)
+  const minimo = e.parametros.minConstancia ?? 20
+  const dias: DiaDeEstudo[] = []
+  for (let d = de; d <= ate; d = somarDias(d, 1)) dias.push(diaDeEstudo(mapa, d, minimo, e.folgas))
+  return dias
+}
+
+/** Dia da semana com segunda = 0. */
+export function diaDaSemanaSeg(iso: string): number {
+  const [a, m, d] = iso.split('-').map(Number)
+  return (new Date(Date.UTC(a, m - 1, d)).getUTCDay() + 6) % 7
+}
+
+/** Último dia do mês (AAAA-MM-DD) de um mês 1-12. */
+export function ultimoDiaDoMes(ano: number, mes: number): string {
+  return new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10)
+}
+
 export interface Sequencias {
   atual: number // dias seguidos até hoje (ou até ontem, se hoje ainda não contou)
   recorde: number
