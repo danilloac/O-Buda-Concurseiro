@@ -5,9 +5,9 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { Numero } from '../componentes/CamposMateria'
 import { alterarLembrete, alterarParametros, novoLembrete, removerLembrete, removerProva, salvarProva, validarDivisao } from '../dominio/config'
-import { faixaAutomatica, faixaDeErros, faixaDeRevisao, metasDoGiro, PASSADAS_CURTAS, ritmoEstimado, tamanhoDaPassada, tempoDoGiro } from '../dominio/giro'
+import { faixaAutomatica, faixaDeErros, faixaDeRevisao, ritmoEstimado, tempoDoGiro } from '../dominio/giro'
 import { TresTempos } from '../componentes/TresTempos'
-import type { FaixaMeta, Materia, NivelExperiencia, Parametros } from '../dominio/tipos'
+import type { FaixaMeta, NivelExperiencia, Parametros } from '../dominio/tipos'
 import { provasDoPlano } from '../dominio/cartaoProva'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
@@ -187,8 +187,6 @@ export function Configuracao() {
         </div>
       </section>
 
-      <CiclosCurtos />
-
       <div className="grade duas" style={{ marginTop: 14 }}>
         <section className="cartao">
           <div className="secao-titulo">
@@ -299,49 +297,3 @@ function ProvasNaTelaHoje() {
   )
 }
 
-/** "Prefiro ciclos curtos": passadas de 5, 10 ou 15 min pela matéria, sem mudar as metas. */
-function CiclosCurtos() {
-  const { estado, atualizar } = useEstado()
-  const tamanho = tamanhoDaPassada(estado.parametros)
-  const escolher = (n: number | null) => atualizar((e) => alterarParametros(e, { passadaCurta: n }))
-  // Exemplo com uma matéria de verdade do giro (a de ideal mais perto de 30 min).
-  const metas = metasDoGiro(estado)
-  const exemplo = estado.giro.ordem
-    .map((id) => ({ m: estado.materias.find((x) => x.id === id), meta: metas.get(id) }))
-    .filter((x): x is { m: Materia; meta: NonNullable<typeof x.meta> } => !!x.m && !!x.meta && x.meta.ideal > 0)
-    .sort((a, b) => Math.abs(a.meta.ideal - 30) - Math.abs(b.meta.ideal - 30))[0]
-  const n = tamanho ?? 10
-  return (
-    <section className="cartao formulario" style={{ marginTop: 14 }}>
-      <div className="secao-titulo">
-        <h2>Ciclos curtos</h2>
-      </div>
-      <p className="discreto cfg-nota">
-        Para dias de pequenas brechas: em vez de fazer a matéria de uma vez, o Próximo e o plano de Hoje dividem o tempo dela em passadas curtas e voltam a
-        ela mais vezes até fechar o giro. O tempo de cada matéria (mínimo, ideal e máximo) continua o mesmo.
-      </p>
-      <button className={`check${tamanho ? ' feito' : ''}`} aria-pressed={!!tamanho} onClick={() => escolher(tamanho ? null : 10)}>
-        <span className="caixa">{tamanho ? '✓' : ''}</span> Prefiro ciclos curtos
-      </button>
-      {tamanho && (
-        <div className="cfg-passadas">
-          <span id="cfg-passada">Cada passada</span>
-          <div className="segmentado" role="radiogroup" aria-labelledby="cfg-passada">
-            {PASSADAS_CURTAS.map((v) => (
-              <button key={v} role="radio" aria-checked={tamanho === v} className={tamanho === v ? 'ativo' : ''} onClick={() => escolher(v)}>
-                {v} min
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {exemplo && (
-        <p className="discreto cfg-nota">
-          Exemplo: {exemplo.m.nome} tem {exemplo.meta.ideal} min de ideal no giro. Com passadas de {n} min, são{' '}
-          {Math.ceil(exemplo.meta.ideal / n)} passadas pela matéria
-          {exemplo.meta.minimo > 0 ? ` (${Math.ceil(exemplo.meta.minimo / n)} até o mínimo de ${exemplo.meta.minimo} min)` : ''}.
-        </p>
-      )}
-    </section>
-  )
-}

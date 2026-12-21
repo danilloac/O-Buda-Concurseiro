@@ -69,6 +69,5 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   else if (l.nivel === 'Lei seca') motivos.push('É lei seca: rende mais em passadas frequentes.')
   if (r?.parada) motivos.push(`Está ${textoParada(r)}: voltar a ela evita esquecer o que já estudou.`)
   else if (r?.atrasada) motivos.push(`Está ${r.atraso} min atrás do ritmo da semana.`)
-  if (x.passada) motivos.push(`Você prefere ciclos curtos: esta é a passada ${x.passada.atual} de ${x.passada.total}.`)
   return motivos
 }

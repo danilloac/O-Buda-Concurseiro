@@ -71,13 +71,13 @@ describe('fase da semana', () => {
 })
 
 describe('plano e fila depois dos mínimos', () => {
-  it('rumo ao ideal: as matérias difíceis primeiro, alternando com erros e revisão', () => {
+  it('rumo ao ideal: as matérias mais longe da meta, alternando fáceis e difíceis, e com erros e revisão', () => {
     const base = comNivel(estadoInicial(), ['redes', 'governanca'])
     const e = naMeta(base, 'minimo')
     const p = planoDoDia(e, 3)
     expect(p.fase).toBe('ideal')
     const nomes = p.materias.map((m) => m.materia.id)
-    expect(nomes.slice(0, 2).sort()).toEqual(['governanca', 'redes'])
+    expect(nomes.slice(0, 2).sort()).toEqual(['dev-sistemas', 'redes'])
     // Erros e revisão só até o ideal da semana (cabem no % do dia).
     expect(p.erros).toBe(20)
     expect(p.revisao).toBe(35)

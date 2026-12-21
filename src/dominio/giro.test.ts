@@ -151,9 +151,8 @@ describe('Diário do giro', () => {
     const p = planoDoDia(estado, 3)
     expect([p.erros, p.revisao, p.ineditas]).toEqual([20, 35, 125])
     expect(p.materias.map((m) => [m.materia.nome, m.nucleo, m.cauda])).toEqual([
-      ['Português', 10, 0],
+      ['Direito Administrativo', 30, 0],
       ['Dev. Sistemas', 35, 20],
-      ['Governança de TI', 15, 5],
       ['Redes', 25, 15],
     ])
     expect(p.topicos).toHaveLength(1)
@@ -168,7 +167,7 @@ describe('Diário do giro', () => {
       ...estado,
       giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, nucleo: marc.nucleo + antes.nucleo } } },
     }
-    const redes = planoDoDia(depois, 3, undefined, antes.nucleo).materias.find((m) => m.materia.id === id)!
+    const redes = planoDoDia(depois, 3, undefined, antes.nucleo, { erros: 0, revisao: 0, porMateria: { [id]: antes.nucleo } }).materias.find((m) => m.materia.id === id)!
     expect([redes.nucleo, redes.cauda]).toEqual([0, antes.cauda])
   })
 
@@ -180,7 +179,7 @@ describe('Diário do giro', () => {
       ...estado,
       giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, cauda: marc.cauda + antes.cauda } } },
     }
-    const dev = planoDoDia(depois, 3, undefined, antes.cauda).materias.find((m) => m.materia.id === id)!
+    const dev = planoDoDia(depois, 3, undefined, antes.cauda, { erros: 0, revisao: 0, porMateria: { [id]: antes.cauda } }).materias.find((m) => m.materia.id === id)!
     expect([dev.nucleo, dev.cauda]).toEqual([antes.nucleo, 0])
   })
 
@@ -194,7 +193,7 @@ describe('Diário do giro', () => {
     expect([l.marcacao.nucleo, l.marcacao.cauda]).toEqual([linhaAntes.marcacao.nucleo, linhaAntes.marcacao.cauda])
     expect(faixaDaParte(l, 'nucleo').feito).toBe(linhaAntes.marcacao.nucleo)
     // A matéria pede 20 min a menos hoje, e a divisão núcleo/cauda olha só as questões.
-    const redes = planoDoDia(depois, 3).materias.find((m) => m.materia.id === id)!
+    const redes = planoDoDia(depois, 3, undefined, 0, { erros: 0, revisao: 0, porMateria: { [id]: 20 } }).materias.find((m) => m.materia.id === id)!
     expect(redes.minutos).toBe(antes.minutos - 20)
     const p = depois.parametros.pctNucleo
     expect(redes.nucleo).toBe(Math.min(redes.minutos, Math.max(0, arred((l.marcacao.nucleo + l.marcacao.cauda + redes.minutos) * p) - l.marcacao.nucleo)))
