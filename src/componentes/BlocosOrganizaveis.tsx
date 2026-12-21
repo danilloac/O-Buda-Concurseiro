@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useEstado } from '../dados/Estado'
+import { bloco as blocoDoCatalogo, CATALOGO } from './catalogo'
 
 export interface Bloco {
   id: string
@@ -36,11 +37,15 @@ function reposicionar(ordem: string[], id: string, alvo: string, depois: boolean
  * remover (✕), tudo à vista. Os removidos voltam pela lista "Adicionar componentes".
  * Fora do modo Organizar nada é arrastável, então a página rola normalmente no celular.
  */
-export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Bloco[] }) {
+export function BlocosOrganizaveis({ tela, blocos: daTela }: { tela: string; blocos: Bloco[] }) {
   const { estado, atualizar } = useEstado()
   const [organizando, setOrganizando] = useState(false)
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [ordemLocal, setOrdemLocal] = useState<string[] | null>(null)
+  const idsDaTela = daTela.map((b) => b.id)
+  // Blocos de outras telas colocados aqui (só os que ainda existem no catálogo e não são da própria tela).
+  const extras = (estado.extras?.[tela] ?? []).filter((id) => CATALOGO[id] && !idsDaTela.includes(id))
+  const blocos = useMemo(() => [...daTela, ...extras.map(blocoDoCatalogo)], [daTela, extras.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
   const padrao = useMemo(() => blocos.map((b) => b.id), [blocos])
 
   const ordemSalva = ordenarBlocos(padrao, estado.layouts?.[tela])
@@ -50,7 +55,7 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
   const efetivos = new Map(blocos.map((b) => [b.id, { ...b, largura: (larguras[b.id] ?? b.largura) as Largura }]))
   const visiveis = ordem.filter((id) => !ocultosSalvos.includes(id))
   const personalizada =
-    !mesmaOrdem(ordemSalva, padrao) || ocultosSalvos.length > 0 || blocos.some((b) => (larguras[b.id] ?? b.largura) !== b.largura)
+    !mesmaOrdem(ordemSalva, padrao) || extras.length > 0 || ocultosSalvos.length > 0 || blocos.some((b) => (larguras[b.id] ?? b.largura) !== b.largura)
 
   const mudar = (f: (e: typeof estado) => typeof estado) => atualizar(f)
 
@@ -83,6 +88,16 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
       return { ...e, ocultos: Object.keys(todos).length ? todos : undefined }
     })
 
+  const colocarExtra = (id: string, colocar: boolean) =>
+    mudar((e) => {
+      const todos = { ...(e.extras ?? {}) }
+      const atual = (todos[tela] ?? []).filter((x) => x !== id)
+      const novo = colocar ? [...atual, id] : atual
+      if (novo.length) todos[tela] = novo
+      else delete todos[tela]
+      return { ...e, extras: Object.keys(todos).length ? todos : undefined }
+    })
+
   const voltarAoPadrao = () =>
     mudar((e) => {
       const sem = <T,>(m: Record<string, T> | undefined) => {
@@ -90,7 +105,7 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
         delete c[tela]
         return Object.keys(c).length ? c : undefined
       }
-      return { ...e, layouts: sem(e.layouts), larguras: sem(e.larguras), ocultos: sem(e.ocultos) }
+      return { ...e, layouts: sem(e.layouts), larguras: sem(e.larguras), ocultos: sem(e.ocultos), extras: sem(e.extras) }
     })
 
   const moverUm = (id: string, delta: number) => {
@@ -232,7 +247,7 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
                 Meia
               </button>
             </span>
-            <button type="button" className="remover-bloco" aria-label={`Remover ${b.titulo} da tela`} title="Remover da tela" onClick={() => definirOculto(id, true)}>
+            <button type="button" className="remover-bloco" aria-label={`Remover ${b.titulo} da tela`} title="Remover da tela" onClick={() => (extras.includes(id) ? colocarExtra(id, false) : definirOculto(id, true))}>
               ✕
             </button>
           </span>
@@ -270,19 +285,39 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
         )}
       </div>
 
-      {organizando && ocultosSalvos.length > 0 && (
+      {organizando && (ocultosSalvos.length > 0 || Object.keys(CATALOGO).some((id) => !padrao.includes(id))) && (
         <section className="cartao adicionar-blocos" aria-label="Adicionar componentes">
           <div className="secao-titulo">
             <h2>Adicionar componentes</h2>
-            <span className="discreto">removidos desta tela</span>
           </div>
-          <div className="adicionar-lista">
-            {ocultosSalvos.map((id) => (
-              <button key={id} type="button" className="botao secundario pequeno" onClick={() => definirOculto(id, false)}>
-                + {efetivos.get(id)?.titulo}
-              </button>
-            ))}
-          </div>
+          {ocultosSalvos.length > 0 && (
+            <>
+              <p className="discreto adicionar-grupo">Removidos desta tela</p>
+              <div className="adicionar-lista">
+                {ocultosSalvos.map((id) => (
+                  <button key={id} type="button" className="botao secundario pequeno" onClick={() => definirOculto(id, false)}>
+                    + {efetivos.get(id)?.titulo}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {[...new Set(Object.values(CATALOGO).map((d) => d.de))].map((de) => {
+            const ids = Object.keys(CATALOGO).filter((id) => CATALOGO[id].de === de && !padrao.includes(id))
+            if (!ids.length) return null
+            return (
+              <div key={de}>
+                <p className="discreto adicionar-grupo">Da tela {de}</p>
+                <div className="adicionar-lista">
+                  {ids.map((id) => (
+                    <button key={id} type="button" className="botao secundario pequeno" onClick={() => colocarExtra(id, true)}>
+                      + {CATALOGO[id].titulo}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
         </section>
       )}
     </>

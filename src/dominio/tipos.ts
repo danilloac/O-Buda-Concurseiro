@@ -255,6 +255,8 @@ export interface EstadoApp {
   larguras?: Record<string, Record<string, 'cheia' | 'meia'>>
   /** Blocos tirados de cada tela (tela → ids). Voltam pelo modo Organizar. */
   ocultos?: Record<string, string[]>
+  /** Blocos de outras telas colocados em cada tela (tela → ids do catálogo). */
+  extras?: Record<string, string[]>
   sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
   agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)
   simulados: Simulado[] // desde a v9
