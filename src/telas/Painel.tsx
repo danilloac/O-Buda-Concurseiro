@@ -7,6 +7,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { porMateria, porSemana, resumoGeral, semanasDoLog } from '../dominio/painel'
 import { hojeISO } from '../dominio/datas'
+import { BlocosOrganizaveis, type Bloco } from '../componentes/BlocosOrganizaveis'
 import { GraficoColunas, GraficoLinha, Minilinha, type Ponto } from '../componentes/Graficos'
 
 const curta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -62,24 +63,10 @@ export function Painel() {
     ),
   }))
 
-  return (
-    <>
-      <header className="topo">
-        <div>
-          <div className="sobre">Visão geral e gráficos</div>
-          <h1>Painel</h1>
-        </div>
-        <BotaoTec />
-      </header>
-      <IntroTela id="painel" titulo="Sua evolução em números">
-        <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo giro.</p>
-      </IntroTela>
-
-      <TempoPeriodo />
-
-      <Constancia hoje={hoje} />
-
-
+  const blocos: Bloco[] = [
+    { id: 'tempo', titulo: 'Tempo de estudo', largura: 'cheia', conteudo: <TempoPeriodo /> },
+    { id: 'constancia', titulo: 'Constância', largura: 'cheia', conteudo: <Constancia hoje={hoje} /> },
+    { id: 'resumo', titulo: 'Resumo geral', largura: 'cheia', conteudo: (
       <section className="kpis quatro" aria-label="Resumo geral">
         <div className="kpi">
           <span className="kpi-rotulo">Questões</span>
@@ -103,6 +90,8 @@ export function Painel() {
         </div>
       </section>
 
+    ) },
+    { id: 'graficos', titulo: 'Questões e acerto por semana', largura: 'cheia', conteudo: (
       <div className="grade graficos">
         <section className="cartao">
           <div className="secao-titulo">
@@ -123,7 +112,9 @@ export function Painel() {
         </section>
       </div>
 
-      <section className="cartao" style={{ marginTop: 14 }}>
+    ) },
+    { id: 'por-materia', titulo: 'Acerto por matéria', largura: 'cheia', conteudo: (
+      <section className="cartao">
         <div className="secao-titulo">
           <h2>Acerto por matéria</h2>
           <span className="discreto">da mais fraca para a mais forte</span>
@@ -152,7 +143,9 @@ export function Painel() {
         </p>
       </section>
 
-      <details className="cartao tabela-semanas" style={{ marginTop: 14 }}>
+    ) },
+    { id: 'tabela-materias', titulo: 'Tabela por matéria', largura: 'cheia', conteudo: (
+      <details className="cartao tabela-semanas">
         <summary>Tabela por matéria: questões, acertos e evolução</summary>
         <div className="tabela-rolagem">
           <table className="tabela">
@@ -190,7 +183,9 @@ export function Painel() {
         </div>
       </details>
 
-      <details className="cartao tabela-semanas" style={{ marginTop: 14 }}>
+    ) },
+    { id: 'tabela-semanas', titulo: 'Números por semana', largura: 'cheia', conteudo: (
+      <details className="cartao tabela-semanas">
         <summary>Ver os números por semana</summary>
         <div className="tabela-rolagem">
           <table className="tabela">
@@ -215,6 +210,23 @@ export function Painel() {
           </table>
         </div>
       </details>
+    ) },
+  ]
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre">Visão geral e gráficos</div>
+          <h1>Painel</h1>
+        </div>
+        <BotaoTec />
+      </header>
+      <IntroTela id="painel" titulo="Sua evolução em números">
+        <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo giro.</p>
+      </IntroTela>
+
+      <BlocosOrganizaveis tela="painel" blocos={blocos} />
     </>
   )
 }
