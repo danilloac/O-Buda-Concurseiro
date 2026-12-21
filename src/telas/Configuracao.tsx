@@ -1,3 +1,4 @@
+import { diasParada } from '../dominio/ritmoMaterias'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
@@ -125,6 +126,7 @@ export function Configuracao() {
           </div>
           <Numero rotulo="Meta de acerto" valor={Math.round(p.metaAcerto * 100)} max={100} onValor={(v) => par({ metaAcerto: v / 100 })} sufixo="%" />
           <Numero rotulo="Dia conta na constância a partir de" valor={p.minConstancia ?? 20} passo={5} min={5} max={240} onValor={(v) => par({ minConstancia: v })} sufixo="min" />
+          <Numero rotulo="Avisar matéria parada depois de" valor={diasParada(p)} passo={1} min={2} max={30} onValor={(v) => par({ diasMateriaParada: v })} sufixo="dias" />
           <p className="discreto cfg-nota">{ritmoEstimado(estado)}.</p>
         </section>
 

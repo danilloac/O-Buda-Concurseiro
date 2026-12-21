@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
-import { faixaAcerto } from '../dominio/log'
+import { faixaAcerto, fmtPct } from '../dominio/log'
+import { ondeGanhoMaisPontos, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '../dominio/pontos'
+import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 import { alterarRegras, calcularNota, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
 import type { RegraBloco, RegrasNota } from '../dominio/tipos'
 import { IntroTela } from '../componentes/Ajuda'
@@ -33,6 +35,8 @@ export function NotaSimulada() {
   const meta = estado.parametros.metaAcerto
   const rende = ondeRendeMais(res)
   const historico = useMemo(() => notasPorGiro(estado, hoje), [estado, hoje])
+  // O ranking usa sempre o acerto real (sem o "e se"), para não mudar enquanto se simula.
+  const pontos = useMemo(() => ondeGanhoMaisPontos(estado, real ?? res), [estado, real, res])
   const doGiro = regras.acertoDe === 'giro'
   const comCota = regras.cota !== null && regras.notaMinima !== null
 
@@ -146,6 +150,15 @@ export function NotaSimulada() {
               </ol>
             </section>
           )}
+
+          <GanhoPorTopico
+            linhas={pontos}
+            meta={meta}
+            simulados={eSe}
+            simular={(l) => l.pctMateriaSimulado !== null && mudaESe(l.materiaId, Math.round(l.pctMateriaSimulado * 1000) / 10)}
+            naRevisao={(l) => estaNaRevisao(estado.revisao, l.materia, l.topico)}
+            mandarParaRevisao={(l) => atualizar((e) => adicionarNaRevisao(e, { materia: l.materia, topico: l.topico, acumulado: l.pct }))}
+          />
 
           {res.blocos.map((b) => (
             <Bloco key={b.nome} b={b} meta={meta} mudaESe={mudaESe} anula={regras.anulaErrada} />
@@ -584,5 +597,87 @@ function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; r
         </button>
       </div>
     </div>
+  )
+}
+
+const fmtGanho = (v: number) => (v >= 0.095 ? `+${fmtNota(v, 1)}` : `+${fmtNota(v, 2)}`)
+
+/** "Onde ganho mais pontos": tópicos do Log pelo quanto a nota sobe se chegarem à meta. */
+function GanhoPorTopico({
+  linhas,
+  meta,
+  simulados,
+  simular,
+  naRevisao,
+  mandarParaRevisao,
+}: {
+  linhas: LinhaPontos[]
+  meta: number
+  simulados: Record<string, number>
+  simular: (l: LinhaPontos) => void
+  naRevisao: (l: LinhaPontos) => boolean
+  mandarParaRevisao: (l: LinhaPontos) => void
+}) {
+  const [todos, setTodos] = useState(false)
+  const N = 8
+  const vistos = todos ? linhas : linhas.slice(0, N)
+  return (
+    <section className="cartao ns-pontos" id="pontos" aria-label="Onde ganho mais pontos">
+      <div className="secao-titulo">
+        <h2>Onde ganho mais pontos</h2>
+        <span className="discreto">tópicos que mais sobem a nota se chegarem a {Math.round(meta * 100)}%</span>
+      </div>
+      {linhas.length === 0 ? (
+        <p className="vazio">
+          Nenhum tópico abaixo da meta com {MINIMO_QUESTOES_PONTOS} ou mais questões. Lance questões por tópico (pela folha ou pela planilha do Tec) para ver o ranking.
+        </p>
+      ) : (
+        <>
+          <ol className="ns-pontos-lista">
+            {vistos.map((l) => {
+              const jaNaFila = naRevisao(l)
+              const simulando = simulados[l.materiaId] !== undefined
+              return (
+                <li key={l.chave}>
+                  <div className="nsp-txt">
+                    <b>{l.topico}</b>
+                    <small className="discreto">
+                      {l.materia} · <span className={`pct ${faixaAcerto(l.pct, meta)}`}>{fmtPct(l.pct)}</span> em {l.resolvidas} questões · ≈ {fmtQ(l.questoes)} questões na prova
+                      {l.fonte === 'edital' ? (l.item ? ` (item ${l.item.n} do edital)` : '') : ' (estimado pelas questões feitas)'}
+                    </small>
+                  </div>
+                  <span className="nsp-ganho" title="Quanto a nota final (0 a 10) sobe se este tópico chegar à meta">
+                    {fmtGanho(l.ganho)}
+                  </span>
+                  <span className="nsp-acoes">
+                    {l.pctMateriaSimulado !== null && (
+                      <button type="button" className="botao secundario pequeno" onClick={() => simular(l)} title={`Simula ${l.materia} com ${fmtPct(l.pctMateriaSimulado)}, como se este tópico chegasse a ${Math.round(meta * 100)}%`}>
+                        {simulando ? 'Simulando' : 'Simular'}
+                      </button>
+                    )}
+                    {jaNaFila ? (
+                      <span className="discreto nsp-fila">na revisão</span>
+                    ) : (
+                      <button type="button" className="botao secundario pequeno" onClick={() => mandarParaRevisao(l)}>
+                        + Revisão
+                      </button>
+                    )}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+          {linhas.length > N && (
+            <button type="button" className="link-discreto" onClick={() => setTodos((v) => !v)}>
+              {todos ? 'Mostrar só os primeiros' : `Ver todos os ${linhas.length} tópicos`}
+            </button>
+          )}
+          <p className="discreto ns-nota-rodape">
+            O peso de cada tópico vem do item do edital ligado a ele (Tec × edital): a parte do item na matéria, ou a incidência nas provas. Sem item ligado, o app estima pelas
+            questões feitas. <b>Simular</b> põe na matéria o acerto que ela teria com o tópico na meta, para ver a nota mudar acima.
+          </p>
+        </>
+      )}
+    </section>
   )
 }

@@ -1728,3 +1728,48 @@ a.sessao { text-decoration: none; }
 .proximo-cabeca:has(.proximo-passada) { justify-content: flex-start; flex-wrap: wrap; }
 .proximo-cabeca:has(.proximo-passada) .proximo-min { margin-left: auto; }
 .cfg-passadas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e2); }
+
+/* ---------- Tenho X min e Por que esta (card Próximo) ---------- */
+.proximo-porque { margin: calc(-1 * var(--e2)) 0 var(--e3); }
+.proximo-porque-botao { background: transparent; border: 0; padding: 2px 0; color: rgb(255 255 255 / 85%); font-weight: 600; font-size: var(--t-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.proximo-porque-botao:hover { color: #fff; }
+.proximo-porque-lista { margin: var(--e1) 0 0; padding-left: 18px; font-size: var(--t-sm); color: rgb(255 255 255 / 88%); display: grid; gap: 3px; }
+.tenho-agora { margin-top: var(--e4); padding-top: var(--e3); border-top: 1px solid rgb(255 255 255 / 16%); }
+.tenho-rotulo { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; margin-bottom: 6px; }
+.tenho-agora .atalhos button { background: transparent; color: #fff; border-color: rgb(255 255 255 / 40%); min-height: 36px; }
+.tenho-agora .atalhos button:hover { border-color: #fff; color: #fff; background: rgb(255 255 255 / 10%); }
+.tenho-agora .atalhos button.ativo { background: #fff; color: #2d2463; border-color: #fff; }
+.tenho-agora .atalhos .tenho-limpar { border-style: dashed; }
+.tenho-nota { color: rgb(255 255 255 / 78%) !important; margin: 6px 0 0; font-size: var(--t-xs); }
+
+/* ---------- Ritmo das matérias: parada e atraso ---------- */
+.ritmo-tag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.ritmo-tag.parada { background: color-mix(in srgb, var(--perigo) 14%, transparent); color: var(--perigo-tx); }
+.ritmo-tag.atraso { background: var(--acento-suave); color: var(--acento-tx); }
+.ritmo-detalhe { font-size: var(--t-xs); }
+.atencao-materias > p { margin: 0 0 var(--e2); font-size: var(--t-sm); }
+.atencao-lista { list-style: none; margin: 0; padding: 0; }
+.atencao-lista li { display: flex; align-items: center; gap: var(--e3); padding: var(--e2) 0; border-top: 1px solid var(--borda); }
+.atencao-lista li:first-child { border-top: 0; }
+.atencao-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.atencao-txt b { font-size: var(--t-md); }
+.atencao-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.atencao-txt small { font-size: var(--t-xs); }
+.atencao-lista .pd-play { border-color: var(--borda-forte); color: var(--primaria); }
+.atencao-lista .pd-play:hover { background: var(--primaria); color: var(--sobre-primaria); border-color: var(--primaria); }
+.atencao-materias .pd-mais { color: var(--texto-3) !important; }
+
+/* ---------- Onde ganho mais pontos (Nota simulada) ---------- */
+.ns-pontos-lista { margin: 0 0 var(--e2); padding: 0; list-style: none; counter-reset: pontos; }
+.ns-pontos-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--e3); align-items: center; padding: 10px 0; border-top: 1px solid var(--borda); counter-increment: pontos; }
+.ns-pontos-lista li:first-child { border-top: 0; }
+.nsp-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nsp-txt b::before { content: counter(pontos) '. '; color: var(--texto-3); }
+.nsp-txt small { font-size: var(--t-xs); }
+.nsp-ganho { font-weight: 800; color: var(--ideal-tx); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nsp-acoes { display: inline-flex; gap: 6px; align-items: center; }
+.nsp-fila { font-size: var(--t-xs); white-space: nowrap; }
+@media (max-width: 559px) {
+  .ns-pontos-lista li { grid-template-columns: minmax(0, 1fr) auto; }
+  .nsp-acoes { grid-column: 1 / -1; }
+}

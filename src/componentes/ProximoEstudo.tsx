@@ -8,6 +8,8 @@ import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
 import { IconeAbrir, IconePlay, IconePular, IconeSomar } from './Icones'
 import { linkDoItem, rotuloDoLink } from '../dominio/cadernos'
+import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
+import { porQueDoItem, sessaoNoTempo, TEMPOS_AGORA, totalDaSessao } from '../dominio/tenhoMinutos'
 
 const chavePulados = (dia: string) => `buda:pulados:${dia}`
 
@@ -53,7 +55,8 @@ export function useFilaDoDia() {
       /* ignora */
     }
   }
-  return { fila, pular, linhas, fase }
+  const ritmos = ritmoDasMaterias(estado, linhas, hoje)
+  return { fila, pular, linhas, fase, ritmos }
 }
 
 /** Mínimo, ideal e máximo da semana de um item de inéditas da fila (núcleo ou cauda da matéria). */
@@ -77,9 +80,14 @@ export const TEXTO_FASE = {
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { estado } = useEstado()
-  const { fila, pular, linhas, fase } = useFilaDoDia()
+  const { fila, pular, linhas, fase, ritmos } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
-  const [x, ...resto] = fila
+  const [tenho, setTenho] = useState<number | null>(null)
+  const [porQueAberto, setPorQueAberto] = useState(false)
+  // "Tenho X min": a fila do dia cortada no tempo que a pessoa tem agora.
+  const sessao = tenho ? sessaoNoTempo(fila, tenho) : fila
+  const [x, ...resto] = sessao
+  const mostrarDepois = tenho ? resto.length : depois
   if (fase === 'descanso')
     return (
       <section className="proximo descanso" aria-label="Próximo estudo">
@@ -131,6 +139,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         </h2>
         <p className="proximo-detalhe">{x.passada ? x.detalhe.replace(/^Passada \d+ de \d+ r/, 'R') : x.detalhe}</p>
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
+        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos)} />
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
             <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
@@ -143,18 +152,19 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
               <IconeAbrir /> {rotuloDoLink(estado, x)}
             </a>
           )}
-          {resto.length > 0 && (
+          {resto.length > 0 && !tenho && (
             <button type="button" className="proximo-pular" onClick={() => pular(x.chave)} title="Manda para o fim da fila de hoje">
               <IconePular /> Pular
             </button>
           )}
         </div>
+        <TenhoAgora tenho={tenho} escolher={setTenho} total={tenho ? totalDaSessao(sessao) : 0} />
       </div>
-      {resto.length > 0 && depois > 0 && (
+      {resto.length > 0 && mostrarDepois > 0 && (
         <div className="proximo-depois">
-          <div className="proximo-depois-titulo">Depois</div>
+          <div className="proximo-depois-titulo">{tenho ? `No resto dos ${tenho} min` : 'Depois'}</div>
           <ol>
-            {resto.slice(0, depois).map((y) => {
+            {resto.slice(0, mostrarDepois).map((y) => {
               const ly = linkDoItem(estado, y)
               return (
               <li key={y.chave}>
@@ -182,9 +192,54 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
               )
             })}
           </ol>
-          {resto.length > depois && <p className="discreto pd-mais">e mais {resto.length - depois} na fila de hoje</p>}
+          {resto.length > mostrarDepois && <p className="discreto pd-mais">e mais {resto.length - mostrarDepois} na fila de hoje</p>}
         </div>
       )}
     </section>
+  )
+}
+
+/** "Por que esta?": os motivos da escolha do Próximo, recolhidos até o toque. */
+function PorQue({ aberto, alternar, motivos }: { aberto: boolean; alternar: () => void; motivos: string[] }) {
+  if (!motivos.length) return null
+  return (
+    <div className="proximo-porque">
+      <button type="button" className="link-discreto proximo-porque-botao" aria-expanded={aberto} onClick={alternar}>
+        Por que esta? {aberto ? '▴' : '▾'}
+      </button>
+      {aberto && (
+        <ul className="proximo-porque-lista">
+          {motivos.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** "Tenho X min": monta a sessão do tamanho do tempo livre agora, seguindo a fila do dia. */
+function TenhoAgora({ tenho, escolher, total }: { tenho: number | null; escolher: (v: number | null) => void; total: number }) {
+  return (
+    <div className="tenho-agora">
+      <span className="tenho-rotulo" id="tenho-rotulo">
+        Quanto tempo você tem agora?
+      </span>
+      <div className="atalhos" role="group" aria-labelledby="tenho-rotulo">
+        {TEMPOS_AGORA.map((v) => (
+          <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
+            {v} min
+          </button>
+        ))}
+        {tenho !== null && (
+          <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
+            Dia todo
+          </button>
+        )}
+      </div>
+      {tenho !== null && total < tenho && (
+        <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>
+      )}
+    </div>
   )
 }
