@@ -14,6 +14,8 @@ describe('links dos cadernos', () => {
 
   it('o item da fila abre o caderno da parte certa', () => {
     let e = estadoInicial()
+    expect(e.materias.every((m) => m.temCauda)).toBe(true) // todas começam com núcleo e cauda
+    e = { ...e, materias: e.materias.map((m, i) => (i === 1 ? { ...m, temCauda: false } : m)) } // "Matéria de caderno único"
     const comCauda = e.materias.find((m) => m.temCauda)!
     const semCauda = e.materias.find((m) => !m.temCauda)!
     e = alterarCadernos(e, comCauda.id, { nucleo: '11111', cauda: '22222' })

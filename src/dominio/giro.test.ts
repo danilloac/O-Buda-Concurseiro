@@ -28,8 +28,15 @@ import type { EstadoApp } from './tipos'
 // Os valores esperados são os que a planilha mostra em 30/11/2026
 // (Formulário inicial, Configuração inicial e Diário, já com metas em minutos).
 
+/** Matérias que a planilha usa com caderno único (no app elas começam com núcleo e cauda). */
+const CADERNO_UNICO = ['portugues', 'ingles', 'rlm', 'dir-const', 'dir-adm', 'dir-humanos', 'sustentabilidade', 'pcd', 'legislacao-trt', 'pdpj', 'redacao']
+function comoNaPlanilha(): EstadoApp {
+  const e = estadoInicial()
+  return { ...e, materias: e.materias.map((m) => ({ ...m, temCauda: !CADERNO_UNICO.includes(m.id) })) }
+}
+
 describe('metas em minutos, como na planilha', () => {
-  const estado = estadoInicial()
+  const estado = comoNaPlanilha()
 
   it('divide o tempo da semana: 900 min = 630 inéditas + 180 revisão + 90 erros', () => {
     expect(tempoDoGiro(estado.parametros)).toEqual({ semanalAuto: 900, total: 900, ineditas: 630, revisao: 180, erros: 90 })
@@ -105,7 +112,7 @@ describe('metas em minutos, como na planilha', () => {
 })
 
 describe('Diário do giro', () => {
-  const estado = estadoInicial()
+  const estado = comoNaPlanilha()
   const linhas = linhasDoGiro(estado)
   const porId = Object.fromEntries(linhas.map((l) => [l.materia.id, l]))
 

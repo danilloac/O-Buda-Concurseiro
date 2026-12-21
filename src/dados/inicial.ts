@@ -11,7 +11,6 @@ const m = (
   id: string,
   nome: string,
   entraNoGiro: boolean,
-  temCauda: boolean,
   itensEdital: number,
   pesoBloco: number,
   questoesProva: number | null,
@@ -22,32 +21,32 @@ const m = (
   entraNoGiro,
   nivel,
   nivelAuto: nivel !== 'Lei seca',
-  temCauda,
+  temCauda: true, // núcleo e cauda abertos; "caderno único" desliga a cauda
   itensEdital,
   pesoBloco,
   questoesProva,
 })
 
 export const MATERIAS: Materia[] = [
-  m('portugues', 'Português', true, false, 24, 1, 12),
-  m('eng-software', 'Engenharia de Software', true, true, 17, 2, 6),
-  m('dev-sistemas', 'Dev. Sistemas', true, true, 28, 2, 9),
-  m('governanca', 'Governança de TI', true, true, 3, 2, 3),
-  m('redes', 'Redes', true, true, 24, 2, 6),
-  m('ingles', 'Inglês Técnico', true, false, 1, 2, null),
-  m('rlm', 'RLM', true, false, 12, 1, 5),
-  m('sistemas-op', 'Sistemas Operacionais', true, true, 11, 2, 3),
-  m('ciencia-dados', 'Ciência de Dados & IA', true, true, 9, 2, 2),
-  m('banco-dados', 'Banco de Dados', true, true, 11, 2, 3),
-  m('seguranca', 'Segurança da Informação', true, true, 16, 2, 5),
-  m('dir-const', 'Direito Constitucional', true, false, 11, 2, 2),
-  m('dir-adm', 'Direito Administrativo', true, false, 21, 2, 6),
-  m('dir-humanos', 'Direitos Humanos', true, false, 20, 1, 5),
-  m('sustentabilidade', 'Sustentabilidade', true, false, 1, 1, 2),
-  m('pcd', 'Direitos das Pessoas com Deficiência', true, false, 7, 1, 2),
-  m('legislacao-trt', 'Legislação TRT 8 e TRT 4', false, false, 9, 1, null, 'Lei seca'),
-  m('pdpj', 'Normativos PDPJ-Br', false, false, 13, 2, null, 'Lei seca'),
-  m('redacao', 'Redação (discursiva)', false, false, 1, 1, null),
+  m('portugues', 'Português', true, 24, 1, 12),
+  m('eng-software', 'Engenharia de Software', true, 17, 2, 6),
+  m('dev-sistemas', 'Dev. Sistemas', true, 28, 2, 9),
+  m('governanca', 'Governança de TI', true, 3, 2, 3),
+  m('redes', 'Redes', true, 24, 2, 6),
+  m('ingles', 'Inglês Técnico', true, 1, 2, null),
+  m('rlm', 'RLM', true, 12, 1, 5),
+  m('sistemas-op', 'Sistemas Operacionais', true, 11, 2, 3),
+  m('ciencia-dados', 'Ciência de Dados & IA', true, 9, 2, 2),
+  m('banco-dados', 'Banco de Dados', true, 11, 2, 3),
+  m('seguranca', 'Segurança da Informação', true, 16, 2, 5),
+  m('dir-const', 'Direito Constitucional', true, 11, 2, 2),
+  m('dir-adm', 'Direito Administrativo', true, 21, 2, 6),
+  m('dir-humanos', 'Direitos Humanos', true, 20, 1, 5),
+  m('sustentabilidade', 'Sustentabilidade', true, 1, 1, 2),
+  m('pcd', 'Direitos das Pessoas com Deficiência', true, 7, 1, 2),
+  m('legislacao-trt', 'Legislação TRT 8 e TRT 4', false, 9, 1, null, 'Lei seca'),
+  m('pdpj', 'Normativos PDPJ-Br', false, 13, 2, null, 'Lei seca'),
+  m('redacao', 'Redação (discursiva)', false, 1, 1, null),
 ]
 
 /** Valores da planilha para completar matérias salvas antes da v8 (por id). */
@@ -147,7 +146,7 @@ export function historicoInicial(): GiroFechado[] {
 
 export function estadoInicial(): EstadoApp {
   return {
-    versao: 9,
+    versao: 10,
     atualizadoEm: new Date(0).toISOString(),
     parametros: parametrosIniciais(),
     provas: [

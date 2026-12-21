@@ -759,11 +759,10 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
       if (o.novasNoGiro) ordem.push(m.id)
     }
     tocadas.add(m.id)
-    const fx = faixas(mr)
     m.itensEdital = mr.itens.length
     m.pesoBloco = mr.peso
     m.questoesProva = mr.questoes
-    if (fx.some((f) => f !== null)) m.temCauda = fx.includes('núcleo') && fx.includes('cauda')
+    // núcleo e cauda ficam abertos; só a caixa "Matéria de caderno único" desliga a cauda
 
     const pct = pctDosItens(mr)
     for (const [k, it] of mr.itens.entries()) {

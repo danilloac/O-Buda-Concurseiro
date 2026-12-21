@@ -44,7 +44,7 @@ export function migrar(bruto: unknown): EstadoApp {
     // v8 não guardava as sessões com data: começa vazio (os minutos já somados ficam no giro).
     e = {
       ...e,
-      versao: 9,
+      versao: Math.max(e.versao ?? 0, 9),
       sessoes: e.sessoes ?? [],
       agendadas: e.agendadas ?? [],
       simulados: e.simulados ?? [],
@@ -55,6 +55,11 @@ export function migrar(bruto: unknown): EstadoApp {
         intervalosRevisao: e.parametros?.intervalosRevisao ?? [1, 7, 30, 60],
       },
     }
+  }
+  if (e.versao! < 10) {
+    // v9 tinha matérias só com núcleo: núcleo e cauda ficam abertos em todas
+    // (quem não usa marca "Matéria de caderno único").
+    e = { ...e, versao: 10, materias: (e.materias ?? []).map((m) => ({ ...m, temCauda: true })) }
   }
   return e as EstadoApp
 }
@@ -101,7 +106,7 @@ function paraMinutos(e: EstadoV7): Omit<EstadoApp, 'versao' | 'sessoes'> & { ver
       entraNoGiro: m.entraNoGiro,
       nivel: m.nivel,
       nivelAuto: m.nivel !== 'Lei seca',
-      temCauda: false,
+      temCauda: true,
       itensEdital: itensPorMateria.get(m.id) ?? 1,
       pesoBloco: 2,
       questoesProva: null,
