@@ -93,19 +93,20 @@ function gravarFlag(chave: string, v: boolean) {
 
 /**
  * "Para que serve esta tela": explicação no topo de cada tela.
- * Depois de "Entendi" vira um link discreto "Como funciona esta tela?".
+ * Começa fechada, como um link discreto "Como funciona esta tela?".
  */
 export function IntroTela({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
-  const chave = `buda:intro:${id}`
-  const [fechada, setFechada] = useState(() => lerFlag(chave))
-  if (fechada) {
+  // A explicação começa fechada (tela limpa); quem quer lê-la abre por "Como funciona esta tela?".
+  const chave = `buda:intro-aberta:${id}`
+  const [aberta, setAberta] = useState(() => lerFlag(chave))
+  if (!aberta) {
     return (
       <button
         type="button"
         className="intro-reabrir"
         onClick={() => {
-          gravarFlag(chave, false)
-          setFechada(false)
+          gravarFlag(chave, true)
+          setAberta(true)
         }}
       >
         <IconeLampada /> Como funciona esta tela?
@@ -125,11 +126,11 @@ export function IntroTela({ id, titulo, children }: { id: string; titulo: string
         type="button"
         className="botao secundario pequeno"
         onClick={() => {
-          gravarFlag(chave, true)
-          setFechada(true)
+          gravarFlag(chave, false)
+          setAberta(false)
         }}
       >
-        Entendi
+        Fechar
       </button>
     </aside>
   )

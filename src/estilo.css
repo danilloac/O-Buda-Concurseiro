@@ -1847,3 +1847,7 @@ a.sessao { text-decoration: none; }
 .mp-valor { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; font-size: var(--t-sm); }
 .mp-prev { flex: none; white-space: nowrap; font-size: var(--t-sm); }
 .mp-prevmateria .mp-topicos { margin-top: 8px; }
+
+/* Linha que recolhe um card inteiro (ex.: O que fazer agora no Giro) */
+.recolhido-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.recolhido-linha:hover { border-color: var(--primaria); }

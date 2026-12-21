@@ -3,7 +3,7 @@ import { TresTempos } from './TresTempos'
 import { Dica } from './Ajuda'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
 import { IconeAlvo, IconeCheck, IconeLapis, IconePeca, IconeRevisao, IconeSomar } from './Icones'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 const ICONE: Record<ItemUrgencia['tipo'], ReactNode> = {
   revisao: <IconeRevisao />,
@@ -32,8 +32,19 @@ const SUBTITULO: Record<FaseDoGiro, string> = {
  * "O que fazer agora": no mínimo, as frentes com mais minutos faltando; batidos os mínimos,
  * o que falta para o ideal (depois o máximo), das matérias mais difíceis. Toque para registrar.
  */
-export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo' }: { itens: ItemUrgencia[]; limite?: number; naGiro?: boolean; fase?: FaseDoGiro }) {
+export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', recolhivel = false }: { itens: ItemUrgencia[]; limite?: number; naGiro?: boolean; fase?: FaseDoGiro; recolhivel?: boolean }) {
   const { abrir } = useRegistrarSessao()
+  const [aberto, setAberto] = useState(!recolhivel)
+  if (!aberto)
+    return (
+      <button type="button" className="cartao recolhido-linha" aria-expanded={false} onClick={() => setAberto(true)}>
+        <span>
+          <strong>O que fazer agora</strong>
+          <span className="discreto"> · {itens.length} {itens.length === 1 ? 'frente' : 'frentes'} abaixo do {ROTULO_META[fase === 'descanso' ? 'maximo' : fase]}</span>
+        </span>
+        <span aria-hidden="true">▾</span>
+      </button>
+    )
   return (
     <section className="cartao">
       <div className="secao-titulo">

@@ -188,7 +188,7 @@ export function Giro() {
           </p>
         </section>
 
-        <OQueFazer itens={urgencias} naGiro fase={fase} />
+        <OQueFazer itens={urgencias} naGiro fase={fase} recolhivel />
       </div>
 
       <div className="barra-materias">
@@ -277,7 +277,7 @@ export function Giro() {
                     <span className="discreto">{l.minutos} min feitos</span>
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
                     {passada && <Passadas feito={l.minutos} faixa={m} tamanho={passada} />}
-                    <EtiquetasRitmo r={ritmos.get(l.materia.id)} />
+                    <EtiquetasRitmo r={ritmos.get(l.materia.id)} uma />
                   </span>
                 </button>
                 {ehProxima ? (

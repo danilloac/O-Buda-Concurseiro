@@ -152,11 +152,8 @@ export function Painel() {
         </p>
       </section>
 
-      <section className="cartao" style={{ marginTop: 14 }}>
-        <div className="secao-titulo">
-          <h2>Por matéria</h2>
-          <span className="discreto">evolução semanal do acerto</span>
-        </div>
+      <details className="cartao tabela-semanas" style={{ marginTop: 14 }}>
+        <summary>Tabela por matéria: questões, acertos e evolução</summary>
         <div className="tabela-rolagem">
           <table className="tabela">
             <thead>
@@ -191,7 +188,7 @@ export function Painel() {
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
 
       <details className="cartao tabela-semanas" style={{ marginTop: 14 }}>
         <summary>Ver os números por semana</summary>
