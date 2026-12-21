@@ -26,6 +26,8 @@ export interface Parametros {
   /** Multiplicadores de dedicação por nível da matéria. */
   multFacilidade: number
   multDificuldade: number
+  /** Sem horas fixas por semana: os dias valem como o tempo desejado para fechar o giro (só muda os textos). */
+  giroLivre?: boolean
   /** Tempo total do giro (min). null = automático (horas da semana × 60). */
   tempoGiroManual: number | null
   /** Divisão do tempo (0 a 1): as três somam 1. */
