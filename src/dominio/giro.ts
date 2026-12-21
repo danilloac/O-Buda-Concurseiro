@@ -436,6 +436,10 @@ export interface PlanoMateria {
   passadas?: number
 }
 
+/** Regras do balanceamento do dia: no máximo 5 matérias diferentes e passadas de até 60 min. */
+export const MAX_MATERIAS_POR_DIA = 5
+export const MAX_PASSADA_MIN = 60
+
 /** Tamanhos de passada de "Prefiro ciclos curtos". */
 export const PASSADAS_CURTAS = [5, 10, 15] as const
 
@@ -459,15 +463,15 @@ export interface Passada {
 
 /**
  * Divide a meta da matéria (mín, ideal ou máx) em passadas do tamanho escolhido:
- * total = meta ÷ tamanho (para cima); as que faltam = o que falta ÷ tamanho (para cima).
- * Uma passada começada e não terminada conta como a atual. As metas não mudam.
+ * total = meta ÷ tamanho (para baixo, a sobra vai para a última passada); as que faltam = o que falta ÷ tamanho (para baixo). As metas não mudam.
  */
 export function passadaDaMateria(feito: number, faixa: FaixaMeta, tamanho: number, alvo: QualMeta = metaEmDestaque(feito, faixa)): Passada | null {
   const meta = faixa[alvo]
   if (!(tamanho > 0) || meta <= 0) return null
-  const total = Math.max(1, Math.ceil(meta / tamanho))
-  const restantes = Math.ceil(Math.max(0, meta - feito) / tamanho)
-  const feitas = total - restantes
+  // A sobra menor que uma passada se junta à última (35 min em passadas de 10 = 10, 10 e 15).
+  const total = Math.max(1, Math.floor(meta / tamanho))
+  const falta = Math.max(0, meta - feito)
+  const feitas = falta <= 0 ? total : Math.min(total - 1, total - Math.min(total, Math.floor(falta / tamanho)))
   return { atual: Math.min(total, feitas + 1), total, feitas, tamanho, alvo }
 }
 
@@ -573,14 +577,18 @@ export function planoDoDia(
   // fase vem antes de quem já passou dela e só vai rumo ao máximo.
   const passada = new Map<string, number>()
   let resta = fase === 'descanso' ? 0 : ineditas
+  // No máximo 5 matérias diferentes no dia (contando as que já tiveram registro hoje).
+  const usadas = new Set(Object.keys(feitoHoje.porMateria ?? {}).filter((id) => (feitoHoje.porMateria ?? {})[id] > 0))
   alvos.forEach((q, k) => {
     for (const l of abertas) {
       if (resta <= 0) return
+      if (!usadas.has(l.materia.id) && usadas.size >= MAX_MATERIAS_POR_DIA) continue
       const ja = dado.get(l.materia.id) ?? 0
       const falta = Math.max(0, l.metas[q] - l.minutos - ja)
       const v = Math.min(falta, resta)
       if (v > 0) {
         dado.set(l.materia.id, ja + v)
+        usadas.add(l.materia.id)
         if (!passada.has(l.materia.id)) passada.set(l.materia.id, k)
         resta -= v
       }
@@ -609,6 +617,23 @@ export function planoDoDia(
     })
 
   const sessoes = revisao > 0 ? Math.max(1, Math.floor(revisao / Math.max(1, p.minPorRevisao))) : 0
+  // Matéria com mais de 60 min no dia: vira passadas de até 60 min.
+  if (materias.some((m) => m.minutos > MAX_PASSADA_MIN)) {
+    const r = planoEmPassadas(abertas, alvos, ineditas, MAX_PASSADA_MIN, p.pctNucleo, feitoHoje.porMateria ?? {})
+    return {
+      horas: h,
+      minutosTotais: total,
+      erros,
+      revisao,
+      ineditas,
+      materias: r.materias,
+      sobra: r.sobra,
+      topicos: estado.revisao.filter((t) => t.status !== 'Compreendido').slice(0, sessoes),
+      fase,
+      passada: null,
+      passadas: r.passadas,
+    }
+  }
   return {
     horas: h,
     minutosTotais: total,
@@ -644,11 +669,13 @@ function planoEmPassadas(
   const nucleoDado = new Map<string, number>()
   const passadas: PlanoPassada[] = []
   let resta = ineditas
+  const usadas = new Set(Object.keys(hojePorMateria).filter((id) => hojePorMateria[id] > 0))
   for (const q of alvos) {
     while (resta > 0) {
       let melhor: LinhaGiro | undefined
       let menor = Infinity
       for (const l of abertas) {
+        if (!usadas.has(l.materia.id) && usadas.size >= MAX_MATERIAS_POR_DIA) continue
         const ja = dado.get(l.materia.id) ?? 0
         if (l.metas[q] - l.minutos - ja <= 0) continue
         const servido = (hojePorMateria[l.materia.id] ?? 0) + ja
@@ -662,7 +689,10 @@ function planoEmPassadas(
       const id = l.materia.id
       const ja = dado.get(id) ?? 0
       const falta = l.metas[q] - l.minutos - ja
-      const v = Math.min(tamanho, falta, resta)
+      usadas.add(id)
+      // A sobra menor que uma passada se junta a esta (nada de passada de 5 min no fim).
+      const cheia = falta - tamanho > 0 && falta - tamanho < tamanho ? falta : tamanho
+      const v = Math.min(cheia, falta, resta)
       const pas = passadaDaMateria(l.minutos + ja, l.metas, tamanho, q)!
       const nj = nucleoDado.get(id) ?? 0
       const alvoNucleo = arred((l.marcacao.nucleo + l.marcacao.cauda + ja + v) * pctNucleo)

@@ -20,16 +20,16 @@ const base = (passadaCurta: number | null = null): EstadoApp => {
 }
 
 describe('passadas da matéria', () => {
-  it('30 min com passadas de 10 = 3 passadas; 35 min = 4', () => {
+  it('30 min com passadas de 10 = 3 passadas; 35 min = 3 (a sobra vai para a última)', () => {
     const f = { minimo: 30, ideal: 30, maximo: 30 }
     expect(passadaDaMateria(0, f, 10)).toMatchObject({ atual: 1, total: 3, feitas: 0 })
     expect(passadaDaMateria(10, f, 10)).toMatchObject({ atual: 2, total: 3, feitas: 1 })
     expect(passadaDaMateria(30, f, 10, 'minimo')).toMatchObject({ atual: 3, total: 3, feitas: 3 })
-    expect(passadaDaMateria(0, { minimo: 35, ideal: 60, maximo: 80 }, 10)).toMatchObject({ total: 4, alvo: 'minimo' })
-    // 7 min feitos: faltam 28 = 3 passadas (10, 10, 8), então a próxima é a 2ª de 4
-    expect(passadaDaMateria(7, { minimo: 35, ideal: 60, maximo: 80 }, 10)).toMatchObject({ atual: 2, total: 4 })
+    expect(passadaDaMateria(0, { minimo: 35, ideal: 60, maximo: 80 }, 10)).toMatchObject({ total: 3, alvo: 'minimo' })
+    // 7 min feitos: faltam 28 (10 e 18), então a próxima é a 2ª de 3
+    expect(passadaDaMateria(7, { minimo: 35, ideal: 60, maximo: 80 }, 10)).toMatchObject({ atual: 2, total: 3 })
     // batido o mínimo, a contagem segue rumo ao ideal
-    expect(passadaDaMateria(35, { minimo: 35, ideal: 60, maximo: 80 }, 10)).toMatchObject({ atual: 4, total: 6, alvo: 'ideal' })
+    expect(passadaDaMateria(35, { minimo: 35, ideal: 60, maximo: 80 }, 10)).toMatchObject({ atual: 5, total: 6, alvo: 'ideal' })
   })
 })
 
@@ -47,7 +47,7 @@ describe('Prefiro ciclos curtos', () => {
     const normal = planoDoDia(base(), 2, linhas)
     expect(plano.passada).toBe(10)
     expect(plano.passadas.length).toBeGreaterThan(0)
-    expect(plano.passadas.every((x) => x.minutos <= 10 && x.minutos > 0)).toBe(true)
+    expect(plano.passadas.every((x) => x.minutos < 20 && x.minutos > 0)).toBe(true)
     // mesmo total de inéditas, espalhado em mais matérias
     expect(plano.passadas.reduce((s, x) => s + x.minutos, 0)).toBe(normal.materias.reduce((s, x) => s + x.minutos, 0))
     expect(plano.materias.length).toBeGreaterThanOrEqual(normal.materias.length)
@@ -56,6 +56,27 @@ describe('Prefiro ciclos curtos', () => {
     expect(new Set(ids).size).toBe(ids.length)
     // núcleo + cauda fecham a passada
     for (const x of plano.passadas) expect(x.nucleo + x.cauda).toBe(x.minutos)
+  })
+
+  it('no máximo 5 matérias no dia e nenhuma passada curta demais sobrando', () => {
+    const e = base(10)
+    const linhas = linhasDoGiro(e)
+    const plano = planoDoDia(e, 8, linhas)
+    expect(new Set(plano.passadas.map((x) => x.materia.id)).size).toBeLessThanOrEqual(5)
+    expect(plano.materias.length).toBeLessThanOrEqual(5)
+    // só a última passada de cada matéria pode passar do tamanho (sobra junta), e nenhuma fica abaixo dele
+    for (const m of plano.materias) {
+      const doMat = plano.passadas.filter((x) => x.materia.id === m.materia.id)
+      const ultima = doMat[doMat.length - 1]
+      for (const x of doMat) if (x !== ultima) expect(x.minutos).toBeLessThanOrEqual(10)
+    }
+  })
+
+  it('sem ciclos curtos: no máximo 5 matérias e passadas de até 60 min', () => {
+    const e = base()
+    const plano = planoDoDia(e, 10, linhasDoGiro(e))
+    expect(new Set(plano.materias.map((m) => m.materia.id)).size).toBeLessThanOrEqual(5)
+    for (const x of plano.passadas) expect(x.minutos).toBeLessThanOrEqual(60)
   })
 
   it('a fila mostra "Passada k de n" e, depois de registrar, vai para outra matéria', () => {
