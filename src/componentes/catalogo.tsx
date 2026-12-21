@@ -47,7 +47,7 @@ export const CATALOGO: Record<string, Def> = {
   'tabela-materias': { titulo: 'Tabela por matéria', largura: 'cheia', de: 'Painel', render: () => <BlocoTabelaMaterias /> },
   'tabela-semanas': { titulo: 'Números por semana', largura: 'cheia', de: 'Painel', render: () => <BlocoTabelaSemanas /> },
   progresso: { titulo: 'Progresso da semana', largura: 'meia', de: 'Giro', render: () => <BlocoProgressoGiro /> },
-  'o-que-fazer': { titulo: 'O que fazer', largura: 'meia', de: 'Giro', render: () => <BlocoOQueFazer /> },
+  'o-que-fazer': { titulo: 'Maiores pendências do giro', largura: 'meia', de: 'Giro', render: () => <BlocoOQueFazer /> },
 }
 
 /** Um bloco do catálogo pronto para a tela usar. */

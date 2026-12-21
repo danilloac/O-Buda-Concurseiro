@@ -28,8 +28,8 @@ export const GLOSSARIO = {
     texto: 'Tópicos com acerto baixo entram na fila. Você volta à teoria, marca se entendeu e o tópico sai da fila. Sai ao marcar Compreendido e só volta depois de 2 giros.',
   },
   prioridades: {
-    titulo: 'Mais atrasado na semana',
-    texto: 'O que está mais longe do mínimo da semana. Não tem ordem obrigatória: escolha pela energia do momento. Toque num item para registrar o que estudou.',
+    titulo: 'Maiores pendências do giro',
+    texto: 'O que está mais longe do mínimo do giro. Não tem ordem obrigatória: escolha pela energia do momento. Toque num item para registrar o que estudou.',
   },
 } as const
 

@@ -137,7 +137,7 @@ describe('Diário do giro', () => {
     expect(r.podeFechar).toBe(false)
   })
 
-  it('"O que fazer agora" em ordem de urgência (erros e revisão até o mínimo: 60% do ideal)', () => {
+  it('"Maiores pendências do giro" em ordem de urgência (erros e revisão até o mínimo: 60% do ideal)', () => {
     const top = oQueFazerAgora(estado).slice(0, 4).map((x) => [x.rotulo, x.faltam])
     expect(top).toEqual([
       ['Revisão', 110],
@@ -254,7 +254,7 @@ describe('três tempos (mínimo, ideal e máximo)', () => {
     expect(metaEmDestaque(200, f)).toBe('maximo')
   })
 
-  it('cada frente de matéria no "O que fazer agora" traz os três tempos', () => {
+  it('cada frente de matéria no "Maiores pendências do giro" traz os três tempos', () => {
     const estado = estadoInicial()
     const linhas = linhasDoGiro(estado)
     for (const x of oQueFazerAgora(estado, linhas)) {

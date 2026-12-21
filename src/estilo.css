@@ -587,7 +587,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .anel svg { flex: none; }
 .anel .grande { font-family: var(--fonte-titulo); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* O que fazer agora */
+/* Maiores pendências do giro */
 .urgencias { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); }
 .urgencias > li { display: block; }
 .urg {
@@ -1651,7 +1651,7 @@ a.sessao { text-decoration: none; }
 @container progresso (min-width: 540px) { .progresso-giro .resumo b { font-size: 22px; } }
 @container progresso (max-width: 290px) { .rosca-giro { flex-wrap: wrap; justify-content: center; } }
 
-/* O que fazer agora: nome em cima, "faltam" e os três tempos embaixo, sem nada sobreposto */
+/* Maiores pendências do giro: nome em cima, "faltam" e os três tempos embaixo, sem nada sobreposto */
 .urgencias { container: urgencias / inline-size; }
 .urg {
   grid-template-columns: 32px minmax(0, 1fr) 30px; grid-template-areas: 'ic txt mais' 'ic min mais' 'ic tt mais';
@@ -1848,7 +1848,7 @@ a.sessao { text-decoration: none; }
 .mp-prev { flex: none; white-space: nowrap; font-size: var(--t-sm); }
 .mp-prevmateria .mp-topicos { margin-top: 8px; }
 
-/* Linha que recolhe um card inteiro (ex.: O que fazer agora no Giro) */
+/* Linha que recolhe um card inteiro (ex.: Maiores pendências do giro no Giro) */
 .recolhido-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .recolhido-linha:hover { border-color: var(--primaria); }
 
