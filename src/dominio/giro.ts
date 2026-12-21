@@ -432,56 +432,12 @@ export interface PlanoMateria {
   minutos: number
   nucleo: number
   cauda: number
-  /** Com ciclos curtos: em quantas passadas a matéria aparece hoje. */
-  passadas?: number
 }
 
-/** Tamanhos de passada de "Prefiro ciclos curtos". */
-export const PASSADAS_CURTAS = [5, 10, 15] as const
-
-/** Tamanho da passada em uso (min), ou null quando os ciclos curtos estão desligados. */
-export function tamanhoDaPassada(p: Pick<Parametros, 'passadaCurta'>): number | null {
-  const n = p.passadaCurta
-  return n && n > 0 ? Math.round(n) : null
-}
-
-/** Em que passada a matéria está rumo a uma meta (passada 2 de 4, por exemplo). */
-export interface Passada {
-  /** A passada que vem agora (1, 2, 3…). */
-  atual: number
-  /** Quantas passadas cabem na meta. */
-  total: number
-  /** Passadas já completas rumo à meta. */
-  feitas: number
-  tamanho: number
-  alvo: QualMeta
-}
-
-/**
- * Divide a meta da matéria (mín, ideal ou máx) em passadas do tamanho escolhido:
- * total = meta ÷ tamanho (para cima); as que faltam = o que falta ÷ tamanho (para cima).
- * Uma passada começada e não terminada conta como a atual. As metas não mudam.
- */
-export function passadaDaMateria(feito: number, faixa: FaixaMeta, tamanho: number, alvo: QualMeta = metaEmDestaque(feito, faixa)): Passada | null {
-  const meta = faixa[alvo]
-  if (!(tamanho > 0) || meta <= 0) return null
-  const total = Math.max(1, Math.ceil(meta / tamanho))
-  const restantes = Math.ceil(Math.max(0, meta - feito) / tamanho)
-  const feitas = total - restantes
-  return { atual: Math.min(total, feitas + 1), total, feitas, tamanho, alvo }
-}
-
-/** Uma passada do plano do dia (com ciclos curtos). */
-export interface PlanoPassada {
-  materia: Materia
-  minutos: number
-  nucleo: number
-  cauda: number
-  /** Passada k de n rumo à meta `alvo` da matéria. */
-  atual: number
-  total: number
-  alvo: QualMeta
-}
+/** Regras do balanceamento do dia (decididas com o Danillo em 21/12/2026). */
+export const MAX_MATERIAS_POR_DIA = 5
+export const MAX_PASSADA_MIN = 60
+export const MIN_PASSADA_MIN = 15
 
 export interface PlanoDoDia {
   horas: number
@@ -494,10 +450,6 @@ export interface PlanoDoDia {
   topicos: TopicoRevisao[]
   /** Faixa da semana que o plano persegue (ver faseDoGiro). */
   fase: FaseDoGiro
-  /** Tamanho da passada com ciclos curtos (min), ou null. */
-  passada: number | null
-  /** Com ciclos curtos: as passadas do dia, na ordem em que vêm na fila. */
-  passadas: PlanoPassada[]
 }
 
 /** Horas do dia da semana no Formulário inicial (segunda = 0). */
@@ -550,46 +502,50 @@ export function planoDoDia(
     fase === 'minimo'
       ? linhas.filter((l) => !concluida(l.status))
       : ordemPorDificuldade(estado, linhas.filter((l) => l.minutos < l.metas.maximo))
-  const tamanho = tamanhoDaPassada(p)
-  if (tamanho && fase !== 'descanso') {
-    const r = planoEmPassadas(abertas, alvos, ineditas, tamanho, p.pctNucleo, feitoHoje.porMateria ?? {})
-    const sessoes = revisao > 0 ? Math.max(1, Math.floor(revisao / Math.max(1, p.minPorRevisao))) : 0
-    return {
-      horas: h,
-      minutosTotais: total,
-      erros,
-      revisao,
-      ineditas,
-      materias: r.materias,
-      sobra: r.sobra,
-      topicos: estado.revisao.filter((t) => t.status !== 'Compreendido').slice(0, sessoes),
-      fase,
-      passada: tamanho,
-      passadas: r.passadas,
-    }
-  }
+  // Balanceamento do dia: até 5 matérias diferentes (as que já tiveram registro hoje contam
+  // e não voltam a aparecer), uma passada por matéria de até 60 min, as mais longe da meta
+  // da fase primeiro e depois alternando fáceis e difíceis. O que passar de 60 min fica
+  // para os próximos dias. Passada mínima de 15 min.
+  const hoje = feitoHoje.porMateria ?? {}
+  const jaHoje = new Set(Object.keys(hoje).filter((id) => hoje[id] > 0))
+  const vagas = Math.max(0, MAX_MATERIAS_POR_DIA - jaHoje.size)
+  const meta0 = alvos[0] ?? 'minimo'
+  // Quem já teve registro hoje segue na lista só até fechar a passada de hoje (a meta da fase);
+  // as vagas que sobram vão para as matérias mais longe da meta.
+  const continuam = abertas.filter((l) => jaHoje.has(l.materia.id) && l.metas[meta0] > l.minutos && hoje[l.materia.id] < MAX_PASSADA_MIN)
+  const novas = abertas
+    .filter((l) => !jaHoje.has(l.materia.id))
+    .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos) }))
+    .sort((a, b) => b.longe - a.longe || a.i - b.i)
+    .slice(0, vagas)
+    .map((x) => x.l)
+  const escolhidas = [...continuam, ...novas]
+  const nivelDe = new Map(escolhidas.map((l) => [l.materia.id, l.nivel]))
+  const ordemDoDia = intercalarPorNivel(
+    escolhidas.map((l) => l.materia.id),
+    (id) => ehLeve(nivelDe.get(id)!),
+  )
+  const ordenadas = ordemDoDia.map((id) => escolhidas.find((l) => l.materia.id === id)!)
   const dado = new Map<string, number>()
-  // Em que passada a matéria recebeu tempo pela primeira vez: quem vai rumo à meta da
-  // fase vem antes de quem já passou dela e só vai rumo ao máximo.
-  const passada = new Map<string, number>()
   let resta = fase === 'descanso' ? 0 : ineditas
   alvos.forEach((q, k) => {
-    for (const l of abertas) {
-      if (resta <= 0) return
-      const ja = dado.get(l.materia.id) ?? 0
-      const falta = Math.max(0, l.metas[q] - l.minutos - ja)
-      const v = Math.min(falta, resta)
-      if (v > 0) {
-        dado.set(l.materia.id, ja + v)
-        if (!passada.has(l.materia.id)) passada.set(l.materia.id, k)
-        resta -= v
-      }
+    for (const l of ordenadas) {
+      if (resta <= 0) break
+      const id = l.materia.id
+      const continua = jaHoje.has(id)
+      if (continua && k > 0) continue // passada de hoje dela já fechou na meta da fase
+      const ja = dado.get(id) ?? 0
+      const espaco = Math.min(MAX_PASSADA_MIN - (hoje[id] ?? 0) - ja, l.metas.maximo - l.minutos - ja)
+      let quer = Math.min(Math.max(0, l.metas[q] - l.minutos - ja), espaco)
+      // Passada de menos de 15 min não vale: vai até 15 (a meta já foi, segue rumo ao máximo).
+      if (!continua && quer > 0 && ja === 0 && quer < MIN_PASSADA_MIN) quer = Math.min(MIN_PASSADA_MIN, espaco)
+      const v = Math.min(quer, resta)
+      if (v <= 0) continue
+      if (!continua && ja === 0 && v < MIN_PASSADA_MIN && v < espaco) continue // sobrou pouco tempo no dia
+      dado.set(id, ja + v)
+      resta -= v
     }
   })
-  const ordenadas = abertas
-    .map((l, i) => ({ l, i }))
-    .sort((a, b) => (passada.get(a.l.materia.id) ?? 9) - (passada.get(b.l.materia.id) ?? 9) || a.i - b.i)
-    .map((x) => x.l)
 
   const materias: PlanoMateria[] = ordenadas
     .filter((l) => (dado.get(l.materia.id) ?? 0) > 0)
@@ -619,71 +575,7 @@ export function planoDoDia(
     sobra: fase === 'descanso' ? ineditas : Math.max(0, resta),
     topicos: estado.revisao.filter((t) => t.status !== 'Compreendido').slice(0, sessoes),
     fase,
-    passada: tamanho,
-    passadas: [],
   }
-}
-
-/**
- * "Prefiro ciclos curtos": o tempo de inéditas do dia vai em passadas de `tamanho`
- * minutos, uma matéria de cada vez, voltando nelas até fechar a meta. A cada passada
- * entra a matéria menos estudada hoje (o já registrado hoje mais o já planejado);
- * empate segue a ordem (ciclo, ou mais difíceis primeiro depois dos mínimos).
- * As metas da semana são as mesmas: só a divisão muda. Núcleo primeiro, depois cauda,
- * pela mesma proporção do total da matéria no giro.
- */
-function planoEmPassadas(
-  abertas: LinhaGiro[],
-  alvos: QualMeta[],
-  ineditas: number,
-  tamanho: number,
-  pctNucleo: number,
-  hojePorMateria: Record<string, number>,
-): { passadas: PlanoPassada[]; materias: PlanoMateria[]; sobra: number } {
-  const dado = new Map<string, number>()
-  const nucleoDado = new Map<string, number>()
-  const passadas: PlanoPassada[] = []
-  let resta = ineditas
-  for (const q of alvos) {
-    while (resta > 0) {
-      let melhor: LinhaGiro | undefined
-      let menor = Infinity
-      for (const l of abertas) {
-        const ja = dado.get(l.materia.id) ?? 0
-        if (l.metas[q] - l.minutos - ja <= 0) continue
-        const servido = (hojePorMateria[l.materia.id] ?? 0) + ja
-        if (servido < menor) {
-          menor = servido
-          melhor = l
-        }
-      }
-      if (!melhor) break
-      const l = melhor
-      const id = l.materia.id
-      const ja = dado.get(id) ?? 0
-      const falta = l.metas[q] - l.minutos - ja
-      const v = Math.min(tamanho, falta, resta)
-      const pas = passadaDaMateria(l.minutos + ja, l.metas, tamanho, q)!
-      const nj = nucleoDado.get(id) ?? 0
-      const alvoNucleo = arred((l.marcacao.nucleo + l.marcacao.cauda + ja + v) * pctNucleo)
-      const nucleo = l.materia.temCauda ? Math.min(v, Math.max(0, alvoNucleo - l.marcacao.nucleo - nj)) : v
-      passadas.push({ materia: l.materia, minutos: v, nucleo, cauda: v - nucleo, atual: pas.atual, total: pas.total, alvo: q })
-      dado.set(id, ja + v)
-      nucleoDado.set(id, nj + nucleo)
-      resta -= v
-    }
-  }
-  const materias: PlanoMateria[] = []
-  for (const x of passadas) {
-    const m = materias.find((y) => y.materia.id === x.materia.id)
-    if (m) {
-      m.minutos += x.minutos
-      m.nucleo += x.nucleo
-      m.cauda += x.cauda
-      m.passadas = (m.passadas ?? 0) + 1
-    } else materias.push({ materia: x.materia, minutos: x.minutos, nucleo: x.nucleo, cauda: x.cauda, passadas: 1 })
-  }
-  return { passadas, materias, sobra: Math.max(0, resta) }
 }
 
 export function fecharGiro(estado: EstadoApp, hoje: string): EstadoApp {

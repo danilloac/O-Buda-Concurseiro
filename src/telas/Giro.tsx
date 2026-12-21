@@ -15,7 +15,6 @@ import {
   ordemIntercalada,
   resumoDoGiro,
   rotuloStatus,
-  tamanhoDaPassada,
   type LinhaGiro,
 } from '../dominio/giro'
 import { desde, fmtPct, totais } from '../dominio/log'
@@ -27,7 +26,6 @@ import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ProximoEstudo } from '../componentes/ProximoEstudo'
 import { RoscaGiro } from '../componentes/Rosca'
 import { TresTempos } from '../componentes/TresTempos'
-import { Passadas } from '../componentes/Passadas'
 import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 import { EtiquetasRitmo } from '../componentes/AtencaoMaterias'
@@ -73,7 +71,6 @@ export function Giro() {
   const [mudancas, setMudancas] = useState<MudancasDoGiro | null>(null)
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
-  const passada = tamanhoDaPassada(estado.parametros)
   const resumo = resumoDoGiro(estado, linhas)
   const ritmos = new Map(ritmoDasMaterias(estado, linhas, hojeISO()).map((r) => [r.materiaId, r]))
   const fase = faseDoGiro(estado, linhas, resumo)
@@ -276,7 +273,6 @@ export function Giro() {
                   <span className="linha-tempos">
                     <span className="discreto">{l.minutos} min feitos</span>
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
-                    {passada && <Passadas feito={l.minutos} faixa={m} tamanho={passada} />}
                     <EtiquetasRitmo r={ritmos.get(l.materia.id)} uma />
                   </span>
                 </button>
@@ -366,7 +362,7 @@ export function Giro() {
                         onClick={() =>
                           iniciar({
                             alvo: l.materia.id,
-                            minutos: passada ?? Math.max(15, Math.min(90, l.metas.minimo - l.minutos || 30)),
+                            minutos: Math.max(15, Math.min(90, l.metas.minimo - l.minutos || 30)),
                           })
                         }
                       >
