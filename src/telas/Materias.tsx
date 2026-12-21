@@ -19,20 +19,19 @@ import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes
 import { SemData } from './HistoricoDias'
 import { IconeAbrir, IconeCheck, IconeConfig, IconeEdital, IconeLapis, IconeRelogio, IconeZerar } from '../componentes/Icones'
 
-/** Bloco da tela da matéria: cada um tem seu ícone e sua cor, para não parecer tudo a mesma coisa. Recolhe até o toque. */
-function Recolhivel({ titulo, icone, tom, resumo, aberto, children }: { titulo: string; icone: ReactNode; tom: string; resumo?: ReactNode; aberto?: boolean; children: ReactNode }) {
+/** Bloco da tela da matéria: cada um tem seu ícone e sua cor, para não parecer tudo a mesma coisa. */
+function Recolhivel({ titulo, icone, tom, resumo, children }: { titulo: string; icone: ReactNode; tom: string; resumo?: ReactNode; aberto?: boolean; children: ReactNode }) {
   return (
-    <details className={`pm ${tom}`} open={aberto || undefined}>
-      <summary>
+    <section className={`pm ${tom}`}>
+      <header className="pm-cabeca">
         <span className="pm-icone">{icone}</span>
         <span className="pm-titulo">
           <h2>{titulo}</h2>
           {resumo != null && resumo !== false && <span className="rec-resumo">{resumo}</span>}
         </span>
-        <span className="rec-seta" aria-hidden="true" />
-      </summary>
+      </header>
       <div className="rec-corpo">{children}</div>
-    </details>
+    </section>
   )
 }
 
@@ -209,10 +208,6 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const [verTodasLinhas, setVerTodasLinhas] = useState(false)
   const eq = useEquivalencia()
   const acertos = useMemo(() => acertoPorItem(itens, linhas, 0.5, eq), [itens, linhas, eq])
-  const pesos = useMemo(() => pesosDoGiro(estado), [estado])
-  const metas = useMemo(() => metasDoGiro(estado, pesos), [estado, pesos])
-  const meta = metas.get(m.id)
-  const nivelAtual = pesos.get(m.id)?.nivel ?? m.nivel
   const anotacao = (estado.anotacoes ?? {})[m.id] ?? ''
 
   return (
@@ -260,13 +255,6 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             titulo="Configuração"
             icone={<IconeConfig />}
             tom="tom-config"
-            resumo={
-              <>
-                <span>{m.nivelAuto && m.nivel !== 'Lei seca' ? `${nivelAtual} (automático)` : nivelAtual}</span>
-                {!m.temCauda && <span>caderno único</span>}
-                {m.entraNoGiro && meta ? <TresTempos faixa={meta} pequeno /> : <span>fora do giro</span>}
-              </>
-            }
           >
             <CamposMateria m={m} />
           </Recolhivel>

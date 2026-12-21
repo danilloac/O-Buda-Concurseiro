@@ -1996,3 +1996,4 @@ a.sessao { text-decoration: none; }
 .materia-detalhe .topicos-lista > li { padding: 2px 0; }
 .materia-detalhe .secao-titulo h2 { white-space: nowrap; }
 @media (max-width: 640px) { .pm > summary, .pm-cabeca { padding: var(--e3); } .rec-corpo { padding: var(--e3); } }
+.pm-cabeca { cursor: default; }
