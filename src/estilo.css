@@ -1955,3 +1955,26 @@ a.sessao { text-decoration: none; }
 .adicionar-blocos { margin-top: var(--e4); }
 .adicionar-lista { display: flex; flex-wrap: wrap; gap: 8px; }
 .adicionar-grupo { margin: var(--e3) 0 6px; font-size: var(--t-sm); }
+
+/* Tela da matéria mais limpa (21/12): blocos recolhem até o toque, com um resumo na linha de cima. */
+.recolhivel > summary { display: flex; align-items: center; gap: var(--e3); cursor: pointer; list-style: none; min-height: 28px; }
+.recolhivel > summary::-webkit-details-marker { display: none; }
+.recolhivel > summary h2 { margin: 0; font-size: 18px; flex: none; }
+.rec-resumo { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px var(--e3); min-width: 0; flex: 1; justify-content: flex-end; font-size: var(--t-sm); font-weight: 500; color: var(--texto-3); overflow: hidden; }
+h2 > .rec-resumo { display: inline; margin-left: 6px; font-family: var(--fonte-corpo, inherit); font-size: var(--t-sm); }
+.rec-seta { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--texto-3); border-bottom: 2px solid var(--texto-3); transform: rotate(45deg); margin: 0 4px 3px 2px; transition: transform 0.15s; }
+.recolhivel[open] > summary .rec-seta { transform: rotate(-135deg); margin-bottom: -3px; }
+.recolhivel > summary:focus-visible { outline: none; box-shadow: var(--anel-foco); border-radius: var(--r-sm); }
+.rec-corpo { margin-top: var(--e3); display: flex; flex-direction: column; gap: var(--e3); }
+.rec-corpo > .rec-link { align-self: flex-start; }
+.recolhivel.formulario { gap: 0; }
+.recolhivel.zona-perigo > summary h2 { font-size: var(--t-md); color: var(--perigo-tx); }
+.recolhivel.zona-perigo { padding-top: var(--e3); padding-bottom: var(--e3); }
+.materia-detalhe .topicos-lista > li { padding: 2px 0; }
+@media (max-width: 640px) {
+  .rec-resumo { justify-content: flex-start; flex-basis: 100%; order: 3; }
+  .recolhivel > summary { flex-wrap: wrap; }
+  .recolhivel > summary h2 { flex: 1; }
+  .rec-seta { order: 2; }
+}
+.materia-detalhe .secao-titulo h2 { white-space: nowrap; }

@@ -1,5 +1,5 @@
 import { useEquivalencia } from '../componentes/TopicoTec'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -17,6 +17,20 @@ import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/ti
 import { hojeISO } from '../dominio/datas'
 import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
 import { SemData } from './HistoricoDias'
+
+/** Cartão que recolhe até o toque: título, um resumo curto do que tem dentro e a seta. */
+function Recolhivel({ titulo, resumo, aberto, classe = '', children }: { titulo: string; resumo?: ReactNode; aberto?: boolean; classe?: string; children: ReactNode }) {
+  return (
+    <details className={`cartao recolhivel ${classe}`} open={aberto || undefined}>
+      <summary>
+        <h2>{titulo}</h2>
+        {resumo != null && resumo !== false && <span className="rec-resumo">{resumo}</span>}
+        <span className="rec-seta" aria-hidden="true" />
+      </summary>
+      <div className="rec-corpo">{children}</div>
+    </details>
+  )
+}
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -191,6 +205,11 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const [verTodasLinhas, setVerTodasLinhas] = useState(false)
   const eq = useEquivalencia()
   const acertos = useMemo(() => acertoPorItem(itens, linhas, 0.5, eq), [itens, linhas, eq])
+  const pesos = useMemo(() => pesosDoGiro(estado), [estado])
+  const metas = useMemo(() => metasDoGiro(estado, pesos), [estado, pesos])
+  const meta = metas.get(m.id)
+  const nivelAtual = pesos.get(m.id)?.nivel ?? m.nivel
+  const anotacao = (estado.anotacoes ?? {})[m.id] ?? ''
 
   return (
     <>
@@ -233,10 +252,19 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
 
       <div className="grade duas materia-detalhe">
         <div>
-          <section className="cartao formulario">
-            <h2>Configuração</h2>
+          <Recolhivel
+            titulo="Configuração"
+            classe="formulario"
+            resumo={
+              <>
+                <span>{m.nivelAuto && m.nivel !== 'Lei seca' ? `${nivelAtual} (automático)` : nivelAtual}</span>
+                {!m.temCauda && <span>caderno único</span>}
+                {m.entraNoGiro && meta ? <TresTempos faixa={meta} pequeno /> : <span>fora do giro</span>}
+              </>
+            }
+          >
             <CamposMateria m={m} />
-          </section>
+          </Recolhivel>
 
           <Topicos m={m} itens={itens} acertos={acertos.porItem} />
         </div>
@@ -253,11 +281,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             />
           )}
 
-          <section className="cartao">
-            <div className="secao-titulo">
-              <h2>Sessões de estudo</h2>
-              <span className="discreto">toque para corrigir</span>
-            </div>
+          <Recolhivel titulo="Sessões de estudo" resumo={`${sessoes.length} · toque para corrigir`} aberto={sessoes.length > 0}>
             {sessoes.length === 0 ? (
               <p className="vazio">Nenhuma sessão registrada nesta matéria.</p>
             ) : (
@@ -270,13 +294,9 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
                 )}
               </>
             )}
-          </section>
+          </Recolhivel>
 
-          <section className="cartao">
-            <div className="secao-titulo">
-              <h2>Questões no Log</h2>
-              <span className="discreto">toque para corrigir</span>
-            </div>
+          <Recolhivel titulo="Questões no Log" resumo={`${linhas.length} · toque para corrigir`} aberto={linhas.length > 0}>
             {linhas.length === 0 ? (
               <p className="vazio">Nenhuma questão registrada nesta matéria.</p>
             ) : (
@@ -289,16 +309,13 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
                 )}
               </>
             )}
-          </section>
+          </Recolhivel>
 
           {acertos.soltos.length > 0 && (
-            <section className="cartao">
-              <div className="secao-titulo">
-                <h2>Tópicos do Tec fora do edital</h2>
-                <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
-                  Ligar ao edital
-                </Link>
-              </div>
+            <Recolhivel titulo="Tópicos do Tec fora do edital" resumo={acertos.soltos.length}>
+              <Link className="link-discreto rec-link" to={`/equivalencias?materia=${m.id}`}>
+                Ligar ao edital
+              </Link>
               <ul className="acerto-topicos">
                 {acertos.soltos.slice(0, 15).map((x) => (
                   <li key={x.topico}>
@@ -308,11 +325,10 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Recolhivel>
           )}
 
-          <section className="cartao">
-            <h2>Anotações da matéria</h2>
+          <Recolhivel titulo="Anotações da matéria" resumo={anotacao.trim() ? anotacao.trim().slice(0, 40) : 'vazio'} aberto={!!anotacao.trim()}>
             <textarea
               rows={4}
               value={(estado.anotacoes ?? {})[m.id] ?? ''}
@@ -320,7 +336,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
               placeholder="Macetes, dúvidas, links…"
               aria-label={`Anotações de ${m.nome}`}
             />
-          </section>
+          </Recolhivel>
 
           <ZonaPerigo m={m} voltar={voltar} />
         </div>
@@ -344,7 +360,9 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
   return (
     <section className="cartao">
       <div className="secao-titulo">
-        <h2>Tópicos do edital</h2>
+        <h2>
+          Tópicos do edital <span className="rec-resumo">{itens.length}</span>
+        </h2>
         <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
           Equivalências com o Tec
         </Link>
@@ -486,8 +504,7 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
     uso.agendadas && `${uso.agendadas} revisões agendadas`,
   ].filter(Boolean)
   return (
-    <section className="cartao zona-perigo">
-      <h2>Remover matéria</h2>
+    <Recolhivel titulo="Remover matéria" classe="zona-perigo" aberto={confirmar}>
       {confirmar ? (
         <>
           <p>
@@ -533,6 +550,6 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
           </button>
         </>
       )}
-    </section>
+    </Recolhivel>
   )
 }
