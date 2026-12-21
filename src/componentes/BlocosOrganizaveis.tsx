@@ -30,7 +30,10 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
   const padrao = useMemo(() => blocos.map((b) => b.id), [blocos])
   const salva = estado.layouts?.[tela]
   const ordem = ordenarBlocos(padrao, salva)
-  const personalizada = !mesmaOrdem(ordem, padrao)
+  const largurasSalvas = estado.larguras?.[tela] ?? {}
+  // Largura de cada bloco: a escolhida, ou a padrão dele.
+  const efetivos: Bloco[] = blocos.map((b) => ({ ...b, largura: largurasSalvas[b.id] ?? b.largura }))
+  const personalizada = !mesmaOrdem(ordem, padrao) || efetivos.some((b, i) => b.largura !== blocos[i].largura)
 
   const salvar = (nova: string[]) =>
     atualizar((e) => {
@@ -40,7 +43,27 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
       return { ...e, layouts: Object.keys(resto).length ? resto : undefined }
     })
 
-  const porId = new Map(blocos.map((b) => [b.id, b]))
+  const mudarLargura = (id: string, largura: 'cheia' | 'meia') =>
+    atualizar((e) => {
+      const todas = { ...(e.larguras ?? {}) }
+      const da = { ...(todas[tela] ?? {}) }
+      if (largura === blocos.find((b) => b.id === id)?.largura) delete da[id]
+      else da[id] = largura
+      if (Object.keys(da).length) todas[tela] = da
+      else delete todas[tela]
+      return { ...e, larguras: Object.keys(todas).length ? todas : undefined }
+    })
+
+  const voltarAoPadrao = () =>
+    atualizar((e) => {
+      const l = { ...(e.layouts ?? {}) }
+      const w = { ...(e.larguras ?? {}) }
+      delete l[tela]
+      delete w[tela]
+      return { ...e, layouts: Object.keys(l).length ? l : undefined, larguras: Object.keys(w).length ? w : undefined }
+    })
+
+  const porId = new Map(efetivos.map((b) => [b.id, b]))
   const ordenados = ordem.map((id) => porId.get(id)!).filter(Boolean)
 
   // Junta blocos 'meia' vizinhos para fluírem em duas colunas.
@@ -56,7 +79,7 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
     <>
       <div className="organizar-barra">
         {organizando && personalizada && (
-          <button type="button" className="botao secundario pequeno" onClick={() => salvar(padrao)}>
+          <button type="button" className="botao secundario pequeno" onClick={voltarAoPadrao}>
             Voltar ao padrão
           </button>
         )}
@@ -66,7 +89,7 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
       </div>
 
       {organizando ? (
-        <ListaOrganizar blocos={ordenados} onOrdem={salvar} />
+        <ListaOrganizar blocos={ordenados} onOrdem={salvar} onLargura={mudarLargura} />
       ) : (
         <div className="blocos-org">
           {grupos.map((g) =>
@@ -92,7 +115,7 @@ export function BlocosOrganizaveis({ tela, blocos }: { tela: string; blocos: Blo
   )
 }
 
-function ListaOrganizar({ blocos, onOrdem }: { blocos: Bloco[]; onOrdem: (ids: string[]) => void }) {
+function ListaOrganizar({ blocos, onOrdem, onLargura }: { blocos: Bloco[]; onOrdem: (ids: string[]) => void; onLargura: (id: string, l: 'cheia' | 'meia') => void }) {
   const ids = blocos.map((b) => b.id)
   const chave = ids.join('|')
   const [lista, setLista] = useState(ids)
@@ -171,7 +194,7 @@ function ListaOrganizar({ blocos, onOrdem }: { blocos: Bloco[]; onOrdem: (ids: s
   return (
     <div className="organizar">
       <p className="discreto" style={{ margin: '0 0 var(--e3)' }}>
-        Arraste pela alça ⠿ (ou use as setas) para mudar a ordem dos blocos desta tela. Toque em <b>Pronto</b> para ver como ficou.
+        Arraste pela alça ⠿ (ou use as setas) para mudar a ordem dos blocos desta tela. Em <b>Inteira</b> o bloco ocupa a largura toda; em <b>Meia</b> ele divide a linha em 2 colunas (no computador; no celular tudo é uma coluna). Toque em <b>Pronto</b> para ver como ficou.
       </p>
       <ol className="organizar-lista" aria-label="Ordem dos blocos da tela">
         {lista.map((id, i) => {
@@ -207,6 +230,14 @@ function ListaOrganizar({ blocos, onOrdem }: { blocos: Bloco[]; onOrdem: (ids: s
               </button>
               <span className="nome">
                 <b>{b.titulo}</b>
+              </span>
+              <span className="largura-organizar" role="group" aria-label={`Largura de ${b.titulo}`}>
+                <button type="button" aria-pressed={b.largura === 'cheia'} onClick={() => onLargura(id, 'cheia')} title="Ocupa a largura toda">
+                  Inteira
+                </button>
+                <button type="button" aria-pressed={b.largura === 'meia'} onClick={() => onLargura(id, 'meia')} title="Divide a linha em 2 colunas no computador">
+                  Meia
+                </button>
               </span>
               <span className="setas-organizar">
                 <button type="button" aria-label={`Subir ${b.titulo}`} disabled={i === 0} onClick={() => passo(id, -1)}>
