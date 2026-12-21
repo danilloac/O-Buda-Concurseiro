@@ -1897,3 +1897,27 @@ a.sessao { text-decoration: none; }
 .edital-visto b { font-family: var(--fonte-titulo); font-size: 20px; }
 .edital-visto:hover { border-color: var(--primaria); }
 .pagina-atencao .atencao-materias > .secao-titulo h2 { display: none; }
+
+/* Constância: 30 dias, mês e ano */
+.seg-modos { display: inline-flex; border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; }
+.seg-modos button { border: 0; background: transparent; padding: 5px 12px; font: inherit; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
+.seg-modos button.ativo { background: var(--primaria); color: var(--sobre-primaria); font-weight: 700; }
+.constancia-periodo { margin-bottom: var(--e2); }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); margin-bottom: var(--e3); }
+.cal-nav b { font-family: var(--fonte-titulo); font-size: var(--t-lg, 18px); }
+.cal-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 420px; margin: 0 auto; }
+.cal-sigla { text-align: center; font-size: var(--t-xs); color: var(--texto-3); font-weight: 700; }
+.cal-mes .cd { display: grid; place-items: center; border-radius: 8px; }
+.cd-num { font-size: var(--t-xs); font-weight: 600; color: var(--texto-2); }
+.cd.n3 .cd-num, .cd.n4 .cd-num { color: #fff; }
+.cd.futuro { opacity: .4; }
+.cal-mes.mini { gap: 2px; max-width: none; }
+.cal-mes.mini .cd { border-radius: 3px; }
+.cal-ano { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e4) var(--e3); }
+@media (max-width: 719px) { .cal-ano { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cal-ano-mes { border: 0; background: transparent; padding: 4px; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-sm); }
+.cal-ano-mes:hover { background: var(--superficie-2); }
+.cal-ano-nome { display: block; font-size: var(--t-sm); font-weight: 700; text-transform: capitalize; margin-bottom: 4px; }
+.cal-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: var(--e4); margin: var(--e3) 0 0; padding: 0; font-size: var(--t-xs); color: var(--texto-2); }
+.cal-legenda li { display: flex; align-items: center; gap: 4px; }
+.cal-legenda .cd { width: 12px; height: 12px; border-radius: 3px; aspect-ratio: auto; }
