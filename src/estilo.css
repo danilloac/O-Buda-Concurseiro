@@ -1851,3 +1851,10 @@ a.sessao { text-decoration: none; }
 /* Linha que recolhe um card inteiro (ex.: O que fazer agora no Giro) */
 .recolhido-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .recolhido-linha:hover { border-color: var(--primaria); }
+
+/* Salvar sessão vinda do relógio: resumo e um botão */
+.folha-resumo { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--fundo-2, rgba(127,127,127,.1)); }
+.folha-resumo strong { font-size: 1.1rem; }
+.folha-resumo span { color: var(--texto-2, inherit); opacity: .8; font-size: .9rem; }
+.folha-resumo .folha-resumo-min { margin-top: 4px; font-weight: 600; opacity: 1; }
+.folha-mudar { align-self: center; margin-top: 6px; }

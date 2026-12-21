@@ -334,6 +334,8 @@ function Folha({
   const [outroDia, setOutroDia] = useState(ontem)
   const [comQuestoes, setComQuestoes] = useState(false)
   const [detalhes, setDetalhes] = useState(false)
+  // Vindo do relógio: só confere e salva; "Mudar algo" abre o formulário inteiro.
+  const [completo, setCompleto] = useState(!doFoco)
   const [topico, setTopico] = useState(preset.topico ?? '')
   const [obs, setObs] = useState('')
   const [resolvidas, setResolvidas] = useState('')
@@ -468,6 +470,18 @@ function Folha({
           </button>
         </div>
 
+        {!completo && (
+          <div className="folha-resumo">
+            <strong>{descrever(estado, { alvo, parte: ehErros ? undefined : parteValida }).titulo}</strong>
+            <span>{descrever(estado, { alvo, parte: ehErros ? undefined : parteValida }).detalhe}</span>
+            <span className="folha-resumo-min">
+              {minutos} min · hoje
+            </span>
+          </div>
+        )}
+
+        {completo && (
+        <>
         <div className="segmentado quando" role="radiogroup" aria-label="Quando você estudou">
           {(['hoje', 'ontem', 'outro'] as Quando[]).map((q) => (
             <button key={q} type="button" role="radio" aria-checked={quando === q} onClick={() => { setQuando(q); setErro(null) }}>
@@ -518,8 +532,10 @@ function Folha({
             </button>
           </div>
         )}
+        </>
+        )}
         {situacao && <p className={`discreto folha-situacao${foraDoGiro ? ' fora' : ''}`}>{situacao}</p>}
-        {faixaSituacao && (
+        {completo && faixaSituacao && (
           <TresTempos
             className="folha-tempos"
             rotulo={`Semana${ehErros ? ' (caderno de erros)' : parteValida === 'revisao' ? ' (revisão, todas as matérias)' : parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
@@ -528,6 +544,7 @@ function Folha({
           />
         )}
 
+        {completo && (<>
         <div className="campo">
           <span>{doFoco ? 'Tempo no relógio' : 'Quanto tempo?'}</span>
           <div className="folha-minutos">
@@ -643,6 +660,8 @@ function Folha({
           )}
         </div>
 
+        </>)}
+
         {erro && (
           <p className="erro" role="alert">
             {erro}
@@ -651,10 +670,16 @@ function Folha({
         <button type="button" className="botao largo grande-botao" onClick={salvar}>
           {minutos > 0 ? `Salvar ${minutos} min` : 'Lançar questões'}
         </button>
-        <label className="alternar folha-continuar">
-          <input type="checkbox" checked={continuar} onChange={(e) => setContinuar(e.target.checked)} />
-          <span>Salvar e registrar outro</span>
-        </label>
+        {completo ? (
+          <label className="alternar folha-continuar">
+            <input type="checkbox" checked={continuar} onChange={(e) => setContinuar(e.target.checked)} />
+            <span>Salvar e registrar outro</span>
+          </label>
+        ) : (
+          <button type="button" className="link-discreto folha-mudar" onClick={() => setCompleto(true)}>
+            Mudar algo (matéria, tipo, dia, tópico, questões)
+          </button>
+        )}
       </div>
     </div>
   )
