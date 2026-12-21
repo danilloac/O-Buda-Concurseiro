@@ -1956,44 +1956,15 @@ a.sessao { text-decoration: none; }
 .adicionar-lista { display: flex; flex-wrap: wrap; gap: 8px; }
 .adicionar-grupo { margin: var(--e3) 0 6px; font-size: var(--t-sm); }
 
-/* Tela da matéria (21/12): cada bloco com ícone e cor próprios; recolhem até o toque, com um resumo na linha de cima. */
-.pm { --tom: var(--primaria); --tom-fundo: var(--primaria-suave); background: var(--superficie); border: 1px solid var(--borda); border-top: 4px solid var(--tom); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
-.pm > summary, .pm-cabeca { display: flex; align-items: center; gap: var(--e3); padding: var(--e3) var(--e4); background: var(--tom-fundo); list-style: none; cursor: pointer; min-height: 56px; }
-.pm-cabeca { cursor: default; flex-wrap: wrap; }
-.pm > summary::-webkit-details-marker { display: none; }
-.pm > summary:focus-visible { outline: none; box-shadow: inset var(--anel-foco); }
-.pm-icone { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--tom); color: #fff; }
-.pm-icone svg { width: 20px; height: 20px; }
-.pm-titulo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pm-titulo h2 { margin: 0; font-size: 17px; }
-.rec-resumo { display: flex; align-items: center; flex-wrap: wrap; gap: 2px var(--e3); font-size: var(--t-sm); font-weight: 500; color: var(--texto-2); min-width: 0; }
-.rec-seta { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--tom); border-bottom: 2px solid var(--tom); transform: rotate(45deg); margin: 0 6px 3px 2px; transition: transform 0.15s; }
-.pm[open] > summary .rec-seta { transform: rotate(-135deg); margin-bottom: -3px; }
-.rec-corpo { padding: var(--e4); display: flex; flex-direction: column; gap: var(--e3); }
-.rec-corpo > .rec-link { align-self: flex-start; }
-.pm + .pm { margin-top: 0; }
-.pm-cabeca .link-discreto { font-weight: 600; }
-.pm-barra { height: 6px; background: var(--superficie-3); }
-.pm-barra > span { display: block; height: 100%; background: var(--tom); border-radius: 0 99px 99px 0; }
-.pm.tom-edital > :not(.pm-cabeca):not(.pm-barra) { margin-left: var(--e4); margin-right: var(--e4); }
-.pm.tom-edital > .topicos-lista { margin-top: var(--e2); }
-.pm.tom-edital > .cfg-nota:last-child { margin-bottom: var(--e4); }
-.pm.tom-edital > .cfg-add { margin-top: var(--e3); }
-.tom-config { --tom: var(--primaria); --tom-fundo: var(--primaria-suave); }
-.tom-edital { --tom: var(--ideal); --tom-fundo: color-mix(in srgb, var(--ideal) 11%, var(--superficie)); }
-.tom-sessoes { --tom: var(--extra); --tom-fundo: color-mix(in srgb, var(--extra) 11%, var(--superficie)); }
-.tom-log { --tom: var(--cauda); --tom-fundo: color-mix(in srgb, var(--cauda) 11%, var(--superficie)); }
-.tom-tec { --tom: var(--aula); --tom-fundo: color-mix(in srgb, var(--aula) 10%, var(--superficie)); border-style: dashed; border-top-style: solid; background: transparent; box-shadow: none; }
-.tom-notas { --tom: var(--acento); --tom-fundo: var(--acento-suave); background: color-mix(in srgb, var(--acento-suave) 55%, var(--superficie)); }
-.tom-notas .pm-icone { color: var(--acento-tx); }
-.tom-notas textarea { background: var(--superficie); }
-.tom-perigo { --tom: var(--perigo); --tom-fundo: transparent; box-shadow: none; border-color: color-mix(in srgb, var(--perigo) 35%, var(--borda)); }
-.tom-perigo > summary { min-height: 44px; }
-.tom-perigo .pm-titulo h2 { font-size: var(--t-md); color: var(--perigo-tx); }
-.tom-perigo .pm-icone { width: 28px; height: 28px; border-radius: 8px; }
-.tom-perigo .pm-icone svg { width: 16px; height: 16px; }
-.materia-detalhe > div { gap: var(--e4); }
-.materia-detalhe .topicos-lista > li { padding: 2px 0; }
-.materia-detalhe .secao-titulo h2 { white-space: nowrap; }
-@media (max-width: 640px) { .pm > summary, .pm-cabeca { padding: var(--e3); } .rec-corpo { padding: var(--e3); } }
-.pm-cabeca { cursor: default; }
+/* Tela da matéria (21/12): cada cartão com a sua cor (borda de cima, fundo suave e título), sem mexer na estrutura. */
+.tom { --tom: var(--primaria); --tom-fundo: var(--primaria-suave); border-top: 4px solid var(--tom); background: color-mix(in srgb, var(--tom) 6%, var(--superficie)); }
+.tom h2 { color: var(--tom-tx, var(--tom)); }
+.tom input, .tom select, .tom textarea { background: var(--superficie); }
+.tom-config { --tom: var(--primaria); }
+.tom-edital { --tom: var(--ideal); --tom-tx: var(--ideal-tx); }
+.tom-sessoes { --tom: var(--extra); --tom-tx: var(--extra-tx); }
+.tom-log { --tom: var(--cauda); --tom-tx: var(--cauda-tx); }
+.tom-tec { --tom: var(--aula); --tom-tx: #1d7468; }
+.tom-notas { --tom: var(--acento); --tom-tx: var(--acento-tx); background: color-mix(in srgb, var(--acento-suave) 55%, var(--superficie)); }
+.zona-perigo { border-top: 4px solid var(--perigo); background: color-mix(in srgb, var(--perigo) 5%, var(--superficie)); }
+.zona-perigo h2 { color: var(--perigo-tx); }

@@ -1,5 +1,5 @@
 import { useEquivalencia } from '../componentes/TopicoTec'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -17,23 +17,6 @@ import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/ti
 import { hojeISO } from '../dominio/datas'
 import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
 import { SemData } from './HistoricoDias'
-import { IconeAbrir, IconeCheck, IconeConfig, IconeEdital, IconeLapis, IconeRelogio, IconeZerar } from '../componentes/Icones'
-
-/** Bloco da tela da matéria: cada um tem seu ícone e sua cor, para não parecer tudo a mesma coisa. */
-function Recolhivel({ titulo, icone, tom, resumo, children }: { titulo: string; icone: ReactNode; tom: string; resumo?: ReactNode; aberto?: boolean; children: ReactNode }) {
-  return (
-    <section className={`pm ${tom}`}>
-      <header className="pm-cabeca">
-        <span className="pm-icone">{icone}</span>
-        <span className="pm-titulo">
-          <h2>{titulo}</h2>
-          {resumo != null && resumo !== false && <span className="rec-resumo">{resumo}</span>}
-        </span>
-      </header>
-      <div className="rec-corpo">{children}</div>
-    </section>
-  )
-}
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -208,7 +191,6 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
   const [verTodasLinhas, setVerTodasLinhas] = useState(false)
   const eq = useEquivalencia()
   const acertos = useMemo(() => acertoPorItem(itens, linhas, 0.5, eq), [itens, linhas, eq])
-  const anotacao = (estado.anotacoes ?? {})[m.id] ?? ''
 
   return (
     <>
@@ -251,13 +233,10 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
 
       <div className="grade duas materia-detalhe">
         <div>
-          <Recolhivel
-            titulo="Configuração"
-            icone={<IconeConfig />}
-            tom="tom-config"
-          >
+          <section className="cartao formulario tom tom-config">
+            <h2>Configuração</h2>
             <CamposMateria m={m} />
-          </Recolhivel>
+          </section>
 
           <Topicos m={m} itens={itens} acertos={acertos.porItem} />
         </div>
@@ -274,7 +253,11 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             />
           )}
 
-          <Recolhivel titulo="Sessões de estudo" icone={<IconeRelogio />} tom="tom-sessoes" resumo={`${sessoes.length} · toque para corrigir`} aberto={sessoes.length > 0}>
+          <section className="cartao tom tom-sessoes">
+            <div className="secao-titulo">
+              <h2>Sessões de estudo</h2>
+              <span className="discreto">toque para corrigir</span>
+            </div>
             {sessoes.length === 0 ? (
               <p className="vazio">Nenhuma sessão registrada nesta matéria.</p>
             ) : (
@@ -287,9 +270,13 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
                 )}
               </>
             )}
-          </Recolhivel>
+          </section>
 
-          <Recolhivel titulo="Questões no Log" icone={<IconeCheck />} tom="tom-log" resumo={`${linhas.length} · toque para corrigir`} aberto={linhas.length > 0}>
+          <section className="cartao tom tom-log">
+            <div className="secao-titulo">
+              <h2>Questões no Log</h2>
+              <span className="discreto">toque para corrigir</span>
+            </div>
             {linhas.length === 0 ? (
               <p className="vazio">Nenhuma questão registrada nesta matéria.</p>
             ) : (
@@ -302,13 +289,16 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
                 )}
               </>
             )}
-          </Recolhivel>
+          </section>
 
           {acertos.soltos.length > 0 && (
-            <Recolhivel titulo="Tópicos do Tec fora do edital" icone={<IconeAbrir />} tom="tom-tec" resumo={acertos.soltos.length}>
-              <Link className="link-discreto rec-link" to={`/equivalencias?materia=${m.id}`}>
-                Ligar ao edital
-              </Link>
+            <section className="cartao tom tom-tec">
+              <div className="secao-titulo">
+                <h2>Tópicos do Tec fora do edital</h2>
+                <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
+                  Ligar ao edital
+                </Link>
+              </div>
               <ul className="acerto-topicos">
                 {acertos.soltos.slice(0, 15).map((x) => (
                   <li key={x.topico}>
@@ -318,10 +308,11 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
                   </li>
                 ))}
               </ul>
-            </Recolhivel>
+            </section>
           )}
 
-          <Recolhivel titulo="Anotações da matéria" icone={<IconeLapis />} tom="tom-notas" resumo={anotacao.trim() ? anotacao.trim().slice(0, 40) : 'vazio'} aberto={!!anotacao.trim()}>
+          <section className="cartao tom tom-notas">
+            <h2>Anotações da matéria</h2>
             <textarea
               rows={4}
               value={(estado.anotacoes ?? {})[m.id] ?? ''}
@@ -329,7 +320,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
               placeholder="Macetes, dúvidas, links…"
               aria-label={`Anotações de ${m.nome}`}
             />
-          </Recolhivel>
+          </section>
 
           <ZonaPerigo m={m} voltar={voltar} />
         </div>
@@ -344,7 +335,6 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
   const [editando, setEditando] = useState<number | null>(null)
   const [texto, setTexto] = useState('')
   const [apagar, setApagar] = useState<number | null>(null)
-  const vistos = itens.filter((i) => statusDe(estado.edital, i.n) !== 'Não visto').length
 
   const salvarTexto = (n: number) => {
     if (texto.trim()) atualizar((e) => alterarTopico(e, n, { item: texto.trim() }))
@@ -352,26 +342,13 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
   }
 
   return (
-    <section className="pm tom-edital">
-      <header className="pm-cabeca">
-        <span className="pm-icone">
-          <IconeEdital />
-        </span>
-        <span className="pm-titulo">
-          <h2>Tópicos do edital</h2>
-          <span className="rec-resumo">
-            {vistos} de {itens.length} vistos
-          </span>
-        </span>
+    <section className="cartao tom tom-edital">
+      <div className="secao-titulo">
+        <h2>Tópicos do edital</h2>
         <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
           Equivalências com o Tec
         </Link>
-      </header>
-      {itens.length > 0 && (
-        <div className="pm-barra" aria-hidden="true">
-          <span style={{ width: `${(vistos / itens.length) * 100}%` }} />
-        </div>
-      )}
+      </div>
       {itens.length === 0 && <p className="vazio">Nenhum tópico ainda. Adicione abaixo ou importe o edital.</p>}
       <ol className="topicos-lista">
         {itens.map((i, k) => {
@@ -509,7 +486,8 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
     uso.agendadas && `${uso.agendadas} revisões agendadas`,
   ].filter(Boolean)
   return (
-    <Recolhivel titulo="Remover matéria" icone={<IconeZerar />} tom="tom-perigo" aberto={confirmar}>
+    <section className="cartao zona-perigo">
+      <h2>Remover matéria</h2>
       {confirmar ? (
         <>
           <p>
@@ -555,6 +533,6 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
           </button>
         </>
       )}
-    </Recolhivel>
+    </section>
   )
 }
