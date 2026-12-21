@@ -37,8 +37,10 @@ interface Ctx {
   focoAberto: boolean
   /** Abre as anotações rápidas (de uma matéria ou a geral). */
   abrirNotas: (materiaId?: string) => void
+  /** Faz a mudança na hora e mostra "Desfazer" por 10 s, em vez de perguntar "tem certeza?". */
+  comDesfazer: (texto: string, mudar: (e: EstadoApp) => EstadoApp) => void
 }
-const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, abrirNotas: () => {} })
+const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, abrirNotas: () => {}, comDesfazer: () => {} })
 export const useRegistrarSessao = () => useContext(SessaoCtx)
 
 const CHIPS = [15, 25, 30, 45, 60, 90]
@@ -120,8 +122,16 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   })
   const [alerta, setAlerta] = useState<string | null>(null)
   const [telaAcesa, setTelaAcesa] = useState(false)
-  const { estado, atualizar } = useEstado()
+  const { estado, atualizar, lerEstado } = useEstado()
   const abrir = useCallback((p: Preset = {}) => setPreset(p), [])
+  const comDesfazer = useCallback(
+    (texto: string, mudar: (e: EstadoApp) => EstadoApp) => {
+      const anterior = lerEstado()
+      atualizar(mudar)
+      setAviso({ texto, desfazer: desfazer(anterior, lerEstado()) })
+    },
+    [atualizar, lerEstado],
+  )
   const [notas, setNotas] = useState<string | null>(null)
   const abrirNotas = useCallback((m?: string) => setNotas(m ?? 'geral'), [])
 
@@ -130,7 +140,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!aviso) return
-    const t = window.setTimeout(() => setAviso(null), 6000)
+    const t = window.setTimeout(() => setAviso(null), 10000)
     return () => window.clearTimeout(t)
   }, [aviso])
 
@@ -225,7 +235,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const tela: TelaFoco | null = foco ? { ...descrever(estado, foco.preset), relogio: foco.relogio, aviso: alerta } : null
 
-  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas }), [abrir, iniciar, foco, abrirNotas])
+  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas, comDesfazer }), [abrir, iniciar, foco, abrirNotas, comDesfazer])
 
   return (
     <SessaoCtx.Provider value={ctx}>

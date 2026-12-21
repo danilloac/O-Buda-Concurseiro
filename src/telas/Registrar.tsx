@@ -4,6 +4,8 @@ import { BotaoTec } from '../componentes/BotaoTec'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
+import { useRegistrarSessao } from '../componentes/RegistrarSessao'
+import { ExemploVazio } from '../componentes/ExemploVazio'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import {
   daSemana,
@@ -67,7 +69,7 @@ export function Registrar() {
   const [aviso, setAviso] = useState<string | null>(null)
   const [filtro, setFiltro] = useState('')
   const [paginas, setPaginas] = useState(1)
-  const [apagarId, setApagarId] = useState<string | null>(null)
+  const { comDesfazer } = useRegistrarSessao()
   const topicoRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -115,7 +117,6 @@ export function Registrar() {
     const l = estado.log.find((x) => x.id === id)
     if (!l) return
     setEditandoId(id)
-    setApagarId(null)
     setErro(null)
     setCampos({
       data: l.data,
@@ -302,7 +303,17 @@ export function Registrar() {
             </select>
           </div>
 
-          {visiveis.length === 0 && <p className="vazio">Nenhuma questão lançada ainda. Use o formulário ao lado ou rode a leitura do Tec.</p>}
+          {visiveis.length === 0 && (
+            <>
+              <p className="vazio">Nenhuma questão lançada ainda. Use o formulário ao lado ou rode a leitura do Tec.</p>
+              <ExemploVazio
+                linhas={[
+                  { nome: 'Atos administrativos', detalhe: 'Direito Administrativo', valor: '18/24 · 75%' },
+                  { nome: 'Crase', detalhe: 'Português', valor: '9/12 · 75%' },
+                ]}
+              />
+            </>
+          )}
           <div className="dias">
             {visiveis.map((d) => (
               <div key={d.data} className="dia">
@@ -332,25 +343,16 @@ export function Registrar() {
                           </span>
                           <span className={`pct ${faixaAcerto(pct, meta)}`}>{fmtPct(pct)}</span>
                         </button>
-                        {apagarId === l.id ? (
-                          <span className="confirma">
-                            <button className="botao perigo pequeno" onClick={() => {
-                              atualizar((e) => remover(e, l.id))
-                              setApagarId(null)
-                              if (editandoId === l.id) cancelarEdicao()
-                              setAviso('Registro apagado')
-                            }}>
-                              Apagar
-                            </button>
-                            <button className="botao secundario pequeno" onClick={() => setApagarId(null)}>
-                              Manter
-                            </button>
-                          </span>
-                        ) : (
-                          <button className="apagar" aria-label="Apagar registro" onClick={() => setApagarId(l.id)}>
-                            ×
-                          </button>
-                        )}
+                        <button
+                          className="apagar"
+                          aria-label="Apagar registro"
+                          onClick={() => {
+                            if (editandoId === l.id) cancelarEdicao()
+                            comDesfazer('Registro apagado', (e) => remover(e, l.id))
+                          }}
+                        >
+                          ×
+                        </button>
                       </li>
                     )
                   })}

@@ -42,6 +42,8 @@ export interface Parametros {
   intercalarNoGiro?: boolean
   /** Minutos para o dia contar na constância (desde a v9). */
   minConstancia: number
+  /** Quantos dias de folga por semana não quebram a sequência (ausente = 1). */
+  folgasPorSemana?: number
   /** Dias depois do estudo para as revisões agendadas (desde a v9). */
   intervalosRevisao: number[]
   /** Mínimo, ideal e máximo da semana do caderno de erros, à mão (min). null/ausente = automático. */
@@ -251,6 +253,8 @@ export interface EstadoApp {
   /** Tópico do Tec (chave matéria|tópico) → item do edital confirmado à mão ou pela IA. */
   equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia' }>
   horasHoje: { data: string; horas: number } | null
+  /** Dias marcados como folga (AAAA-MM-DD): não quebram a sequência de constância. */
+  folgas?: string[]
   sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
   agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)
   simulados: Simulado[] // desde a v9

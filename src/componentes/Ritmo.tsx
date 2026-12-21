@@ -2,23 +2,67 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataCurta } from '../dominio/datas'
-import { diasDoGiro, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias } from '../dominio/evolucao'
+import { alternarFolga, diasDoGiro, ehFolga, faixaConstancia, fmtMin, folgasNaSemana, giroAGiro, limiteDeFolgas, podeMarcarFolga, recadoDeConstancia, resumoTopo, sequencias, somarDias } from '../dominio/evolucao'
+import { Anel } from './Anel'
 import { IconeCheck } from './Icones'
 
 const curto = (iso: string) => dataCurta(iso).replace(/ \d{4}$/, '')
 
-/** Os três números do topo: tempo, sequência de dias e edital. */
-export function NumerosDoTopo({ hoje }: { hoje: string }) {
+/** Folga de hoje ou de amanhã: o dia não quebra a sequência, até o limite da semana. */
+export function FolgaDoDia({ hoje }: { hoje: string }) {
+  const { estado, atualizar } = useEstado()
+  const limite = limiteDeFolgas(estado)
+  if (limite === 0) return null
+  const usadas = folgasNaSemana(estado, hoje)
+  const botao = (data: string, nome: string) => {
+    const marcada = ehFolga(estado, data)
+    return (
+      <button
+        type="button"
+        className="link-discreto folga-botao"
+        aria-pressed={marcada}
+        disabled={!marcada && !podeMarcarFolga(estado, data, hoje)}
+        onClick={() => atualizar((e) => alternarFolga(e, data, hoje))}
+      >
+        {marcada ? `Tirar a folga de ${nome}` : `${nome[0].toUpperCase()}${nome.slice(1)} é folga`}
+      </button>
+    )
+  }
+  return (
+    <div className="folga-linha">
+      {botao(hoje, 'hoje')}
+      {botao(somarDias(hoje, 1), 'amanhã')}
+      <span className="discreto">
+        Folgas da semana: {usadas} de {limite}
+      </span>
+    </div>
+  )
+}
+
+/** Os números do topo: anel do tempo de hoje, sequência de dias e edital. */
+export function NumerosDoTopo({ hoje, metaMin }: { hoje: string; metaMin: number }) {
   const { estado } = useEstado()
   const r = resumoTopo(estado, hoje)
   const s = sequencias(estado, hoje)
+  const meta = metaMin > 0 ? metaMin : (estado.parametros.minConstancia ?? 20)
+  const falta = Math.max(0, Math.round(meta - r.hoje))
+  const recado = recadoDeConstancia(estado, hoje)
   return (
     <section className="kpis numeros-topo" aria-label="Seus números">
-      <Link to="/historico?aba=dias" className="kpi kpi-link">
-        <span className="kpi-rotulo">Tempo hoje</span>
-        <b>{fmtMin(r.hoje)}</b>
-        <span className="discreto">no mês: {fmtMin(r.mes)}</span>
-      </Link>
+      <div className="kpi kpi-hoje">
+        <Link to="/historico?aba=dias" className="kpi-hoje-anel" aria-label="Ver o dia a dia">
+          <Anel valor={Math.round(r.hoje)} total={meta} tamanho={84} rotulo={`${Math.round(r.hoje)} de ${Math.round(meta)} minutos hoje`} />
+          <div>
+            <span className="kpi-rotulo">Hoje</span>
+            <b>
+              {Math.round(r.hoje)} de {Math.round(meta)} min
+            </b>
+            <span className="discreto">{falta > 0 ? `faltam ${fmtMin(falta)} · no mês: ${fmtMin(r.mes)}` : `meta do dia batida · no mês: ${fmtMin(r.mes)}`}</span>
+          </div>
+        </Link>
+        {recado && <p className="kpi-recado">{recado}</p>}
+        <FolgaDoDia hoje={hoje} />
+      </div>
       <Link to="/painel" className="kpi kpi-link" title="Constância completa no Painel">
         <span className="kpi-rotulo">Sequência</span>
         <b>
@@ -112,11 +156,11 @@ export function Constancia({ hoje }: { hoje: string }) {
         {dias.map((d) => (
           <li
             key={d.data}
-            className={`cd n${nivel(d.minutos)}${d.data === hoje ? ' hoje' : ''}`}
-            title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : 'sem estudo'}`}
+            className={`cd n${nivel(d.minutos)}${d.folga ? ' folga' : ''}${d.data === hoje ? ' hoje' : ''}`}
+            title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'folga' : 'sem estudo'}`}
           >
             <span className="sr-only">
-              {curto(d.data)}: {d.minutos} min
+              {curto(d.data)}: {d.folga ? 'folga' : `${d.minutos} min`}
             </span>
           </li>
         ))}
@@ -127,10 +171,11 @@ export function Constancia({ hoje }: { hoje: string }) {
             <IconeCheck /> Hoje já contou ({fmtMin(hojeDia.minutos)}).
           </span>
         ) : (
-          <>Faltam {fmtMin(minimo - hojeDia.minutos)} hoje para o dia contar.</>
+          <>{hojeDia.folga ? 'Hoje é folga.' : `Faltam ${fmtMin(minimo - hojeDia.minutos)} hoje para o dia contar.`}</>
         )}{' '}
-        O dia conta a partir de {minimo} min; dias sem sessão usam as questões do Log.
+        O dia conta a partir de {minimo} min.
       </p>
+      <FolgaDoDia hoje={hoje} />
     </section>
   )
 }

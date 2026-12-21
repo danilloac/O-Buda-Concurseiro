@@ -201,7 +201,7 @@ export function Hoje() {
 
       <ProximoEstudo depois={2} />
 
-      <NumerosDoTopo hoje={hoje} />
+      <NumerosDoTopo hoje={hoje} metaMin={horas * 60} />
       <AvisoEdital hoje={hoje} />
 
       <div className="grade duas">

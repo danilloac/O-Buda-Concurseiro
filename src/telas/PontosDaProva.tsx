@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { ExemploVazio } from '../componentes/ExemploVazio'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -34,8 +35,15 @@ export function PontosDaProva() {
         <section className="cartao vazio-grande">
           <h2>Sem edital para analisar</h2>
           <p className="discreto">Importe o edital e as provas anteriores da banca para ver onde estão os pontos e a previsão por tópico.</p>
+          <ExemploVazio
+            linhas={[
+              { nome: 'Princípios constitucionais', detalhe: '8 de 40 questões previstas', valor: '20%', barra: 0.2 },
+              { nome: 'Atos administrativos', detalhe: '6 de 40 questões previstas', valor: '15%', barra: 0.15 },
+              { nome: 'Licitações e contratos', detalhe: '4 de 40 questões previstas', valor: '10%', barra: 0.1 },
+            ]}
+          />
           <Link className="botao" to="/importar">
-            Importar edital
+            Importar o edital
           </Link>
         </section>
       ) : (

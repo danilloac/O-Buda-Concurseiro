@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
+import { ExemploVazio } from '../componentes/ExemploVazio'
 import { fmtMin, NOME_FRENTE } from '../dominio/evolucao'
 import type { FrenteSessao, SessaoEstudo } from '../dominio/tipos'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
@@ -59,8 +60,15 @@ export function HistoricoDias() {
             Cada estudo que você registra (pelo botão Registrar ou pelo modo foco) aparece aqui, agrupado por dia, com tópico e comentário. Os giros
             anteriores continuam na aba Giros.
           </p>
+          <ExemploVazio
+            linhas={[
+              { nome: 'Hoje', detalhe: 'Direito Constitucional · núcleo', valor: '45 min' },
+              { nome: 'Ontem', detalhe: 'Português · revisão de teoria', valor: '30 min' },
+              { nome: 'Anteontem', detalhe: 'Caderno de erros', valor: '25 min' },
+            ]}
+          />
           <button type="button" className="botao" onClick={() => abrir()}>
-            <IconeSomar /> Registrar estudo
+            <IconeSomar /> Registrar o primeiro estudo
           </button>
         </section>
       </>

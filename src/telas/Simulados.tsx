@@ -6,6 +6,7 @@ import { faixaAcerto, fmtPct } from '../dominio/log'
 import type { LinhaSimulado, Simulado } from '../dominio/tipos'
 import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IntroTela } from '../componentes/Ajuda'
+import { ExemploVazio } from '../componentes/ExemploVazio'
 import { IconeSomar } from '../componentes/Icones'
 import { useAoAbrir } from '../componentes/useAoAbrir'
 
@@ -55,8 +56,15 @@ export function Simulados() {
         <section className="cartao vazio-grande">
           <h2>Nenhum simulado ainda</h2>
           <p className="discreto">Fez uma prova anterior ou um simulado do Tec? Lance aqui as questões e acertos de cada matéria para acompanhar a evolução.</p>
+          <ExemploVazio
+            linhas={[
+              { nome: 'Simulado 3', detalhe: '18/10 · 86 de 110 questões', valor: '78%', barra: 0.78 },
+              { nome: 'Simulado 2', detalhe: '04/10 · 80 de 110 questões', valor: '73%', barra: 0.73 },
+              { nome: 'Simulado 1', detalhe: '20/09 · 71 de 110 questões', valor: '65%', barra: 0.65 },
+            ]}
+          />
           <button type="button" className="botao" onClick={() => setEditando('novo')}>
-            <IconeSomar /> Registrar simulado
+            <IconeSomar /> Lançar o primeiro simulado
           </button>
         </section>
       ) : (

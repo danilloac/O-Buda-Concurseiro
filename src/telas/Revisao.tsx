@@ -7,6 +7,7 @@ import { gruposAgendadas } from '../dominio/agendadas'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
+import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 import { faixaAcerto, fmtPct } from '../dominio/log'
@@ -29,8 +30,9 @@ const STATUS: { valor: StatusTopico; curto: string }[] = [
 ]
 const INCIDENCIAS: Incidencia[] = ['Altíssima', 'Alta', 'Moderada', 'Baixa', 'Baixíssima']
 
-function CartaoTopico({ t, apagarId, setApagarId }: { t: TopicoRevisao; apagarId: string | null; setApagarId: (id: string | null) => void }) {
+function CartaoTopico({ t }: { t: TopicoRevisao }) {
   const { estado, atualizar } = useEstado()
+  const { comDesfazer } = useRegistrarSessao()
   const hoje = hojeISO()
   const meta = REGRAS_REVISAO.metaSaida
   const d = desempenhoNoLog(estado.log, idDaMateria(estado.materias, t.materia), t.topico)
@@ -91,20 +93,9 @@ function CartaoTopico({ t, apagarId, setApagarId }: { t: TopicoRevisao; apagarId
         >
           <span className="caixa">{t.recorrente ? '✓' : ''}</span> Recorrente
         </button>
-        {apagarId === t.id ? (
-          <span className="confirma">
-            <button className="botao perigo pequeno" onClick={() => atualizar((e) => removerDaRevisao(e, t.id))}>
-              Tirar da fila
-            </button>
-            <button className="botao secundario pequeno" onClick={() => setApagarId(null)}>
-              Manter
-            </button>
-          </span>
-        ) : (
-          <button className="apagar" aria-label={`Tirar ${t.topico} da fila`} onClick={() => setApagarId(t.id)}>
-            ×
-          </button>
-        )}
+        <button className="apagar" aria-label={`Tirar ${t.topico} da fila`} onClick={() => comDesfazer('Tópico tirado da fila', (e) => removerDaRevisao(e, t.id))}>
+          ×
+        </button>
       </div>
     </article>
   )
@@ -115,7 +106,6 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
   const hoje = hojeISO()
   const meta = REGRAS_REVISAO.metaSaida
   const [mostrarFeitos, setMostrarFeitos] = useState(false)
-  const [apagarId, setApagarId] = useState<string | null>(null)
   const [novo, setNovo] = useState({ materiaId: estado.giro.ordem[0] ?? '', topico: '', observacao: '', incidencia: '' as Incidencia })
 
   const fila = estado.revisao.filter((t) => t.status !== 'Compreendido')
@@ -166,14 +156,14 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
             </section>
           )}
           {fila.map((t) => (
-            <CartaoTopico key={t.id} t={t} apagarId={apagarId} setApagarId={setApagarId} />
+            <CartaoTopico key={t.id} t={t} />
           ))}
           {feitos.length > 0 && (
             <button className="botao secundario largo" onClick={() => setMostrarFeitos((v) => !v)} aria-expanded={mostrarFeitos}>
               {mostrarFeitos ? 'Esconder' : 'Mostrar'} compreendidos ({feitos.length})
             </button>
           )}
-          {mostrarFeitos && feitos.map((t) => <CartaoTopico key={t.id} t={t} apagarId={apagarId} setApagarId={setApagarId} />)}
+          {mostrarFeitos && feitos.map((t) => <CartaoTopico key={t.id} t={t} />)}
         </div>
 
         <div>
