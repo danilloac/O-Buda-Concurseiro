@@ -24,7 +24,7 @@ export function PontosDaProva() {
       </header>
       <IntroTela id="pontos-da-prova" titulo="Onde a nota se decide">
         <p>
-          Cada matéria vale as questões dela no quadro de provas vezes o peso. A <b>zona do dinheiro</b> são as matérias e os tópicos que, juntos, valem
+          Cada matéria vale as questões dela no quadro de provas vezes o peso. A <b>Zona de pontos</b> são as matérias e os tópicos que, juntos, valem
           metade da nota. A previsão reparte as questões de cada matéria pelos tópicos que mais caíram nas provas anteriores. Para cruzar com o seu acerto,
           veja <Link to="/nota-simulada">Onde ganho mais pontos</Link> na Nota simulada.
         </p>

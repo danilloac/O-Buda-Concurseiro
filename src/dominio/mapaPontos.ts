@@ -4,7 +4,7 @@ import { pctDosItens, type MateriaRascunho } from './importacao'
 // incidência das provas anteriores, mostra quais matérias e tópicos concentram a nota
 // e prevê quantas questões cada tópico deve ter na próxima prova.
 
-/** Parte dos pontos que define a zona do dinheiro: as matérias e os tópicos que, juntos, valem metade da prova. */
+/** Parte dos pontos que define a Zona de pontos: as matérias e os tópicos que, juntos, valem metade da prova. */
 export const LIMIAR_DINHEIRO = 0.5
 
 export type FonteTopicos = 'incidencia' | 'relevancia' | 'igual'
@@ -107,7 +107,7 @@ export function mapaDePontos(materiasRascunho: MateriaRascunho[]): MapaPontos {
   })
   materias.sort((a, b) => b.pontos - a.pontos)
 
-  // Zona do dinheiro nas matérias: as maiores até juntar metade dos pontos.
+  // Zona de pontos nas matérias: as maiores até juntar metade dos pontos.
   let acumulado = 0
   let materiasDinheiro = 0
   for (const m of materias) {

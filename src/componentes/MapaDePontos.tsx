@@ -33,7 +33,7 @@ function LinhaMateria({ m, maior }: { m: MateriaPontos; maior: number }) {
       <div className="mp-materia-cab">
         <span className="mp-nome">
           {m.nome}
-          {m.dinheiro && <span className="chip mp-chip">zona do dinheiro</span>}
+          {m.dinheiro && <span className="chip mp-chip">Zona de pontos</span>}
         </span>
         <b className="mp-parte">{pct(m.parte)}</b>
       </div>
@@ -130,7 +130,7 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
 
       {mapa.topicosDinheiro.length > 0 && (
         <section className="mp-bloco">
-          <h3>Tópicos da zona do dinheiro</h3>
+          <h3>Tópicos da Zona de pontos</h3>
           <p className="discreto">Do que mais vale para o que menos vale: questões previstas × peso da matéria. Juntos, valem metade da nota.</p>
           <ol className="mp-topicos mp-ranking">
             {topicos.map((t, k) => (
@@ -156,7 +156,7 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
       )}
 
       <section className="mp-bloco">
-        <h3>{compacto ? 'Matérias da zona do dinheiro' : 'Peso de cada matéria na nota'}</h3>
+        <h3>{compacto ? 'Matérias da Zona de pontos' : 'Peso de cada matéria na nota'}</h3>
         <ol className="mp-materias">
           {materiasVistas.map((m) => (
             <LinhaMateria key={m.nome} m={m} maior={maior} />
