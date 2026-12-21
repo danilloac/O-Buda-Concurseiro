@@ -38,7 +38,7 @@ export function novaMateria(e: EstadoApp, nome: string): EstadoApp {
 
 /** Matéria com peso padrão (1 item do edital, bloco de Específicos), nível automático. */
 export function materiaNova(id: string, nome: string, entraNoGiro: boolean, itensEdital = 1): Materia {
-  return { id, nome, entraNoGiro, nivel: 'Dificuldade', nivelAuto: true, temCauda: false, itensEdital, pesoBloco: 2, questoesProva: null }
+  return { id, nome, entraNoGiro, nivel: 'Dificuldade', nivelAuto: true, temCauda: true, itensEdital, pesoBloco: 2, questoesProva: null }
 }
 
 /** Divisão do tempo: as três partes precisam somar 100%. Devolve a mensagem do problema. */

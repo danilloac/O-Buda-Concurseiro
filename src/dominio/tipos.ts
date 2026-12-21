@@ -224,7 +224,7 @@ export interface SessaoEstudo {
 }
 
 export interface EstadoApp {
-  versao: 9
+  versao: 10
   atualizadoEm: string // ISO
   /** Identifica o plano de estudo (um por edital). Ausente nos estados antigos: o app gera ao abrir. */
   planoId?: string

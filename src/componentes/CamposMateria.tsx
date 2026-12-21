@@ -112,8 +112,8 @@ export function CamposMateria({ m }: { m: Materia }) {
         <button className={`check${m.entraNoGiro ? ' feito' : ''}`} aria-pressed={m.entraNoGiro} onClick={() => muda({ entraNoGiro: !m.entraNoGiro })}>
           <span className="caixa">{m.entraNoGiro ? '✓' : ''}</span> Entra no giro
         </button>
-        <button className={`check${m.temCauda ? ' feito' : ''}`} aria-pressed={m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })}>
-          <span className="caixa">{m.temCauda ? '✓' : ''}</span> Núcleo + cauda (cadernos separados)
+        <button className={`check${!m.temCauda ? ' feito' : ''}`} aria-pressed={!m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })} title="Marque se a matéria não usa caderno da cauda: tudo vira um caderno só">
+          <span className="caixa">{!m.temCauda ? '✓' : ''}</span> Matéria de caderno único
         </button>
       </div>
       <div className="cfg-links">

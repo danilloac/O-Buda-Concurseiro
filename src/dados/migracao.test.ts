@@ -28,10 +28,10 @@ function estadoV7(numeroGiro = 6) {
 describe('migração v7 → v8 (metas em minutos)', () => {
   it('mantém o que o usuário escolheu e completa com a planilha', () => {
     const e = migrar(estadoV7())
-    expect(e.versao).toBe(9)
+    expect(e.versao).toBe(10)
     expect(e.parametros).toMatchObject({ concurso: 'Meu concurso', nivel: 'Avançado', minPorInedita: 6, metaAcerto: 0.75, horasSemana: [3, 3, 3, 3, 3, 0, 0] })
     expect(e.materias.find((m) => m.id === 'dir-adm')).toMatchObject({ entraNoGiro: true, itensEdital: 21, pesoBloco: 2 })
-    expect(e.materias.find((m) => m.id === 'arquivologia')).toMatchObject({ entraNoGiro: true, temCauda: false, pesoBloco: 2 })
+    expect(e.materias.find((m) => m.id === 'arquivologia')).toMatchObject({ entraNoGiro: true, temCauda: true, pesoBloco: 2 })
     expect(e.materias.some((m) => m.id === 'sustentabilidade')).toBe(true)
     expect(e.giro.ordem[0]).toBe('portugues')
     expect(e.giro.ordem.at(-1)).toBe('arquivologia')
@@ -54,5 +54,17 @@ describe('migração v7 → v8 (metas em minutos)', () => {
   it('tira os lembretes que viraram matéria do giro', () => {
     const ids = migrar(estadoV7()).lembretes.map((l) => l.id)
     expect(ids).toEqual(['redacao', 'simulado', 'erros-rec', 'regimento'])
+  })
+})
+
+describe('migração v9 → v10 (núcleo e cauda em todas)', () => {
+  it('abre núcleo e cauda em todas as matérias; depois disso a escolha fica', () => {
+    const e9 = { ...estadoInicial(), versao: 9 }
+    e9.materias = e9.materias.map((m) => ({ ...m, temCauda: m.id !== 'portugues' }))
+    const e = migrar(e9)
+    expect(e.versao).toBe(10)
+    expect(e.materias.every((m) => m.temCauda)).toBe(true)
+    const unico = { ...e, materias: e.materias.map((m) => (m.id === 'portugues' ? { ...m, temCauda: false } : m)) }
+    expect(migrar(unico).materias.find((m) => m.id === 'portugues')!.temCauda).toBe(false)
   })
 })
