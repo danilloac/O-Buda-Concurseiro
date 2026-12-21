@@ -85,7 +85,7 @@ export function Configuracao() {
           <div className="sobre">Formulário e configuração inicial</div>
           <h1>Configuração</h1>
         </div>
-        <span className="chip primaria">1 giro = 1 semana · {virgula(tempo.total / 60)}h</span>
+        <span className="chip primaria">1 giro = {virgula(tempo.total / 60)}h{p.tempoGiroManual === null ? ' (uma semana das suas horas)' : ''}</span>
       </header>
       <IntroTela id="configuracao" titulo="O que alimenta as metas">
         <p>Horas por dia da semana, matérias do giro, divisão do tempo e provas. Tudo que você muda aqui recalcula as metas do giro e o plano de Hoje.</p>
@@ -143,15 +143,43 @@ export function Configuracao() {
             <Numero rotulo="Facilidade ×" valor={p.multFacilidade} passo={0.05} onValor={(v) => par({ multFacilidade: v })} />
             <Numero rotulo="Dificuldade ×" valor={p.multDificuldade} passo={0.05} onValor={(v) => par({ multDificuldade: v })} />
           </div>
-          <button
-            className={`check${p.tempoGiroManual !== null ? ' feito' : ''}`}
-            aria-pressed={p.tempoGiroManual !== null}
-            onClick={() => par({ tempoGiroManual: p.tempoGiroManual === null ? tempo.semanalAuto : null })}
-          >
-            <span className="caixa">{p.tempoGiroManual !== null ? '✓' : ''}</span> Ajustar o tempo do giro à mão
-          </button>
-          {p.tempoGiroManual !== null && (
-            <Numero rotulo="Tempo total do giro" valor={p.tempoGiroManual} passo={30} onValor={(v) => par({ tempoGiroManual: v })} sufixo="min" />
+          <div className="campo">
+            <span id="cfg-tamanho-giro">Tamanho do giro</span>
+            <div className="segmentado" role="radiogroup" aria-labelledby="cfg-tamanho-giro">
+              <button role="radio" aria-checked={p.tempoGiroManual === null} className={p.tempoGiroManual === null ? 'ativo' : ''} onClick={() => par({ tempoGiroManual: null })}>
+                Pelas horas da semana
+              </button>
+              <button
+                role="radio"
+                aria-checked={p.tempoGiroManual !== null}
+                className={p.tempoGiroManual !== null ? 'ativo' : ''}
+                onClick={() => par({ tempoGiroManual: p.tempoGiroManual ?? tempo.semanalAuto })}
+              >
+                Horas totais do giro
+              </button>
+            </div>
+          </div>
+          {p.tempoGiroManual !== null ? (
+            <>
+              <Numero
+                rotulo="Horas para fechar o giro"
+                valor={Math.round((p.tempoGiroManual / 60) * 100) / 100}
+                passo={1}
+                min={1}
+                max={200}
+                onValor={(v) => par({ tempoGiroManual: Math.round(v * 60) })}
+                sufixo="h"
+              />
+              <p className="discreto cfg-nota">
+                Sem horas fixas por semana? Informe o tempo aproximado que você quer para fechar o giro, em qualquer ritmo. Cada matéria recebe a sua fatia pelo
+                peso, e o giro fecha quando você cumpre as metas, seja em 4 dias ou em 12. As horas de cada dia acima servem só para o plano de Hoje.
+              </p>
+            </>
+          ) : (
+            <p className="discreto cfg-nota">
+              O giro tem o tamanho das horas da semana acima ({virgula(tempo.semanalAuto / 60)}h). Se você não tem horas definidas por semana, escolha &quot;Horas
+              totais do giro&quot; e diga quanto tempo quer para fechá-lo.
+            </p>
           )}
           <p className="discreto cfg-nota">
             Por giro: {tempo.ineditas} min de inéditas (repartidos pelo peso e pela dificuldade de cada matéria), {tempo.revisao} min de revisão e {tempo.erros} min de
