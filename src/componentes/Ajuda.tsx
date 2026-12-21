@@ -5,7 +5,7 @@ import { IconeLampada } from './Icones'
 export const GLOSSARIO = {
   giro: {
     titulo: 'Giro',
-    texto: 'Uma volta por todas as matérias do ciclo. No app, 1 giro = 1 semana. Ao terminar, você fecha o giro e começa o próximo do zero.',
+    texto: 'Uma volta por todas as matérias do ciclo. O giro tem um tempo total (as horas da sua semana, ou as horas que você definir em Configuração) e pode fechar em qualquer prazo. Ao terminar, você fecha o giro e começa o próximo do zero.',
   },
   metas: {
     titulo: 'Mínimo, ideal e máximo',
@@ -17,7 +17,7 @@ export const GLOSSARIO = {
   },
   divisao: {
     titulo: 'Divisão do tempo',
-    texto: 'Do tempo de estudo da semana, a maior parte vai para questões inéditas, uma parte para revisão de teoria e o resto para refazer o caderno de erros. Os percentuais ficam em Configuração.',
+    texto: 'Do tempo total do giro, a maior parte vai para questões inéditas, uma parte para revisão de teoria e o resto para refazer o caderno de erros. Os percentuais ficam em Configuração.',
   },
   erros: {
     titulo: 'Caderno de erros',
