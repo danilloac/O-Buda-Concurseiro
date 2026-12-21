@@ -39,6 +39,8 @@ import {
 import { fmtPct } from '../dominio/log'
 import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResposta, type RespostaEdital } from '../dominio/iaExterna'
 import { fmtNota } from '../dominio/notaSimulada'
+import { mapaDePontos } from '../dominio/mapaPontos'
+import { JanelaPontos } from '../componentes/MapaDePontos'
 
 /** 95 → "1h35"; 40 → "40 min". */
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`)
@@ -89,6 +91,8 @@ export function ImportarAssistente() {
   const [arvore, setArvore] = useState(salvo?.arvore ?? '')
   const [novasNoGiro, setNovasNoGiro] = useState(true)
   const [tirar, setTirar] = useState(true)
+  const [janela, setJanela] = useState('') // origem da janela "Onde estão os pontos" ('' = fechada)
+  const mapa = useMemo(() => (janela ? mapaDePontos(r.materias) : null), [janela, r.materias])
 
   useEffect(() => gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore }), [passo, r, modo, fonte, arvore])
 
@@ -122,6 +126,7 @@ export function ImportarAssistente() {
     setFonte('')
     setDaIA({ resumo: resumoDaResposta(res), avisos: res.avisos })
     setPasso(1)
+    if (novo.materias.some((m) => m.itens.length)) setJanela('Edital e provas lidos pela IA')
     window.scrollTo({ top: 0 })
   }
 
@@ -212,8 +217,15 @@ export function ImportarAssistente() {
       )}
       {passo === 1 && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
       {passo === 3 && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
-      {passo === 2 && <PassoIncidencia r={r} mudar={mudarMaterias} />}
+      {passo === 2 && <PassoIncidencia r={r} mudar={mudarMaterias} verPontos={setJanela} />}
       {passo === 4 && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
+
+      {passo >= 2 && r.materias.length > 0 && (
+        <button type="button" className="botao secundario ver-pontos" onClick={() => setJanela('Edital e incidência até aqui')}>
+          Onde estão os pontos e previsão por tópico
+        </button>
+      )}
+      {mapa && <JanelaPontos mapa={mapa} origem={janela} fechar={() => setJanela('')} />}
 
       <div className="assistente-rodape">
         <button className="botao secundario" disabled={passo === 0} onClick={() => setPasso(passo - 1)}>
@@ -613,7 +625,7 @@ function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascu
 
 // ---------------------------------------------------------------- 4. Incidência
 
-function PassoIncidencia({ r, mudar }: { r: Rascunho; mudar: (m: MateriaRascunho[]) => void }) {
+function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: MateriaRascunho[]) => void; verPontos: (origem: string) => void }) {
   const [material, setMaterial] = useState('')
   const [nomes, setNomes] = useState<string[]>([])
   const [ocupado, setOcupado] = useState('')
@@ -635,6 +647,7 @@ function PassoIncidencia({ r, mudar }: { r: Rascunho; mudar: (m: MateriaRascunho
     setSoltas(res.soltas)
     const somadas = [...c.porCodigo.values()].reduce((s, v) => s + v, 0) + c.porTexto.reduce((s, v) => s + v.questoes, 0)
     setAviso(res.ligadas ? `${origem}: ${somadas} questões em ${res.ligadas} item(ns) do edital.` : `${origem}: nada foi ligado a itens do edital.`)
+    if (res.ligadas) verPontos(`${origem}: ${somadas} questões ligadas ao edital`)
   }
 
   const abrirProvas = async (arquivos: FileList | null) => {

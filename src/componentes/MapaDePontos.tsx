@@ -1,0 +1,222 @@
+import { useRef, useState } from 'react'
+import type { MapaPontos, MateriaPontos, TopicoPrevisto } from '../dominio/mapaPontos'
+import { useAoAbrir } from './useAoAbrir'
+
+/** 0,234 → "23%"; abaixo de 10%, uma casa: "4,5%". */
+const pct = (v: number) => {
+  const p = v * 100
+  if (p > 0 && p < 10) return `${p.toFixed(1).replace('.', ',')}%`
+  return `${Math.round(p)}%`
+}
+const umaCasa = (v: number) => v.toFixed(1).replace('.', ',').replace(',0', '')
+
+const FONTE: Record<MateriaPontos['fonte'], string> = {
+  incidencia: 'pelas provas anteriores',
+  relevancia: 'pela relevância 0 a 5',
+  igual: 'sem provas: dividido por igual',
+}
+
+/** "3 questões"; quando a conta dá menos de 1 mas não zero: "0 a 1". */
+function Previstas({ t }: { t: TopicoPrevisto }) {
+  if (t.previstas === null) return <span className="mp-prev discreto">{pct(t.parte)}</span>
+  if (t.previstas === 0) return <span className="mp-prev discreto">{t.esperado && t.esperado >= 0.15 ? '0 a 1' : '0'}</span>
+  return (
+    <span className="mp-prev" title={t.esperado !== null ? `${umaCasa(t.esperado)} pela conta` : undefined}>
+      <b>{t.previstas}</b> {t.previstas === 1 ? 'questão' : 'questões'}
+    </span>
+  )
+}
+
+function LinhaMateria({ m, maior }: { m: MateriaPontos; maior: number }) {
+  return (
+    <li className={m.dinheiro ? 'dinheiro' : ''}>
+      <div className="mp-materia-cab">
+        <span className="mp-nome">
+          {m.nome}
+          {m.dinheiro && <span className="chip mp-chip">Zona de pontos</span>}
+        </span>
+        <b className="mp-parte">{pct(m.parte)}</b>
+      </div>
+      <div className="barra mp-barra" aria-hidden="true">
+        <span style={{ width: `${maior ? (m.pontos / maior) * 100 : 0}%` }} />
+      </div>
+      <span className="discreto mp-detalhe">
+        {m.questoes !== null ? `${m.questoes} questões × peso ${m.peso}` : m.pontos ? `sem quadro: ${m.topicos.length} itens × peso ${m.peso}` : 'sem nº de questões no quadro de provas: fora da conta'}
+        {m.bloco ? ` · ${m.bloco}` : ''}
+      </span>
+    </li>
+  )
+}
+
+function MateriaPrevisao({ m }: { m: MateriaPontos }) {
+  const comQuestao = m.topicos.filter((t) => (t.previstas ?? 0) > 0).length
+  return (
+    <details className="eg mp-prevmateria">
+      <summary>
+        <span className="eg-nome">{m.nome}</span>
+        <span className="eg-conta">{m.questoes !== null ? `${m.questoes} q.` : 'sem quadro'}</span>
+        <span className="eg-log discreto">
+          {m.questoes !== null && m.fonte !== 'igual' ? `${comQuestao} de ${m.topicos.length} tópicos com questão prevista · ` : ''}
+          {FONTE[m.fonte]}
+          {m.contadas ? ` (${m.contadas} contadas)` : ''}
+        </span>
+      </summary>
+      <ol className="mp-topicos">
+        {m.topicos.map((t, k) => (
+          <li key={k} className={t.dinheiro ? 'dinheiro' : ''}>
+            <span className="mp-texto" style={{ paddingLeft: (t.nivel - 1) * 12 }}>
+              {t.texto}
+            </span>
+            <Previstas t={t} />
+          </li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
+/** Onde estão os pontos da prova e a previsão de questões por tópico. */
+export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; compacto?: boolean }) {
+  const [todos, setTodos] = useState(false)
+  if (!mapa.materias.length) return <p className="discreto">Ainda não há edital com matérias e itens para analisar.</p>
+  const maior = mapa.materias[0]?.pontos ?? 0
+  const topicos = todos ? mapa.topicosDinheiro : mapa.topicosDinheiro.slice(0, compacto ? 8 : 12)
+  const parteMaterias = mapa.materias.filter((m) => m.dinheiro).reduce((s, m) => s + m.parte, 0)
+  const materiasVistas = compacto ? mapa.materias.filter((m) => m.dinheiro) : mapa.materias
+
+  return (
+    <div className="mapa-pontos">
+      <div className="mp-numeros">
+        <div className="mp-numero">
+          <b>
+            {mapa.materiasDinheiro} de {mapa.materias.length}
+          </b>
+          <span>matérias valem {pct(parteMaterias)} da nota</span>
+        </div>
+        <div className="mp-numero">
+          {mapa.topicosDinheiro.length ? (
+            <>
+              <b>
+                {mapa.topicosDinheiro.length} de {mapa.totalTopicos}
+              </b>
+              <span>tópicos valem {pct(mapa.parteTopicosDinheiro)} da nota</span>
+            </>
+          ) : (
+            <>
+              <b>—</b>
+              <span>tópicos: falta a incidência das provas</span>
+            </>
+          )}
+        </div>
+        <div className="mp-numero">
+          <b>{mapa.quadroCompleto ? mapa.totalQuestoes : mapa.totalQuestoes || '—'}</b>
+          <span>
+            questões na prova
+            {mapa.contadas ? ` · previsão com ${mapa.contadas} questões de provas anteriores` : ''}
+          </span>
+        </div>
+      </div>
+
+      {(!mapa.quadroCompleto || mapa.semDados > 0) && (
+        <p className="mp-aviso">
+          {!mapa.quadroCompleto &&
+            (mapa.totalQuestoes
+              ? 'Algumas matérias estão sem nº de questões no quadro de provas e ficaram fora da conta. Preencha o quadro no passo Quadro de provas. '
+              : 'Sem o quadro de provas, o peso de cada matéria é estimado pelo nº de itens e a previsão por tópico fica em %. ')}
+          {mapa.semDados > 0 &&
+            `${mapa.semDados} matéria(s) sem provas anteriores nem relevância: os tópicos foram divididos por igual. Suba as provas da banca para a previsão ficar boa.`}
+        </p>
+      )}
+
+      {mapa.topicosDinheiro.length > 0 && (
+        <section className="mp-bloco">
+          <h3>Tópicos da Zona de pontos</h3>
+          <p className="discreto">Do que mais vale para o que menos vale: questões previstas × peso da matéria. Juntos, valem metade da nota.</p>
+          <ol className="mp-topicos mp-ranking">
+            {topicos.map((t, k) => (
+              <li key={k}>
+                <span className="mp-pos">{k + 1}</span>
+                <span className="mp-texto">
+                  {t.texto}
+                  <span className="discreto mp-de">{t.materia}</span>
+                </span>
+                <span className="mp-valor">
+                  <Previstas t={t} />
+                  <span className="discreto">{pct(t.partePontos)} da nota</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          {mapa.topicosDinheiro.length > topicos.length && (
+            <button type="button" className="botao secundario pequeno" onClick={() => setTodos(true)}>
+              Ver os {mapa.topicosDinheiro.length} tópicos
+            </button>
+          )}
+        </section>
+      )}
+
+      <section className="mp-bloco">
+        <h3>{compacto ? 'Matérias da Zona de pontos' : 'Peso de cada matéria na nota'}</h3>
+        <ol className="mp-materias">
+          {materiasVistas.map((m) => (
+            <LinhaMateria key={m.nome} m={m} maior={maior} />
+          ))}
+        </ol>
+        {materiasVistas.length < mapa.materias.length && (
+          <p className="discreto">
+            As outras {mapa.materias.length - materiasVistas.length} matérias valem {pct(1 - parteMaterias)} da nota.
+          </p>
+        )}
+      </section>
+
+      {!compacto && (
+        <section className="mp-bloco">
+          <h3>Previsão de questões por tópico</h3>
+          <p className="discreto">
+            As questões de cada matéria repartidas pela incidência dos tópicos nas provas anteriores. É uma estimativa: tópico com “0 a 1” pode aparecer
+            ou não.
+          </p>
+          <div className="edital">
+            {mapa.materias.map((m) => (
+              <MateriaPrevisao key={m.nome} m={m} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** Janela que aparece ao subir provas ou o edital no assistente. Fecha no X ou no Esc. */
+export function JanelaPontos({ mapa, origem, fechar }: { mapa: MapaPontos; origem: string; fechar: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [completo, setCompleto] = useState(false)
+  useAoAbrir(ref, fechar, true)
+  return (
+    <div className="folha-fundo centro" onClick={fechar}>
+      <div className="folha janela-pontos" role="dialog" aria-modal="true" aria-labelledby="jp-titulo" tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
+        <div className="folha-cabeca">
+          <div>
+            <div className="discreto">{origem}</div>
+            <h2 id="jp-titulo">Onde estão os pontos</h2>
+          </div>
+          <button type="button" className="fechar" aria-label="Fechar" onClick={fechar}>
+            ×
+          </button>
+        </div>
+        <MapaDePontos mapa={mapa} compacto={!completo} />
+        <div className="acoes-form">
+          {!completo && (
+            <button type="button" className="botao secundario" onClick={() => setCompleto(true)}>
+              Ver previsão de cada tópico
+            </button>
+          )}
+          <button type="button" className="botao" onClick={fechar}>
+            Continuar
+          </button>
+        </div>
+        <p className="discreto">Depois de salvar, esta análise fica em Acompanhar › Pontos da prova.</p>
+      </div>
+    </div>
+  )
+}
