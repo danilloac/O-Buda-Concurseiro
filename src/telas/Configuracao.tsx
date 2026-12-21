@@ -65,8 +65,6 @@ export function Configuracao() {
   const [lembrete, setLembrete] = useState({ nome: '', nota: '' })
   const [apagar, setApagar] = useState<string | null>(null)
 
-  const doGiro = estado.giro.ordem.map((id) => estado.materias.find((m) => m.id === id)).filter((m): m is Materia => !!m)
-  const fora = estado.materias.filter((m) => !m.entraNoGiro)
   const pct = (chave: 'pctErros' | 'pctIneditas' | 'pctRevisao' | 'pctNucleo', rotulo: string) => (
     <Numero rotulo={rotulo} valor={Math.round(p[chave] * 100)} max={100} onValor={(v) => par({ [chave]: v / 100 })} sufixo="%" />
   )
@@ -190,22 +188,6 @@ export function Configuracao() {
 
       <CiclosCurtos />
 
-      <section className="cartao" style={{ marginTop: 14 }}>
-        <div className="secao-titulo">
-          <h2>Matérias</h2>
-          <span className="discreto">
-            {doGiro.length} no giro · {fora.length} fora
-          </span>
-        </div>
-        <p className="discreto cfg-nota">
-          Nome, nível, peso no edital, tópicos e registros de cada matéria agora ficam na tela Matérias. As metas saem sozinhas do peso no edital e da
-          dificuldade; a ordem do ciclo muda na tela do Giro.
-        </p>
-        <Link className="botao secundario" to="/materias">
-          Abrir Matérias
-        </Link>
-      </section>
-
       <div className="grade duas" style={{ marginTop: 14 }}>
         <section className="cartao">
           <div className="secao-titulo">
@@ -285,17 +267,9 @@ export function Configuracao() {
           </form>
         </section>
       </div>
-      <section className="cartao" style={{ marginTop: 14 }}>
-        <div className="secao-titulo">
-          <h2>Outro edital?</h2>
-        </div>
-        <p className="discreto cfg-nota">
-          Cada edital pode ter o seu plano de estudo, com matérias, giro e histórico separados. Crie, troque ou apague planos na tela Planos.
-        </p>
-        <Link className="botao secundario" to="/planos">
-          Abrir Planos
-        </Link>
-      </section>
+      <p className="discreto cfg-nota" style={{ marginTop: 14 }}>
+        Matérias, nível e peso ficam na tela <Link to="/materias">Matérias</Link>; um plano para cada edital, na tela <Link to="/planos">Planos</Link>.
+      </p>
     </>
   )
 }

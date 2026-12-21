@@ -7,7 +7,7 @@ import { useRegistrarSessao } from './RegistrarSessao'
 import { IconePlay } from './Icones'
 
 /** Etiquetas de ritmo de uma matéria: "parada há N dias" e "N min atrás". */
-export function EtiquetasRitmo({ r }: { r: RitmoMateria | undefined }) {
+export function EtiquetasRitmo({ r, uma = false }: { r: RitmoMateria | undefined; uma?: boolean }) {
   if (!r) return null
   return (
     <>
@@ -19,7 +19,7 @@ export function EtiquetasRitmo({ r }: { r: RitmoMateria | undefined }) {
           {textoParada(r)}
         </span>
       )}
-      {r.atrasada && (
+      {r.atrasada && !(uma && r.parada) && (
         <span className="ritmo-tag atraso" title="Quanto falta para estar no ritmo do ideal, pelos dias que o giro já tem">
           {r.atraso} min atrás do ritmo
         </span>
