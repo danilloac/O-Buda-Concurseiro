@@ -161,3 +161,11 @@ describe('onde ganho mais pontos', () => {
     expect(a!.ganho).toBeCloseTo(b!.ganho * 6)
   })
 })
+
+describe('atalhos do Tenho X min', () => {
+  it('vão de 5 a 90 min, e 5 min monta um bloco de 5', async () => {
+    const { TEMPOS_AGORA } = await import('./tenhoMinutos')
+    expect([...TEMPOS_AGORA]).toEqual([5, 10, 15, 30, 45, 60, 90])
+    expect(sessaoNoTempo([item('a', 30)], 5).map((x) => x.minutos)).toEqual([5])
+  })
+})
