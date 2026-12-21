@@ -1,0 +1,147 @@
+import { pctDosItens, type MateriaRascunho } from './importacao'
+
+// "Onde estão os pontos": a partir do edital (quadro de provas: questões × peso) e da
+// incidência das provas anteriores, mostra quais matérias e tópicos concentram a nota
+// e prevê quantas questões cada tópico deve ter na próxima prova.
+
+/** Parte dos pontos que define a zona do dinheiro: as matérias e os tópicos que, juntos, valem metade da prova. */
+export const LIMIAR_DINHEIRO = 0.5
+
+export type FonteTopicos = 'incidencia' | 'relevancia' | 'igual'
+
+export interface TopicoPrevisto {
+  materia: string
+  texto: string
+  nivel: number
+  /** Parte do tópico dentro da matéria (0 a 1). */
+  parte: number
+  /** Questões contadas nas provas anteriores. */
+  contadas: number
+  /** Questões esperadas na prova (fração), null sem o quadro de provas. */
+  esperado: number | null
+  /** Questões previstas, inteiras, somando o total da matéria. null sem o quadro de provas. */
+  previstas: number | null
+  /** Parte dos pontos da prova inteira (0 a 1). */
+  partePontos: number
+  dinheiro: boolean
+}
+
+export interface MateriaPontos {
+  nome: string
+  bloco: string
+  questoes: number | null
+  peso: number
+  /** Questões × peso (sem quadro nenhum: nº de itens × peso, só como estimativa; sem nº com o quadro preenchido: 0). */
+  pontos: number
+  parte: number
+  dinheiro: boolean
+  fonte: FonteTopicos
+  contadas: number
+  topicos: TopicoPrevisto[]
+}
+
+export interface MapaPontos {
+  materias: MateriaPontos[]
+  totalQuestoes: number
+  totalPontos: number
+  /** Todas as matérias com questões no quadro de provas. */
+  quadroCompleto: boolean
+  materiasDinheiro: number
+  /** Tópicos que, somados, valem metade dos pontos (só com incidência ou relevância). */
+  topicosDinheiro: TopicoPrevisto[]
+  parteTopicosDinheiro: number
+  totalTopicos: number
+  /** Questões contadas nas provas anteriores (todas as matérias). */
+  contadas: number
+  /** Matérias sem incidência nem relevância: a previsão por tópico é por igual. */
+  semDados: number
+}
+
+/** Arredonda frações para inteiros que somam `total` (maiores restos ficam com a sobra). */
+export function repartirInteiros(fracoes: number[], total: number): number[] {
+  const soma = fracoes.reduce((s, f) => s + f, 0)
+  if (!fracoes.length || total <= 0 || soma <= 0) return fracoes.map(() => 0)
+  const exatos = fracoes.map((f) => (f / soma) * total)
+  const out = exatos.map(Math.floor)
+  let sobra = total - out.reduce((s, v) => s + v, 0)
+  const ordem = exatos.map((v, k) => ({ k, resto: v - Math.floor(v) })).sort((a, b) => b.resto - a.resto || a.k - b.k)
+  for (const { k } of ordem) {
+    if (sobra <= 0) break
+    out[k]++
+    sobra--
+  }
+  return out
+}
+
+export function mapaDePontos(materiasRascunho: MateriaRascunho[]): MapaPontos {
+  const comItens = materiasRascunho.filter((m) => m.itens.length)
+  // Com o quadro de provas preenchido, matéria sem nº de questões não entra na conta (senão os itens
+  // dela pesariam como se fossem questões). Sem quadro nenhum, os itens servem de estimativa.
+  const algumQuadro = comItens.some((m) => m.questoes !== null && m.questoes > 0)
+  const base = comItens.map((m) => {
+    const contadas = m.itens.reduce((s, i) => s + i.incid, 0)
+    const temRelev = m.itens.some((i) => (i.relev ?? 0) > 0)
+    const fonte: FonteTopicos = contadas > 0 ? 'incidencia' : temRelev ? 'relevancia' : 'igual'
+    const pct = fonte === 'igual' ? m.itens.map(() => 1 / m.itens.length) : pctDosItens(m)
+    const pontos = (m.questoes ?? (algumQuadro ? 0 : m.itens.length)) * (m.peso || 1)
+    return { m, contadas, fonte, pct, pontos }
+  })
+  const totalPontos = base.reduce((s, b) => s + b.pontos, 0)
+
+  const materias: MateriaPontos[] = base.map(({ m, contadas, fonte, pct, pontos }) => {
+    const previstas = m.questoes !== null ? repartirInteiros(pct, m.questoes) : null
+    const topicos = m.itens
+      .map((i, k) => ({
+        materia: m.nome,
+        texto: i.texto,
+        nivel: i.nivel,
+        parte: pct[k],
+        contadas: i.incid,
+        esperado: m.questoes !== null ? pct[k] * m.questoes : null,
+        previstas: previstas ? previstas[k] : null,
+        partePontos: totalPontos ? (pct[k] * pontos) / totalPontos : 0,
+        dinheiro: false,
+      }))
+      .sort((a, b) => b.parte - a.parte)
+    return { nome: m.nome, bloco: m.bloco, questoes: m.questoes, peso: m.peso || 1, pontos, parte: totalPontos ? pontos / totalPontos : 0, dinheiro: false, fonte, contadas, topicos }
+  })
+  materias.sort((a, b) => b.pontos - a.pontos)
+
+  // Zona do dinheiro nas matérias: as maiores até juntar metade dos pontos.
+  let acumulado = 0
+  let materiasDinheiro = 0
+  for (const m of materias) {
+    if (acumulado >= LIMIAR_DINHEIRO || m.pontos <= 0) break
+    m.dinheiro = true
+    acumulado += m.parte
+    materiasDinheiro++
+  }
+
+  // E nos tópicos: só onde há dado de verdade (incidência ou relevância), do mais valioso para o menos.
+  const ranking = materias
+    .filter((m) => m.fonte !== 'igual')
+    .flatMap((m) => m.topicos)
+    .filter((t) => t.partePontos > 0)
+    .sort((a, b) => b.partePontos - a.partePontos)
+  const topicosDinheiro: TopicoPrevisto[] = []
+  let parteTopicos = 0
+  for (const t of ranking) {
+    if (parteTopicos >= LIMIAR_DINHEIRO) break
+    t.dinheiro = true
+    topicosDinheiro.push(t)
+    parteTopicos += t.partePontos
+  }
+
+  return {
+    materias,
+    totalQuestoes: materias.reduce((s, m) => s + (m.questoes ?? 0), 0),
+    totalPontos,
+    quadroCompleto: materias.length > 0 && materias.every((m) => m.questoes !== null),
+    materiasDinheiro,
+    topicosDinheiro,
+    parteTopicosDinheiro: parteTopicos,
+    totalTopicos: materias.reduce((s, m) => s + m.topicos.length, 0),
+    contadas: materias.reduce((s, m) => s + m.contadas, 0),
+    semDados: materias.filter((m) => m.fonte === 'igual').length,
+  }
+}

@@ -14,6 +14,7 @@ import { Configuracao } from './telas/Configuracao'
 import { ImportarAssistente } from './telas/ImportarAssistente'
 import { Simulados } from './telas/Simulados'
 import { NotaSimulada } from './telas/NotaSimulada'
+import { PontosDaProva } from './telas/PontosDaProva'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { TecPlanilha } from './telas/TecPlanilha'
@@ -37,6 +38,7 @@ import {
   IconeSimulado,
   IconeNotaSimulada,
   IconeNota,
+  IconeAlvo,
   IconeMaterias,
   IconePlanos,
 } from './componentes/Icones'
@@ -70,6 +72,7 @@ const TELAS: Tela[] = [
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
   { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova com as regras do edital', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
+  { rota: '/pontos-da-prova', nome: 'Pontos da prova', descricao: 'Onde estão os pontos e questões previstas por tópico', grupo: 'Acompanhar', icone: <IconeAlvo />, elemento: <PontosDaProva /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e giros fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias /> },
   { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },

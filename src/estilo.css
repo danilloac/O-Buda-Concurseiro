@@ -1813,3 +1813,37 @@ a.sessao { text-decoration: none; }
 .gfa-porque { font-size: var(--t-xs); }
 .giro-fechado-fundo { z-index: 60; }
 .gfa-explica { margin: 0; font-size: var(--t-sm); }
+
+/* Onde estão os pontos (janela do Importar edital e tela Pontos da prova) */
+.janela-pontos { max-width: 640px; }
+.janela-pontos h2 { margin: 2px 0 0; }
+.ver-pontos { align-self: flex-start; margin: var(--e3) 0; }
+.mapa-pontos { display: flex; flex-direction: column; gap: var(--e4); }
+.mp-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e2); }
+@media (max-width: 560px) { .mp-numeros { grid-template-columns: 1fr 1fr; } .mp-numero:last-child { grid-column: 1 / -1; } }
+.mp-numero { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r-md); background: var(--superficie-2); }
+.mp-numero b { font-size: 22px; line-height: 1.1; }
+.mp-numero span { font-size: var(--t-sm); color: var(--texto-2); }
+.mp-numero:first-child { background: var(--acento-suave); }
+.mp-numero:first-child span { color: var(--acento-tx); }
+.mp-aviso { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--superficie-2); font-size: var(--t-sm); color: var(--texto-2); }
+.mp-bloco { display: flex; flex-direction: column; gap: var(--e2); }
+.mp-bloco h3 { margin: 0; font-size: var(--t-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-2); }
+.mp-bloco > p { margin: 0; }
+.mp-materias, .mp-topicos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mp-materias li { display: flex; flex-direction: column; gap: 4px; }
+.mp-materia-cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e2); }
+.mp-nome { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.mp-parte { font-variant-numeric: tabular-nums; }
+.mp-barra > span { background: var(--superficie-3, var(--borda-forte)); }
+.mp-materias li.dinheiro .mp-barra > span { background: var(--acento); }
+.mp-chip { margin-left: 6px; background: var(--acento-suave); color: var(--acento-tx); font-size: 11px; padding: 1px 8px; vertical-align: 2px; }
+.mp-detalhe { font-size: var(--t-sm); }
+.mp-topicos li { display: flex; justify-content: space-between; align-items: center; gap: var(--e3); padding: 8px 12px; border-radius: var(--r-md); background: var(--superficie-2); }
+.mp-topicos li.dinheiro { background: var(--acento-suave); }
+.mp-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; }
+.mp-de { font-size: var(--t-sm); }
+.mp-pos { flex: none; width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; background: var(--acento-suave); color: var(--acento-tx); font-weight: 700; font-size: var(--t-sm); }
+.mp-valor { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; font-size: var(--t-sm); }
+.mp-prev { flex: none; white-space: nowrap; font-size: var(--t-sm); }
+.mp-prevmateria .mp-topicos { margin-top: 8px; }

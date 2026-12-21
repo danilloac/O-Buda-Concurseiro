@@ -77,9 +77,14 @@ export function Edital() {
           <h1>Edital verticalizado</h1>
         </div>
         {EDITAL.length > 0 && (
-          <Link className="botao secundario pequeno" to="/importar">
-            Importar ou revisar edital
-          </Link>
+          <div className="acoes-form">
+            <Link className="botao secundario pequeno" to="/pontos-da-prova">
+              Onde estão os pontos
+            </Link>
+            <Link className="botao secundario pequeno" to="/importar">
+              Importar ou revisar edital
+            </Link>
+          </div>
         )}
       </header>
       <IntroTela id="edital" titulo="O edital, item por item">
