@@ -1773,3 +1773,18 @@ a.sessao { text-decoration: none; }
   .ns-pontos-lista li { grid-template-columns: minmax(0, 1fr) auto; }
   .nsp-acoes { grid-column: 1 / -1; }
 }
+
+/* Hoje mais limpa (21/12): plano do dia e matérias em atenção recolhidos até o toque. */
+.plano-cabeca { width: 100%; background: transparent; border: 0; padding: 0; margin-bottom: var(--e3); font: inherit; color: inherit; text-align: left; cursor: pointer; flex-wrap: nowrap; align-items: flex-start; }
+.plano-cabeca h2 { margin: 0; }
+.plano-cabeca .link-discreto { white-space: nowrap; padding-top: 4px; }
+.plano-resumo { display: block; margin-top: 2px; }
+.plano-dia.recolhido .plano-cabeca { margin-bottom: 0; }
+.atencao-resumo { display: flex; align-items: center; gap: var(--e3); width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.atencao-resumo:hover { border-color: var(--primaria); }
+.atencao-ponto { width: 10px; height: 10px; border-radius: 50%; background: #e0a030; flex: none; }
+.atencao-resumo-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.atencao-resumo-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atencao-seta { color: var(--primaria); font-weight: 700; }
+.tenho-agora:not(.aberto) { margin-top: var(--e3); padding-top: 0; border-top: 0; }
+.tenho-agora.aberto .proximo-porque-botao { margin-bottom: 6px; }

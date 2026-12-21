@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
 import { TempoPeriodo } from '../componentes/TempoPeriodo'
+import { Constancia } from '../componentes/Ritmo'
 import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { porMateria, porSemana, resumoGeral, semanasDoLog } from '../dominio/painel'
@@ -27,6 +28,7 @@ export function Painel() {
           <h1>Painel</h1>
           <BotaoTec />
         </header>
+        <Constancia hoje={hojeISO()} />
         <section className="cartao">
           <p className="vazio">Os gráficos aparecem quando houver questões no Log.</p>
           <Link to="/registrar" className="botao">
@@ -74,6 +76,8 @@ export function Painel() {
       </IntroTela>
 
       <TempoPeriodo />
+
+      <Constancia hoje={hoje} />
 
 
       <section className="kpis quatro" aria-label="Resumo geral">

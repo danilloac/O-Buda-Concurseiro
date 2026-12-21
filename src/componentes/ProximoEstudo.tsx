@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
-import { faixaDaParte, horasDoDia, linhasDoGiro, metaEmDestaque, oQueFazerAgora, planoDoDia, resumoDoGiro, type FaixaMinutos, type LinhaGiro } from '../dominio/giro'
+import {
+  faixaDaParte,
+  horasDoDia,
+  linhasDoGiro,
+  metaEmDestaque,
+  oQueFazerAgora,
+  planoDoDia,
+  resumoDoGiro,
+  type FaixaMinutos,
+  type LinhaGiro,
+} from '../dominio/giro'
 import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
 import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
@@ -84,6 +94,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
+  const [tenhoAberto, setTenhoAberto] = useState(false)
   // "Tenho X min": a fila do dia cortada no tempo que a pessoa tem agora.
   const sessao = tenho ? sessaoNoTempo(fila, tenho) : fila
   const [x, ...resto] = sessao
@@ -97,8 +108,8 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           </div>
           <h2 className="proximo-titulo">Tudo no máximo da semana</h2>
           <p className="proximo-detalhe">
-            Todas as matérias, o caderno de erros e a revisão bateram o máximo. Hora de descansar: o descanso também faz parte do giro. Se quiser estudar
-            mais, pode registrar normalmente.
+            Todas as matérias, o caderno de erros e a revisão bateram o máximo. Hora de descansar: o descanso também faz parte do giro. Se quiser estudar mais,
+            pode registrar normalmente.
           </p>
           <div className="proximo-acoes">
             <button type="button" className="botao secundario" onClick={() => abrir()}>
@@ -158,7 +169,16 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             </button>
           )}
         </div>
-        <TenhoAgora tenho={tenho} escolher={setTenho} total={tenho ? totalDaSessao(sessao) : 0} />
+        <TenhoAgora
+          aberto={tenhoAberto || tenho !== null}
+          alternar={() => {
+            if (tenhoAberto || tenho !== null) setTenho(null)
+            setTenhoAberto((v) => !(v || tenho !== null))
+          }}
+          tenho={tenho}
+          escolher={setTenho}
+          total={tenho ? totalDaSessao(sessao) : 0}
+        />
       </div>
       {resto.length > 0 && mostrarDepois > 0 && (
         <div className="proximo-depois">
@@ -167,28 +187,35 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             {resto.slice(0, mostrarDepois).map((y) => {
               const ly = linkDoItem(estado, y)
               return (
-              <li key={y.chave}>
-                <span className="pd-txt">
-                  {ly ? (
-                    <a className="pd-link" href={ly} target="_blank" rel="noopener noreferrer" title="Abrir o caderno em outra aba">
+                <li key={y.chave}>
+                  <span className="pd-txt">
+                    {ly ? (
+                      <a className="pd-link" href={ly} target="_blank" rel="noopener noreferrer" title="Abrir o caderno em outra aba">
+                        <b>{y.titulo}</b>
+                      </a>
+                    ) : (
                       <b>{y.titulo}</b>
+                    )}
+                    <small>{y.detalhe}</small>
+                    <TemposDoItem x={y} linhas={linhas} pequeno />
+                  </span>
+                  <span className="pd-min">{y.minutos} min</span>
+                  {ly && (
+                    <a
+                      className="pd-abrir"
+                      href={ly}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${rotuloDoLink(estado, y)}: ${y.titulo}`}
+                      title={rotuloDoLink(estado, y)}
+                    >
+                      <IconeAbrir />
                     </a>
-                  ) : (
-                    <b>{y.titulo}</b>
                   )}
-                  <small>{y.detalhe}</small>
-                  <TemposDoItem x={y} linhas={linhas} pequeno />
-                </span>
-                <span className="pd-min">{y.minutos} min</span>
-                {ly && (
-                  <a className="pd-abrir" href={ly} target="_blank" rel="noopener noreferrer" aria-label={`${rotuloDoLink(estado, y)}: ${y.titulo}`} title={rotuloDoLink(estado, y)}>
-                    <IconeAbrir />
-                  </a>
-                )}
-                <button type="button" className="pd-play" aria-label={`Iniciar ${y.titulo}`} onClick={() => iniciar(presetDaFila(y))}>
-                  <IconePlay />
-                </button>
-              </li>
+                  <button type="button" className="pd-play" aria-label={`Iniciar ${y.titulo}`} onClick={() => iniciar(presetDaFila(y))}>
+                    <IconePlay />
+                  </button>
+                </li>
               )
             })}
           </ol>
@@ -218,28 +245,40 @@ function PorQue({ aberto, alternar, motivos }: { aberto: boolean; alternar: () =
   )
 }
 
-/** "Tenho X min": monta a sessão do tamanho do tempo livre agora, seguindo a fila do dia. */
-function TenhoAgora({ tenho, escolher, total }: { tenho: number | null; escolher: (v: number | null) => void; total: number }) {
+/** "Tenho X min": monta a sessão do tamanho do tempo livre agora, seguindo a fila do dia. Recolhido até o toque. */
+function TenhoAgora({
+  aberto,
+  alternar,
+  tenho,
+  escolher,
+  total,
+}: {
+  aberto: boolean
+  alternar: () => void
+  tenho: number | null
+  escolher: (v: number | null) => void
+  total: number
+}) {
   return (
-    <div className="tenho-agora">
-      <span className="tenho-rotulo" id="tenho-rotulo">
-        Quanto tempo você tem agora?
-      </span>
-      <div className="atalhos" role="group" aria-labelledby="tenho-rotulo">
-        {TEMPOS_AGORA.map((v) => (
-          <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
-            {v} min
-          </button>
-        ))}
-        {tenho !== null && (
-          <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
-            Dia todo
-          </button>
-        )}
-      </div>
-      {tenho !== null && total < tenho && (
-        <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>
+    <div className={`tenho-agora${aberto ? ' aberto' : ''}`}>
+      <button type="button" className="proximo-porque-botao" id="tenho-rotulo" aria-expanded={aberto} onClick={alternar}>
+        Tenho pouco tempo agora {aberto ? '▴' : '▾'}
+      </button>
+      {aberto && (
+        <div className="atalhos" role="group" aria-labelledby="tenho-rotulo">
+          {TEMPOS_AGORA.map((v) => (
+            <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
+              {v} min
+            </button>
+          ))}
+          {tenho !== null && (
+            <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
+              Dia todo
+            </button>
+          )}
+        </div>
       )}
+      {tenho !== null && total < tenho && <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>}
     </div>
   )
 }
