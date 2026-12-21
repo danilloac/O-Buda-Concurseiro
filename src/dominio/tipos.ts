@@ -249,6 +249,8 @@ export interface EstadoApp {
   horasHoje: { data: string; horas: number } | null
   /** Dias marcados como folga (AAAA-MM-DD): não quebram a sequência de constância. */
   folgas?: string[]
+  /** Ordem dos blocos de cada tela, escolhida arrastando (tela → ids dos blocos). Ausente = ordem padrão. */
+  layouts?: Record<string, string[]>
   sessoes: SessaoEstudo[] // desde a v9; os minutos de antes estão só nos giros
   agendadas: RevisaoAgendada[] // revisões com data marcada (desde a v9)
   simulados: Simulado[] // desde a v9

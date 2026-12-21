@@ -13,6 +13,7 @@ import { AvisoEdital, Constancia, EditalVisto, NumeroDeHoje, SemanaEmDias } from
 import { IconePlay } from '../componentes/Icones'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
 import { fmtMin } from '../dominio/evolucao'
+import { BlocosOrganizaveis, type Bloco } from '../componentes/BlocosOrganizaveis'
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
 function RegistradoHoje({ hoje }: { hoje: string }) {
@@ -150,25 +151,9 @@ export function Hoje() {
 
   const alternarLembrete = (id: string) => atualizar((e) => ({ ...e, lembretes: e.lembretes.map((l) => (l.id === id ? { ...l, feito: !l.feito } : l)) }))
 
-  return (
-    <>
-      <header className="topo">
-        <div>
-          <div className="sobre data">{dataPorExtenso()}</div>
-          <h1>{saudacao()}! Bora girar.</h1>
-        </div>
-        <span className="topo-chips">
-          {cofre.outros.length > 0 && (
-            <Link className="chip" to="/planos" title="Trocar de plano">
-              {estado.parametros.concurso}
-            </Link>
-          )}
-          <span className="chip primaria">
-            Giro {resumo.numero} <Dica termo="giro" />
-          </span>
-        </span>
-      </header>
-
+  const blocos: Bloco[] = [
+    { id: 'provas', titulo: 'Provas e contagem', largura: 'cheia', conteudo: (
+      <>
       {cartoes.length > 0 && (
         <div className="provas-bloco" aria-label="Suas provas">
           {cartoes.some((c) => c.fase === 'contagem') && (
@@ -205,18 +190,18 @@ export function Hoje() {
             ))}
         </div>
       )}
-
-      <NumeroDeHoje hoje={hoje} metaMin={horas * 60} />
-      <AvisoAtencao linhas={linhas} hoje={hoje} />
-
-      <ProximoEstudo depois={0} />
-
-      <AvisoEdital hoje={hoje} />
-
-      <div className="grade duas">
-        <div className="coluna">
-          <TrilhaDeHoje horas={horas} daRotina={daRotina} ajustado={ajustado} diaSemana={diaSemana} />
-
+      </>
+    ) },
+    { id: 'numeros', titulo: 'Números do dia', largura: 'cheia', conteudo: (
+      <>
+        <NumeroDeHoje hoje={hoje} metaMin={horas * 60} />
+        <AvisoAtencao linhas={linhas} hoje={hoje} />
+      </>
+    ) },
+    { id: 'proximo', titulo: 'Próximo estudo', largura: 'cheia', conteudo: <ProximoEstudo depois={0} /> },
+    { id: 'aviso-edital', titulo: 'Aviso do edital', largura: 'cheia', conteudo: <AvisoEdital hoje={hoje} /> },
+    { id: 'trilha', titulo: 'Trilha de hoje', largura: 'meia', conteudo: <TrilhaDeHoje horas={horas} daRotina={daRotina} ajustado={ajustado} diaSemana={diaSemana} /> },
+    { id: 'semana', titulo: 'Sua semana', largura: 'meia', conteudo: (
           <section className="cartao">
             <div className="secao-titulo">
               <h2>Sua semana</h2>
@@ -255,14 +240,12 @@ export function Hoje() {
               </div>
             ) : null}
           </section>
-        </div>
-
-        <div className="coluna">
-          <RegistradoHoje hoje={hoje} />
-
-          <Constancia hoje={hoje} />
-          <EditalVisto hoje={hoje} />
-
+    ) },
+    { id: 'registrado', titulo: 'Registrado hoje', largura: 'meia', conteudo: <RegistradoHoje hoje={hoje} /> },
+    { id: 'constancia', titulo: 'Constância', largura: 'meia', conteudo: <Constancia hoje={hoje} /> },
+    { id: 'edital-visto', titulo: 'Edital visto', largura: 'meia', conteudo: <EditalVisto hoje={hoje} /> },
+    { id: 'lembretes', titulo: 'Lembretes', largura: 'meia', conteudo: (
+          <>
           {estado.lembretes.length > 0 && (
             <section className="cartao">
               <div className="secao-titulo">
@@ -282,8 +265,30 @@ export function Hoje() {
               </div>
             </section>
           )}
+          </>
+    ) },
+  ]
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <div className="sobre data">{dataPorExtenso()}</div>
+          <h1>{saudacao()}! Bora girar.</h1>
         </div>
-      </div>
+        <span className="topo-chips">
+          {cofre.outros.length > 0 && (
+            <Link className="chip" to="/planos" title="Trocar de plano">
+              {estado.parametros.concurso}
+            </Link>
+          )}
+          <span className="chip primaria">
+            Giro {resumo.numero} <Dica termo="giro" />
+          </span>
+        </span>
+      </header>
+
+      <BlocosOrganizaveis tela="hoje" blocos={blocos} />
     </>
   )
 }

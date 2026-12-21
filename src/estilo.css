@@ -1921,3 +1921,23 @@ a.sessao { text-decoration: none; }
 .cal-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: var(--e4); margin: var(--e3) 0 0; padding: 0; font-size: var(--t-xs); color: var(--texto-2); }
 .cal-legenda li { display: flex; align-items: center; gap: 4px; }
 .cal-legenda .cd { width: 12px; height: 12px; border-radius: 3px; aspect-ratio: auto; }
+
+/* Organizar tela: blocos na ordem escolhida; no modo Organizar vira lista para arrastar */
+.organizar-barra { display: flex; justify-content: flex-end; gap: var(--e2); margin: calc(var(--e2) * -1) 0 var(--e3); }
+.blocos-org { display: grid; gap: var(--e4); grid-template-columns: minmax(0, 1fr); }
+.bloco-org { min-width: 0; }
+.bloco-org:empty { display: none; }
+.bloco-org > .cartao, .bloco-org > section, .bloco-org > .kpis { margin-top: 0; margin-bottom: 0; }
+.fluxo-meia { column-gap: var(--e4); }
+.fluxo-meia > .bloco-org { break-inside: avoid; margin-bottom: var(--e4); }
+.fluxo-meia > .bloco-org:empty { margin: 0; }
+@media (min-width: 720px) { .fluxo-meia { column-count: 2; } }
+.organizar-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 720px; }
+.item-organizar { display: flex; align-items: center; gap: 12px; padding: 6px 10px 6px 6px; user-select: none; -webkit-user-select: none; position: relative; margin-top: 0; }
+.item-organizar.ativo { z-index: 2; box-shadow: 0 12px 28px rgb(0 0 0 / 0.22); border-color: var(--primaria); }
+.item-organizar .alca { touch-action: none; width: 40px; height: 44px; display: grid; place-items: center; flex: none; border: 0; background: transparent; color: var(--texto-2); border-radius: var(--r-sm); cursor: grab; }
+.item-organizar .alca:hover, .item-organizar .alca:focus-visible { color: var(--primaria); background: var(--superficie-2); }
+.item-organizar .nome { flex: 1; min-width: 0; }
+.setas-organizar { display: flex; gap: 4px; }
+.setas-organizar button { width: 36px; height: 36px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto-2); border-radius: var(--r-sm); cursor: pointer; }
+.setas-organizar button:disabled { opacity: 0.35; cursor: default; }
