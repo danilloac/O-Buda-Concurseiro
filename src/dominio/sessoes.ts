@@ -72,7 +72,7 @@ export interface BlocosDaFila {
  * A sequência do dia, na ordem do plano: as inéditas de cada matéria (ordem do giro),
  * com a parte de hoje do caderno de erros e as revisões do dia intercaladas entre elas
  * (para não ficarem escondidas no fim). Itens já pulados hoje vão para o fim.
- * Sem plano para hoje (sem horas ou giro no máximo), usa "O que fazer agora".
+ * Sem plano para hoje (sem horas ou giro no máximo), usa "Maiores pendências do giro".
  * Tudo no máximo (fase descanso): fila vazia, o card sugere descansar.
  */
 export function filaDoDia(

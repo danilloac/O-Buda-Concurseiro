@@ -29,7 +29,7 @@ const SUBTITULO: Record<FaseDoGiro, string> = {
 }
 
 /**
- * "O que fazer agora": no mínimo, as frentes com mais minutos faltando; batidos os mínimos,
+ * "Maiores pendências do giro": no mínimo, as frentes com mais minutos faltando; batidos os mínimos,
  * o que falta para o ideal (depois o máximo), das matérias mais difíceis. Toque para registrar.
  */
 export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', recolhivel = false }: { itens: ItemUrgencia[]; limite?: number; naGiro?: boolean; fase?: FaseDoGiro; recolhivel?: boolean }) {
@@ -39,7 +39,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', 
     return (
       <button type="button" className="cartao recolhido-linha" aria-expanded={false} onClick={() => setAberto(true)}>
         <span>
-          <strong>O que fazer agora</strong>
+          <strong>Maiores pendências do giro</strong>
           <span className="discreto"> · {itens.length} {itens.length === 1 ? 'frente' : 'frentes'} abaixo do {ROTULO_META[fase === 'descanso' ? 'maximo' : fase]}</span>
         </span>
         <span aria-hidden="true">▾</span>
@@ -49,7 +49,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', 
     <section className="cartao">
       <div className="secao-titulo">
         <h2>
-          O que fazer agora <Dica termo="prioridades" />
+          Maiores pendências do giro <Dica termo="prioridades" />
         </h2>
       </div>
       <p className="discreto subtitulo">{SUBTITULO[fase]}</p>

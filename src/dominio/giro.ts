@@ -384,7 +384,7 @@ export function intercalarExtras<T>(base: T[], extras: T[]): T[] {
 }
 
 /**
- * "🎯 O que fazer agora" do Diário: o que falta para a meta `alvo` de cada frente
+ * "🎯 Maiores pendências do giro" do Diário: o que falta para a meta `alvo` de cada frente
  * (núcleo e cauda de cada matéria, caderno de erros e revisão da semana).
  * No mínimo, da maior falta para a menor (escolha pela energia do momento).
  * Batidos os mínimos (alvo ideal ou máximo), as matérias mais difíceis primeiro,

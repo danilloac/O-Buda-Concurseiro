@@ -114,7 +114,7 @@ describe('plano e fila depois dos mínimos', () => {
     expect(filaDoDia(p, [], undefined)).toEqual([])
   })
 
-  it('"O que fazer agora" rumo ao ideal: difíceis primeiro, alternando com erros e revisão', () => {
+  it('"Maiores pendências do giro" rumo ao ideal: difíceis primeiro, alternando com erros e revisão', () => {
     const e = naMeta(comNivel(estadoInicial(), ['redes']), 'minimo')
     const itens = oQueFazerAgora(e, undefined, undefined, 'ideal')
     expect(itens[0].materia?.id).toBe('redes')
