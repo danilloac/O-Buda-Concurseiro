@@ -17,14 +17,18 @@ import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/ti
 import { hojeISO } from '../dominio/datas'
 import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
 import { SemData } from './HistoricoDias'
+import { IconeAbrir, IconeCheck, IconeConfig, IconeEdital, IconeLapis, IconeRelogio, IconeZerar } from '../componentes/Icones'
 
-/** Cartão que recolhe até o toque: título, um resumo curto do que tem dentro e a seta. */
-function Recolhivel({ titulo, resumo, aberto, classe = '', children }: { titulo: string; resumo?: ReactNode; aberto?: boolean; classe?: string; children: ReactNode }) {
+/** Bloco da tela da matéria: cada um tem seu ícone e sua cor, para não parecer tudo a mesma coisa. Recolhe até o toque. */
+function Recolhivel({ titulo, icone, tom, resumo, aberto, children }: { titulo: string; icone: ReactNode; tom: string; resumo?: ReactNode; aberto?: boolean; children: ReactNode }) {
   return (
-    <details className={`cartao recolhivel ${classe}`} open={aberto || undefined}>
+    <details className={`pm ${tom}`} open={aberto || undefined}>
       <summary>
-        <h2>{titulo}</h2>
-        {resumo != null && resumo !== false && <span className="rec-resumo">{resumo}</span>}
+        <span className="pm-icone">{icone}</span>
+        <span className="pm-titulo">
+          <h2>{titulo}</h2>
+          {resumo != null && resumo !== false && <span className="rec-resumo">{resumo}</span>}
+        </span>
         <span className="rec-seta" aria-hidden="true" />
       </summary>
       <div className="rec-corpo">{children}</div>
@@ -254,7 +258,8 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
         <div>
           <Recolhivel
             titulo="Configuração"
-            classe="formulario"
+            icone={<IconeConfig />}
+            tom="tom-config"
             resumo={
               <>
                 <span>{m.nivelAuto && m.nivel !== 'Lei seca' ? `${nivelAtual} (automático)` : nivelAtual}</span>
@@ -281,7 +286,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             />
           )}
 
-          <Recolhivel titulo="Sessões de estudo" resumo={`${sessoes.length} · toque para corrigir`} aberto={sessoes.length > 0}>
+          <Recolhivel titulo="Sessões de estudo" icone={<IconeRelogio />} tom="tom-sessoes" resumo={`${sessoes.length} · toque para corrigir`} aberto={sessoes.length > 0}>
             {sessoes.length === 0 ? (
               <p className="vazio">Nenhuma sessão registrada nesta matéria.</p>
             ) : (
@@ -296,7 +301,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             )}
           </Recolhivel>
 
-          <Recolhivel titulo="Questões no Log" resumo={`${linhas.length} · toque para corrigir`} aberto={linhas.length > 0}>
+          <Recolhivel titulo="Questões no Log" icone={<IconeCheck />} tom="tom-log" resumo={`${linhas.length} · toque para corrigir`} aberto={linhas.length > 0}>
             {linhas.length === 0 ? (
               <p className="vazio">Nenhuma questão registrada nesta matéria.</p>
             ) : (
@@ -312,7 +317,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
           </Recolhivel>
 
           {acertos.soltos.length > 0 && (
-            <Recolhivel titulo="Tópicos do Tec fora do edital" resumo={acertos.soltos.length}>
+            <Recolhivel titulo="Tópicos do Tec fora do edital" icone={<IconeAbrir />} tom="tom-tec" resumo={acertos.soltos.length}>
               <Link className="link-discreto rec-link" to={`/equivalencias?materia=${m.id}`}>
                 Ligar ao edital
               </Link>
@@ -328,7 +333,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
             </Recolhivel>
           )}
 
-          <Recolhivel titulo="Anotações da matéria" resumo={anotacao.trim() ? anotacao.trim().slice(0, 40) : 'vazio'} aberto={!!anotacao.trim()}>
+          <Recolhivel titulo="Anotações da matéria" icone={<IconeLapis />} tom="tom-notas" resumo={anotacao.trim() ? anotacao.trim().slice(0, 40) : 'vazio'} aberto={!!anotacao.trim()}>
             <textarea
               rows={4}
               value={(estado.anotacoes ?? {})[m.id] ?? ''}
@@ -351,6 +356,7 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
   const [editando, setEditando] = useState<number | null>(null)
   const [texto, setTexto] = useState('')
   const [apagar, setApagar] = useState<number | null>(null)
+  const vistos = itens.filter((i) => statusDe(estado.edital, i.n) !== 'Não visto').length
 
   const salvarTexto = (n: number) => {
     if (texto.trim()) atualizar((e) => alterarTopico(e, n, { item: texto.trim() }))
@@ -358,15 +364,26 @@ function Topicos({ m, itens, acertos }: { m: Materia; itens: ItemEdital[]; acert
   }
 
   return (
-    <section className="cartao">
-      <div className="secao-titulo">
-        <h2>
-          Tópicos do edital <span className="rec-resumo">{itens.length}</span>
-        </h2>
+    <section className="pm tom-edital">
+      <header className="pm-cabeca">
+        <span className="pm-icone">
+          <IconeEdital />
+        </span>
+        <span className="pm-titulo">
+          <h2>Tópicos do edital</h2>
+          <span className="rec-resumo">
+            {vistos} de {itens.length} vistos
+          </span>
+        </span>
         <Link className="link-discreto" to={`/equivalencias?materia=${m.id}`}>
           Equivalências com o Tec
         </Link>
-      </div>
+      </header>
+      {itens.length > 0 && (
+        <div className="pm-barra" aria-hidden="true">
+          <span style={{ width: `${(vistos / itens.length) * 100}%` }} />
+        </div>
+      )}
       {itens.length === 0 && <p className="vazio">Nenhum tópico ainda. Adicione abaixo ou importe o edital.</p>}
       <ol className="topicos-lista">
         {itens.map((i, k) => {
@@ -504,7 +521,7 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
     uso.agendadas && `${uso.agendadas} revisões agendadas`,
   ].filter(Boolean)
   return (
-    <Recolhivel titulo="Remover matéria" classe="zona-perigo" aberto={confirmar}>
+    <Recolhivel titulo="Remover matéria" icone={<IconeZerar />} tom="tom-perigo" aberto={confirmar}>
       {confirmar ? (
         <>
           <p>
