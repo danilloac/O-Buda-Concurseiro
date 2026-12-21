@@ -1,4 +1,5 @@
 import { BlocosOrganizaveis, type Bloco } from '../componentes/BlocosOrganizaveis'
+import { bloco } from '../componentes/catalogo'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
@@ -11,21 +12,15 @@ import {
   linhasDoGiro,
   metaEmDestaque,
   definirOrdem,
-  oQueFazerAgora,
-  faseDoGiro,
   ordemIntercalada,
   resumoDoGiro,
   rotuloStatus,
   type LinhaGiro,
 } from '../dominio/giro'
-import { desde, fmtPct, totais } from '../dominio/log'
 import { ajustarNoGiro } from '../dominio/sessoes'
 import { Passo } from '../componentes/Minutos'
-import { OQueFazer } from '../componentes/OQueFazer'
 import { Dica, IntroTela } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
-import { ProximoEstudo } from '../componentes/ProximoEstudo'
-import { RoscaGiro } from '../componentes/Rosca'
 import { TresTempos } from '../componentes/TresTempos'
 import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
@@ -74,10 +69,6 @@ export function Giro() {
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
   const ritmos = new Map(ritmoDasMaterias(estado, linhas, hojeISO()).map((r) => [r.materiaId, r]))
-  const fase = faseDoGiro(estado, linhas, resumo)
-  const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumo, fase)
-  const noLog = totais(desde(estado.log, resumo.inicio))
-  const pct = resumo.meta ? Math.min(100, Math.round((resumo.minutos / resumo.meta) * 100)) : 0
   const pendentes = linhas.filter((l) => !concluida(l.status)).length
   const [filtro, setFiltro] = useState<Filtro>(pendentes > 0 ? 'pendentes' : 'todas')
   const filtroEfetivo: Filtro = editando ? 'todas' : filtro
@@ -86,60 +77,9 @@ export function Giro() {
     .filter(({ l }) => (filtroEfetivo === 'todas' ? true : filtroEfetivo === 'pendentes' ? !concluida(l.status) : concluida(l.status)))
 
   const blocos: Bloco[] = [
-    { id: 'proximo', titulo: 'Próximo estudo', largura: 'cheia', conteudo: <ProximoEstudo depois={0} /> },
-    { id: 'progresso', titulo: 'Progresso da semana', largura: 'meia', conteudo: (
-        <section className="cartao progresso-giro">
-          <div className="secao-titulo">
-            <h2>Progresso da semana</h2>
-            <span className="discreto">{pct}% do ideal</span>
-          </div>
-          <RoscaGiro linhas={linhas} pct={pct} />
-          <div className="resumo">
-            <div>
-              <b>
-                {resumo.concluidas}/{resumo.totalMaterias}
-              </b>
-              <span>matérias no mínimo</span>
-            </div>
-            <div>
-              <b>
-                {resumo.minutos}/{resumo.meta}
-              </b>
-              <span>min de questões (ideal)</span>
-            </div>
-            <div>
-              <b>{resumo.revisaoMin} min</b>
-              <span>de revisão</span>
-              <TresTempos className="resumo-tempos" faixa={resumo.revisaoFaixa} destaque={metaEmDestaque(resumo.revisaoMin, resumo.revisaoFaixa)} pequeno />
-            </div>
-            <div>
-              <b>{resumo.errosMin} min</b>
-              <span>de caderno de erros</span>
-              <TresTempos className="resumo-tempos" faixa={resumo.errosFaixa} destaque={metaEmDestaque(resumo.errosMin, resumo.errosFaixa)} pequeno />
-            </div>
-          </div>
-          <div className="linha-erros">
-            <div>
-              <strong>
-                Caderno de erros <Dica termo="erros" />
-              </strong>
-              <div className="discreto">Todas as matérias juntas, fora da meta de cada uma.</div>
-            </div>
-            <Passo
-              rotulo="caderno de erros"
-              valor={resumo.errosMin}
-              onDelta={(d) => atualizar((e) => ajustarNoGiro(e, null, 'erros', d, hojeISO()))}
-            />
-          </div>
-          <p className="discreto" style={{ margin: '10px 0 0' }}>
-            No Log desde o início do giro: {noLog.resolvidas} questões · {fmtPct(noLog.pct)} de acerto
-          </p>
-        </section>
-
-    ) },
-    { id: 'o-que-fazer', titulo: 'O que fazer', largura: 'meia', conteudo: (
-        <OQueFazer itens={urgencias} naGiro fase={fase} recolhivel />
-    ) },
+    bloco('proximo'),
+    bloco('progresso'),
+    bloco('o-que-fazer'),
     { id: 'materias', titulo: 'Matérias do giro', largura: 'cheia', conteudo: (
       <>
       <div className="barra-materias">

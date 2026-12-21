@@ -1954,3 +1954,4 @@ a.sessao { text-decoration: none; }
 .modo-organizar .alca, .modo-organizar .alca * { cursor: grab; }
 .adicionar-blocos { margin-top: var(--e4); }
 .adicionar-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+.adicionar-grupo { margin: var(--e3) 0 6px; font-size: var(--t-sm); }
