@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataCurta } from '../dominio/datas'
@@ -40,7 +40,7 @@ export function FolgaDoDia({ hoje }: { hoje: string }) {
 }
 
 /** O número do dia: anel com os minutos de hoje, acima do Próximo. */
-export function NumeroDeHoje({ hoje, metaMin }: { hoje: string; metaMin: number }) {
+export function NumeroDeHoje({ hoje, metaMin, children }: { hoje: string; metaMin: number; children?: ReactNode }) {
   const { estado } = useEstado()
   const r = resumoTopo(estado, hoje)
   const meta = metaMin > 0 ? metaMin : (estado.parametros.minConstancia ?? 20)
@@ -60,6 +60,7 @@ export function NumeroDeHoje({ hoje, metaMin }: { hoje: string; metaMin: number 
           </div>
         </Link>
         {recado && <p className="kpi-recado">{recado}</p>}
+        {children}
       </div>
     </section>
   )
@@ -160,7 +161,7 @@ function CalendarioDoMes({ ano, mes, hoje, mini = false }: { ano: number; mes: n
 }
 
 /** Constância: últimos 30 dias, um mês de cada vez ou o ano inteiro. O dia conta a partir do mínimo de minutos. */
-export function Constancia({ hoje }: { hoje: string }) {
+export function Constancia({ hoje, compacta = false }: { hoje: string; compacta?: boolean }) {
   const { estado } = useEstado()
   const [modo, setModo] = useState<ModoConstancia>('30')
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
@@ -189,6 +190,42 @@ export function Constancia({ hoje }: { hoje: string }) {
   const contaramMes = contados(`${ano}-${String(mes).padStart(2, '0')}-01`, ultimoDiaDoMes(ano, mes))
   const contaramAno = contados(`${ano}-01-01`, `${ano}-12-31`)
   const contaram30 = dias30.filter((d) => d.conta).length
+  if (compacta) {
+    return (
+      <section className="cartao constancia compacta" aria-label="Sequência de estudo">
+        <div className="secao-titulo">
+          <h2>Sequência</h2>
+          <Link to="/painel" className="link-discreto">
+            Ver no Painel →
+          </Link>
+        </div>
+        <div className="constancia-numeros">
+          <div>
+            <b>{s.atual}</b>
+            <span>{s.atual === 1 ? 'dia seguido' : 'dias seguidos'}</span>
+          </div>
+          <div>
+            <b>{s.recorde}</b>
+            <span>recorde</span>
+          </div>
+        </div>
+        <ol className="constancia-faixa" aria-label={`${contaram30} de 30 dias com pelo menos ${minimo} minutos`}>
+          {dias30.map((d) => (
+            <li
+              key={d.data}
+              className={`cd n${nivelDe(d.minutos, minimo)}${d.folga ? ' folga' : ''}${d.data === hoje ? ' hoje' : ''}`}
+              title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'folga' : 'sem estudo'}`}
+            >
+              <span className="sr-only">
+                {curto(d.data)}: {d.folga ? 'folga' : `${d.minutos} min`}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <FolgaDoDia hoje={hoje} />
+      </section>
+    )
+  }
   return (
     <section className="cartao constancia" aria-label="Constância nos estudos">
       <div className="secao-titulo">

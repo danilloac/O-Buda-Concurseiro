@@ -3,7 +3,7 @@ import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import { cartoesDasProvas } from '../dominio/cartaoProva'
 import { horasDoDia, linhasDoGiro, metaEmDestaque, oQueFazerAgora, faseDoGiro, resumoDoGiro } from '../dominio/giro'
-import { desde, faixaAcerto, fmtPct, totais } from '../dominio/log'
+import { faixaAcerto, fmtPct, totais } from '../dominio/log'
 import { ajustarNoGiro } from '../dominio/sessoes'
 import { porMateria, porSemana, resumoGeral, semanasDoLog } from '../dominio/painel'
 import { Anel } from './Anel'
@@ -24,7 +24,8 @@ import { fmtMin } from '../dominio/evolucao'
 /** Blocos das telas que funcionam sozinhos (leem o próprio estado), para poderem ser colocados em qualquer tela. */
 
 /** O que já foi registrado hoje, com toque para corrigir ou apagar. */
-function RegistradoHoje({ hoje }: { hoje: string }) {
+/** As sessões e questões de hoje; `dentro` = sem cartão próprio, para ficar embaixo do anel do dia. */
+function RegistradoHoje({ hoje, dentro = false }: { hoje: string; dentro?: boolean }) {
   const { estado } = useEstado()
   const sessoes = (estado.sessoes ?? []).filter((s) => s.data === hoje)
   // Questões lançadas à mão hoje. As do Tec (leitura ou planilha) viram um item só: são centenas
@@ -34,10 +35,11 @@ function RegistradoHoje({ hoje }: { hoje: string }) {
   const tec = doDiaLog.filter((l) => l.obs.startsWith('Tec'))
   const tecTotais = totais(tec)
   if (!sessoes.length && !questoes.length && !tec.length) return null
+  const Caixa = dentro ? 'div' : 'section'
   return (
-    <section className="cartao registrado-hoje">
+    <Caixa className={dentro ? 'registrado-hoje dentro' : 'cartao registrado-hoje'}>
       <div className="secao-titulo">
-        <h2>Registrado hoje</h2>
+        {dentro ? <h3>Registrado hoje</h3> : <h2>Registrado hoje</h2>}
         <span className="discreto">{fmtMin(sessoes.reduce((a, s) => a + s.minutos, 0))} · toque para corrigir</span>
       </div>
       {sessoes.length > 0 && <ListaSessoes sessoes={[...sessoes].reverse()} />}
@@ -69,7 +71,7 @@ function RegistradoHoje({ hoje }: { hoje: string }) {
       <Link className="link-discreto" to="/historico" style={{ display: 'inline-block', marginTop: 10 }}>
         Ver e corrigir dias anteriores
       </Link>
-    </section>
+    </Caixa>
   )
 }
 
@@ -157,17 +159,15 @@ export function BlocoTrilha() {
   return <TrilhaDeHoje horas={h.horas} daRotina={h.daRotina} ajustado={h.ajustado} diaSemana={h.diaSemana} />
 }
 
-export function BlocoRegistradoHoje() {
-  return <RegistradoHoje hoje={hojeISO()} />
-}
-
 export function BlocoNumeros() {
   const { estado } = useEstado()
   const hoje = hojeISO()
   const linhas = linhasDoGiro(estado)
   return (
     <>
-      <NumeroDeHoje hoje={hoje} metaMin={horasDeHoje(estado, hoje).horas * 60} />
+      <NumeroDeHoje hoje={hoje} metaMin={horasDeHoje(estado, hoje).horas * 60}>
+        <RegistradoHoje hoje={hoje} dentro />
+      </NumeroDeHoje>
       <AvisoAtencao linhas={linhas} hoje={hoje} />
     </>
   )
@@ -298,7 +298,6 @@ export function BlocoProgressoGiro() {
   const { estado, atualizar } = useEstado()
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
-  const noLog = totais(desde(estado.log, resumo.inicio))
   const pct = resumo.meta ? Math.min(100, Math.round((resumo.minutos / resumo.meta) * 100)) : 0
   return (
         <section className="cartao progresso-giro">
@@ -344,9 +343,6 @@ export function BlocoProgressoGiro() {
               onDelta={(d) => atualizar((e) => ajustarNoGiro(e, null, 'erros', d, hojeISO()))}
             />
           </div>
-          <p className="discreto" style={{ margin: '10px 0 0' }}>
-            No Log desde o início do giro: {noLog.resolvidas} questões · {fmtPct(noLog.pct)} de acerto
-          </p>
         </section>
   )
 }
@@ -397,10 +393,10 @@ function usePainel() {
 const SemQuestoes = () => <p className="vazio cartao">Os dados aparecem quando houver questões no Log.</p>
 
 export function BlocoResumoPainel() {
-  const { estado, r, meta, vazio } = usePainel()
+  const { r, meta, vazio } = usePainel()
   if (vazio) return <SemQuestoes />
   return (
-      <section className="kpis quatro" aria-label="Resumo geral">
+      <section className="kpis tres" aria-label="Resumo geral">
         <div className="kpi">
           <span className="kpi-rotulo">Questões</span>
           <b>{r.resolvidas}</b>
@@ -410,11 +406,6 @@ export function BlocoResumoPainel() {
           <span className="kpi-rotulo">Acerto geral</span>
           <b>{fmtPct(r.pct)}</b>
           <span className="discreto">meta {pct0(meta)}</span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-rotulo">Giros completos</span>
-          <b>{r.girosCompletos}</b>
-          <span className="discreto">giro {estado.giro.numero} em andamento</span>
         </div>
         <div className="kpi">
           <span className="kpi-rotulo">Por dia de estudo</span>

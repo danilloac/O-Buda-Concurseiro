@@ -1955,3 +1955,7 @@ a.sessao { text-decoration: none; }
 .adicionar-blocos { margin-top: var(--e4); }
 .adicionar-lista { display: flex; flex-wrap: wrap; gap: 8px; }
 .adicionar-grupo { margin: var(--e3) 0 6px; font-size: var(--t-sm); }
+
+/* Registrado hoje dentro do cartão do anel do dia */
+.registrado-hoje.dentro { border-top: 1px solid var(--borda); margin-top: var(--e3); padding-top: var(--e3); }
+.registrado-hoje.dentro h3 { margin: 0; font-size: var(--t-md); }
