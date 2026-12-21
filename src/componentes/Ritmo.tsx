@@ -5,6 +5,7 @@ import { dataCurta } from '../dominio/datas'
 import { alternarFolga, diaDaSemanaSeg, diasDoGiro, diasEntre, ultimoDiaDoMes, ehFolga, fmtMin, folgasNaSemana, giroAGiro, limiteDeFolgas, podeMarcarFolga, recadoDeConstancia, resumoTopo, sequencias, somarDias } from '../dominio/evolucao'
 import { Anel } from './Anel'
 import { IconeCheck } from './Icones'
+import { RecompensaDoDia } from './Recompensa'
 
 const curto = (iso: string) => dataCurta(iso).replace(/ \d{4}$/, '')
 
@@ -60,6 +61,7 @@ export function NumeroDeHoje({ hoje, metaMin, children }: { hoje: string; metaMi
           </div>
         </Link>
         {recado && <p className="kpi-recado">{recado}</p>}
+        {falta === 0 && r.hoje > 0 && <RecompensaDoDia hoje={hoje} />}
         {children}
       </div>
     </section>
