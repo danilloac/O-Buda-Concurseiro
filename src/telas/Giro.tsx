@@ -32,6 +32,8 @@ import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
 import { EtiquetasRitmo } from '../componentes/AtencaoMaterias'
 import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
+import { mudancasDoGiro, type MudancasDoGiro } from '../dominio/mudancasGiro'
+import { GiroFechadoAviso } from '../componentes/GiroFechadoAviso'
 
 /** Régua de minutos: faixa até o mínimo, até o ideal e até o máximo, com o feito por cima. */
 function Regua({ l }: { l: LinhaGiro }) {
@@ -68,6 +70,7 @@ export function Giro() {
   const [editando, setEditando] = useState(false)
   const jaIntercalada = ordemIntercalada(estado).join('|') === estado.giro.ordem.join('|')
   const [confirmar, setConfirmar] = useState(false)
+  const [mudancas, setMudancas] = useState<MudancasDoGiro | null>(null)
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
   const passada = tamanhoDaPassada(estado.parametros)
@@ -112,6 +115,8 @@ export function Giro() {
             <button
               className={resumo.podeFechar ? 'botao' : 'botao perigo'}
               onClick={() => {
+                // Calcula o que muda antes de fechar (depois o giro já recomeçou).
+                setMudancas(mudancasDoGiro(estado))
                 atualizar((e) => fecharGiro(e, hojeISO()))
                 setConfirmar(false)
               }}
@@ -121,6 +126,8 @@ export function Giro() {
           </span>
         </div>
       )}
+
+      {mudancas && <GiroFechadoAviso m={mudancas} fechar={() => setMudancas(null)} />}
 
       <IntroTela id="giro" titulo="Sua semana, matéria por matéria">
         <p>
