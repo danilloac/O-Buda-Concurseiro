@@ -20,7 +20,7 @@ describe('mapaDePontos', () => {
   ]
   const m = mapaDePontos(materias)
 
-  it('ordena as matérias pelos pontos e marca a zona do dinheiro', () => {
+  it('ordena as matérias pelos pontos e marca a Zona de pontos', () => {
     expect(m.totalPontos).toBe(10 + 40 + 5)
     expect(m.materias.map((x) => x.nome)).toEqual(['Banco de dados', 'Português', 'Ética'])
     expect(m.materiasDinheiro).toBe(1) // Banco de dados sozinho vale 40/55
@@ -39,7 +39,7 @@ describe('mapaDePontos', () => {
     expect(pt.topicos.reduce((s, t) => s + (t.previstas ?? 0), 0)).toBe(10)
   })
 
-  it('sem incidência divide por igual e não entra na zona do dinheiro dos tópicos', () => {
+  it('sem incidência divide por igual e não entra na Zona de pontos dos tópicos', () => {
     const etica = m.materias[2]
     expect(etica.fonte).toBe('igual')
     expect(etica.topicos.every((t) => !t.dinheiro)).toBe(true)
