@@ -39,16 +39,15 @@ export function FolgaDoDia({ hoje }: { hoje: string }) {
   )
 }
 
-/** Os números do topo: anel do tempo de hoje, sequência de dias e edital. */
-export function NumerosDoTopo({ hoje, metaMin }: { hoje: string; metaMin: number }) {
+/** O número do dia: anel com os minutos de hoje, acima do Próximo. */
+export function NumeroDeHoje({ hoje, metaMin }: { hoje: string; metaMin: number }) {
   const { estado } = useEstado()
   const r = resumoTopo(estado, hoje)
-  const s = sequencias(estado, hoje)
   const meta = metaMin > 0 ? metaMin : (estado.parametros.minConstancia ?? 20)
   const falta = Math.max(0, Math.round(meta - r.hoje))
   const recado = recadoDeConstancia(estado, hoje)
   return (
-    <section className="kpis numeros-topo" aria-label="Seus números">
+    <section className="kpis numeros-topo" aria-label="Seu dia">
       <div className="kpi kpi-hoje">
         <Link to="/historico?aba=dias" className="kpi-hoje-anel" aria-label="Ver o dia a dia">
           <Anel valor={Math.round(r.hoje)} total={meta} tamanho={84} rotulo={`${Math.round(r.hoje)} de ${Math.round(meta)} minutos hoje`} />
@@ -61,23 +60,23 @@ export function NumerosDoTopo({ hoje, metaMin }: { hoje: string; metaMin: number
           </div>
         </Link>
         {recado && <p className="kpi-recado">{recado}</p>}
-        <FolgaDoDia hoje={hoje} />
       </div>
-      <Link to="/painel" className="kpi kpi-link" title="Constância completa no Painel">
-        <span className="kpi-rotulo">Sequência</span>
-        <b>
-          {s.atual} {s.atual === 1 ? 'dia' : 'dias'}
-        </b>
-        <span className="discreto">recorde: {s.recorde}</span>
-      </Link>
-      <Link to="/edital" className="kpi kpi-link">
-        <span className="kpi-rotulo">Edital visto</span>
-        <b>{Math.round(r.editalPct * 100)}%</b>
-        <span className="discreto">
-          {r.editalVistos} de {r.editalTotal} itens
-        </span>
-      </Link>
     </section>
+  )
+}
+
+/** Quanto do edital já foi visto, em uma linha. */
+export function EditalVisto({ hoje }: { hoje: string }) {
+  const { estado } = useEstado()
+  const r = resumoTopo(estado, hoje)
+  return (
+    <Link to="/edital" className="cartao edital-visto">
+      <span className="kpi-rotulo">Edital visto</span>
+      <b>{Math.round(r.editalPct * 100)}%</b>
+      <span className="discreto">
+        {r.editalVistos} de {r.editalTotal} itens
+      </span>
+    </Link>
   )
 }
 

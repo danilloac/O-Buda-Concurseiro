@@ -101,3 +101,30 @@ export function AtencaoMaterias({ linhas, hoje, limite = 4, recolhido = false }:
     </section>
   )
 }
+
+/** Aviso da tela Hoje: destaca quantas matérias pedem atenção e leva à página com a lista. */
+export function AvisoAtencao({ linhas, hoje }: { linhas: LinhaGiro[]; hoje: string }) {
+  const { estado } = useEstado()
+  const lista = materiasEmAtencao(ritmoDasMaterias(estado, linhas, hoje))
+  if (!lista.length) return null
+  return (
+    <Link to="/atencao" className="aviso-atencao">
+      <span className="aviso-atencao-icone" aria-hidden="true">
+        !
+      </span>
+      <span className="atencao-resumo-txt">
+        <b>
+          {lista.length} {lista.length === 1 ? 'matéria pedindo' : 'matérias pedindo'} atenção
+        </b>
+        <small>
+          {lista
+            .slice(0, 3)
+            .map((r) => r.nome)
+            .join(', ')}
+          {lista.length > 3 ? '…' : ''}
+        </small>
+      </span>
+      <span className="aviso-atencao-ver">Ver →</span>
+    </Link>
+  )
+}

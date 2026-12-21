@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Hoje } from './telas/Hoje'
 import { Giro } from './telas/Giro'
+import { Atencao } from './telas/Atencao'
 import { Conta } from './telas/Conta'
 import { Registrar } from './telas/Registrar'
 import { Painel } from './telas/Painel'
@@ -225,6 +226,7 @@ function Casca() {
           {TELAS.map((t) => (
             <Route key={t.rota} path={t.rota} element={t.elemento} />
           ))}
+          <Route path="/atencao" element={<Atencao />} />
           <Route path="/importar" element={<ImportarAssistente />} />
           <Route path="/tec-planilha" element={<TecPlanilha />} />
           <Route path="*" element={<Navigate to="/" replace />} />

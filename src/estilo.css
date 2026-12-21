@@ -1880,3 +1880,20 @@ a.sessao { text-decoration: none; }
 .exemplo-barra { display: block; height: 6px; border-radius: 3px; background: var(--superficie-2); overflow: hidden; }
 .exemplo-barra > span { display: block; height: 100%; background: var(--ideal); }
 .exemplo-valor { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+
+/* Hoje (21/12): aviso de atenção, trilha do dia e edital em uma linha */
+.aviso-atencao { display: flex; align-items: center; gap: var(--e3); padding: var(--e3) var(--e4); margin-bottom: var(--e4); border-radius: var(--r-md); text-decoration: none; color: inherit; background: var(--acento-suave); border: 1px solid #e0a030; }
+.aviso-atencao:hover { filter: brightness(.97); }
+.aviso-atencao-icone { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #e0a030; color: #fff; display: grid; place-items: center; font-weight: 800; }
+.aviso-atencao .atencao-resumo-txt b { color: var(--acento-tx); }
+.aviso-atencao-ver { color: var(--acento-tx); font-weight: 700; white-space: nowrap; }
+.trilha-lista { list-style: none; margin: 0; padding: 0; }
+.trilha-lista li { display: flex; align-items: center; gap: var(--e3); padding: var(--e2) 0; border-top: 1px solid var(--borda); }
+.trilha-lista li:first-child { border-top: 0; }
+.trilha-n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--superficie-2); display: grid; place-items: center; font-size: var(--t-xs); font-weight: 700; color: var(--texto-2); }
+.trilha-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trilha-txt small { color: var(--texto-2); font-size: var(--t-xs); }
+.edital-visto { display: flex; align-items: baseline; gap: var(--e3); text-decoration: none; color: inherit; }
+.edital-visto b { font-family: var(--fonte-titulo); font-size: 20px; }
+.edital-visto:hover { border-color: var(--primaria); }
+.pagina-atencao .atencao-materias > .secao-titulo h2 { display: none; }
