@@ -54,6 +54,10 @@ export interface Parametros {
   linkCadernoErros?: string
   /** Avisa quando uma matéria do giro fica esse número de dias sem estudo (ausente = 7). */
   diasMateriaParada?: number | null
+  /** Reta final: nas últimas semanas antes da prova, mais erros, revisão e simulado (ausente = ligada). */
+  retaFinal?: boolean
+  /** Quantos dias antes da prova a reta final começa (ausente = 21). */
+  diasRetaFinal?: number
 }
 
 /** Três tempos da semana, em minutos. */
@@ -263,6 +267,14 @@ export interface EstadoApp {
   anotacoes: Record<string, string> // 'geral' ou id da matéria → texto (desde a v9)
   /** Regras de pontuação do edital para a Nota simulada (ausente = padrão). */
   notaSimulada?: RegrasNota
+  /** "Parei em" de cada matéria (id → onde retomar). Ausente = nada anotado. */
+  pareiEm?: Record<string, ParouEm>
+}
+
+/** Onde a pessoa parou numa matéria, para retomar de lá. */
+export interface ParouEm {
+  texto: string
+  em: string // AAAA-MM-DD
 }
 
 /** Regras de um bloco da prova objetiva (null = automático / sem mínimo). */

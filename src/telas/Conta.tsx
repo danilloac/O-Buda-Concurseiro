@@ -5,6 +5,7 @@ import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
 import { EscolhaTema } from '../componentes/Tema'
 import { hojeISO } from '../dominio/datas'
+import { BackupDados } from '../componentes/Backup'
 import { ZerarQuestoes } from '../componentes/ZerarQuestoes'
 import { contarRegistros, PARTES_ZERAR, zerarRegistros, type ParteZerar } from '../dominio/zerar'
 
@@ -108,6 +109,7 @@ export function Conta() {
         </p>
       </section>
 
+      <BackupDados />
       <ZerarRegistros />
       <ZerarQuestoes />
 

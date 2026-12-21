@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { hojeISO } from '../dominio/datas'
 import { TempoPeriodo } from './TempoPeriodo'
+import { CartaoRetaFinal } from './RetaFinal'
 import { ProximoEstudo } from './ProximoEstudo'
 import { AvisoEdital, Constancia, EditalVisto } from './Ritmo'
 import {
@@ -30,6 +31,7 @@ interface Def {
 /** Blocos que funcionam sozinhos e podem ser colocados em qualquer tela pelo modo Organizar. */
 export const CATALOGO: Record<string, Def> = {
   provas: { titulo: 'Provas e contagem', largura: 'cheia', de: 'Hoje', render: () => <BlocoProvas /> },
+  'reta-final': { titulo: 'Reta final', largura: 'cheia', de: 'Hoje', render: () => <CartaoRetaFinal /> },
   numeros: { titulo: 'Números do dia', largura: 'cheia', de: 'Hoje', render: () => <BlocoNumeros /> },
   proximo: { titulo: 'Próximo estudo', largura: 'cheia', de: 'Hoje', render: () => <ProximoEstudo depois={0} /> },
   'aviso-edital': { titulo: 'Aviso do edital', largura: 'cheia', de: 'Hoje', render: () => <AvisoEdital hoje={hojeISO()} /> },

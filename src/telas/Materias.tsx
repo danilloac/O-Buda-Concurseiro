@@ -3,6 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
+import { ParouEm } from '../componentes/ParouEm'
 import { CamposMateria } from '../componentes/CamposMateria'
 import { CartaoLinksCadernos } from '../componentes/LinksCadernos'
 import { ListaQuestoes, ListaSessoes } from '../componentes/ListaSessoes'
@@ -235,6 +236,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
         <div>
           <section className="cartao formulario">
             <h2>Configuração</h2>
+            <ParouEm materiaId={m.id} />
             <CamposMateria m={m} />
           </section>
 
