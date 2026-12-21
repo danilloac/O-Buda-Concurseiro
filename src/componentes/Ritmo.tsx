@@ -3,15 +3,15 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataCurta } from '../dominio/datas'
 import { diasDoGiro, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias } from '../dominio/evolucao'
-import { fmtPct } from '../dominio/log'
 import { IconeCheck } from './Icones'
 
 const curto = (iso: string) => dataCurta(iso).replace(/ \d{4}$/, '')
 
-/** Os três números do topo: tempo, acerto e edital. */
+/** Os três números do topo: tempo, sequência de dias e edital. */
 export function NumerosDoTopo({ hoje }: { hoje: string }) {
   const { estado } = useEstado()
   const r = resumoTopo(estado, hoje)
+  const s = sequencias(estado, hoje)
   return (
     <section className="kpis numeros-topo" aria-label="Seus números">
       <Link to="/historico?aba=dias" className="kpi kpi-link">
@@ -19,10 +19,12 @@ export function NumerosDoTopo({ hoje }: { hoje: string }) {
         <b>{fmtMin(r.hoje)}</b>
         <span className="discreto">no mês: {fmtMin(r.mes)}</span>
       </Link>
-      <Link to="/painel" className="kpi kpi-link">
-        <span className="kpi-rotulo">Acerto no mês</span>
-        <b>{fmtPct(r.acertoMes)}</b>
-        <span className="discreto">{r.questoesMes} questões</span>
+      <Link to="/painel" className="kpi kpi-link" title="Constância completa no Painel">
+        <span className="kpi-rotulo">Sequência</span>
+        <b>
+          {s.atual} {s.atual === 1 ? 'dia' : 'dias'}
+        </b>
+        <span className="discreto">recorde: {s.recorde}</span>
       </Link>
       <Link to="/edital" className="kpi kpi-link">
         <span className="kpi-rotulo">Edital visto</span>

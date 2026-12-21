@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import type { LinhaGiro } from '../dominio/giro'
@@ -11,7 +12,10 @@ export function EtiquetasRitmo({ r }: { r: RitmoMateria | undefined }) {
   return (
     <>
       {r.parada && (
-        <span className="ritmo-tag parada" title={r.ultimo ? `Último estudo em ${r.ultimo.split('-').reverse().join('/')}` : 'Nenhuma sessão ou questão registrada'}>
+        <span
+          className="ritmo-tag parada"
+          title={r.ultimo ? `Último estudo em ${r.ultimo.split('-').reverse().join('/')}` : 'Nenhuma sessão ou questão registrada'}
+        >
           {textoParada(r)}
         </span>
       )}
@@ -27,22 +31,48 @@ export function EtiquetasRitmo({ r }: { r: RitmoMateria | undefined }) {
 const sugestao = (r: RitmoMateria) => Math.max(15, Math.min(45, Math.round((r.atrasada ? r.atraso : r.faltaIdeal || 30) / 5) * 5))
 
 /** Card da tela Hoje: matérias paradas há dias e matérias atrás do ritmo da semana. */
-export function AtencaoMaterias({ linhas, hoje, limite = 4 }: { linhas: LinhaGiro[]; hoje: string; limite?: number }) {
+export function AtencaoMaterias({ linhas, hoje, limite = 4, recolhido = false }: { linhas: LinhaGiro[]; hoje: string; limite?: number; recolhido?: boolean }) {
   const { estado } = useEstado()
   const { iniciar } = useRegistrarSessao()
+  const [aberto, setAberto] = useState(!recolhido)
   const lista = materiasEmAtencao(ritmoDasMaterias(estado, linhas, hoje))
   if (!lista.length) return null
+  if (!aberto)
+    return (
+      <button type="button" className="cartao atencao-resumo" aria-expanded={false} onClick={() => setAberto(true)}>
+        <span className="atencao-ponto" aria-hidden="true" />
+        <span className="atencao-resumo-txt">
+          <b>
+            {lista.length} {lista.length === 1 ? 'matéria pedindo' : 'matérias pedindo'} atenção
+          </b>
+          <small className="discreto">
+            {lista
+              .slice(0, 3)
+              .map((r) => r.nome)
+              .join(', ')}
+            {lista.length > 3 ? '…' : ''}
+          </small>
+        </span>
+        <span className="atencao-seta" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+    )
   return (
     <section className="cartao atencao-materias" aria-label="Matérias pedindo atenção">
       <div className="secao-titulo">
         <h2>Matérias pedindo atenção</h2>
-        <Link to="/giro" className="link-discreto">
-          Ver o giro →
-        </Link>
+        {recolhido ? (
+          <button type="button" className="link-discreto" aria-expanded onClick={() => setAberto(false)}>
+            Recolher ▴
+          </button>
+        ) : (
+          <Link to="/giro" className="link-discreto">
+            Ver o giro →
+          </Link>
+        )}
       </div>
-      <p className="discreto">
-        Paradas há {diasParada(estado.parametros)} dias ou mais, ou atrás do ritmo do ideal pelos dias que o giro já tem.
-      </p>
+      <p className="discreto">Paradas há {diasParada(estado.parametros)} dias ou mais, ou atrás do ritmo do ideal pelos dias que o giro já tem.</p>
       <ul className="atencao-lista">
         {lista.slice(0, limite).map((r) => (
           <li key={r.materiaId}>
@@ -55,7 +85,13 @@ export function AtencaoMaterias({ linhas, hoje, limite = 4 }: { linhas: LinhaGir
                 {r.feito} de {r.ideal} min do ideal{r.faltaIdeal > 0 ? ` · faltam ${r.faltaIdeal} min` : ''}
               </small>
             </span>
-            <button type="button" className="pd-play" aria-label={`Iniciar ${r.nome}`} title={`Iniciar ${sugestao(r)} min`} onClick={() => iniciar({ alvo: r.materiaId, parte: 'nucleo', minutos: sugestao(r) })}>
+            <button
+              type="button"
+              className="pd-play"
+              aria-label={`Iniciar ${r.nome}`}
+              title={`Iniciar ${sugestao(r)} min`}
+              onClick={() => iniciar({ alvo: r.materiaId, parte: 'nucleo', minutos: sugestao(r) })}
+            >
               <IconePlay />
             </button>
           </li>
