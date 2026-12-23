@@ -33,7 +33,7 @@ export function DesafioDoCiclo() {
     <section className="cartao desafio" aria-label="Desafio do ciclo">
       <div className="secao-titulo">
         <h2>Desafio do ciclo {estado.giro.numero}</h2>
-        {d?.cumpridoEm && <span className="chip primaria">Cumprido</span>}
+        {d?.cumpridoEm && <span className="selo">Cumprido</span>}
       </div>
 
       {!d && (
@@ -166,7 +166,7 @@ export function Conquistas() {
         <ul className="conquistas-novas">
           {novas.map((c) => (
             <li key={c.id}>
-              <IconeCheck /> <b>{c.titulo}</b> <span className="chip primaria">Nova</span>
+              <IconeCheck /> <b>{c.titulo}</b> <span className="selo">Nova</span>
             </li>
           ))}
         </ul>
