@@ -1,3 +1,4 @@
+import { emojiDoTitulo } from '../dominio/materias'
 import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
@@ -137,11 +138,11 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         <h2 className="proximo-titulo">
           {link ? (
             <a href={link} target="_blank" rel="noopener noreferrer" title="Abrir o caderno em outra aba">
-              {x.titulo}
+              {emojiDoTitulo(x.titulo)} {x.titulo}
               <IconeAbrir />
             </a>
           ) : (
-            x.titulo
+            `${emojiDoTitulo(x.titulo)} ${x.titulo}`
           )}
         </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
@@ -188,10 +189,10 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
                   <span className="pd-txt">
                     {ly ? (
                       <a className="pd-link" href={ly} target="_blank" rel="noopener noreferrer" title="Abrir o caderno em outra aba">
-                        <b>{y.titulo}</b>
+                        <b>{emojiDoTitulo(y.titulo)} {y.titulo}</b>
                       </a>
                     ) : (
-                      <b>{y.titulo}</b>
+                      <b>{emojiDoTitulo(y.titulo)} {y.titulo}</b>
                     )}
                     <small>{y.detalhe}</small>
                     {y.frente !== 'erros' && <ParouEm materiaId={y.materiaId} soLer className="pequeno" />}

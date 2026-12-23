@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
-import { EscolhaTema } from '../componentes/Tema'
+import { EscolhaPaleta, EscolhaTema, PALETAS, usePaleta } from '../componentes/Tema'
 import { hojeISO } from '../dominio/datas'
 import { BackupDados } from '../componentes/Backup'
 import { ZerarQuestoes } from '../componentes/ZerarQuestoes'
@@ -17,6 +17,8 @@ const TEXTO_SYNC = {
 } as const
 
 export function Conta() {
+  const { paleta } = usePaleta()
+  const semModo = !!PALETAS.find((x) => x.valor === paleta)?.fixaEscura
   const { estado, sessao, sync, restaurarInicial } = useEstado()
   const [confirmar, setConfirmar] = useState(false)
   const { hash } = useLocation()
@@ -63,8 +65,11 @@ export function Conta() {
 
       <section className="cartao conta">
         <h2>Aparência</h2>
-        <p>Automático segue o modo claro ou escuro do aparelho. A escolha fica salva neste aparelho.</p>
-        <EscolhaTema />
+        <h3>Cor do app</h3>
+        <EscolhaPaleta />
+        <h3>Modo</h3>
+        <p>{semModo ? 'Grafite e âmbar é sempre escuro.' : 'Automático segue o modo claro ou escuro do aparelho.'} A escolha fica salva neste aparelho.</p>
+        {!semModo && <EscolhaTema />}
       </section>
 
       <section className="cartao conta">

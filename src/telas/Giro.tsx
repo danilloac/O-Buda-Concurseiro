@@ -1,3 +1,4 @@
+import { emojiDaMateria } from '../dominio/materias'
 import { BlocosOrganizaveis, type Bloco } from '../componentes/BlocosOrganizaveis'
 import { bloco } from '../componentes/catalogo'
 import { useState } from 'react'
@@ -162,7 +163,7 @@ export function Giro() {
                   onClick={() => setAberta(expandida ? null : l.materia.id)}
                   disabled={editando}
                 >
-                  <h3>{l.materia.nome}</h3>
+                  <h3>{emojiDaMateria(l.materia.nome)} {l.materia.nome}</h3>
                   <span className="linha-tempos">
                     <span className="discreto">{l.minutos} min feitos</span>
                     <TresTempos faixa={m} destaque={metaEmDestaque(l.minutos, m)} pequeno />
