@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { hojeISO } from '../dominio/datas'
 import { TempoPeriodo } from './TempoPeriodo'
 import { CartaoRetaFinal } from './RetaFinal'
+import { Conquistas, DesafioDoCiclo } from './DesafioConquistas'
 import { ProximoEstudo } from './ProximoEstudo'
 import { AvisoEdital, Constancia, EditalVisto } from './Ritmo'
 import {
@@ -47,6 +48,8 @@ export const CATALOGO: Record<string, Def> = {
   'por-materia': { titulo: 'Acerto por matéria', largura: 'cheia', de: 'Painel', render: () => <BlocoAcertoPorMateria /> },
   'tabela-materias': { titulo: 'Tabela por matéria', largura: 'cheia', de: 'Painel', render: () => <BlocoTabelaMaterias /> },
   'tabela-semanas': { titulo: 'Números por semana', largura: 'cheia', de: 'Painel', render: () => <BlocoTabelaSemanas /> },
+  desafio: { titulo: 'Desafio do ciclo', largura: 'cheia', de: 'Ciclo', render: () => <DesafioDoCiclo /> },
+  conquistas: { titulo: 'Conquistas', largura: 'meia', de: 'Painel', render: () => <Conquistas /> },
   progresso: { titulo: 'Progresso da semana', largura: 'meia', de: 'Ciclo', render: () => <BlocoProgressoGiro /> },
   'o-que-fazer': { titulo: 'O que pede atenção', largura: 'meia', de: 'Ciclo', render: () => <BlocoOQueFazer /> },
 }

@@ -269,6 +269,26 @@ export interface EstadoApp {
   notaSimulada?: RegrasNota
   /** "Parei em" de cada matéria (id → onde retomar). Ausente = nada anotado. */
   pareiEm?: Record<string, ParouEm>
+  /** Desafios do ciclo, do mais antigo ao mais novo; o último é o atual. Ausente = nenhum ainda. */
+  desafios?: DesafioCiclo[]
+}
+
+/** Uma meta por ciclo, criada a partir do ponto mais fraco. */
+export interface DesafioCiclo {
+  id: string
+  /** Ciclo (giro) em que foi criado: só vale enquanto esse ciclo está aberto. */
+  giro: number
+  criadoEm: string // AAAA-MM-DD; só contam os registros desta data em diante
+  tipo: 'topico' | 'materia' | 'constancia'
+  materiaId?: string
+  topico?: string
+  /** Questões a resolver (tópico e matéria) ou dias de estudo (constância). */
+  meta: number
+  /** Acerto a alcançar (0 a 1); só nos desafios de questões. */
+  alvo?: number
+  /** Quantas vezes a pessoa trocou o desafio (pula para o próximo ponto fraco). */
+  trocas: number
+  cumpridoEm?: string
 }
 
 /** Onde a pessoa parou numa matéria, para retomar de lá. */
