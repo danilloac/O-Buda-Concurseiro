@@ -54,18 +54,18 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   const f = faixaDaParte(l, l.materia.temCauda ? parte : undefined)
   const alvo = metaEmDestaque(f.feito, f)
   const falta = Math.max(0, f[alvo] - f.feito)
-  const quem = l.materia.temCauda && parte ? `${parte === 'nucleo' ? 'o núcleo' : 'a cauda'} de ${l.materia.nome}` : l.materia.nome
+  const quem = l.materia.temCauda && parte ? `${parte === 'nucleo' ? 'a raiz' : 'os ramos'} de ${l.materia.nome}` : l.materia.nome
   if (fase === 'minimo') {
     motivos.push(
       falta > 0
-        ? `Faltam ${falta} min para ${quem} chegar ao ${ROTULO_META[alvo]} da semana, e é a próxima na ordem do giro.`
-        : `É a próxima na ordem do giro.`,
+        ? `Faltam ${falta} min para ${quem} chegar ao ${ROTULO_META[alvo]} da semana, e é a próxima na ordem do ciclo.`
+        : `É a próxima na ordem do ciclo.`,
     )
   } else {
-    motivos.push(`Todas as matérias já bateram o mínimo. Agora o giro vai rumo ao ${fase === 'ideal' ? 'ideal' : 'máximo'}, e as mais difíceis vêm primeiro.`)
+    motivos.push(`Todas as matérias já bateram o mínimo. Agora o ciclo vai rumo ao ${fase === 'ideal' ? 'ideal' : 'máximo'}, e as mais difíceis vêm primeiro.`)
     if (falta > 0) motivos.push(`Faltam ${falta} min para ${quem} chegar ao ${ROTULO_META[alvo]}.`)
   }
-  if (l.nivel === 'Dificuldade') motivos.push('Ela está como Dificuldade (acerto abaixo de 70%), então ganha mais tempo no giro.')
+  if (l.nivel === 'Dificuldade') motivos.push('Ela está como Dificuldade (acerto abaixo de 70%), então ganha mais tempo no ciclo.')
   else if (l.nivel === 'Lei seca') motivos.push('É lei seca: rende mais em passadas frequentes.')
   if (r?.parada) motivos.push(`Está ${textoParada(r)}: voltar a ela evita esquecer o que já estudou.`)
   else if (r?.atrasada) motivos.push(`Está ${r.atraso} min atrás do ritmo da semana.`)

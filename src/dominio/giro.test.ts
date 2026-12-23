@@ -101,7 +101,7 @@ describe('metas em minutos, como na planilha', () => {
     }
   })
 
-  it('divide núcleo e cauda (67%) como o texto "Como estudar"', () => {
+  it('divide raiz e ramos (67%) como o texto "Como estudar"', () => {
     const dev = metasDoGiro(estado).get('dev-sistemas')!
     expect([dev.nucleoIdeal, dev.caudaIdeal]).toEqual([65, 30])
     expect([dev.nucleoMin, dev.caudaMin]).toEqual([35, 20])
@@ -111,12 +111,12 @@ describe('metas em minutos, como na planilha', () => {
   })
 })
 
-describe('Diário do giro', () => {
+describe('Diário do ciclo', () => {
   const estado = comoNaPlanilha()
   const linhas = linhasDoGiro(estado)
   const porId = Object.fromEntries(linhas.map((l) => [l.materia.id, l]))
 
-  it('soma núcleo e cauda e dá o status da coluna G', () => {
+  it('soma raiz e ramos e dá o status da coluna G', () => {
     expect(porId['portugues'].minutos).toBe(30)
     expect(porId['portugues'].status).toBe('andamento')
     expect(porId['eng-software'].minutos).toBe(35)
@@ -125,7 +125,7 @@ describe('Diário do giro', () => {
   })
 
 
-  it('resume o giro como o painel do Diário', () => {
+  it('resume o ciclo como o painel do Diário', () => {
     const r = resumoDoGiro(estado)
     expect(r.numero).toBe(7)
     expect(r.concluidas).toBe(1)
@@ -137,13 +137,13 @@ describe('Diário do giro', () => {
     expect(r.podeFechar).toBe(false)
   })
 
-  it('"Maiores pendências do giro" em ordem de urgência (erros e revisão até o mínimo: 60% do ideal)', () => {
+  it('"Maiores pendências do ciclo" em ordem de urgência (erros e revisão até o mínimo: 60% do ideal)', () => {
     const top = oQueFazerAgora(estado).slice(0, 4).map((x) => [x.rotulo, x.faltam])
     expect(top).toEqual([
       ['Revisão', 110],
       ['Caderno de erros', 55],
-      ['Dev. Sistemas — núcleo', 35],
-      ['Redes — núcleo', 25],
+      ['Dev. Sistemas — raiz', 35],
+      ['Redes — raiz', 25],
     ])
   })
 
@@ -158,7 +158,7 @@ describe('Diário do giro', () => {
     expect(p.topicos).toHaveLength(1)
   })
 
-  it('o núcleo já registrado sai da divisão (sobra só a cauda)', () => {
+  it('a raiz já registrado sai da divisão (sobra só os ramos)', () => {
     // Redes: 25 + 15 no plano; registrou os 25 de núcleo e o resto do dia é só cauda.
     const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
@@ -171,7 +171,7 @@ describe('Diário do giro', () => {
     expect([redes.nucleo, redes.cauda]).toEqual([0, antes.cauda])
   })
 
-  it('a cauda já registrada também sai da divisão (sobra só o núcleo)', () => {
+  it('os ramos já registrada também sai da divisão (sobra só a raiz)', () => {
     const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Dev. Sistemas')!
     const id = antes.materia.id
     const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
@@ -183,7 +183,7 @@ describe('Diário do giro', () => {
     expect([dev.nucleo, dev.cauda]).toEqual([antes.nucleo, 0])
   })
 
-  it('aula/áudio conta no tempo da matéria, mas fica fora do núcleo e da cauda', () => {
+  it('aula/áudio conta no tempo da matéria, mas fica fora da raiz e dos ramos', () => {
     const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
     const linhaAntes = linhasDoGiro(estado).find((l) => l.materia.id === id)!
@@ -231,7 +231,7 @@ describe('regras isoladas', () => {
     expect(resumoDoGiro(e).errosMin).toBe(45)
   })
 
-  it('fechar o giro grava o histórico em minutos e zera tudo', () => {
+  it('fechar o ciclo grava o histórico em minutos e zera tudo', () => {
     const e = fecharGiro(definirErros(estadoInicial(), 30), '2026-12-04')
     expect(e.giro).toMatchObject({ numero: 8, inicio: '2026-12-04', marcacoes: {}, errosMin: 0 })
     expect(e.historico.at(-1)).toMatchObject({ numero: 7, minutos: 65, metaMinutos: 645, errosMin: 30, concluidas: 1, totalMaterias: 16 })
@@ -254,7 +254,7 @@ describe('três tempos (mínimo, ideal e máximo)', () => {
     expect(metaEmDestaque(200, f)).toBe('maximo')
   })
 
-  it('cada frente de matéria no "Maiores pendências do giro" traz os três tempos', () => {
+  it('cada frente de matéria no "Maiores pendências do ciclo" traz os três tempos', () => {
     const estado = estadoInicial()
     const linhas = linhasDoGiro(estado)
     for (const x of oQueFazerAgora(estado, linhas)) {
@@ -296,7 +296,7 @@ describe('ordem intercalando fáceis e difíceis (coluna Ordem do Diário)', () 
     expect(intercalarPorNivel(['a', 'b'], () => true)).toEqual(['a', 'b'])
   })
 
-  it('é refeita ao fechar o giro, e pode ser desligada', () => {
+  it('é refeita ao fechar o ciclo, e pode ser desligada', () => {
     const e = estadoInicial()
     const linhas = linhasDoGiro(e)
     const leves = linhas.filter((l) => l.nivel === 'Facilidade').map((l) => l.materia.id)

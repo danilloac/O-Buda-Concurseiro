@@ -57,12 +57,12 @@ export function HistoricoDias() {
         <section className="cartao vazio-grande">
           <h2>{cartaoSemData ? 'Nenhuma sessão com data ainda' : 'Nenhuma sessão registrada ainda'}</h2>
           <p className="discreto">
-            Cada estudo que você registra (pelo botão Registrar ou pelo modo foco) aparece aqui, agrupado por dia, com tópico e comentário. Os giros
-            anteriores continuam na aba Giros.
+            Cada estudo que você registra (pelo botão Registrar ou pelo modo foco) aparece aqui, agrupado por dia, com tópico e comentário. Os ciclos
+            anteriores continuam na aba Ciclos.
           </p>
           <ExemploVazio
             linhas={[
-              { nome: 'Hoje', detalhe: 'Direito Constitucional · núcleo', valor: '45 min' },
+              { nome: 'Hoje', detalhe: 'Direito Constitucional · raiz', valor: '45 min' },
               { nome: 'Ontem', detalhe: 'Português · revisão de teoria', valor: '30 min' },
               { nome: 'Anteontem', detalhe: 'Caderno de erros', valor: '25 min' },
             ]}
@@ -168,14 +168,14 @@ export function SemData({
   const total = itens.reduce((a, x) => a + x.minutos, 0)
   const valida = data >= inicio && data <= hoje
   return (
-    <section className="cartao dia-sessoes" aria-label="Minutos do giro sem data">
+    <section className="cartao dia-sessoes" aria-label="Minutos do ciclo sem data">
       <div className="secao-titulo">
-        <h2>No giro {numero}, sem data</h2>
+        <h2>No ciclo {numero}, sem data</h2>
         <span className="dia-total">{fmtMin(total)}</span>
       </div>
       <p className="discreto">
-        Estes minutos contam no giro, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Giro antes de virarem sessão. Toque num item
-        para corrigir ou apagar{datar ? ', ou escolha o dia abaixo para passar todos ao dia a dia (o giro não muda)' : ''}.
+        Estes minutos contam no ciclo, mas não têm dia: vieram da planilha ou foram marcados no +5 da tela Ciclo antes de virarem sessão. Toque num item
+        para corrigir ou apagar{datar ? ', ou escolha o dia abaixo para passar todos ao dia a dia (o ciclo não muda)' : ''}.
       </p>
       <ul className="sessoes">
         {itens.map((x) =>

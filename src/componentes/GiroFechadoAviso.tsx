@@ -48,7 +48,7 @@ export function GiroFechadoAviso({ m, fechar }: { m: MudancasDoGiro; fechar: () 
 
         {nada ? (
           <p className="gfa-nada">
-            Nenhuma matéria mudou de nível com as questões deste giro, então o tempo de cada uma continua o mesmo.
+            Nenhuma matéria mudou de nível com as questões deste ciclo, então o tempo de cada uma continua o mesmo.
           </p>
         ) : (
           <>
@@ -85,7 +85,7 @@ export function GiroFechadoAviso({ m, fechar }: { m: MudancasDoGiro; fechar: () 
                       </div>
                       <span className="discreto gfa-porque">
                         {porQue(x)}
-                        {x.questoesNoGiro > 0 && ` ${x.questoesNoGiro} questões neste giro, com ${fmtAcerto(x.acertoNoGiro)} de acerto.`}
+                        {x.questoesNoGiro > 0 && ` ${x.questoesNoGiro} questões neste ciclo, com ${fmtAcerto(x.acertoNoGiro)} de acerto.`}
                       </span>
                     </li>
                   ))}

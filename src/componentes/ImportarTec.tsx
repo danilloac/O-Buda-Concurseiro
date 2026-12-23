@@ -44,7 +44,7 @@ export function ImportarTec() {
           {resultado.repetido
             ? 'Essa leitura já tinha entrado. Nada foi duplicado.'
             : `${resultado.questoes} ${resultado.questoes === 1 ? 'lançamento' : 'lançamentos'} no Log (${resultado.resolvidas} questões)${resultado.topicosErros ? ` e ${resultado.topicosErros} tópicos do caderno de erros` : ''}.`}
-          {resultado.materiasNovas.length ? ` Matérias novas, fora do giro: ${resultado.materiasNovas.join(', ')}.` : ''}
+          {resultado.materiasNovas.length ? ` Matérias novas, fora do ciclo: ${resultado.materiasNovas.join(', ')}.` : ''}
         </p>
       )}
       <div className="acoes-form">

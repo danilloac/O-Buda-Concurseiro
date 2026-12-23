@@ -39,7 +39,7 @@ export function Painel() {
         <BotaoTec />
       </header>
       <IntroTela id="painel" titulo="Sua evolução em números">
-        <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo giro.</p>
+        <p>Questões por semana, acerto semanal contra a meta e acerto por matéria, da mais fraca para a mais forte. Use para decidir onde apertar no próximo ciclo.</p>
       </IntroTela>
 
       <BlocosOrganizaveis tela="painel" blocos={blocos} />

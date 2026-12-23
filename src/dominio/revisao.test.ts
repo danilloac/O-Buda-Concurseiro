@@ -19,7 +19,7 @@ describe('fila de revisão', () => {
     expect(d.ultimo).toBe('2026-11-16') // e último registro 16/11
   })
 
-  it('compreendido sai da fila e guarda a data e o giro', () => {
+  it('compreendido sai da fila e guarda a data e o ciclo', () => {
     let e = estadoInicial()
     const id = e.revisao[0].id
     e = mudarStatus(e, id, 'Compreendido', '2026-11-27')
@@ -52,7 +52,7 @@ describe('fila de revisão', () => {
     }
   })
 
-  it('compreendido só volta a ser sugerido depois de 2 giros', () => {
+  it('compreendido só volta a ser sugerido depois de 2 ciclos', () => {
     let e = estadoInicial()
     // Unix e Linux: 40% com 10 questões, bate o critério
     const id = e.revisao.find((t) => t.topico === 'Unix e Linux')!.id

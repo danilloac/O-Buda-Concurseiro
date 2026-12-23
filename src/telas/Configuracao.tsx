@@ -83,10 +83,10 @@ export function Configuracao() {
           <div className="sobre">Formulário e configuração inicial</div>
           <h1>Configuração</h1>
         </div>
-        <span className="chip primaria">1 giro = {virgula(tempo.total / 60)}h{p.giroLivre ? '' : ' (uma semana)'}</span>
+        <span className="chip primaria">1 ciclo = {virgula(tempo.total / 60)}h{p.giroLivre ? '' : ' (uma semana)'}</span>
       </header>
       <IntroTela id="configuracao" titulo="O que alimenta as metas">
-        <p>Horas por dia da semana, matérias do giro, divisão do tempo e provas. Tudo que você muda aqui recalcula as metas do giro e o plano de Hoje.</p>
+        <p>Horas por dia da semana, matérias do ciclo, divisão do tempo e provas. Tudo que você muda aqui recalcula as metas do ciclo e o plano de Hoje.</p>
       </IntroTela>
 
 
@@ -120,8 +120,8 @@ export function Configuracao() {
             </button>
             <p className="discreto cfg-nota">
               {p.giroLivre
-                ? `O giro é a soma dos dias acima (${virgula(tempo.total / 60)}h). Coloque o tempo aproximado que você quer para fechar o giro, em qualquer ritmo: ele fecha quando você cumpre as metas, em 4 dias ou em 12.`
-                : `O giro é a soma das horas da semana acima (${virgula(tempo.total / 60)}h). Sem horas fixas por semana? Marque a opção e distribua o tempo que você quer para fechar o giro.`}
+                ? `O ciclo é a soma dos dias acima (${virgula(tempo.total / 60)}h). Coloque o tempo aproximado que você quer para fechar o ciclo, em qualquer ritmo: ele fecha quando você cumpre as metas, em 4 dias ou em 12.`
+                : `O ciclo é a soma das horas da semana acima (${virgula(tempo.total / 60)}h). Sem horas fixas por semana? Marque a opção e distribua o tempo que você quer para fechar o ciclo.`}
             </p>
           </div>
           <div className="campo">
@@ -136,7 +136,7 @@ export function Configuracao() {
           </div>
           <Numero rotulo="Meta de acerto" valor={Math.round(p.metaAcerto * 100)} max={100} onValor={(v) => par({ metaAcerto: v / 100 })} sufixo="%" />
           <Numero rotulo="Dia conta na constância a partir de" valor={p.minConstancia ?? 20} passo={5} min={5} max={240} onValor={(v) => par({ minConstancia: v })} sufixo="min" />
-          <Numero rotulo="Folgas por semana (não quebram a sequência)" valor={p.folgasPorSemana ?? 1} passo={1} min={0} max={3} onValor={(v) => par({ folgasPorSemana: v })} sufixo="dias" />
+          <Numero rotulo="Pausas por semana (não quebram a sequência)" valor={p.folgasPorSemana ?? 1} passo={1} min={0} max={3} onValor={(v) => par({ folgasPorSemana: v })} sufixo="dias" />
           <Numero rotulo="Avisar matéria parada depois de" valor={diasParada(p)} passo={1} min={2} max={30} onValor={(v) => par({ diasMateriaParada: v })} sufixo="dias" />
           <p className="discreto cfg-nota">{ritmoEstimado(estado)}.</p>
         </section>
@@ -150,7 +150,7 @@ export function Configuracao() {
           </div>
           {erroDivisao && <p className="erro">{erroDivisao}</p>}
           <div className="linha-campos">
-            {pct('pctNucleo', 'Núcleo nas inéditas')}
+            {pct('pctNucleo', 'Raiz nas inéditas')}
             <Numero rotulo="Facilidade ×" valor={p.multFacilidade} passo={0.05} onValor={(v) => par({ multFacilidade: v })} />
             <Numero rotulo="Dificuldade ×" valor={p.multDificuldade} passo={0.05} onValor={(v) => par({ multDificuldade: v })} />
           </div>

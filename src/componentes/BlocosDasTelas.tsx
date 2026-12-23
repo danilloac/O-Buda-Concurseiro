@@ -231,7 +231,7 @@ export function BlocoSemana() {
             <div className="secao-titulo">
               <h2>Sua semana</h2>
               <Link to="/giro" className="link-discreto">
-                Ver o giro →
+                Ver o ciclo →
               </Link>
             </div>
             <div className="anel">
@@ -251,16 +251,16 @@ export function BlocoSemana() {
             <SemanaEmDias hoje={hoje} />
             {resumo.totalMaterias === 0 ? (
               <div className="aviso">
-                <strong>Nenhuma matéria no giro ainda.</strong>
+                <strong>Nenhuma matéria no ciclo ainda.</strong>
                 <Link to="/configuracao" className="botao">
                   Cadastrar matérias
                 </Link>
               </div>
             ) : resumo.podeFechar ? (
               <div className="aviso">
-                <strong>Todas as matérias no mínimo. Hora de fechar o giro!</strong>
+                <strong>Todas as matérias no mínimo. Hora de fechar o ciclo!</strong>
                 <Link to="/giro" className="botao">
-                  Fechar giro
+                  Fechar ciclo
                 </Link>
               </div>
             ) : null}
@@ -277,7 +277,7 @@ export function BlocoLembretes() {
             <section className="cartao">
               <div className="secao-titulo">
                 <h2>Lembretes</h2>
-                <span className="discreto">tarefas fora do giro</span>
+                <span className="discreto">tarefas fora do ciclo</span>
               </div>
               <div className="lembretes">
                 {estado.lembretes.map((l) => (
@@ -497,7 +497,7 @@ export function BlocoTabelaMaterias() {
                 <th scope="col" className="num">Acertos</th>
                 <th scope="col" className="num">%</th>
                 <th scope="col">Evolução</th>
-                <th scope="col">Giro</th>
+                <th scope="col">Ciclo</th>
               </tr>
             </thead>
             <tbody>

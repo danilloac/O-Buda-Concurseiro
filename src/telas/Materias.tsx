@@ -84,13 +84,13 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
           <h1>Matérias</h1>
         </div>
         <span className="chip primaria">
-          {estado.materias.filter((m) => m.entraNoGiro).length} no giro · {estado.materias.length} no total
+          {estado.materias.filter((m) => m.entraNoGiro).length} no ciclo · {estado.materias.length} no total
         </span>
       </header>
       <IntroTela id="materias" titulo="Tudo de cada matéria num lugar só">
         <p>
           Toque numa matéria para ver os números dela, editar nível e peso, cuidar dos tópicos do edital e corrigir registros. Matérias novas entram no
-          giro; tire do giro ou apague dentro da matéria.
+          ciclo; tire do ciclo ou apague dentro da matéria.
         </p>
       </IntroTela>
 
@@ -104,7 +104,7 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
         <div className="materias-filtros">
           <input className="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar matéria…" aria-label="Buscar matéria" />
           <div className="segmentado mini" role="radiogroup" aria-label="Mostrar">
-            {([['todas', 'Todas'], ['giro', 'No giro'], ['fora', 'Fora do giro']] as const).map(([v, n]) => (
+            {([['todas', 'Todas'], ['giro', 'No ciclo'], ['fora', 'Fora do ciclo']] as const).map(([v, n]) => (
               <button key={v} type="button" role="radio" aria-checked={filtro === v} onClick={() => setFiltro(v)}>
                 {n}
               </button>
@@ -139,7 +139,7 @@ function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir:
             <button key={m.id} type="button" className="materia-cartao" onClick={() => abrir(m.id)}>
               <span className="mc-topo">
                 <b>{m.nome}</b>
-                <span className={`chip ${m.entraNoGiro ? 'primaria' : ''}`}>{m.entraNoGiro ? `${(ordem.get(m.id) ?? 0) + 1}º no giro` : 'fora do giro'}</span>
+                <span className={`chip ${m.entraNoGiro ? 'primaria' : ''}`}>{m.entraNoGiro ? `${(ordem.get(m.id) ?? 0) + 1}º no ciclo` : 'fora do ciclo'}</span>
               </span>
               <span className="mc-linha discreto linha-tempos">
                 <span>{nivel}</span>
@@ -202,7 +202,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
           </button>
           <h1>{m.nome}</h1>
         </div>
-        <span className={`chip ${m.entraNoGiro ? 'primaria' : ''}`}>{m.entraNoGiro ? 'no giro' : 'fora do giro'}</span>
+        <span className={`chip ${m.entraNoGiro ? 'primaria' : ''}`}>{m.entraNoGiro ? 'no ciclo' : 'fora do ciclo'}</span>
       </header>
 
       <section className="kpis quatro" aria-label={`Números de ${m.nome}`}>
@@ -506,7 +506,7 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
                   setConfirmar(false)
                 }}
               >
-                Só tirar do giro
+                Só tirar do ciclo
               </button>
             )}
             <span style={{ flex: 1 }} />
@@ -528,7 +528,7 @@ function ZonaPerigo({ m, voltar }: { m: Materia; voltar: () => void }) {
       ) : (
         <>
           <p className="discreto cfg-nota">
-            {m.entraNoGiro ? 'Para parar de estudar sem perder o histórico, desmarque “Entra no giro” acima. ' : ''}Apagar remove a matéria e tudo que é dela neste plano.
+            {m.entraNoGiro ? 'Para parar de estudar sem perder o histórico, desmarque “Entra no ciclo” acima. ' : ''}Apagar remove a matéria e tudo que é dela neste plano.
           </p>
           <button type="button" className="botao secundario pequeno" onClick={() => setConfirmar(true)}>
             Apagar matéria…

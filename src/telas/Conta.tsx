@@ -41,7 +41,7 @@ export function Conta() {
         {!supabase ? (
           <p>
             A nuvem ainda não foi configurada. Tudo fica salvo neste navegador. Quando o Supabase estiver ligado, entre
-            com o Google para usar o mesmo giro no celular e no computador.
+            com o Google para usar o mesmo ciclo no celular e no computador.
           </p>
         ) : sessao ? (
           <p>Conectado como {sessao.user.email}.</p>
@@ -90,7 +90,7 @@ export function Conta() {
           </div>
           <div>
             <b>{tempo.ineditas}</b>
-            <span>min de inéditas por giro</span>
+            <span>min de inéditas por ciclo</span>
           </div>
         </div>
         <p className="discreto">
@@ -121,7 +121,7 @@ export function Conta() {
       <section className="cartao conta">
         <h2>Dados</h2>
         <p>
-          Troca o plano ativo inteiro pelos dados copiados da planilha em 26/11/2026 (Giro 6). Tudo o que foi registrado no app depois disso neste plano
+          Troca o plano ativo inteiro pelos dados copiados da planilha em 26/11/2026 (Ciclo 6). Tudo o que foi registrado no app depois disso neste plano
           (sessões, questões, revisões, simulados, edital) se perde, também na nuvem.
         </p>
         {confirmar ? (

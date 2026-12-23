@@ -6,10 +6,10 @@ import type { EstadoApp } from './tipos'
 export type ParteZerar = 'estudos' | 'questoes' | 'simulados' | 'giros' | 'edital'
 
 export const PARTES_ZERAR: { id: ParteZerar; nome: string; detalhe: string; padrao: boolean }[] = [
-  { id: 'estudos', nome: 'Estudos', detalhe: 'Sessões registradas, minutos do giro atual e revisões agendadas.', padrao: true },
+  { id: 'estudos', nome: 'Estudos', detalhe: 'Sessões registradas, minutos do ciclo atual e revisões agendadas.', padrao: true },
   { id: 'questoes', nome: 'Questões', detalhe: 'Log de questões, leituras do Tec e caderno de erros.', padrao: true },
   { id: 'simulados', nome: 'Simulados', detalhe: 'Simulados lançados.', padrao: true },
-  { id: 'giros', nome: 'Giros', detalhe: 'Histórico de giros fechados. O giro volta a ser o 1, começando hoje.', padrao: true },
+  { id: 'giros', nome: 'Ciclos', detalhe: 'Histórico de ciclos fechados. O ciclo volta a ser o 1, começando hoje.', padrao: true },
   { id: 'edital', nome: 'Progresso do edital', detalhe: 'Marcações de visto e revisado. Os itens do edital ficam.', padrao: false },
 ]
 

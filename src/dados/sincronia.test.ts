@@ -54,7 +54,7 @@ describe('sincronia entre aparelhos', () => {
     expect(ficaALocal(true, '2026-12-07T15:00:00.000Z', '2026-12-07T15:00:00.000Z')).toBe(true)
   })
 
-  it('recupera sessões e Log que só existiam no aparelho, somando no giro', () => {
+  it('recupera sessões e Log que só existiam no aparelho, somando no ciclo', () => {
     const base = cofreBase().atual
     const materia = base.materias[0].id
     const comSessoes = registrarSessao(registrarSessao(base, { data: hoje, materiaId: null, frente: 'erros', minutos: 40 }), { data: hoje, materiaId: materia, frente: 'nucleo', minutos: 25 })

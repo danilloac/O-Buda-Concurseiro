@@ -48,12 +48,12 @@ describe('Tenho X min', () => {
 })
 
 describe('Por que esta', () => {
-  it('explica a matéria pelo que falta para a meta e pela ordem do giro', () => {
+  it('explica a matéria pelo que falta para a meta e pela ordem do ciclo', () => {
     const e = base()
     const linhas = linhasDoGiro(e)
     const l = linhas[0]
     const motivos = porQueDoItem(item('m', 30, { materiaId: l.materia.id, frente: 'nucleo' }), linhas, 'minimo')
-    expect(motivos[0]).toMatch(/^Faltam \d+ min para .* chegar ao mínimo da semana, e é a próxima na ordem do giro\.$/)
+    expect(motivos[0]).toMatch(/^Faltam \d+ min para .* chegar ao mínimo da semana, e é a próxima na ordem do ciclo\.$/)
   })
 
   it('no ideal, avisa que as difíceis vêm primeiro', () => {
@@ -72,7 +72,7 @@ describe('Por que esta', () => {
 })
 
 describe('ritmo das matérias', () => {
-  it('a semana do giro anda um sétimo por dia', () => {
+  it('a semana do ciclo anda um sétimo por dia', () => {
     expect(fracaoDoGiro('2026-12-01', '2026-12-01')).toBeCloseTo(1 / 7)
     expect(fracaoDoGiro('2026-12-01', '2026-12-04')).toBeCloseTo(4 / 7)
     expect(fracaoDoGiro('2026-12-01', '2026-12-20')).toBe(1)
@@ -99,7 +99,7 @@ describe('ritmo das matérias', () => {
     expect(materiasEmAtencao(ritmos)[0].materiaId).toBe(b)
   })
 
-  it('nunca estudada só conta como parada quando o giro já tem a idade do limite', () => {
+  it('nunca estudada só conta como parada quando o ciclo já tem a idade do limite', () => {
     const e = base()
     const novo = ritmoDasMaterias({ ...e, giro: { ...e.giro, inicio: '2026-12-03' } }, linhasDoGiro(e), HOJE)
     expect(novo.every((r) => r.dias === null && !r.parada)).toBe(true)

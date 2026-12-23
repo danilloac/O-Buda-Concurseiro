@@ -26,7 +26,7 @@ describe('links dos cadernos', () => {
     expect(linkDoItem(e, { frente: 'nucleo', materiaId: semCauda.id })).toBe('https://a.com/c')
     expect(linkDoItem(e, { frente: 'erros' })).toMatch(/33333$/)
     expect(linkDoItem(e, { frente: 'revisao', materiaId: comCauda.id })).toBeUndefined()
-    expect(rotuloDoLink(e, { frente: 'cauda', materiaId: comCauda.id })).toBe('Abrir caderno da cauda')
+    expect(rotuloDoLink(e, { frente: 'cauda', materiaId: comCauda.id })).toBe('Abrir caderno dos ramos')
     // Apagar o texto tira o link.
     e = alterarCadernos(e, comCauda.id, { cauda: '' })
     expect(linkDoItem(e, { frente: 'cauda', materiaId: comCauda.id })).toBeUndefined()

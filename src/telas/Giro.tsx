@@ -80,7 +80,7 @@ export function Giro() {
     bloco('proximo'),
     bloco('progresso'),
     bloco('o-que-fazer'),
-    { id: 'materias', titulo: 'Matérias do giro', largura: 'cheia', conteudo: (
+    { id: 'materias', titulo: 'Matérias do ciclo', largura: 'cheia', conteudo: (
       <>
       <div className="barra-materias">
         <div className="segmentado" role="tablist" aria-label="Filtrar matérias">
@@ -103,8 +103,8 @@ export function Giro() {
               <span><i style={{ background: 'var(--minimo)' }} />até o mínimo</span>
               <span><i style={{ background: 'var(--ideal)' }} />até o ideal</span>
               <span><i style={{ background: 'var(--extra)' }} />até o máximo</span>
-              <span><i style={{ background: 'var(--primaria)' }} />núcleo feito</span>
-              <span><i style={{ background: 'var(--cauda)' }} />cauda feita</span>
+              <span><i style={{ background: 'var(--primaria)' }} />raiz feita</span>
+              <span><i style={{ background: 'var(--cauda)' }} />ramos feitos</span>
             </span>
           </Dica>
           <button className="botao secundario pequeno" onClick={() => setEditando((v) => !v)} aria-pressed={editando}>
@@ -116,8 +116,8 @@ export function Giro() {
       {editando && (
         <div className="cartao intercalar">
           <p>
-            Como na planilha, a ordem intercala matérias <b>difíceis</b> e <b>fáceis</b> para não juntar duas ou três pesadas seguidas. A cada giro novo ela é
-            refeita pelo nível do momento (o acerto muda o nível). Arraste os cartões pela alça ⠿ para mudar a ordem: a troca vale até o próximo giro, e quem fica à frente dentro de cada
+            Como na planilha, a ordem intercala matérias <b>difíceis</b> e <b>fáceis</b> para não juntar duas ou três pesadas seguidas. A cada ciclo novo ela é
+            refeita pelo nível do momento (o acerto muda o nível). Arraste os cartões pela alça ⠿ para mudar a ordem: a troca vale até o próximo ciclo, e quem fica à frente dentro de cada
             grupo continua à frente.
           </p>
           <div className="intercalar-acoes">
@@ -134,7 +134,7 @@ export function Giro() {
                 checked={estado.parametros.intercalarNoGiro !== false}
                 onChange={(ev) => atualizar((e) => ({ ...e, parametros: { ...e.parametros, intercalarNoGiro: ev.target.checked } }))}
               />
-              Refazer a ordem a cada giro novo
+              Refazer a ordem a cada ciclo novo
             </label>
           </div>
         </div>
@@ -200,16 +200,16 @@ export function Giro() {
                     })()}
                     {l.materia.temCauda && (
                       <>
-                        <TresTempos rotulo="núcleo" faixa={faixaDaParte(l, 'nucleo')} destaque={metaEmDestaque(l.marcacao.nucleo, faixaDaParte(l, 'nucleo'))} pequeno />
-                        <TresTempos rotulo="cauda" faixa={faixaDaParte(l, 'cauda')} destaque={metaEmDestaque(l.marcacao.cauda, faixaDaParte(l, 'cauda'))} pequeno />
+                        <TresTempos rotulo="raiz" faixa={faixaDaParte(l, 'nucleo')} destaque={metaEmDestaque(l.marcacao.nucleo, faixaDaParte(l, 'nucleo'))} pequeno />
+                        <TresTempos rotulo="ramos" faixa={faixaDaParte(l, 'cauda')} destaque={metaEmDestaque(l.marcacao.cauda, faixaDaParte(l, 'cauda'))} pequeno />
                       </>
                     )}
                   </div>
                   <div className="minutos-materia">
                     <div className="campo-min">
-                      <span>{l.materia.temCauda ? 'Núcleo' : 'Questões'}</span>
+                      <span>{l.materia.temCauda ? 'Raiz' : 'Questões'}</span>
                       <Passo
-                        rotulo={`${l.materia.temCauda ? 'núcleo' : 'questões'} de ${l.materia.nome}`}
+                        rotulo={`${l.materia.temCauda ? 'raiz' : 'questões'} de ${l.materia.nome}`}
                         valor={l.marcacao.nucleo}
                         max={m.nucleoMax}
                         onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'nucleo', d, hojeISO()))}
@@ -217,9 +217,9 @@ export function Giro() {
                     </div>
                     {l.materia.temCauda && (
                       <div className="campo-min">
-                        <span>Cauda</span>
+                        <span>Ramos</span>
                         <Passo
-                          rotulo={`cauda de ${l.materia.nome}`}
+                          rotulo={`ramos de ${l.materia.nome}`}
                           valor={l.marcacao.cauda}
                           max={m.caudaMax}
                           onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'cauda', d, hojeISO()))}
@@ -282,18 +282,18 @@ export function Giro() {
           <div className="sobre">
             Semana desde {dataCurta(resumo.inicio)} <Dica termo="giro" />
           </div>
-          <h1>Giro {resumo.numero}</h1>
+          <h1>Ciclo {resumo.numero}</h1>
         </div>
         <button className="botao" onClick={() => setConfirmar(true)}>
-          Fechar giro
+          Fechar ciclo
         </button>
       </header>
 
       {confirmar && (
-        <div className="aviso confirmar-giro" role="alertdialog" aria-label="Confirmar fechamento do giro">
+        <div className="aviso confirmar-giro" role="alertdialog" aria-label="Confirmar fechamento do ciclo">
           <span>
             {resumo.podeFechar
-              ? `Fechar o Giro ${resumo.numero}? Ele vai para o Histórico e os minutos recomeçam do zero.`
+              ? `Fechar o Ciclo ${resumo.numero}? Ele vai para o Histórico e os minutos recomeçam do zero.`
               : `Ainda faltam ${resumo.totalMaterias - resumo.concluidas} matérias no mínimo. Fechar mesmo assim? Ele vai para o Histórico e os minutos recomeçam.`}
           </span>
           <span style={{ display: 'flex', gap: 8 }}>
@@ -309,7 +309,7 @@ export function Giro() {
                 setConfirmar(false)
               }}
             >
-              Fechar giro
+              Fechar ciclo
             </button>
           </span>
         </div>
@@ -320,7 +320,7 @@ export function Giro() {
       <IntroTela id="giro" titulo="Sua semana, matéria por matéria">
         <p>
           Cada matéria tem uma faixa de minutos na semana. Chegou ao <b>mínimo</b>, ela está concluída; o <b>ideal</b> é o alvo. Some os
-          minutos pelo botão <b>Registrar</b> ou abrindo a matéria aqui. Quando tudo chegar ao mínimo, feche o giro.
+          minutos pelo botão <b>Registrar</b> ou abrindo a matéria aqui. Quando tudo chegar ao mínimo, feche o ciclo.
         </p>
       </IntroTela>
 
@@ -328,7 +328,7 @@ export function Giro() {
 
       {estado.historico.length > 0 && (
         <p className="discreto" style={{ marginTop: 18 }}>
-          {estado.historico.length} giros fechados. <Link to="/historico?aba=giros">Ver o histórico</Link>
+          {estado.historico.length} ciclos fechados. <Link to="/historico?aba=giros">Ver o histórico</Link>
         </p>
       )}
     </>

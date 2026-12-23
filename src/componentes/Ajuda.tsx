@@ -4,20 +4,20 @@ import { IconeLampada } from './Icones'
 /** Explicações curtas dos termos do Método do Buda, usadas nas dicas "?" de todas as telas. */
 export const GLOSSARIO = {
   giro: {
-    titulo: 'Giro',
-    texto: 'Uma volta por todas as matérias do ciclo. O giro tem um tempo total (as horas da sua semana, ou as horas que você definir em Configuração) e pode fechar em qualquer prazo. Ao terminar, você fecha o giro e começa o próximo do zero.',
+    titulo: 'Ciclo',
+    texto: 'Uma volta por todas as matérias do ciclo. O ciclo tem um tempo total (as horas da sua semana, ou as horas que você definir em Configuração) e pode fechar em qualquer prazo. Ao terminar, você fecha o ciclo e começa o próximo do zero.',
   },
   metas: {
     titulo: 'Mínimo, ideal e máximo',
-    texto: 'Cada matéria tem uma faixa de minutos na semana. Chegou ao mínimo, a matéria está concluída no giro. O ideal é o alvo. Passar do máximo tira tempo das outras.',
+    texto: 'Cada matéria tem uma faixa de minutos na semana. Chegou ao mínimo, a matéria está concluída no ciclo. O ideal é o alvo. Passar do máximo tira tempo das outras.',
   },
   nucleo: {
-    titulo: 'Núcleo e cauda',
-    texto: 'Núcleo são os assuntos que mais caem (incidência alta na banca). Cauda é o resto do edital. A maior parte do tempo de questões vai para o núcleo.',
+    titulo: 'Raiz e ramos',
+    texto: 'Raiz são os assuntos que mais caem (incidência alta na banca). Ramos é o resto do edital. A maior parte do tempo de questões vai para a raiz.',
   },
   divisao: {
     titulo: 'Divisão do tempo',
-    texto: 'Do tempo total do giro, a maior parte vai para questões inéditas, uma parte para revisão de teoria e o resto para refazer o caderno de erros. Os percentuais ficam em Configuração.',
+    texto: 'Do tempo total do ciclo, a maior parte vai para questões inéditas, uma parte para revisão de teoria e o resto para refazer o caderno de erros. Os percentuais ficam em Configuração.',
   },
   erros: {
     titulo: 'Caderno de erros',
@@ -25,11 +25,11 @@ export const GLOSSARIO = {
   },
   revisao: {
     titulo: 'Revisão de teoria',
-    texto: 'Tópicos com acerto baixo entram na fila. Você volta à teoria, marca se entendeu e o tópico sai da fila. Sai ao marcar Compreendido e só volta depois de 2 giros.',
+    texto: 'Tópicos com acerto baixo entram na fila. Você volta à teoria, marca se entendeu e o tópico sai da fila. Sai ao marcar Compreendido e só volta depois de 2 ciclos.',
   },
   prioridades: {
-    titulo: 'Maiores pendências do giro',
-    texto: 'O que está mais longe do mínimo do giro. Não tem ordem obrigatória: escolha pela energia do momento. Toque num item para registrar o que estudou.',
+    titulo: 'O que pede atenção',
+    texto: 'O que está mais longe do mínimo do ciclo. Não tem ordem obrigatória: escolha pela energia do momento. Toque num item para registrar o que estudou.',
   },
 } as const
 

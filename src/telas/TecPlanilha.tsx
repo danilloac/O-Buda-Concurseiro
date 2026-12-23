@@ -206,7 +206,7 @@ export function TecPlanilha() {
             {feito.lancamentos
               ? `${feito.resolvidas} ${feito.resolvidas === 1 ? 'questão nova' : 'questões novas'} (${feito.acertos} certas) em ${feito.lancamentos} ${feito.lancamentos === 1 ? 'tópico' : 'tópicos'} somadas às estatísticas.`
               : `Ponto de partida gravado em ${feito.topicos} tópicos. Nada novo para lançar.`}
-            {feito.materiasNovas.length ? ` Matérias novas, fora do giro: ${feito.materiasNovas.join(', ')}.` : ''}
+            {feito.materiasNovas.length ? ` Matérias novas, fora do ciclo: ${feito.materiasNovas.join(', ')}.` : ''}
           </p>
           <div className="acoes-form">
             <Link className="botao secundario" to="/registrar">
@@ -331,7 +331,7 @@ export function TecPlanilha() {
                         {m.nome}
                       </option>
                     ))}
-                    {nome && <option value={ID_NOVA}>+ Criar “{nome}” fora do giro</option>}
+                    {nome && <option value={ID_NOVA}>+ Criar “{nome}” fora do ciclo</option>}
                     <option value="">Ignorar</option>
                   </select>
                 </li>

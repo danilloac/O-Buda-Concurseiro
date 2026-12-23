@@ -144,7 +144,7 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
         Entra quem fica abaixo de {Math.round(REGRAS_REVISAO.metaSaida * 100)}% com {REGRAS_REVISAO.minimoQuestoes}+ questões, ou
         abaixo de {Math.round(REGRAS_REVISAO.pctCritico * 100)}% já com {REGRAS_REVISAO.minimoCritico}. Sai sozinho ao chegar a{' '}
         {Math.round(REGRAS_REVISAO.metaSaida * 100)}% (com {REGRAS_REVISAO.minimoCritico}+ questões) ou ao marcar Compreendido, e
-        só volta depois de {REGRAS_REVISAO.girosParaVoltar} giros. Os primeiros da fila entram no plano de Hoje.
+        só volta depois de {REGRAS_REVISAO.girosParaVoltar} ciclos. Os primeiros da fila entram no plano de Hoje.
       </p>
       </IntroTela>
 

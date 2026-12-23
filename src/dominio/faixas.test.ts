@@ -27,7 +27,7 @@ const comNivel = (e: EstadoApp, dificeis: string[]): EstadoApp => ({
 })
 
 describe('metas de caderno de erros e revisão', () => {
-  it('automáticas: ideal pelo % do giro, mínimo 60% e máximo 140%', () => {
+  it('automáticas: ideal pelo % do ciclo, mínimo 60% e máximo 140%', () => {
     const e = estadoInicial()
     expect(faixaDeErros(e.parametros)).toEqual({ minimo: 55, ideal: 90, maximo: 125 })
     expect(faixaDeRevisao(e.parametros)).toEqual({ minimo: 110, ideal: 180, maximo: 250 })
@@ -114,7 +114,7 @@ describe('plano e fila depois dos mínimos', () => {
     expect(filaDoDia(p, [], undefined)).toEqual([])
   })
 
-  it('"Maiores pendências do giro" rumo ao ideal: difíceis primeiro, alternando com erros e revisão', () => {
+  it('"Maiores pendências do ciclo" rumo ao ideal: difíceis primeiro, alternando com erros e revisão', () => {
     const e = naMeta(comNivel(estadoInicial(), ['redes']), 'minimo')
     const itens = oQueFazerAgora(e, undefined, undefined, 'ideal')
     expect(itens[0].materia?.id).toBe('redes')

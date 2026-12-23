@@ -110,9 +110,9 @@ export function CamposMateria({ m }: { m: Materia }) {
       </div>
       <div className="checks">
         <button className={`check${m.entraNoGiro ? ' feito' : ''}`} aria-pressed={m.entraNoGiro} onClick={() => muda({ entraNoGiro: !m.entraNoGiro })}>
-          <span className="caixa">{m.entraNoGiro ? '✓' : ''}</span> Entra no giro
+          <span className="caixa">{m.entraNoGiro ? '✓' : ''}</span> Entra no ciclo
         </button>
-        <button className={`check${!m.temCauda ? ' feito' : ''}`} aria-pressed={!m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })} title="Marque se a matéria não usa caderno da cauda: tudo vira um caderno só">
+        <button className={`check${!m.temCauda ? ' feito' : ''}`} aria-pressed={!m.temCauda} onClick={() => muda({ temCauda: !m.temCauda })} title="Marque se a matéria não usa caderno dos ramos: tudo vira um caderno só">
           <span className="caixa">{!m.temCauda ? '✓' : ''}</span> Matéria de caderno único
         </button>
       </div>
@@ -145,19 +145,19 @@ export function CamposMateria({ m }: { m: Materia }) {
             ? hist.resolvidas
               ? ` (automático: acerto ${peso.nivel === 'Facilidade' ? '≥' : '<'} ${Math.round(CORTE_FACILIDADE * 100)}% em ${hist.resolvidas} questões${estado.historicoBase?.length ? ', somando o histórico trazido' : ''})`
               : ' (automático: ainda sem questões, conta como Facilidade)'
-            : ''}. O giro pede:
+            : ''}. O ciclo pede:
           <span className="linha-tempos cfg-tempos">
             <TresTempos rotulo="por semana" faixa={metas} />
             {m.temCauda && (
               <>
-                <TresTempos rotulo="núcleo" faixa={{ minimo: metas.nucleoMin, ideal: metas.nucleoIdeal, maximo: metas.nucleoMax }} pequeno />
-                <TresTempos rotulo="cauda" faixa={{ minimo: metas.caudaMin, ideal: metas.caudaIdeal, maximo: metas.caudaMax }} pequeno />
+                <TresTempos rotulo="raiz" faixa={{ minimo: metas.nucleoMin, ideal: metas.nucleoIdeal, maximo: metas.nucleoMax }} pequeno />
+                <TresTempos rotulo="ramos" faixa={{ minimo: metas.caudaMin, ideal: metas.caudaIdeal, maximo: metas.caudaMax }} pequeno />
               </>
             )}
           </span>
         </p>
       ) : (
-        <p className="discreto cfg-nota">Fora do giro: estude por fora (audioaula, leitura) e registre as questões no Log se fizer.</p>
+        <p className="discreto cfg-nota">Fora do ciclo: estude por fora (audioaula, leitura) e registre as questões no Log se fizer.</p>
       )}
     </div>
   )

@@ -23,7 +23,7 @@ export function RoscaGiro({ linhas, pct }: { linhas: LinhaGiro[]; pct: number })
   const noMinimo = linhas.filter((l) => concluida(l.status)).length
   return (
     <div className="rosca-giro">
-      <svg viewBox="0 0 132 132" role="img" aria-label={`Distribuição do giro: ${pct}% do ideal, ${noMinimo} de ${linhas.length} matérias no mínimo`}>
+      <svg viewBox="0 0 132 132" role="img" aria-label={`Distribuição do ciclo: ${pct}% do ideal, ${noMinimo} de ${linhas.length} matérias no mínimo`}>
         <g transform="rotate(-90 66 66)">
           {fatias.map(({ l, inicio, tam, feito }) => (
             <g key={l.materia.id}>

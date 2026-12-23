@@ -93,10 +93,10 @@ export function filaDoDia(
       titulo: m.materia.nome,
       detalhe: m.materia.temCauda
         ? m.cauda && m.nucleo
-          ? `${m.nucleo} min de questões do núcleo, depois ${m.cauda} min de cauda`
+          ? `${m.nucleo} min de questões da raiz, depois ${m.cauda} min de ramos`
           : parte === 'cauda'
-            ? `${m.cauda || m.minutos} min de questões da cauda`
-            : `${m.nucleo || m.minutos} min de questões do núcleo`
+            ? `${m.cauda || m.minutos} min de questões dos ramos`
+            : `${m.nucleo || m.minutos} min de questões da raiz`
         : `${m.minutos} min de questões inéditas`,
       minutos: m.minutos,
     })
@@ -268,7 +268,7 @@ export function datarMinutosSemData(e: EstadoApp, data: string): EstadoApp {
     frente: x.frente,
     minutos: x.minutos,
     topico: '',
-    obs: 'Marcado no giro sem data',
+    obs: 'Marcado no ciclo sem data',
     origem: 'giro',
     giro: e.giro.numero,
   }))

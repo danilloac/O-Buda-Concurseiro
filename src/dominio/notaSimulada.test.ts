@@ -95,7 +95,7 @@ describe('nota simulada', () => {
     expect(eSe.blocos[0].linhas[0].simulado).toBe(true)
   })
 
-  it('padrão: só as questões do giro atual; matéria sem questões fica de fora e reparte pelo total do bloco', () => {
+  it('padrão: só as questões do ciclo atual; matéria sem questões fica de fora e reparte pelo total do bloco', () => {
     const e = estado([mat('a', 2, null, 3), mat('b', 2, null, 1)], [log('a', 10, 2, '2026-11-20'), log('a', 10, 8, '2026-12-01')], {
       notaSimulada: { blocos: { 'Conhecimentos Específicos': { questoes: 40, peso: null, minimo: null } }, formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, acertoDe: 'giro' },
       giro: { numero: 2, inicio: '2026-11-28', ordem: [], marcacoes: {}, errosMin: 0 },
@@ -117,7 +117,7 @@ describe('nota simulada', () => {
     expect(r.nota).not.toBeNull()
   })
 
-  it('histórico: uma nota por giro, só com as questões de cada um', () => {
+  it('histórico: uma nota por ciclo, só com as questões de cada um', () => {
     const base = estado([mat('a', 1, 10), mat('b', 2, 10)], [log('a', 10, 5, '2026-11-02'), log('b', 10, 9, '2026-11-03'), log('a', 10, 8, '2026-11-10'), log('b', 10, 7, '2026-11-11')])
     const e = {
       ...base,
