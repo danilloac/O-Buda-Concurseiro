@@ -1,3 +1,4 @@
+import { emojiDaMateria } from '../dominio/materias'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
@@ -77,7 +78,7 @@ export function AtencaoMaterias({ linhas, hoje, limite = 4, recolhido = false }:
         {lista.slice(0, limite).map((r) => (
           <li key={r.materiaId}>
             <span className="atencao-txt">
-              <b>{r.nome}</b>
+              <b>{emojiDaMateria(r.nome)} {r.nome}</b>
               <span className="atencao-tags">
                 <EtiquetasRitmo r={r} />
               </span>

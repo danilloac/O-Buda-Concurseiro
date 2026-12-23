@@ -171,3 +171,34 @@ export function acertoPorItem(
   soltos.sort((a, b) => b.resolvidas - a.resolvidas)
   return { porItem, soltos }
 }
+
+/** Palavra do nome da matéria → emoji que ajuda a reconhecê-la de relance (sem acento, minúsculas). */
+const EMOJIS_MATERIA: [RegExp, string][] = [
+  [/portugu|redac|redaç|interpreta/, '📖'],
+  [/inform|tecnolog|computa/, '💻'],
+  [/raciocin|matem|logic|estatist/, '🧩'],
+  [/constitu/, '🏛️'],
+  [/administr/, '🗂️'],
+  [/process/, '📜'],
+  [/trabalh|previd|seguridade/, '⚖️'],
+  [/penal|crimin/, '🚔'],
+  [/tribut|financ|contab|orcament|afo/, '💰'],
+  [/civil|direito/, '⚖️'],
+  [/atualid|geograf|histor/, '📰'],
+  [/ingl|english/, '🌐'],
+  [/etica|ético|etico/, '🤝'],
+  [/saude|sus|enferm/, '🩺'],
+]
+
+/** Emoji de uma matéria pelo nome; 📚 quando nenhuma palavra bate. */
+export function emojiDaMateria(nome: string): string {
+  const n = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return EMOJIS_MATERIA.find(([re]) => re.test(n))?.[1] ?? '📚'
+}
+
+/** Emoji de um título da fila ("Português", "Revisão: Português", "Caderno de erros"). */
+export function emojiDoTitulo(titulo: string): string {
+  if (/^caderno de erros/i.test(titulo)) return '📝'
+  if (/^revis/i.test(titulo)) return '🔁'
+  return emojiDaMateria(titulo)
+}
