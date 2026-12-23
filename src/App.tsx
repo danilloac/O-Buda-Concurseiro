@@ -115,7 +115,7 @@ function Casca() {
       {/* Computador: barra lateral com grupos */}
       <nav className="lateral" aria-label="Principal">
         <a className="marca" href="/">
-          <img src="/icone.svg" alt="" /> O Buda Concurseiro
+          <span className="marca-simbolo" aria-hidden="true" /> O Buda Concurseiro
         </a>
         <SeletorPlano />
         <button type="button" className="botao registrar-lateral" onClick={() => abrir()}>
