@@ -80,6 +80,7 @@ export function Giro() {
     bloco('proximo'),
     bloco('progresso'),
     bloco('o-que-fazer'),
+    bloco('desafio'),
     { id: 'materias', titulo: 'Matérias do ciclo', largura: 'cheia', conteudo: (
       <>
       <div className="barra-materias">

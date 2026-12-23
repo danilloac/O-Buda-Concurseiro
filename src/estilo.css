@@ -2148,3 +2148,31 @@ a.sessao { text-decoration: none; }
 .recompensa { display: flex; flex-direction: column; gap: 8px; background: var(--e2); }
 .recompensa-acoes, .recompensa-edicao { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .recompensa-edicao input { flex: 1; min-width: 180px; }
+
+/* Desafio do ciclo e conquistas */
+.desafio { display: flex; flex-direction: column; gap: 10px; }
+.desafio .secao-titulo, .conquistas .secao-titulo { margin-bottom: 0; }
+.desafio p { margin: 0; }
+.desafio-linha { font-variant-numeric: tabular-nums; }
+.desafio-aviso { color: var(--acento-tx); font-size: var(--t-sm); }
+.desafio-ok { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--primaria); }
+.desafio-ok svg { width: 18px; height: 18px; }
+.desafio-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.conquistas { display: flex; flex-direction: column; gap: 12px; }
+.conquistas ul { list-style: none; margin: 0; padding: 0; }
+.conquistas-proximas { display: grid; gap: 12px; }
+.conquistas-proximas li { display: grid; gap: 6px; }
+.conquista-linha { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.conquistas-novas { display: grid; gap: 6px; }
+.conquistas-novas li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--primaria); }
+.conquistas-novas svg { width: 18px; height: 18px; }
+.conquistas > .link-discreto { align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer; }
+.conquistas-lista { display: grid; gap: 14px; }
+.conquistas-lista h3 { margin: 0 0 6px; font-size: var(--t-sm); text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-2); }
+.conquistas-lista ul { display: grid; gap: 8px; }
+.conquistas-lista li { display: flex; align-items: flex-start; gap: 10px; opacity: 0.7; }
+.conquistas-lista li.feita { opacity: 1; }
+.conquistas-lista li span:last-child { display: grid; }
+.conquista-marca { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--borda); display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.feita .conquista-marca { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+.conquista-marca svg { width: 12px; height: 12px; }

@@ -27,7 +27,7 @@ export function Painel() {
     )
   }
 
-  const blocos = ['tempo', 'constancia', 'resumo', 'graficos', 'por-materia', 'tabela-materias', 'tabela-semanas'].map(bloco)
+  const blocos = ['tempo', 'constancia', 'conquistas', 'resumo', 'graficos', 'por-materia', 'tabela-materias', 'tabela-semanas'].map(bloco)
 
   return (
     <>
