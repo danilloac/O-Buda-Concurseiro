@@ -405,8 +405,8 @@ export function oQueFazerAgora(
     if (l.materia.temCauda) {
       const fn = faixaDaParte(l, 'nucleo')
       const fc = faixaDaParte(l, 'cauda')
-      materias.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — núcleo`, faltam: Math.max(0, fn[alvo] - fn.feito), faixa: fn, alvo })
-      materias.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — cauda`, faltam: Math.max(0, fc[alvo] - fc.feito), faixa: fc, alvo })
+      materias.push({ tipo: 'nucleo', materia: l.materia, rotulo: `${l.materia.nome} — raiz`, faltam: Math.max(0, fn[alvo] - fn.feito), faixa: fn, alvo })
+      materias.push({ tipo: 'cauda', materia: l.materia, rotulo: `${l.materia.nome} — ramos`, faltam: Math.max(0, fc[alvo] - fc.feito), faixa: fc, alvo })
     } else {
       const f = faixaDaParte(l)
       materias.push({ tipo: 'questoes', materia: l.materia, rotulo: `${l.materia.nome} — questões`, faltam: Math.max(0, f[alvo] - f.feito), faixa: f, alvo })
@@ -708,5 +708,5 @@ export function ritmoEstimado(estado: EstadoApp): string {
   const t = tempoDoGiro(estado.parametros)
   const n = estado.materias.filter((m) => m.entraNoGiro).length
   const horas = String(Math.round((t.total / 60) * 10) / 10).replace('.', ',')
-  return `1 giro = 1 semana · ${horas}h (${t.total} min): ${t.ineditas} min de inéditas entre ${n} matérias, ${t.revisao} min de revisão e ${t.erros} min de caderno de erros`
+  return `1 ciclo = 1 semana · ${horas}h (${t.total} min): ${t.ineditas} min de inéditas entre ${n} matérias, ${t.revisao} min de revisão e ${t.erros} min de caderno de erros`
 }

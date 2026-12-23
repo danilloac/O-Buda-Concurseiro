@@ -88,14 +88,14 @@ export function Edital() {
         )}
       </header>
       <IntroTela id="edital" titulo="O edital, item por item">
-        <p>Marque o status de cada item do edital conforme estuda. O peso de cada matéria no edital ajuda a calcular as metas do giro, e a incidência marca o que é núcleo e o que é cauda.</p>
+        <p>Marque o status de cada item do edital conforme estuda. O peso de cada matéria no edital ajuda a calcular as metas do ciclo, e a incidência marca o que é raiz e o que é ramos.</p>
       </IntroTela>
 
 
       {EDITAL.length === 0 && (
         <section className="cartao vazio-edital">
           <h2>Comece pelo edital</h2>
-          <p className="discreto">Suba o PDF do edital e, se quiser, as últimas provas. O app monta as matérias e os itens e balanceia o tempo do giro.</p>
+          <p className="discreto">Suba o PDF do edital e, se quiser, as últimas provas. O app monta as matérias e os itens e balanceia o tempo do ciclo.</p>
           <div className="acoes-vazio">
             <Link className="botao" to="/importar">
               Importar edital
@@ -223,7 +223,7 @@ export function Edital() {
                           {concursoDoItem(i) && <span className="chip eg-so">só {concursoDoItem(i)}</span>}
                           {faixaDoItemEdital(i) && (
                             <span className={`chip faixa-${faixaDoItemEdital(i) === 'núcleo' ? 'nucleo' : faixaDoItemEdital(i)}`} title="Incidência do item na matéria">
-                              {faixaDoItemEdital(i) === 'fora' ? 'sem questões' : faixaDoItemEdital(i)}
+                              {faixaDoItemEdital(i) === 'fora' ? 'sem questões' : faixaDoItemEdital(i) === 'núcleo' ? 'raiz' : 'ramos'}
                               {i.pct ? ` ${fmtPct(i.pct)}` : ''}
                             </span>
                           )}
@@ -250,7 +250,7 @@ export function Edital() {
           })}
         </div>
         <p className="discreto legenda-meta">
-          O acerto vem do Log da matéria inteira. Núcleo e cauda vêm da incidência (Importar ou revisar edital → Incidência).
+          O acerto vem do Log da matéria inteira. Raiz e ramos vêm da incidência (Importar ou revisar edital → Incidência).
         </p>
       </section>
         </>

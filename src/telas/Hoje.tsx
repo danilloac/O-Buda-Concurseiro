@@ -32,7 +32,7 @@ export function Hoje() {
             </Link>
           )}
           <span className="chip primaria">
-            Giro {resumo.numero} <Dica termo="giro" />
+            Ciclo {resumo.numero} <Dica termo="giro" />
           </span>
         </span>
       </header>

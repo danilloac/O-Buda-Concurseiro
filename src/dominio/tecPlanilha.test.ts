@@ -171,7 +171,7 @@ describe('Somar a planilha às estatísticas', () => {
     expect(previaPlanilha(e2, depois, destinos).find((x) => x.topico === 'Oracle')!.novas).toBe(0)
   })
 
-  it('cria matéria nova fora do giro e ignora as sem destino', () => {
+  it('cria matéria nova fora do ciclo e ignora as sem destino', () => {
     const e0 = estadoInicial()
     const l = [...linhas, { materia: 'Arquivologia', topico: 'Protocolo', acertos: 1, erros: 1 }]
     const p = previaPlanilha(e0, l, { ...destinos, 'TI - Redes de Computadores': '', Arquivologia: 'nova' })

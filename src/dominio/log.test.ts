@@ -37,7 +37,7 @@ describe('Log copiado da planilha', () => {
     expect(Math.round(t.pct! * 100)).toBe(67)
   })
 
-  it('bate com o Diário: 0 questões desde o início do giro 7 (27/11)', () => {
+  it('bate com o Diário: 0 questões desde o início do ciclo 7 (27/11)', () => {
     expect(totais(desde(log, giro.inicio)).resolvidas).toBe(0)
   })
 

@@ -12,8 +12,8 @@ const base = (): EstadoApp => {
   return { ...e, materias, log: [], historicoBase: [], giro: { ...e.giro, inicio: INICIO, marcacoes: {}, errosMin: 0 } }
 }
 
-describe('O que mudou ao fechar o giro', () => {
-  it('sem questões no giro, nada muda', () => {
+describe('O que mudou ao fechar o ciclo', () => {
+  it('sem questões no ciclo, nada muda', () => {
     const m = mudancasDoGiro(base())
     expect(m.trocaramNivel).toEqual([])
     expect(m.tempos).toEqual([])

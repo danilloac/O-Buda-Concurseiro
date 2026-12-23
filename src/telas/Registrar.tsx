@@ -153,7 +153,7 @@ export function Registrar() {
         <BotaoTec />
       </header>
       <IntroTela id="registrar" titulo="Questões resolvidas (Log)">
-        <p>Aqui fica cada bloco de questões: matéria, tópico do Tec, quantas resolveu e quantas acertou. É daqui que saem o Painel, o Raio-X e a fila de revisão. A leitura do Tec lança sozinha; use o formulário para o que fez fora dele. Para somar <b>minutos</b> no giro, use o botão <b>Registrar</b>.</p>
+        <p>Aqui fica cada bloco de questões: matéria, tópico do Tec, quantas resolveu e quantas acertou. É daqui que saem o Painel, o Raio-X e a fila de revisão. A leitura do Tec lança sozinha; use o formulário para o que fez fora dele. Para somar <b>minutos</b> no ciclo, use o botão <b>Registrar</b>.</p>
       </IntroTela>
 
 
@@ -190,14 +190,14 @@ export function Registrar() {
             <label className="campo cresce">
               <span>Matéria</span>
               <select id="log-materia" value={campos.materiaId} onChange={muda('materiaId')}>
-                <optgroup label="No giro">
+                <optgroup label="No ciclo">
                   {opcoes.doGiro.map((m) => (
                     <option key={m!.id} value={m!.id}>
                       {m!.nome}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Fora do giro">
+                <optgroup label="Fora do ciclo">
                   {opcoes.outras.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.nome}

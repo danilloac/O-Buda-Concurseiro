@@ -78,7 +78,7 @@ export function descrever(estado: EstadoApp, p: Preset): { titulo: string; detal
   if (p.alvo === 'erros') return { titulo: 'Caderno de erros', detalhe: p.detalhe ?? 'Todas as matérias' }
   const m = estado.materias.find((x) => x.id === p.alvo)
   if (!m) return { titulo: 'Revisão de teoria', detalhe: p.detalhe ?? '' }
-  const parte = p.parte === 'revisao' ? 'Revisão de teoria' : p.parte === 'aula' ? 'Aula/Áudio' : m.temCauda ? (p.parte === 'cauda' ? 'Questões da cauda' : 'Questões do núcleo') : 'Questões inéditas'
+  const parte = p.parte === 'revisao' ? 'Revisão de teoria' : p.parte === 'aula' ? 'Aula/Áudio' : m.temCauda ? (p.parte === 'cauda' ? 'Questões dos ramos' : 'Questões da raiz') : 'Questões inéditas'
   return { titulo: m.nome, detalhe: p.detalhe ? `${parte} · ${p.detalhe}` : parte }
 }
 
@@ -397,7 +397,7 @@ function Folha({
   useAoAbrir(painel, fechar, true)
 
   const situacao = (() => {
-    if (foraDoGiro) return `Esse dia é antes do Giro ${estado.giro.numero} (começou em ${dataCurta(estado.giro.inicio)}): fica no histórico, sem somar no giro.`
+    if (foraDoGiro) return `Esse dia é antes do Ciclo ${estado.giro.numero} (começou em ${dataCurta(estado.giro.inicio)}): fica no histórico, sem somar no ciclo.`
     if (ehErros) {
       const r = resumoDoGiro(estado, linhas)
       const f = r.errosFaixa
@@ -410,11 +410,11 @@ function Folha({
     if (parteValida === 'revisao') return `${linha.marcacao.revisao} min de revisão nesta matéria na semana.`
     if (parteValida === 'aula') {
       const aula = linha.marcacao.aula ?? 0
-      return `${aula} min de aula/áudio na semana. Conta no tempo da matéria (${linha.minutos} de ${m.minimo} min do mínimo), sem mexer no núcleo e na cauda.`
+      return `${aula} min de aula/áudio na semana. Conta no tempo da matéria (${linha.minutos} de ${m.minimo} min do mínimo), sem mexer na raiz e nos ramos.`
     }
     const feito = parteValida === 'cauda' ? linha.marcacao.cauda : temCauda ? linha.marcacao.nucleo : linha.minutos
     const min = temCauda ? (parteValida === 'cauda' ? m.caudaMin : m.nucleoMin) : m.minimo
-    const nome = temCauda ? (parteValida === 'cauda' ? 'da cauda' : 'do núcleo') : ''
+    const nome = temCauda ? (parteValida === 'cauda' ? 'dos ramos' : 'da raiz') : ''
     return feito >= min
       ? `Já tem ${feito} min${nome ? ' ' + nome : ''}: mínimo da semana alcançado (${min} min).`
       : `Tem ${feito} min${nome ? ' ' + nome : ''}. Faltam ${min - feito} min para o mínimo da semana.`
@@ -475,7 +475,7 @@ function Folha({
     })
     const onde = ehErros
       ? 'no caderno de erros'
-      : `em ${linha?.materia.nome}${parteValida === 'revisao' ? ' (revisão)' : parteValida === 'aula' ? ' (aula/áudio)' : temCauda ? ` (${parteValida === 'cauda' ? 'cauda' : 'núcleo'})` : ''}`
+      : `em ${linha?.materia.nome}${parteValida === 'revisao' ? ' (revisão)' : parteValida === 'aula' ? ' (aula/áudio)' : temCauda ? ` (${parteValida === 'cauda' ? 'ramos' : 'raiz'})` : ''}`
     const dia = quando === 'hoje' ? '' : quando === 'ontem' ? ' ontem' : ` em ${dataCurta(data)}`
     const partes = [
       minutos > 0 ? `${minutos} min ${onde}${dia}` : '',
@@ -545,7 +545,7 @@ function Folha({
             }}
           >
             <option value="erros">Caderno de erros (todas as matérias)</option>
-            <optgroup label="Matérias do giro">
+            <optgroup label="Matérias do ciclo">
               {linhas.map((l) => (
                 <option key={l.materia.id} value={l.materia.id}>
                   {l.materia.nome}
@@ -558,11 +558,11 @@ function Folha({
         {!ehErros && linha && (
           <div className="segmentado" role="radiogroup" aria-label="Tipo de estudo">
             <button type="button" role="radio" aria-checked={parteValida === 'nucleo'} onClick={() => setParte('nucleo')}>
-              {temCauda ? 'Questões do núcleo' : 'Questões'}
+              {temCauda ? 'Questões da raiz' : 'Questões'}
             </button>
             {temCauda && (
               <button type="button" role="radio" aria-checked={parteValida === 'cauda'} onClick={() => setParte('cauda')}>
-                Questões da cauda
+                Questões dos ramos
               </button>
             )}
             <button type="button" role="radio" aria-checked={parteValida === 'revisao'} onClick={() => setParte('revisao')}>
@@ -579,7 +579,7 @@ function Folha({
         {completo && faixaSituacao && (
           <TresTempos
             className="folha-tempos"
-            rotulo={`Semana${ehErros ? ' (caderno de erros)' : parteValida === 'revisao' ? ' (revisão, todas as matérias)' : parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (cauda)' : ' (núcleo)') : ''}`}
+            rotulo={`Semana${ehErros ? ' (caderno de erros)' : parteValida === 'revisao' ? ' (revisão, todas as matérias)' : parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (ramos)' : ' (raiz)') : ''}`}
             faixa={faixaSituacao}
             destaque={metaEmDestaque(faixaSituacao.feito, faixaSituacao)}
           />

@@ -38,7 +38,7 @@ describe('zerar registros', () => {
     expect(z.provas).toEqual(e.provas)
   })
 
-  it('ao zerar só os giros, as sessões do giro atual vão para o giro 1', () => {
+  it('ao zerar só os ciclos, as sessões do ciclo atual vão para o ciclo 1', () => {
     const e = base()
     const z = zerarRegistros(e, ['giros'], '2026-12-04')
     expect(z.sessoes.length).toBe(e.sessoes.length)

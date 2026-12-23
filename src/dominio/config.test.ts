@@ -24,7 +24,7 @@ describe('Configuração', () => {
     expect(metasDoGiro(manual).get('dev-sistemas')!.ideal).toBe(190)
   })
 
-  it('tirar e pôr matéria no giro ajusta a ordem', () => {
+  it('tirar e pôr matéria no ciclo ajusta a ordem', () => {
     let e = alterarMateria(estadoInicial(), 'rlm', { entraNoGiro: false })
     expect(e.giro.ordem).not.toContain('rlm')
     expect(resumoDoGiro(e).totalMaterias).toBe(15)

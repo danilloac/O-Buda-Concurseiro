@@ -39,7 +39,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', 
     return (
       <button type="button" className="cartao recolhido-linha" aria-expanded={false} onClick={() => setAberto(true)}>
         <span>
-          <strong>Maiores pendências do giro</strong>
+          <strong>O que pede atenção</strong>
           <span className="discreto"> · {itens.length} {itens.length === 1 ? 'frente' : 'frentes'} abaixo do {ROTULO_META[fase === 'descanso' ? 'maximo' : fase]}</span>
         </span>
         <span aria-hidden="true">▾</span>
@@ -49,7 +49,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', 
     <section className="cartao">
       <div className="secao-titulo">
         <h2>
-          Maiores pendências do giro <Dica termo="prioridades" />
+          O que pede atenção <Dica termo="prioridades" />
         </h2>
       </div>
       <p className="discreto subtitulo">{SUBTITULO[fase]}</p>
@@ -58,7 +58,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', 
           <IconeCheck />{' '}
           {fase === 'descanso'
             ? 'Matérias, caderno de erros e revisão no máximo. Hora de descansar; se quiser estudar mais, registre normalmente.'
-            : 'Giro completo: tudo no mínimo. Hora de fechar o giro.'}
+            : 'Ciclo completo: tudo no mínimo. Hora de fechar o ciclo.'}
         </p>
       ) : (
         <ol className="urgencias">
@@ -79,7 +79,7 @@ export function OQueFazer({ itens, limite = 4, naGiro = false, fase = 'minimo', 
           ))}
         </ol>
       )}
-      {itens.length > limite && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {itens.length - limite} frentes abaixo do {ROTULO_META[fase === 'descanso' ? 'maximo' : fase]}, {naGiro ? 'na lista abaixo' : 'na tela Giro'}.</p>}
+      {itens.length > limite && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {itens.length - limite} frentes abaixo do {ROTULO_META[fase === 'descanso' ? 'maximo' : fase]}, {naGiro ? 'na lista abaixo' : 'na tela Ciclo'}.</p>}
     </section>
   )
 }

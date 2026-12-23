@@ -30,7 +30,7 @@ describe('evolução', () => {
     expect(s2.atual).toBe(2)
   })
 
-  it('resumo do topo e semana do giro', () => {
+  it('resumo do topo e semana do ciclo', () => {
     let e = estudar(base(), '2026-12-04', 50)
     e = estudar(e, '2026-12-01', 70, 'erros')
     e = estudar(e, '2026-11-29', 30)
@@ -50,7 +50,7 @@ describe('evolução', () => {
     expect(new Set(ultimos.map((d) => d.rotulo)).size).toBe(7)
   })
 
-  it('giro a giro e período', () => {
+  it('ciclo a ciclo e período', () => {
     const e = estudar(estudar(base(), '2026-12-04', 40), '2026-12-02', 20, 'erros')
     const g = giroAGiro(e)
     expect(g.at(-1)).toMatchObject({ batida: null })
@@ -75,7 +75,7 @@ describe('Tempo só pelos registros', () => {
     expect(m.get('2026-12-05')).toBe(40)
   })
 
-  it('folga segura a sequência sem somar dias', () => {
+  it('pausa segura a sequência sem somar dias', () => {
     // 01 e 03 estudados, 02 é folga: a sequência vai de 01 a 03 com 2 dias contados.
     let e = estudar(estudar(base(), '2026-12-01', 30), '2026-12-03', 30)
     expect(sequencias(e, '2026-12-03').atual).toBe(1)
@@ -87,7 +87,7 @@ describe('Tempo só pelos registros', () => {
     expect(faixaConstancia(e, '2026-12-04', 3).map((d) => d.folga)).toEqual([true, false, true])
   })
 
-  it('folgas: limite por semana (segunda a domingo) e só de hoje em diante', () => {
+  it('pausas: limite por semana (segunda a domingo) e só de hoje em diante', () => {
     let e = base() // limite padrão 1
     expect(podeMarcarFolga(e, '2026-12-04', '2026-12-04')).toBe(true)
     expect(podeMarcarFolga(e, '2026-12-03', '2026-12-04')).toBe(false)
@@ -106,7 +106,7 @@ describe('Tempo só pelos registros', () => {
     expect(recadoDeConstancia(e, '2026-12-05')).toMatch(/novo dia/) // ontem ficou de fora, sequência zerada
     e = { ...e, folgas: ['2026-12-04'] }
     expect(recadoDeConstancia(e, '2026-12-05')).toBeNull() // ontem foi folga
-    expect(recadoDeConstancia(e, '2026-12-04')).toMatch(/folga/)
+    expect(recadoDeConstancia(e, '2026-12-04')).toMatch(/pausa/)
   })
 })
 

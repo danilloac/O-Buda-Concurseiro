@@ -55,7 +55,7 @@ export function ListaSessoes({ sessoes, mostrarData = false }: { sessoes: Sessao
                 </span>
               )}
               <span className="sessao-min">{fmtMin(s.minutos)}</span>
-              {s.giro === 0 && <span className="chip">fora do giro</span>}
+              {s.giro === 0 && <span className="chip">fora do ciclo</span>}
               <span className="sessao-editar" aria-hidden="true">
                 Editar
               </span>
@@ -143,7 +143,7 @@ export function EditarSessao({
         <textarea rows={2} value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)} />
       </label>
       <p className="discreto" style={{ margin: 0 }}>
-        Mudar matéria, frente, minutos ou data acerta o giro atual sozinho.
+        Mudar matéria, frente, minutos ou data acerta o ciclo atual sozinho.
       </p>
       <div className="sessao-acoes">
         <>

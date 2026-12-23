@@ -25,7 +25,7 @@ export function FolgaDoDia({ hoje }: { hoje: string }) {
         disabled={!marcada && !podeMarcarFolga(estado, data, hoje)}
         onClick={() => atualizar((e) => alternarFolga(e, data, hoje))}
       >
-        {marcada ? `Tirar a folga de ${nome}` : `${nome[0].toUpperCase()}${nome.slice(1)} é folga`}
+        {marcada ? `Tirar a pausa de ${nome}` : `${nome[0].toUpperCase()}${nome.slice(1)} é pausa`}
       </button>
     )
   }
@@ -150,11 +150,11 @@ function CalendarioDoMes({ ano, mes, hoje, mini = false }: { ano: number; mes: n
           key={d.data}
           role="gridcell"
           className={`cd n${nivelDe(d.minutos, minimo)}${d.folga ? ' folga' : ''}${d.data === hoje ? ' hoje' : ''}${d.data > hoje ? ' futuro' : ''}`}
-          title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'folga' : d.data > hoje ? 'ainda não chegou' : 'sem estudo'}`}
+          title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'pausa' : d.data > hoje ? 'ainda não chegou' : 'sem estudo'}`}
         >
           {!mini && <span className="cd-num">{Number(d.data.slice(8))}</span>}
           <span className="sr-only">
-            {curto(d.data)}: {d.folga ? 'folga' : `${d.minutos} min`}
+            {curto(d.data)}: {d.folga ? 'pausa' : `${d.minutos} min`}
           </span>
         </span>
       ))}
@@ -216,10 +216,10 @@ export function Constancia({ hoje, compacta = false }: { hoje: string; compacta?
             <li
               key={d.data}
               className={`cd n${nivelDe(d.minutos, minimo)}${d.folga ? ' folga' : ''}${d.data === hoje ? ' hoje' : ''}`}
-              title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'folga' : 'sem estudo'}`}
+              title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'pausa' : 'sem estudo'}`}
             >
               <span className="sr-only">
-                {curto(d.data)}: {d.folga ? 'folga' : `${d.minutos} min`}
+                {curto(d.data)}: {d.folga ? 'pausa' : `${d.minutos} min`}
               </span>
             </li>
           ))}
@@ -264,10 +264,10 @@ export function Constancia({ hoje, compacta = false }: { hoje: string; compacta?
               <li
                 key={d.data}
                 className={`cd n${nivelDe(d.minutos, minimo)}${d.folga ? ' folga' : ''}${d.data === hoje ? ' hoje' : ''}`}
-                title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'folga' : 'sem estudo'}`}
+                title={`${curto(d.data)}: ${d.minutos ? fmtMin(d.minutos) : d.folga ? 'pausa' : 'sem estudo'}`}
               >
                 <span className="sr-only">
-                  {curto(d.data)}: {d.folga ? 'folga' : `${d.minutos} min`}
+                  {curto(d.data)}: {d.folga ? 'pausa' : `${d.minutos} min`}
                 </span>
               </li>
             ))}
@@ -333,7 +333,7 @@ export function Constancia({ hoje, compacta = false }: { hoje: string; compacta?
           <span className="cd n4" /> mais
         </li>
         <li>
-          <span className="cd folga" /> folga
+          <span className="cd folga" /> pausa
         </li>
       </ul>
       <p className="discreto constancia-rodape">
@@ -342,7 +342,7 @@ export function Constancia({ hoje, compacta = false }: { hoje: string; compacta?
             <IconeCheck /> Hoje já contou ({fmtMin(hojeDia.minutos)}).
           </span>
         ) : (
-          <>{hojeDia.folga ? 'Hoje é folga.' : `Faltam ${fmtMin(minimo - hojeDia.minutos)} hoje para o dia contar.`}</>
+          <>{hojeDia.folga ? 'Hoje é pausa.' : `Faltam ${fmtMin(minimo - hojeDia.minutos)} hoje para o dia contar.`}</>
         )}{' '}
         O dia conta a partir de {minimo} min.
       </p>
@@ -363,7 +363,7 @@ export function SemanaEmDias({ hoje }: { hoje: string }) {
   }
   return (
     <div className="semana-dias">
-      <div className="sd-colunas" role="img" aria-label={`Minutos por dia no giro: ${dias.map((d) => `${d.rotulo} ${d.minutos}`).join(', ')}`}>
+      <div className="sd-colunas" role="img" aria-label={`Minutos por dia no ciclo: ${dias.map((d) => `${d.rotulo} ${d.minutos}`).join(', ')}`}>
         {dias.map((d) => {
           const alvo = daRotina(d.data)
           return (
@@ -378,8 +378,8 @@ export function SemanaEmDias({ hoje }: { hoje: string }) {
           )
         })}
       </div>
-      <div className="giros-meta" aria-label="Últimos giros">
-        <span className="discreto">Últimos giros</span>
+      <div className="giros-meta" aria-label="Últimos ciclos">
+        <span className="discreto">Últimos ciclos</span>
         {giros.map((g) => (
           <span key={g.numero} className={`gm ${g.batida === null ? 'atual' : g.batida ? 'batida' : 'nao'}`} title={g.batida === null ? 'Em andamento' : g.batida ? 'Todas as matérias no mínimo' : 'Fechado sem todas no mínimo'}>
             {g.rotulo}

@@ -61,7 +61,7 @@ export function alterarLinkErros(e: EstadoApp, texto: string): EstadoApp {
 export function rotuloDoLink(e: EstadoApp, x: { frente: FrenteSessao; materiaId?: string | null }): string {
   if (x.frente === 'erros') return 'Abrir caderno de erros'
   const m = e.materias.find((y) => y.id === x.materiaId)
-  if (m?.temCauda && x.frente === 'nucleo') return 'Abrir caderno do núcleo'
-  if (m?.temCauda && x.frente === 'cauda') return 'Abrir caderno da cauda'
+  if (m?.temCauda && x.frente === 'nucleo') return 'Abrir caderno da raiz'
+  if (m?.temCauda && x.frente === 'cauda') return 'Abrir caderno dos ramos'
   return 'Abrir caderno'
 }

@@ -144,7 +144,7 @@ describe('Incidência', () => {
     ])
   })
 
-  it('liga contagens aos itens e marca núcleo e cauda', () => {
+  it('liga contagens aos itens e marca raiz e ramos', () => {
     const m = lerConteudo(FCC)
     const c = lerContagens('# Língua Portuguesa\nEmprego da crase (40)\nOrtografia (2)\nAcentuação (58)\nAssunto que não existe (9)\n1.3: 0\n3.2: 5')
     const r = aplicarContagens(m, c, false)
@@ -162,7 +162,7 @@ describe('Incidência', () => {
 })
 
 describe('Gravar no app', () => {
-  it('substituir: cria matérias, pesos, itens e a prova; o giro recalcula', () => {
+  it('substituir: cria matérias, pesos, itens e a prova; o ciclo recalcula', () => {
     const e0 = estadoInicial()
     let m = aplicarQuadro(lerConteudo(CEBRASPE), sugerirQuadro('Língua Portuguesa 10 1\nNoções de Direito Administrativo 10 1\nBanco de Dados 40 2', lerConteudo(CEBRASPE)))
     m = aplicarContagens(m, lerContagens('3.2: 30\n3.1: 1\n3.3: 9'), false).materias
@@ -229,7 +229,7 @@ describe('Ligar matérias do edital às do app', () => {
     expect(vinculos(app, r)).toEqual(['portugues', 'redes', 'rlm'])
   })
 
-  it('grava na matéria ligada e, ao trocar, tira do giro o que não está no edital', () => {
+  it('grava na matéria ligada e, ao trocar, tira do ciclo o que não está no edital', () => {
     const e0 = estadoInicial()
     const port = e0.materias.find((m) => /portugu/i.test(m.nome))!
     const r = lerConteudo('LÍNGUA PORTUGUESA: 1 Crase. 2 Vírgula.')

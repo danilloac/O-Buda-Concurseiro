@@ -6,7 +6,7 @@ const PASSOS = [
   {
     ic: <IconeFolha />,
     titulo: 'Bem-vindo ao seu método',
-    texto: 'O app organiza seus estudos pelo Método do Buda. Cada semana é um giro: você passa por todas as matérias, cada uma com uma faixa de minutos (mínimo, ideal e máximo).',
+    texto: 'O app organiza seus estudos pelo Método do Buda. Cada semana é um ciclo: você passa por todas as matérias, cada uma com uma faixa de minutos (mínimo, ideal e máximo).',
   },
   {
     ic: <IconeHoje />,
@@ -16,12 +16,12 @@ const PASSOS = [
   {
     ic: <IconeSomar />,
     titulo: 'Registre cada sessão',
-    texto: 'Terminou um bloco de estudo? Toque em Registrar e some os minutos. É isso que move o giro. As questões do Tec chegam pela leitura automática, ou você lança em Questões.',
+    texto: 'Terminou um bloco de estudo? Toque em Registrar e some os minutos. É isso que move o ciclo. As questões do Tec chegam pela leitura automática, ou você lança em Questões.',
   },
   {
     ic: <IconeGiro />,
-    titulo: 'Feche o giro no fim da semana',
-    texto: 'Quando todas as matérias chegam ao mínimo, feche o giro na tela Giro e comece o próximo. Painel, Raio-X e Histórico mostram a sua evolução.',
+    titulo: 'Feche o ciclo no fim da semana',
+    texto: 'Quando todas as matérias chegam ao mínimo, feche o ciclo na tela Ciclo e comece o próximo. Painel, Raio-X e Histórico mostram a sua evolução.',
   },
 ]
 

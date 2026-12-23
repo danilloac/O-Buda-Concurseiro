@@ -128,7 +128,7 @@ export function recadoDeConstancia(e: Pick<EstadoApp, 'sessoes' | 'log' | 'param
   const dia = (d: string) => diaDeEstudo(mapa, d, minimo, e.folgas)
   const h = dia(hoje)
   if (h.conta) return null
-  if (h.folga) return 'Hoje é dia de folga: a sequência segue de pé.'
+  if (h.folga) return 'Hoje é dia de pausa: a sequência segue de pé.'
   const o = dia(somarDias(hoje, -1))
   const s = sequencias(e, hoje)
   if (!o.conta && !o.folga && s.atual === 0 && s.recorde > 0) return 'Ontem ficou de fora, e tudo bem. Hoje é um novo dia.'
@@ -276,8 +276,8 @@ export function tempoNoPeriodo(e: EstadoApp, hoje: string, periodo: Periodo): Te
 }
 
 export const NOME_FRENTE: Record<FrenteSessao, string> = {
-  nucleo: 'Questões (núcleo)',
-  cauda: 'Questões (cauda)',
+  nucleo: 'Questões (raiz)',
+  cauda: 'Questões (ramos)',
   revisao: 'Revisão de teoria',
   erros: 'Caderno de erros',
   aula: 'Aula/Áudio',

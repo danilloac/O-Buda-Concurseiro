@@ -70,7 +70,7 @@ describe('matérias e tópicos', () => {
     expect(topicosDe(removerTopico(e2, n), m.id)).toHaveLength(antes)
   })
 
-  it('apagar matéria leva junto registros e tira do giro', () => {
+  it('apagar matéria leva junto registros e tira do ciclo', () => {
     const e = base()
     const id = e.giro.ordem[0]
     const e2 = removerMateria(e, id)
@@ -80,7 +80,7 @@ describe('matérias e tópicos', () => {
     expect(e2.editalItens.some((i) => i.materiaId === id)).toBe(false)
   })
 
-  it('corrigir a matéria de uma sessão move os minutos no giro', () => {
+  it('corrigir a matéria de uma sessão move os minutos no ciclo', () => {
     const e = base()
     const [x, y] = e.giro.ordem
     const s = registrarSessao(e, { data: e.giro.inicio, materiaId: x, frente: 'nucleo', minutos: 30 })

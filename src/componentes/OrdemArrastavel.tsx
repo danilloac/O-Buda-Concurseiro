@@ -156,7 +156,7 @@ export function OrdemArrastavel({ linhas, onOrdem }: { linhas: LinhaGiro[]; onOr
   }
 
   return (
-    <ol ref={olRef} className={`ordem-arrastavel${arrastando ? ' arrastando' : ''}`} aria-label="Ordem do giro">
+    <ol ref={olRef} className={`ordem-arrastavel${arrastando ? ' arrastando' : ''}`} aria-label="Ordem do ciclo">
       {lista.map((id, i) => {
         const l = porId.get(id)
         if (!l) return null

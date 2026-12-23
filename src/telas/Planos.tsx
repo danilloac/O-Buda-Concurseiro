@@ -34,7 +34,7 @@ export function Planos() {
       </header>
       <IntroTela id="planos" titulo="Estudando mais de um edital?">
         <p>
-          Cada plano tem as próprias matérias, giro, edital, histórico e metas. O app mostra sempre o plano ativo; troque aqui ou no seletor do menu. As
+          Cada plano tem as próprias matérias, ciclo, edital, histórico e metas. O app mostra sempre o plano ativo; troque aqui ou no seletor do menu. As
           leituras do Tec entram no plano ativo e também nos outros, nas matérias que eles já têm.
         </p>
       </IntroTela>
@@ -70,7 +70,7 @@ export function Planos() {
             <span className="mc-numeros">
               <span>
                 <b>{p.noGiro}</b>
-                <small>no giro</small>
+                <small>no ciclo</small>
               </span>
               <span>
                 <b>{p.itensEdital}</b>

@@ -12,8 +12,8 @@ function estadoV7(numeroGiro = 6) {
     parametros: { concurso: 'Meu concurso', horasPorDia: 2, diasPorSemana: 6, nivel: 'Avançado', minPorRevisao: 30, ritmoRevisaoHoras: 1.5, minPorInedita: 6, minPorErro: 1.5, metaAcerto: 0.75, errosPorDia: 10, tamanhoBloco: 3, espacamentoRevisao: 5 },
     materias: [
       { id: 'portugues', nome: 'Português', entraNoGiro: true, nivel: 'Dificuldade', minimo: 9, ideal: 15, maximo: 21, caudaNoIdeal: 0, extraVaiPara: 'Caderno único' },
-      { id: 'dir-adm', nome: 'Direito Administrativo', entraNoGiro: false, nivel: 'Lei seca', minimo: 0, ideal: 0, maximo: 0, caudaNoIdeal: 0, extraVaiPara: 'Núcleo' },
-      { id: 'arquivologia', nome: 'Arquivologia', entraNoGiro: true, nivel: 'Facilidade', minimo: 6, ideal: 9, maximo: 12, caudaNoIdeal: 0, extraVaiPara: 'Núcleo' },
+      { id: 'dir-adm', nome: 'Direito Administrativo', entraNoGiro: false, nivel: 'Lei seca', minimo: 0, ideal: 0, maximo: 0, caudaNoIdeal: 0, extraVaiPara: 'Raiz' },
+      { id: 'arquivologia', nome: 'Arquivologia', entraNoGiro: true, nivel: 'Facilidade', minimo: 6, ideal: 9, maximo: 12, caudaNoIdeal: 0, extraVaiPara: 'Raiz' },
     ],
     giro: { numero: numeroGiro, inicio: '2026-11-21', ordem: ['arquivologia', 'portugues'], marcacoes: { portugues: { blocos: [true, true], erros: true, revisao: false } } },
     historico: atual.historico.filter((g) => g.numero < 6),
@@ -37,7 +37,7 @@ describe('migração v7 → v8 (metas em minutos)', () => {
     expect(e.giro.ordem.at(-1)).toBe('arquivologia')
   })
 
-  it('quem estava no Giro 6 entra no Giro 7 da planilha', () => {
+  it('quem estava no Ciclo 6 entra no Ciclo 7 da planilha', () => {
     const e = migrar(estadoV7())
     expect(e.historico.at(-1)).toMatchObject({ numero: 6, fechamento: '2026-11-27' })
     expect(e.giro).toMatchObject({ numero: 7, inicio: '2026-11-27', errosMin: 0 })
@@ -45,20 +45,20 @@ describe('migração v7 → v8 (metas em minutos)', () => {
     expect(linhasDoGiro(e).every((l) => Number.isFinite(l.metas.ideal))).toBe(true)
   })
 
-  it('giro já fechado no app recomeça os minutos sem perder o número', () => {
+  it('ciclo já fechado no app recomeça os minutos sem perder o número', () => {
     const e = migrar(estadoV7(9))
     expect(e.giro).toMatchObject({ numero: 9, inicio: '2026-11-21', marcacoes: {}, errosMin: 0 })
     expect(e.historico.some((g) => g.numero === 6)).toBe(false)
   })
 
-  it('tira os lembretes que viraram matéria do giro', () => {
+  it('tira os lembretes que viraram matéria do ciclo', () => {
     const ids = migrar(estadoV7()).lembretes.map((l) => l.id)
     expect(ids).toEqual(['redacao', 'simulado', 'erros-rec', 'regimento'])
   })
 })
 
-describe('migração v9 → v10 (núcleo e cauda em todas)', () => {
-  it('abre núcleo e cauda em todas as matérias; depois disso a escolha fica', () => {
+describe('migração v9 → v10 (raiz e ramos em todas)', () => {
+  it('abre raiz e ramos em todas as matérias; depois disso a escolha fica', () => {
     const e9 = { ...estadoInicial(), versao: 9 }
     e9.materias = e9.materias.map((m) => ({ ...m, temCauda: m.id !== 'portugues' }))
     const e = migrar(e9)

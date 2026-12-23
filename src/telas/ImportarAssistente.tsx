@@ -240,7 +240,7 @@ export function ImportarAssistente() {
           </button>
         ) : (
           <button className="botao" disabled={!r.materias.length} onClick={salvar}>
-            Salvar e ir para o giro
+            Salvar e ir para o ciclo
           </button>
         )}
       </div>
@@ -291,7 +291,7 @@ function PassoConcurso(p: {
           <p className="discreto">
             {p.modo === 'acrescentar'
               ? 'Itens parecidos com os que você já tem viram “Ambos”; os outros ficam “Só ' + (r.concurso.trim() || 'este concurso') + '”. Seu progresso fica.'
-              : 'O edital atual sai e o status dos itens volta a “Não visto”. Matérias, Log e giro ficam.'}
+              : 'O edital atual sai e o status dos itens volta a “Não visto”. Matérias, Log e ciclo ficam.'}
           </p>
           <button className="botao secundario pequeno" onClick={p.revisarAtual}>
             Só refazer pesos e incidência do edital atual
@@ -700,7 +700,7 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
       <section className="cartao formulario">
         <h2>O que mais cai</h2>
         <p className="discreto">
-          A incidência diz quanto cada item pesa dentro da matéria. Item com 3% ou mais das questões é <b>núcleo</b>, abaixo disso é <b>cauda</b>,
+          A incidência diz quanto cada item pesa dentro da matéria. Item com 3% ou mais das questões é <b>raiz</b>, abaixo disso é <b>ramos</b>,
           como na planilha. Use uma fonte ou várias: as contagens se somam. Sem nenhuma, vale a relevância [0 a 5] da árvore.
         </p>
         {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
@@ -827,7 +827,7 @@ function MateriaIncidencia({ m, total }: { m: MateriaRascunho; total: number }) 
         <span className="eg-conta">{incid ? `${incid} q.` : forcaDaMateria(m).fonte === 'relevancia' ? 'relevância' : 'sem dado'}</span>
         <span className="eg-log discreto">
           {total > 0 && incid ? `${fmtPct(incid / total)} das questões · ` : ''}
-          {nucleo || cauda ? `${nucleo} núcleo, ${cauda} cauda` : 'sem incidência'}
+          {nucleo || cauda ? `${nucleo} raiz, ${cauda} ramos` : 'sem incidência'}
         </span>
       </summary>
       <ol className="eg-itens">
@@ -839,7 +839,7 @@ function MateriaIncidencia({ m, total }: { m: MateriaRascunho; total: number }) 
             </span>
             {fx[k] && (
               <span className={`chip faixa-${fx[k] === 'núcleo' ? 'nucleo' : fx[k]}`}>
-                {fx[k] === 'fora' ? 'sem questões' : fx[k]}
+                {fx[k] === 'fora' ? 'sem questões' : fx[k] === 'núcleo' ? 'raiz' : 'ramos'}
                 {pct[k] ? ` ${fmtPct(pct[k])}` : ''}
               </span>
             )}
@@ -902,19 +902,19 @@ function PassoPrevia(p: {
 
   return (
     <section className="cartao formulario">
-      <h2>Como fica o seu giro</h2>
+      <h2>Como fica o seu ciclo</h2>
       <p className="discreto">
-        Minutos de inéditas por giro (semana), no ideal. Saem das questões × peso de cada matéria e do seu nível nela (o acerto no Log). Use − e + para
+        Minutos de inéditas por ciclo (semana), no ideal. Saem das questões × peso de cada matéria e do seu nível nela (o acerto no Log). Use − e + para
         dar mais ou menos peso a uma matéria antes de salvar.
       </p>
       {p.modo !== 'atualizar' && (
         <div className="checks">
           <button type="button" className={`check${p.novasNoGiro ? ' feito' : ''}`} aria-pressed={p.novasNoGiro} onClick={() => p.setNovasNoGiro(!p.novasNoGiro)}>
-            <span className="caixa">{p.novasNoGiro ? '✓' : ''}</span> Matérias novas entram no giro
+            <span className="caixa">{p.novasNoGiro ? '✓' : ''}</span> Matérias novas entram no ciclo
           </button>
           {p.modo === 'substituir' && (
             <button type="button" className={`check${p.tirar ? ' feito' : ''}`} aria-pressed={p.tirar} onClick={() => p.setTirar(!p.tirar)}>
-              <span className="caixa">{p.tirar ? '✓' : ''}</span> Tirar do giro as matérias que não estão neste edital
+              <span className="caixa">{p.tirar ? '✓' : ''}</span> Tirar do ciclo as matérias que não estão neste edital
             </button>
           )}
         </div>
@@ -936,7 +936,7 @@ function PassoPrevia(p: {
                 <span className="discreto">
                   {m.questoesProva ?? `${m.itensEdital} itens`}
                   {m.questoesProva !== null ? ' questões' : ''} × {m.pesoBloco}
-                  {fx.includes('cauda') ? ` · ${fx.filter((f) => f === 'núcleo').length} núcleo / ${fx.filter((f) => f === 'cauda').length} cauda` : ''}
+                  {fx.includes('cauda') ? ` · ${fx.filter((f) => f === 'núcleo').length} raiz / ${fx.filter((f) => f === 'cauda').length} ramos` : ''}
                   {!daqui ? ' · fora deste edital' : ''}
                 </span>
                 {novo && <TresTempos faixa={novo} fmt={horas} unidade="" pequeno className="tp-tempos" />}

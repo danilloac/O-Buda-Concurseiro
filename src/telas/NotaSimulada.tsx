@@ -61,7 +61,7 @@ export function NotaSimulada() {
       </header>
       <IntroTela id="nota-simulada" titulo="Quanto você tiraria se a prova fosse hoje">
         <p>
-          O app pega o seu acerto em cada matéria nas questões feitas neste giro, distribui as questões da prova pelo edital e aplica as regras de pontuação (peso de cada bloco, nota mínima e
+          O app pega o seu acerto em cada matéria nas questões feitas neste ciclo, distribui as questões da prova pelo edital e aplica as regras de pontuação (peso de cada bloco, nota mínima e
           corte). Mude o % de uma matéria para simular "e se eu subir para 80%?". Para lançar uma prova que você fez, use{' '}
           <Link to="/simulados">Simulados</Link>.
         </p>
@@ -79,7 +79,7 @@ export function NotaSimulada() {
         <>
           <section className={`cartao ns-hero ${res.situacao}`} aria-label="Nota estimada">
             <div className="ns-nota">
-              <span className="kpi-rotulo">{doGiro ? `Nota do Giro ${estado.giro.numero}` : 'Nota com todo o histórico'}</span>
+              <span className="kpi-rotulo">{doGiro ? `Nota do Ciclo ${estado.giro.numero}` : 'Nota com todo o histórico'}</span>
               <div className="ns-numero">
                 <b>{fmtNota(res.nota)}</b>
                 <span>de 10</span>
@@ -117,7 +117,7 @@ export function NotaSimulada() {
               <div className="segmentado mini" role="radiogroup" aria-labelledby="ns-fonte">
                 {(
                   [
-                    ['giro', `Giro ${estado.giro.numero} (desde ${ddmm(estado.giro.inicio)})`],
+                    ['giro', `Ciclo ${estado.giro.numero} (desde ${ddmm(estado.giro.inicio)})`],
                     ['tudo', 'Todo o histórico'],
                   ] as const
                 ).map(([v, t]) => (
@@ -179,7 +179,7 @@ function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null
     dica: (
       <>
         <b>
-          Giro {g.numero}
+          Ciclo {g.numero}
           {g.emAndamento ? ' (em andamento)' : ''}
         </b>
         <br />
@@ -191,14 +191,14 @@ function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null
   return (
     <section className="cartao ns-historico" aria-label="Histórico das notas simuladas">
       <div className="secao-titulo">
-        <h2>Histórico por giro</h2>
-        <span className="discreto">cada giro só com as questões feitas nele</span>
+        <h2>Histórico por ciclo</h2>
+        <span className="discreto">cada ciclo só com as questões feitas nele</span>
       </div>
       {comNota.length >= 2 && (
         <GraficoLinha
           pontos={pontos}
           formato={(v) => fmtNota(v * 10, 1)}
-          rotuloEixo="Nota simulada em cada giro"
+          rotuloEixo="Nota simulada em cada ciclo"
           referencia={corte !== null ? { valor: corte / 10, rotulo: `corte ${fmtNota(corte)}` } : undefined}
         />
       )}
@@ -206,7 +206,7 @@ function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null
         <table className="tabela ns-tabela-hist">
           <thead>
             <tr>
-              <th scope="col">Giro</th>
+              <th scope="col">Ciclo</th>
               <th scope="col" className="num">Questões</th>
               {giros[0]?.res.blocos.map((b) => (
                 <th key={b.nome} scope="col" className="num">
@@ -224,7 +224,7 @@ function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null
               return (
                 <tr key={g.numero} className={g.emAndamento ? 'atual' : ''}>
                   <th scope="row">
-                    Giro {g.numero}
+                    Ciclo {g.numero}
                     <small className="discreto ns-hist-datas">
                       {g.inicio ? `${ddmm(g.inicio)} a ${ddmm(g.fim)}` : `até ${ddmm(g.fim)}`}
                       {g.emAndamento ? ' · em andamento' : ''}
@@ -246,7 +246,7 @@ function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null
           </tbody>
         </table>
       </div>
-      <p className="discreto ns-cobertura">Calculado com as regras do edital de agora. Matérias sem questões no giro ficam fora da nota daquele giro.</p>
+      <p className="discreto ns-cobertura">Calculado com as regras do edital de agora. Matérias sem questões no ciclo ficam fora da nota daquele ciclo.</p>
     </section>
   )
 }

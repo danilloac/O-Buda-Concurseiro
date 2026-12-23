@@ -28,7 +28,7 @@ export function ZerarQuestoes() {
     <section className="cartao zerar zerar-questoes" id="zerar-questoes">
       <h2>Zerar questões</h2>
       <p className="discreto">
-        Apaga as questões lançadas no Log do plano <b>{estado.parametros.concurso || 'atual'}</b>. Estudos, simulados, giros, edital e o caderno
+        Apaga as questões lançadas no Log do plano <b>{estado.parametros.concurso || 'atual'}</b>. Estudos, simulados, ciclos, edital e o caderno
         de erros continuam.
       </p>
       {feito && !aberto && (

@@ -45,12 +45,12 @@ export function LinksDaMateria({ m, compacto }: { m: Materia; compacto?: boolean
   return (
     <div className={`links-cadernos${compacto ? ' compacto' : ''}`}>
       <CampoLink
-        rotulo={m.temCauda ? 'Caderno do núcleo' : 'Caderno'}
+        rotulo={m.temCauda ? 'Caderno da raiz' : 'Caderno'}
         valor={m.cadernos?.nucleo}
         onValor={(v) => atualizar((e) => alterarCadernos(e, m.id, { nucleo: v }))}
       />
       {m.temCauda && (
-        <CampoLink rotulo="Caderno da cauda" valor={m.cadernos?.cauda} onValor={(v) => atualizar((e) => alterarCadernos(e, m.id, { cauda: v }))} />
+        <CampoLink rotulo="Caderno dos ramos" valor={m.cadernos?.cauda} onValor={(v) => atualizar((e) => alterarCadernos(e, m.id, { cauda: v }))} />
       )}
     </div>
   )
@@ -83,7 +83,7 @@ export function CartaoLinksCadernos() {
         </button>
       </div>
       <p className="discreto">
-        Cole o link de cada caderno (núcleo, cauda e erros). Na fila do Hoje, o item vira um botão que abre o caderno certo em outra aba.{' '}
+        Cole o link de cada caderno (raiz, ramos e erros). Na fila do Hoje, o item vira um botão que abre o caderno certo em outra aba.{' '}
         {comLink}/{materias.length} matérias com link{estado.parametros.linkCadernoErros ? ', caderno de erros com link' : ''}.
       </p>
       {aberto && (

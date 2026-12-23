@@ -110,7 +110,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           </div>
           <h2 className="proximo-titulo">Tudo no máximo da semana</h2>
           <p className="proximo-detalhe">
-            Todas as matérias, o caderno de erros e a revisão bateram o máximo. Hora de descansar: o descanso também faz parte do giro. Se quiser estudar mais,
+            Todas as matérias, o caderno de erros e a revisão bateram o máximo. Hora de descansar: o descanso também faz parte do ciclo. Se quiser estudar mais,
             pode registrar normalmente.
           </p>
           <div className="proximo-acoes">

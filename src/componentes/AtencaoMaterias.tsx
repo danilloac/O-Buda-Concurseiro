@@ -21,7 +21,7 @@ export function EtiquetasRitmo({ r, uma = false }: { r: RitmoMateria | undefined
         </span>
       )}
       {r.atrasada && !(uma && r.parada) && (
-        <span className="ritmo-tag atraso" title="Quanto falta para estar no ritmo do ideal, pelos dias que o giro já tem">
+        <span className="ritmo-tag atraso" title="Quanto falta para estar no ritmo do ideal, pelos dias que o ciclo já tem">
           {r.atraso} min atrás do ritmo
         </span>
       )}
@@ -69,11 +69,11 @@ export function AtencaoMaterias({ linhas, hoje, limite = 4, recolhido = false }:
           </button>
         ) : (
           <Link to="/giro" className="link-discreto">
-            Ver o giro →
+            Ver o ciclo →
           </Link>
         )}
       </div>
-      <p className="discreto">Paradas há {diasParada(estado.parametros)} dias ou mais, ou atrás do ritmo do ideal pelos dias que o giro já tem.</p>
+      <p className="discreto">Paradas há {diasParada(estado.parametros)} dias ou mais, ou atrás do ritmo do ideal pelos dias que o ciclo já tem.</p>
       <ul className="atencao-lista">
         {lista.slice(0, limite).map((r) => (
           <li key={r.materiaId}>
@@ -98,7 +98,7 @@ export function AtencaoMaterias({ linhas, hoje, limite = 4, recolhido = false }:
           </li>
         ))}
       </ul>
-      {lista.length > limite && <p className="discreto pd-mais">e mais {lista.length - limite} no giro</p>}
+      {lista.length > limite && <p className="discreto pd-mais">e mais {lista.length - limite} no ciclo</p>}
     </section>
   )
 }

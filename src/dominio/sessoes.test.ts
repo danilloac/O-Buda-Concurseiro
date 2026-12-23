@@ -9,7 +9,7 @@ const base = () => {
 }
 
 describe('sessões de estudo', () => {
-  it('guarda a sessão com data e soma no giro atual', () => {
+  it('guarda a sessão com data e soma no ciclo atual', () => {
     const e = base()
     const id = e.giro.ordem[0]
     const n = registrarSessao(e, { data: '2026-12-04', materiaId: id, frente: 'nucleo', minutos: 25, topico: ' Atos ', origem: 'foco' })
@@ -24,7 +24,7 @@ describe('sessões de estudo', () => {
     expect(n.sessoes[0].materiaId).toBeNull()
   })
 
-  it('data antes do giro atual fica só no histórico', () => {
+  it('data antes do ciclo atual fica só no histórico', () => {
     const e = base()
     const id = e.giro.ordem[0]
     const n = registrarSessao(e, { data: '2026-11-28', materiaId: id, frente: 'nucleo', minutos: 30 })
@@ -55,13 +55,13 @@ describe('fila do próximo estudo', () => {
     expect(pulada).toHaveLength(fila.length)
   })
 
-  it('mostra os minutos de cada parte (núcleo e cauda)', () => {
+  it('mostra os minutos de cada parte (raiz e ramos)', () => {
     const e = base()
     const plano = planoDoDia(e, 4, linhasDoGiro(e))
     const pm = (nucleo: number, cauda: number) => ({ ...plano, materias: [{ ...plano.materias[0], materia: { ...plano.materias[0].materia, temCauda: true }, nucleo, cauda, minutos: nucleo + cauda }] })
-    expect(filaDoDia(pm(10, 5), [], 'x')[0].detalhe).toBe('10 min de questões do núcleo, depois 5 min de cauda')
-    expect(filaDoDia(pm(0, 5), [], 'x')[0].detalhe).toBe('5 min de questões da cauda')
-    expect(filaDoDia(pm(12, 0), [], 'x')[0].detalhe).toBe('12 min de questões do núcleo')
+    expect(filaDoDia(pm(10, 5), [], 'x')[0].detalhe).toBe('10 min de questões da raiz, depois 5 min de ramos')
+    expect(filaDoDia(pm(0, 5), [], 'x')[0].detalhe).toBe('5 min de questões dos ramos')
+    expect(filaDoDia(pm(12, 0), [], 'x')[0].detalhe).toBe('12 min de questões da raiz')
   })
 
   it('sem horas hoje, usa o que falta para o mínimo', () => {
@@ -74,7 +74,7 @@ describe('fila do próximo estudo', () => {
 })
 
 describe('editar e apagar sessões', () => {
-  it('apagar desconta do giro; editar troca os minutos', async () => {
+  it('apagar desconta do ciclo; editar troca os minutos', async () => {
     const { editarSessao, removerSessao } = await import('./sessoes')
     const e = base()
     const id = e.giro.ordem[0]
@@ -92,7 +92,7 @@ describe('editar e apagar sessões', () => {
     expect(antiga.sessoes[0].giro).toBe(0)
   })
 
-  it('corrigir sessão do dia em que o giro fechou não a joga no giro novo', async () => {
+  it('corrigir sessão do dia em que o ciclo fechou não a joga no ciclo novo', async () => {
     const { editarSessao } = await import('./sessoes')
     const { fecharGiro } = await import('./giro')
     const e = base()
@@ -106,7 +106,7 @@ describe('editar e apagar sessões', () => {
   })
 })
 
-describe('minutos do giro no dia a dia', () => {
+describe('minutos do ciclo no dia a dia', () => {
   const base = () => estadoInicial() // giro 7 veio da planilha com 30 min de Português sem sessão
 
   it('acha os minutos da planilha que não têm sessão', () => {
@@ -114,7 +114,7 @@ describe('minutos do giro no dia a dia', () => {
     expect(fora).toContainEqual({ materiaId: 'portugues', frente: 'nucleo', minutos: 30 })
   })
 
-  it('dar uma data cria a sessão sem somar de novo no giro', () => {
+  it('dar uma data cria a sessão sem somar de novo no ciclo', () => {
     const e = base()
     const d = datarMinutosSemData(e, '2026-11-28')
     expect(d.giro).toEqual(e.giro)
@@ -123,7 +123,7 @@ describe('minutos do giro no dia a dia', () => {
     expect(minutosSemData(d)).toEqual([])
   })
 
-  it('+5 na tela Giro vira sessão de hoje e soma no giro', () => {
+  it('+5 na tela Ciclo vira sessão de hoje e soma no ciclo', () => {
     const e = ajustarNoGiro(base(), 'portugues', 'nucleo', 5, '2026-12-06')
     expect(e.giro.marcacoes.portugues.nucleo).toBe(35)
     expect(e.sessoes.at(-1)).toMatchObject({ data: '2026-12-06', materiaId: 'portugues', minutos: 5, origem: 'giro', giro: 7 })
@@ -151,14 +151,14 @@ describe('corrigir minutos sem data', () => {
   const base = () => estadoInicial()
   const pt = { materiaId: 'portugues', frente: 'nucleo' } as const
 
-  it('editar vira sessão com os dados novos e acerta o giro', () => {
+  it('editar vira sessão com os dados novos e acerta o ciclo', () => {
     const e = editarSemData(base(), pt, { ...pt, minutos: 20, data: '2026-11-29', topico: 'Crase', obs: '' })
     expect(e.giro.marcacoes.portugues.nucleo).toBe(20)
     expect(e.sessoes.at(-1)).toMatchObject({ data: '2026-11-29', minutos: 20, topico: 'Crase', giro: 7 })
     expect(minutosSemData(e).some((x) => x.materiaId === 'portugues')).toBe(false)
   })
 
-  it('apagar tira os minutos do giro', () => {
+  it('apagar tira os minutos do ciclo', () => {
     const e = apagarSemData(base(), pt)
     expect(e.giro.marcacoes.portugues.nucleo).toBe(0)
     expect(e.sessoes).toEqual([])

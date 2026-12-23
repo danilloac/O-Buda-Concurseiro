@@ -25,7 +25,7 @@ export function Historico() {
   const media = duracaoMedia(linhas)
   const [params, setParams] = useSearchParams()
   const aba = params.get('aba') === 'giros' ? 'giros' : 'dias'
-  const nome = (l: (typeof linhas)[number]) => `Giro ${l.numero}${l.emAndamento ? ' (em andamento)' : ''}`
+  const nome = (l: (typeof linhas)[number]) => `Ciclo ${l.numero}${l.emAndamento ? ' (em andamento)' : ''}`
 
   const colunas: Ponto[] = linhas.map((l) => ({
     rotulo: `G${l.numero}`,
@@ -63,21 +63,21 @@ export function Historico() {
           Dia a dia
         </button>
         <button type="button" role="tab" aria-selected={aba === 'giros'} onClick={() => setParams({ aba: 'giros' }, { replace: true })}>
-          Giros
+          Ciclos
         </button>
       </div>
       {aba === 'dias' ? (
         <HistoricoDias />
       ) : (
         <>
-      <IntroTela id="historico" titulo="Os giros que você já fechou">
+      <IntroTela id="historico" titulo="Os ciclos que você já fechou">
         <p>Cada linha é uma semana: quantas matérias chegaram ao mínimo e quantos minutos foram feitos. Bom para ver se o ritmo está subindo.</p>
       </IntroTela>
 
 
-      <section className="kpis" aria-label="Resumo dos giros">
+      <section className="kpis" aria-label="Resumo dos ciclos">
         <div className="kpi">
-          <span className="kpi-rotulo">Giros fechados</span>
+          <span className="kpi-rotulo">Ciclos fechados</span>
           <b>{fechados.length}</b>
           <span className="discreto">
             {resumo.concluidas} de {resumo.totalMaterias} matérias no atual
@@ -86,43 +86,43 @@ export function Historico() {
         <div className="kpi">
           <span className="kpi-rotulo">Duração média</span>
           <b>{media === null ? '—' : `${String(Math.round(media * 10) / 10).replace('.', ',')} d`}</b>
-          <span className="discreto">por giro fechado</span>
+          <span className="discreto">por ciclo fechado</span>
         </div>
         <div className="kpi">
           <span className="kpi-rotulo">Último fechamento</span>
           <b>{fechados.length ? dm(fechados.at(-1)!.fim) : '—'}</b>
-          <span className="discreto">{fechados.length ? `giro ${fechados.at(-1)!.numero}` : 'nenhum ainda'}</span>
+          <span className="discreto">{fechados.length ? `ciclo ${fechados.at(-1)!.numero}` : 'nenhum ainda'}</span>
         </div>
       </section>
 
       <div className="grade graficos">
         <section className="cartao">
           <div className="secao-titulo">
-            <h2>Questões por giro</h2>
+            <h2>Questões por ciclo</h2>
             <span className="discreto">do Log</span>
           </div>
-          <GraficoColunas pontos={colunas} formato={(v) => String(v)} rotuloEixo="Questões resolvidas em cada giro" />
+          <GraficoColunas pontos={colunas} formato={(v) => String(v)} rotuloEixo="Questões resolvidas em cada ciclo" />
         </section>
         <section className="cartao">
           <div className="secao-titulo">
-            <h2>Acerto por giro</h2>
+            <h2>Acerto por ciclo</h2>
           </div>
-          <GraficoLinha pontos={acerto} formato={pct0} rotuloEixo="Percentual de acerto em cada giro" referencia={{ valor: meta, rotulo: `meta ${pct0(meta)}` }} />
+          <GraficoLinha pontos={acerto} formato={pct0} rotuloEixo="Percentual de acerto em cada ciclo" referencia={{ valor: meta, rotulo: `meta ${pct0(meta)}` }} />
         </section>
       </div>
 
       <section className="cartao" style={{ marginTop: 14 }}>
         <div className="secao-titulo">
-          <h2>Giro a giro</h2>
+          <h2>Ciclo a ciclo</h2>
           <Link className="botao secundario pequeno" to="/giro">
-            Ir para o giro atual
+            Ir para o ciclo atual
           </Link>
         </div>
         <div className="tabela-rolagem">
           <table className="tabela">
             <thead>
               <tr>
-                <th scope="col">Giro</th>
+                <th scope="col">Ciclo</th>
                 <th scope="col">Período</th>
                 <th scope="col" className="num">Dias</th>
                 <th scope="col" className="num">Matérias</th>
@@ -156,8 +156,8 @@ export function Historico() {
           </table>
         </div>
         <p className="discreto legenda-meta">
-          Os giros 1 a 6 vêm da aba Histórico da planilha, que conta dias com caderno de erros e com revisão. Desde o giro 7 as metas são em
-          minutos, e os giros fechados no app guardam os minutos de caderno de erros e de revisão. O Log começa em 21/10, por isso o giro 1 não tem
+          Os ciclos 1 a 6 vêm da aba Histórico da planilha, que conta dias com caderno de erros e com revisão. Desde o ciclo 7 as metas são em
+          minutos, e os ciclos fechados no app guardam os minutos de caderno de erros e de revisão. O Log começa em 21/10, por isso o ciclo 1 não tem
           questões.
         </p>
       </section>
