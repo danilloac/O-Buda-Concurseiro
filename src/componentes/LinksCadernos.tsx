@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { alterarCadernos, alterarLinkErros, linkValido, normalizarLink } from '../dominio/cadernos'
-import type { Materia } from '../dominio/tipos'
+import { alterarProgresso } from '../dominio/marcos'
+import type { Materia, ParteCaderno } from '../dominio/tipos'
 import { IconeAbrir } from './Icones'
 
 /** Campo de link que grava ao sair (aceita o link, o endereço sem https:// ou o número do caderno do Tec). */
@@ -39,6 +40,31 @@ export function CampoLink({ rotulo, valor, onValor, id }: { rotulo: string; valo
   )
 }
 
+/** Total de questões do caderno (o Tec mostra o número; a leitura do Tec também preenche). */
+function CampoTotal({ m, parte }: { m: Materia; parte: ParteCaderno }) {
+  const { atualizar } = useEstado()
+  const total = m.progresso?.[parte]?.total
+  const [texto, setTexto] = useState(total ? String(total) : '')
+  useEffect(() => setTexto(total ? String(total) : ''), [total])
+  return (
+    <label className="campo campo-total">
+      <span>Total de questões</span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        value={texto}
+        placeholder="Ex.: 300"
+        onChange={(ev) => setTexto(ev.target.value)}
+        onBlur={() => {
+          const n = Math.round(Number(texto))
+          if ((n >= 1 ? n : undefined) !== total) atualizar((e) => alterarProgresso(e, m.id, parte, { total: n >= 1 ? n : null }))
+        }}
+      />
+    </label>
+  )
+}
+
 /** Links do núcleo e da cauda de uma matéria (ou do caderno único, sem cauda). */
 export function LinksDaMateria({ m, compacto }: { m: Materia; compacto?: boolean }) {
   const { atualizar } = useEstado()
@@ -49,8 +75,12 @@ export function LinksDaMateria({ m, compacto }: { m: Materia; compacto?: boolean
         valor={m.cadernos?.nucleo}
         onValor={(v) => atualizar((e) => alterarCadernos(e, m.id, { nucleo: v }))}
       />
+      <CampoTotal m={m} parte="nucleo" />
       {m.temCauda && (
-        <CampoLink rotulo="Caderno dos ramos" valor={m.cadernos?.cauda} onValor={(v) => atualizar((e) => alterarCadernos(e, m.id, { cauda: v }))} />
+        <>
+          <CampoLink rotulo="Caderno dos ramos" valor={m.cadernos?.cauda} onValor={(v) => atualizar((e) => alterarCadernos(e, m.id, { cauda: v }))} />
+          <CampoTotal m={m} parte="cauda" />
+        </>
       )}
     </div>
   )

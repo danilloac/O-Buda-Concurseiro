@@ -13,6 +13,7 @@ import {
   type FaixaMinutos,
   type LinhaGiro,
 } from '../dominio/giro'
+import { EtapaDoItem } from './EtapasCadernos'
 import { ParouEm } from './ParouEm'
 import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
@@ -146,6 +147,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           )}
         </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
+        {(x.frente === 'nucleo' || x.frente === 'cauda') && <EtapaDoItem materiaId={x.materiaId} parte={x.frente} />}
         {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos)} />

@@ -1,4 +1,4 @@
-import type { EstadoApp, LogQuestao } from './tipos'
+import type { EstadoApp, LogQuestao, ParteCaderno } from './tipos'
 
 export interface Totais {
   resolvidas: number
@@ -44,6 +44,8 @@ export interface Rascunho {
   resolvidas: number
   acertos: number
   obs: string
+  /** Caderno da matéria (raiz ou ramos). Só vale em matéria com ramos. */
+  parte?: ParteCaderno
 }
 
 /** Mensagem de erro para o formulário, ou null se está tudo certo. */

@@ -22,6 +22,7 @@ import {
   type Rascunho,
 } from '../dominio/log'
 import { resumoDoGiro } from '../dominio/giro'
+import { CartaoEtapas } from '../componentes/EtapasCadernos'
 
 const DIAS_POR_PAGINA = 3
 
@@ -32,10 +33,12 @@ interface Campos {
   resolvidas: string
   acertos: string
   obs: string
+  parte: 'nucleo' | 'cauda'
 }
 
-const paraRascunho = (c: Campos): Rascunho => ({
+const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => ({
   ...c,
+  parte: temCauda ? c.parte : undefined,
   resolvidas: c.resolvidas === '' ? NaN : Number(c.resolvidas),
   acertos: c.acertos === '' ? NaN : Number(c.acertos),
 })
@@ -61,6 +64,7 @@ export function Registrar() {
     resolvidas: '',
     acertos: '',
     obs: '',
+    parte: 'nucleo',
   })
 
   const [campos, setCampos] = useState<Campos>(() => vazio())
@@ -80,7 +84,8 @@ export function Registrar() {
   }, [aviso])
 
   const sugestoes = useMemo(() => sugestoesDeTopico(estado, campos.materiaId), [estado, campos.materiaId])
-  const rascunho = paraRascunho(campos)
+  const temCauda = estado.materias.find((m) => m.id === campos.materiaId)?.temCauda ?? false
+  const rascunho = paraRascunho(campos, temCauda)
   const previa =
     Number.isFinite(rascunho.resolvidas) && rascunho.resolvidas > 0 && Number.isFinite(rascunho.acertos)
       ? Math.min(1, rascunho.acertos / rascunho.resolvidas)
@@ -93,7 +98,7 @@ export function Registrar() {
 
   const enviar = (ev: FormEvent) => {
     ev.preventDefault()
-    const r = paraRascunho(campos)
+    const r = paraRascunho(campos, temCauda)
     const problema = validar(r)
     if (problema) {
       setErro(problema)
@@ -125,6 +130,7 @@ export function Registrar() {
       resolvidas: String(l.resolvidas),
       acertos: String(l.acertos),
       obs: l.obs,
+      parte: l.parte ?? 'nucleo',
     })
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -171,6 +177,8 @@ export function Registrar() {
         ))}
       </section>
 
+      <CartaoEtapas />
+
       <div className="grade duas">
         <form ref={formRef} className="cartao formulario" onSubmit={enviar} noValidate>
           <div className="secao-titulo">
@@ -207,6 +215,16 @@ export function Registrar() {
               </select>
             </label>
           </div>
+
+          {temCauda && (
+            <label className="campo">
+              <span>Caderno</span>
+              <select id="log-parte" value={campos.parte} onChange={muda('parte')}>
+                <option value="nucleo">Raiz</option>
+                <option value="cauda">Ramos</option>
+              </select>
+            </label>
+          )}
 
           <label className="campo">
             <span>Tópico (nome do filtro do Tec)</span>

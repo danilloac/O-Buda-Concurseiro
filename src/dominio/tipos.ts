@@ -82,11 +82,41 @@ export interface Materia {
   questoesProva: number | null
   /** Links dos cadernos (Tec ou outro site). Sem cauda, o do núcleo é o caderno único. */
   cadernos?: CadernosMateria
+  /** Total de questões, etapas e marcos de cada caderno. */
+  progresso?: Partial<Record<ParteCaderno, ProgressoCaderno>>
 }
 
 export interface CadernosMateria {
   nucleo?: string
   cauda?: string
+}
+
+/** Parte da matéria que tem caderno de questões (a raiz é o `nucleo`; os ramos, a `cauda`). */
+export type ParteCaderno = 'nucleo' | 'cauda'
+
+/** Um marco (25, 50, 75 ou 100%) já batido, com o acerto até ali para comparar os trechos. */
+export interface MarcoBatido {
+  pct: 25 | 50 | 75 | 100
+  feitas: number
+  acertos: number
+  em: string // AAAA-MM-DD
+  resgatado: boolean
+}
+
+/** Etapas e marcos de um caderno de questões. Sem `total`, o caderno fica sem etapas. */
+export interface ProgressoCaderno {
+  total?: number
+  /** Questões por etapa (padrão 30). */
+  etapa?: number
+  /** Recompensa de cada marco (25, 50, 75 e 100%). Vazio ou ausente = a sugerida. */
+  recompensas?: string[]
+  /** Número do caderno no Tec, guardado na leitura. */
+  tecId?: string
+  /** Última leitura do Tec: resolvidas e acertos do caderno inteiro até essa data. */
+  tecResolvidas?: number
+  tecAcertos?: number
+  tecEm?: string
+  marcos?: MarcoBatido[]
 }
 
 /** Minutos estudados numa matéria no giro atual. */
@@ -159,6 +189,8 @@ export interface LogQuestao {
   resolvidas: number
   acertos: number
   obs: string
+  /** Caderno da matéria a que as questões pertencem (ausente = raiz / caderno único). */
+  parte?: ParteCaderno
   /** Nome da matéria no plano de onde a linha veio (histórico trazido para um plano novo). */
   materiaNome?: string
 }
