@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { alterarCadernos } from './cadernos'
-import { alterarProgresso, cadernosTerminados, etapasDoCaderno, idDoCaderno, marcoPendente, registrarMarcosVistos } from './marcos'
+import { alterarProgresso, cadernosTerminados, etapaSemTotal, etapasDoCaderno, idDoCaderno, marcoPendente, registrarMarcosVistos } from './marcos'
 import { aplicarLeituraTec } from './tec'
 import type { EstadoApp, LogQuestao } from './tipos'
 
@@ -23,6 +23,12 @@ const mat = (e: EstadoApp) => e.materias.find((m) => m.id === MAT)!
 describe('Etapas e marcos dos cadernos', () => {
   it('sem total não há etapas', () => {
     expect(etapasDoCaderno(mat(estadoInicial()), 'nucleo', [])).toBeNull()
+  })
+
+  it('sem total mostra só etapas de 30 sobre o que foi registrado', () => {
+    const e = limpo()
+    expect(etapaSemTotal(mat(e), 'nucleo', [linha(70, 40)])).toMatchObject({ etapaAtual: 3, feitasNaEtapa: 10, faltamNaEtapa: 20, tamanho: 30 })
+    expect(etapaSemTotal(mat(comTotal()), 'nucleo', [])).toBeNull()
   })
 
   it('divide 300 questões em 10 etapas de 30 e mostra quanto falta', () => {

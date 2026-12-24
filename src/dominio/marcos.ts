@@ -102,6 +102,25 @@ export function etapasDoCaderno(m: Materia, parte: ParteCaderno, log: LogQuestao
   }
 }
 
+export interface EtapaSemTotal {
+  parte: ParteCaderno
+  feitas: number
+  tamanho: number
+  etapaAtual: number
+  feitasNaEtapa: number
+  faltamNaEtapa: number
+}
+
+/** Sem total informado: só etapas de 30 sobre o que já foi registrado, sem porcentagem nem marcos. */
+export function etapaSemTotal(m: Materia, parte: ParteCaderno, log: LogQuestao[]): EtapaSemTotal | null {
+  if (inteiroPositivo(m.progresso?.[parte]?.total)) return null
+  const p = m.progresso?.[parte]
+  const tamanho = Math.max(1, Math.round(inteiroPositivo(p?.etapa) ? (p?.etapa as number) : ETAPA_PADRAO))
+  const { feitas } = acumuladoDoCaderno(m, parte, log)
+  const feitasNaEtapa = feitas % tamanho
+  return { parte, feitas, tamanho, etapaAtual: Math.floor(feitas / tamanho) + 1, feitasNaEtapa, faltamNaEtapa: tamanho - feitasNaEtapa }
+}
+
 /** Os cadernos da matéria que têm total informado. */
 export function cadernosComEtapas(m: Materia, log: LogQuestao[]): EtapasDoCaderno[] {
   return partesDaMateria(m)

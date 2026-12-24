@@ -5,6 +5,7 @@ import {
   alterarProgresso,
   cadernosComEtapas,
   ETAPA_PADRAO,
+  etapaSemTotal,
   etapasDoCaderno,
   marcoPendente,
   nomeDaParte,
@@ -42,7 +43,23 @@ export function BarraMarcos({ c }: { c: EtapasDoCaderno }) {
 export function EtapaDoItem({ materiaId, parte }: { materiaId: string | null | undefined; parte: ParteCaderno }) {
   const { estado } = useEstado()
   const m = estado.materias.find((x) => x.id === materiaId)
-  const c = m ? etapasDoCaderno(m, m.temCauda ? parte : 'nucleo', estado.log) : null
+  const pt = m ? (m.temCauda ? parte : 'nucleo') : 'nucleo'
+  const c = m ? etapasDoCaderno(m, pt, estado.log) : null
+  if (m && !c) {
+    const s = etapaSemTotal(m, pt, estado.log)
+    if (!s) return null
+    return (
+      <div className="etapa-item">
+        <p>
+          <b>Etapa {s.etapaAtual}</b>: faltam {plural(s.faltamNaEtapa, 'questão', 'questões')}
+        </p>
+        <div className="etapa-barra" aria-hidden="true">
+          <i style={{ width: `${(s.feitasNaEtapa / s.tamanho) * 100}%` }} />
+        </div>
+        <small className="discreto">Informe o total do caderno na tela Matérias para ver os marcos.</small>
+      </div>
+    )
+  }
   if (!c) return null
   if (c.concluido) return <p className="etapa-item feita">Caderno concluído: {c.total} questões. Parabéns!</p>
   const prox = c.proximo
@@ -134,6 +151,7 @@ function Caderno({ m, parte }: { m: Materia; parte: ParteCaderno }) {
   const { estado, atualizar } = useEstado()
   const [editando, setEditando] = useState(false)
   const c = etapasDoCaderno(m, parte, estado.log)
+  const sem = c ? null : etapaSemTotal(m, parte, estado.log)
   const nome = `${m.nome}${m.temCauda ? ` · ${nomeDaParte(m, parte)}` : ''}`
   if (editando) {
     return (
@@ -152,6 +170,11 @@ function Caderno({ m, parte }: { m: Materia; parte: ParteCaderno }) {
             Informar o total
           </button>
         </div>
+        {sem && sem.feitas > 0 && (
+          <p className="discreto etapas-resumo">
+            Etapa {sem.etapaAtual}: faltam {plural(sem.faltamNaEtapa, 'questão', 'questões')}. Com o total, aparecem os marcos.
+          </p>
+        )}
       </div>
     )
   }
