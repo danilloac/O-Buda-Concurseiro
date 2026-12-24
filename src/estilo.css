@@ -2220,3 +2220,17 @@ a.sessao { text-decoration: none; }
 .marco-trecho b { font-size: 1.3rem; }
 .marco-recompensa { background: var(--acento-suave); border: 1px dashed var(--acento); color: var(--acento-tx); border-radius: 12px; padding: var(--e3); margin-bottom: var(--e4); display: grid; gap: 2px; }
 .marco-aviso .etapas-acoes { justify-content: center; }
+.marcos-barra.mini { margin: 6px 8px 4px; max-width: 360px; }
+.marcos-barra.mini .marcos-trilho { height: 8px; }
+.marcos-barra.mini .marcos-pino { top: -3px; }
+.marcos-barra.mini .marcos-pino b { width: 14px; height: 14px; font-size: 9px; border-width: 2px; }
+.etapas-materia { display: grid; gap: 2px; margin-top: var(--e2); font-size: var(--t-sm); }
+.etapas-linha { display: grid; grid-template-columns: auto 1fr; column-gap: var(--e2); align-items: baseline; }
+.etapas-linha .marcos-barra { grid-column: 1 / -1; width: calc(100% - 16px); }
+.etapas-nome { color: var(--texto-3); font-weight: 600; }
+.etapas-texto { color: var(--texto-2); }
+.proximo .etapa-item .discreto { color: inherit; opacity: 0.8; }
+.proximo .etapa-barra, .proximo .marcos-trilho { background: rgba(255, 255, 255, 0.22); }
+.proximo .etapa-barra i, .proximo .marcos-trilho i { background: #fff; }
+.proximo .marcos-pino b { background: #26396b; border-color: rgba(255, 255, 255, 0.5); color: #fff; }
+.proximo .marcos-pino.feito b { background: var(--acento); border-color: var(--acento); color: #3a2705; }

@@ -23,16 +23,16 @@ import { useAoAbrir } from './useAoAbrir'
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 /** Barra do caderno com os quatro marcos (25, 50, 75 e 100%). */
-export function BarraMarcos({ c }: { c: EtapasDoCaderno }) {
+export function BarraMarcos({ c, mini }: { c: EtapasDoCaderno; mini?: boolean }) {
   return (
-    <div className="marcos-barra" role="img" aria-label={`${c.feitas} de ${c.total} questões, ${Math.round(c.pct * 100)}%`}>
+    <div className={`marcos-barra${mini ? ' mini' : ''}`} role="img" aria-label={`${c.feitas} de ${c.total} questões, ${Math.round(c.pct * 100)}%`}>
       <div className="marcos-trilho">
         <i style={{ width: `${Math.min(100, c.pct * 100)}%` }} />
       </div>
       {c.marcos.map((m) => (
         <span key={m.pct} className={`marcos-pino${m.alcancado ? ' feito' : ''}`} style={{ left: `${m.pct}%` }}>
           <b aria-hidden="true">{m.alcancado ? '✓' : m.pct === 100 ? '★' : ''}</b>
-          <small>{m.questoes}</small>
+          {!mini && <small>{m.questoes}</small>}
         </span>
       ))}
     </div>
@@ -74,11 +74,42 @@ export function EtapaDoItem({ materiaId, parte }: { materiaId: string | null | u
       <div className="etapa-barra" aria-hidden="true">
         <i style={{ width: `${(c.feitasNaEtapa / c.tamanhoDaEtapaAtual) * 100}%` }} />
       </div>
+      <BarraMarcos c={c} mini />
       {prox && (
         <small className="discreto">
-          Marco de {prox.pct}% em {plural(prox.questoes - c.feitas, 'questão', 'questões')}
+          Marco de {prox.pct}%: faltam {prox.questoes - c.feitas} · {prox.recompensa}
         </small>
       )}
+    </div>
+  )
+}
+
+/** Tela Ciclo: uma linha compacta por caderno da matéria, com a etapa, o avanço e o próximo marco. */
+export function EtapasDaMateria({ m }: { m: Materia }) {
+  const { estado } = useEstado()
+  const lista = cadernosComEtapas(m, estado.log)
+  if (!lista.length) return null
+  return (
+    <div className="etapas-materia">
+      {lista.map((c) => (
+        <div key={c.parte} className="etapas-linha">
+          <span className="etapas-nome">{m.temCauda ? nomeDaParte(m, c.parte) : 'Caderno'}</span>
+          <span className="etapas-texto">
+            {c.concluido ? (
+              <b>Concluído</b>
+            ) : (
+              <>
+                <b>
+                  Etapa {c.etapaAtual}/{c.nEtapas}
+                </b>{' '}
+                · {c.feitas}/{c.total}
+                {c.proximo && <> · marco {c.proximo.pct}% em {c.proximo.questoes - c.feitas}</>}
+              </>
+            )}
+          </span>
+          <BarraMarcos c={c} mini />
+        </div>
+      ))}
     </div>
   )
 }
