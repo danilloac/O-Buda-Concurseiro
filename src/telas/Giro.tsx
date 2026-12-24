@@ -22,6 +22,7 @@ import { ajustarNoGiro } from '../dominio/sessoes'
 import { Passo } from '../componentes/Minutos'
 import { Dica, IntroTela } from '../componentes/Ajuda'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
+import { EtapasDaMateria } from '../componentes/EtapasCadernos'
 import { TresTempos } from '../componentes/TresTempos'
 import { OrdemArrastavel } from '../componentes/OrdemArrastavel'
 import { IconePlay, IconeSomar } from '../componentes/Icones'
@@ -181,6 +182,7 @@ export function Giro() {
               </div>
 
               <Regua l={l} />
+              <EtapasDaMateria m={l.materia} />
 
               {expandida && (
                 <div className="detalhe-materia">
