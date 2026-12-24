@@ -1,7 +1,8 @@
 import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
 import { somarNaBase } from './tecPlanilha'
-import type { ErrosTec, EstadoApp, LogQuestao, Materia } from './tipos'
+import { idDoCaderno } from './marcos'
+import type { ErrosTec, EstadoApp, LogQuestao, Materia, ParteCaderno } from './tipos'
 
 /**
  * O que a leitura do Tec manda para o app (mesmos números que ela grava na planilha).
@@ -13,7 +14,23 @@ export interface LeituraTec {
   lote: string // identifica a leitura; repetir o mesmo lote não duplica nada
   leitura: string // AAAA-MM-DD
   questoes?: ([string, string, number, number] | { data?: string; materia: string; topico: string; resolvidas: number; acertos: number })[]
+  /**
+   * Totais de cada caderno de questões (raiz ou ramos): alimentam as etapas e os marcos.
+   * `resolvidas` e `acertos` são do caderno inteiro (não o que mudou). A parte vem do próprio envio
+   * ou, sem ela, do número do caderno cadastrado no link da matéria.
+   */
+  cadernos?: CadernoTec[]
   erros?: { linhas: [string, string, number, number, number, number][]; substituir?: boolean }
+}
+
+export interface CadernoTec {
+  id: string | number // número do caderno no Tec
+  materia: string
+  parte?: ParteCaderno
+  total: number // questões do caderno
+  resolvidas: number // já resolvidas no caderno
+  acertos: number
+  erros?: number
 }
 
 export interface ResumoImportacao {
@@ -25,6 +42,9 @@ export interface ResumoImportacao {
   acertos: number
   topicosErros: number
   materiasNovas: string[]
+  /** Cadernos atualizados e os que ficaram sem saber se são raiz ou ramos (cadastre o link na tela Matérias). */
+  cadernos?: number
+  cadernosSemParte?: { id: string; materia: string }[]
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -43,6 +63,13 @@ export function validarLeituraTec(d: unknown): string | null {
     const a = inteiro(acertos)
     if (r === null || a === null || r === 0 || a > r) return `Questão ${i + 1}: resolvidas e acertos inválidos.`
     if (!Array.isArray(q) && q.data && !DATA.test(q.data)) return `Questão ${i + 1}: data inválida.`
+  }
+  for (const [i, c] of (x.cadernos ?? []).entries()) {
+    if (!c || typeof c.materia !== 'string' || !c.materia || (typeof c.id !== 'string' && typeof c.id !== 'number'))
+      return `Caderno ${i + 1}: falta o id ou a matéria.`
+    const [t, r, a] = [inteiro(c.total), inteiro(c.resolvidas), inteiro(c.acertos)]
+    if (t === null || t === 0 || r === null || a === null || a > r || r > t) return `Caderno ${i + 1}: total, resolvidas e acertos inválidos.`
+    if (c.parte && c.parte !== 'nucleo' && c.parte !== 'cauda') return `Caderno ${i + 1}: parte deve ser nucleo ou cauda.`
   }
   for (const [i, l] of (x.erros?.linhas ?? []).entries()) {
     if (!Array.isArray(l) || l.length < 6 || typeof l[0] !== 'string' || typeof l[1] !== 'string' || l.slice(2, 6).some((v) => inteiro(v) === null))
@@ -125,6 +152,33 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
     errosTec = { leitura: d.leitura, topicos, materias: materiasDosErros(topicos, e.errosTec.materias) }
   }
 
+  // Totais dos cadernos: guardam o número lido e o total em cada matéria.
+  const semParte: { id: string; materia: string }[] = []
+  let cadernosOk = 0
+  for (const c of d.cadernos ?? []) {
+    const materiaId = idDe(c.materia)
+    if (!materiaId) continue
+    const i = materias.findIndex((m) => m.id === materiaId)
+    const m = materias[i]
+    const id = String(c.id)
+    const parte: ParteCaderno | undefined =
+      c.parte ??
+      (idDoCaderno(m.cadernos?.nucleo) === id ? 'nucleo' : idDoCaderno(m.cadernos?.cauda) === id ? 'cauda' : !m.temCauda && !m.cadernos?.nucleo ? 'nucleo' : undefined)
+    if (!parte) {
+      semParte.push({ id, materia: m.nome })
+      continue
+    }
+    const antes = m.progresso?.[parte] ?? {}
+    materias[i] = {
+      ...m,
+      progresso: {
+        ...m.progresso,
+        [parte]: { ...antes, total: c.total, tecId: id, tecResolvidas: c.resolvidas, tecAcertos: c.acertos, tecEm: d.leitura },
+      },
+    }
+    cadernosOk++
+  }
+
   const estado: EstadoApp = {
     ...e,
     materias,
@@ -142,6 +196,7 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
       acertos: linhas.reduce((s, l) => s + l.acertos, 0),
       topicosErros: d.erros?.linhas.length ?? 0,
       materiasNovas: novas,
+      ...(d.cadernos ? { cadernos: cadernosOk, cadernosSemParte: semParte } : {}),
     },
   }
 }

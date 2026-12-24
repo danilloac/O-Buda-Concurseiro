@@ -45,6 +45,7 @@ import {
 } from './componentes/Icones'
 import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
 import { BoasVindas } from './componentes/BoasVindas'
+import { AvisoMarco } from './componentes/EtapasCadernos'
 import { AvisoCopia } from './componentes/AvisoCopia'
 import { gravarFlag, lerFlag } from './componentes/Ajuda'
 import { BotaoTema, useTema } from './componentes/Tema'
@@ -234,6 +235,7 @@ function Casca() {
       </main>
 
       {tour && <BoasVindas fechar={fecharTour} />}
+      <AvisoMarco />
     </div>
   )
 }

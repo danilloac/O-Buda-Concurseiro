@@ -2,12 +2,13 @@ import { desafiosCumpridos } from './desafio'
 import { sequencias } from './evolucao'
 import { acertoDaMateria, CORTE_FACILIDADE } from './giro'
 import { totais } from './log'
+import { cadernosTerminados } from './marcos'
 import type { EstadoApp } from './tipos'
 
 // Conquistas: marcos sóbrios, calculados do que já está registrado (não há nada a guardar).
 
-export type GrupoConquista = 'Ciclos' | 'Constância' | 'Questões' | 'Horas' | 'Acerto' | 'Desafios'
-export const GRUPOS: GrupoConquista[] = ['Ciclos', 'Constância', 'Questões', 'Horas', 'Acerto', 'Desafios']
+export type GrupoConquista = 'Ciclos' | 'Constância' | 'Questões' | 'Cadernos' | 'Horas' | 'Acerto' | 'Desafios'
+export const GRUPOS: GrupoConquista[] = ['Ciclos', 'Constância', 'Questões', 'Cadernos', 'Horas', 'Acerto', 'Desafios']
 
 export interface Conquista {
   id: string
@@ -47,6 +48,9 @@ export function conquistas(e: EstadoApp, hoje: string): Conquista[] {
   const resolvidas = totais(e.log).resolvidas
   const nomeQ = (n: number) => `${n.toLocaleString('pt-BR')} questões`
   for (const n of [100, 500, 1000, 5000]) lista.push(faz('Questões', `questoes-${n}`, nomeQ(n), `Resolva ${nomeQ(n)} no total`, resolvidas, n))
+
+  const cadernos = cadernosTerminados(e)
+  for (const n of [1, 3, 5]) lista.push(faz('Cadernos', `cadernos-${n}`, n === 1 ? 'Primeiro caderno terminado' : `${n} cadernos terminados`, `Termine ${plural(n, 'caderno', 'cadernos')} de questões`, cadernos, n))
 
   const horas = Math.floor((e.sessoes ?? []).reduce((s, x) => s + x.minutos, 0) / 60)
   for (const n of [10, 50, 200, 500]) lista.push(faz('Horas', `horas-${n}`, `${n} horas de estudo`, `Registre ${n} horas de estudo`, horas, n))
