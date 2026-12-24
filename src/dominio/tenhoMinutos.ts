@@ -4,7 +4,7 @@ import { textoParada } from './ritmoMaterias'
 import type { ItemFila } from './sessoes'
 
 /** Atalhos do "Tenho X min". */
-export const TEMPOS_AGORA = [5, 10, 15, 30, 45, 60, 90] as const
+export const TEMPOS_AGORA = [5, 10, 15, 20, 30, 45, 60] as const
 
 /**
  * Monta uma sessão do tamanho do tempo que a pessoa tem agora, seguindo a fila do dia:
