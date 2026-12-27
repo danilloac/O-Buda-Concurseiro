@@ -1,5 +1,4 @@
-// Prompt da classificação por IA. Sem dependências: é usado no app (prompt para
-// copiar) e na função da Vercel (api/classificar.ts), que monta o mesmo texto.
+// Prompt da classificação por IA. Sem dependências: o app só gera o texto para copiar.
 
 export type TipoPrompt = 'provas' | 'tec'
 

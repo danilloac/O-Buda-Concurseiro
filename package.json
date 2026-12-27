@@ -11,7 +11,6 @@
     "typecheck": "tsc -b && tsc -p tsconfig.api.json"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
     "@supabase/supabase-js": "^2.119.2",
     "fflate": "^0.8.3",
     "pdfjs-dist": "^5.7.284",

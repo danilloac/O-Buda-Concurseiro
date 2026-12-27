@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { equivalenciasComIA } from '../dados/ia'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEquivalencia } from '../componentes/TopicoTec'
 import { aplicarRespostaIA, definirEquivalencia, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
@@ -13,7 +12,7 @@ const ORIGEM: Record<string, { texto: string; classe: string }> = {
   nenhuma: { texto: 'sem item', classe: 'perigo-suave' },
 }
 
-/** Tópicos da árvore do Tec × itens do edital: ver, ajustar à mão ou ligar com a IA. */
+/** Tópicos da árvore do Tec × itens do edital: ver, ajustar à mão ou ligar com o prompt da IA. */
 export function Equivalencias() {
   const { estado, atualizar } = useEstado()
   const eq = useEquivalencia()
@@ -22,7 +21,8 @@ export function Equivalencias() {
   const comTopicos = estado.materias.filter((m) => todos.some((t) => t.materiaId === m.id))
   const materiaId = busca.get('materia') && comTopicos.some((m) => m.id === busca.get('materia')) ? busca.get('materia')! : (comTopicos[0]?.id ?? '')
   const [soSem, setSoSem] = useState(false)
-  const [ia, setIa] = useState<{ carregando?: boolean; erro?: string; ok?: string }>({})
+  const [ia, setIa] = useState<{ erro?: string; ok?: string }>({})
+  const [resposta, setResposta] = useState('')
   const [copiado, setCopiado] = useState(false)
 
   const itens = estado.editalItens.filter((i) => i.materiaId === materiaId)
@@ -34,20 +34,19 @@ export function Equivalencias() {
   const nomeMateria = estado.materias.find((m) => m.id === materiaId)?.nome ?? ''
   const pedido = itens.length && topicos.length ? promptEquivalencias(itens, topicos, nomeMateria) : ''
 
-  const ligarComIA = async () => {
-    setIa({ carregando: true })
-    try {
-      const texto = await equivalenciasComIA(pedido)
-      let n = 0
-      atualizar((e) => {
-        const r = aplicarRespostaIA(e, materiaId, topicos, texto)
-        n = r.ligados
-        return r.estado
-      })
-      setIa({ ok: `A IA ligou ${n} de ${topicos.length} tópicos. Confira e ajuste o que precisar.` })
-    } catch (e) {
-      setIa({ erro: e instanceof Error ? e.message : 'Não deu para falar com a IA.' })
+  const usarResposta = () => {
+    let n = 0
+    atualizar((e) => {
+      const r = aplicarRespostaIA(e, materiaId, topicos, resposta)
+      n = r.ligados
+      return r.estado
+    })
+    if (n === 0 && !/T\d+\s*[:=-]\s*\d+/i.test(resposta)) {
+      setIa({ erro: 'Não achei linhas como "T1: 42" na resposta. Peça à IA para responder só nesse formato.' })
+      return
     }
+    setIa({ ok: `A resposta ligou ${n} de ${topicos.length} tópicos. Confira e ajuste o que precisar.` })
+    setResposta('')
   }
 
   const confirmarSugestoes = () =>
@@ -64,7 +63,7 @@ export function Equivalencias() {
       <IntroTela id="equivalencias" titulo="O mesmo assunto com dois nomes">
         <p>
           Em todo o app o tópico aparece com o nome da árvore do Tec e, embaixo, menor, o item equivalente do edital com o número. O app liga sozinho pelo
-          nome parecido (sugerido); aqui você confirma, troca ou pede para a IA ligar uma matéria inteira.
+          nome parecido (sugerido); aqui você confirma, troca ou copia o prompt, cola na sua IA e traz a resposta para ligar uma matéria inteira.
         </p>
       </IntroTela>
 
@@ -106,21 +105,22 @@ export function Equivalencias() {
             </div>
             {itens.length === 0 && <p className="erro">Esta matéria não tem itens no edital do plano. Importe o edital ou cadastre os tópicos na aba Matérias.</p>}
             <div className="acoes-form eq-acoes">
-              <button type="button" className="botao" disabled={!pedido || ia.carregando} onClick={ligarComIA}>
-                {ia.carregando ? 'A IA está ligando…' : 'Ligar com IA'}
-              </button>
               <button type="button" className="botao secundario" disabled={!linhas.some((l) => l.eq.origem === 'auto' && l.eq.item)} onClick={confirmarSugestoes}>
                 Confirmar sugestões
               </button>
               <button
                 type="button"
-                className="link-discreto"
+                className="botao"
                 disabled={!pedido}
                 onClick={() => navigator.clipboard?.writeText(pedido).then(() => setCopiado(true))}
               >
-                {copiado ? 'Pedido copiado' : 'Copiar pedido para o Claude'}
+                {copiado ? 'Prompt copiado' : 'Copiar prompt para a IA'}
               </button>
             </div>
+            <textarea rows={3} value={resposta} onChange={(ev) => setResposta(ev.target.value)} placeholder={'T1: 42\nT2: 0'} aria-label="Resposta da IA" />
+            <button type="button" className="botao secundario" disabled={!resposta.trim()} onClick={usarResposta}>
+              Usar a resposta
+            </button>
             {ia.erro && <p className="erro">{ia.erro}</p>}
             {ia.ok && <p className="aviso-ok">{ia.ok}</p>}
             <button type="button" className={`check${soSem ? ' feito' : ''}`} aria-pressed={soSem} onClick={() => setSoSem((v) => !v)}>
