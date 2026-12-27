@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { linhasDoPdf } from '../dados/pdf'
-import { classificarComIA } from '../dados/ia'
 import { metasDoGiro } from '../dominio/giro'
 import { TresTempos } from '../componentes/TresTempos'
 import {
@@ -19,7 +18,6 @@ import {
   soDasSecoes,
   lerContagens,
   limparPaginas,
-  listaParaIA,
   ocorrencias,
   pctDosItens,
   promptParaIA,
@@ -626,9 +624,6 @@ function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascu
 // ---------------------------------------------------------------- 4. Incidência
 
 function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: MateriaRascunho[]) => void; verPontos: (origem: string) => void }) {
-  const [material, setMaterial] = useState('')
-  const [nomes, setNomes] = useState<string[]>([])
-  const [ocupado, setOcupado] = useState('')
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const [tipo, setTipo] = useState<TipoPrompt>('provas')
@@ -648,41 +643,6 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
     const somadas = [...c.porCodigo.values()].reduce((s, v) => s + v, 0) + c.porTexto.reduce((s, v) => s + v.questoes, 0)
     setAviso(res.ligadas ? `${origem}: ${somadas} questões em ${res.ligadas} item(ns) do edital.` : `${origem}: nada foi ligado a itens do edital.`)
     if (res.ligadas) verPontos(`${origem}: ${somadas} questões ligadas ao edital`)
-  }
-
-  const abrirProvas = async (arquivos: FileList | null) => {
-    if (!arquivos?.length) return
-    setErro('')
-    const textos: string[] = []
-    for (const a of Array.from(arquivos)) {
-      try {
-        if (/\.pdf$/i.test(a.name) || a.type === 'application/pdf') {
-          const paginas = await linhasDoPdf(a, (pg, t) => setOcupado(`${a.name}: página ${pg} de ${t}…`))
-          textos.push(`=== ${a.name} ===\n${limparPaginas(paginas)}`)
-        } else textos.push(`=== ${a.name} ===\n${await a.text()}`)
-      } catch {
-        setErro(`Não consegui abrir ${a.name}.`)
-      }
-    }
-    setOcupado('')
-    const juntos = textos.join('\n\n')
-    if (juntos.replace(/===.*===/g, '').trim().length < 200) setErro('Quase não há texto nestas provas. Se o PDF é escaneado (imagem), use o prompt para copiar e mande o PDF direto na sua IA.')
-    setMaterial((m) => (m ? `${m}\n\n${juntos}` : juntos))
-    setNomes((n) => [...n, ...Array.from(arquivos).map((a) => a.name)])
-  }
-
-  const classificar = async () => {
-    setErro('')
-    setOcupado('A IA está lendo as questões. Leva de meio minuto a uns minutos…')
-    try {
-      const texto = await classificarComIA('provas', r.banca, listaParaIA(materias), material)
-      aplicar(texto, 'IA')
-      setMaterial('')
-      setNomes([])
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'A IA não respondeu.')
-    }
-    setOcupado('')
   }
 
   const copiar = async () => {
@@ -705,29 +665,11 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
         </p>
         {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
         {erro && <p className="erro">{erro}</p>}
-        {ocupado && <p className="discreto" aria-live="polite">{ocupado}</p>}
       </section>
 
       <div className="grade-fontes">
         <section className="cartao formulario">
-          <h3>Provas anteriores, com IA</h3>
-          <p className="discreto">Suba as últimas provas da banca em PDF. A IA liga cada questão a um item do edital.</p>
-          <label className="botao secundario arquivo">
-            Escolher provas (PDF)
-            <input type="file" multiple accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => abrirProvas(e.target.files)} />
-          </label>
-          {nomes.length > 0 && (
-            <p className="discreto">
-              {nomes.join(', ')} · {Math.round(material.length / 1000)} mil caracteres
-            </p>
-          )}
-          <button className="botao" disabled={!material || !!ocupado} onClick={classificar}>
-            Classificar com IA
-          </button>
-        </section>
-
-        <section className="cartao formulario">
-          <h3>Na sua IA (grátis)</h3>
+          <h3>Provas anteriores, na sua IA</h3>
           <div className="segmentado mini" role="radiogroup" aria-label="Material">
             <button role="radio" aria-checked={tipo === 'provas'} onClick={() => setTipo('provas')}>
               Provas

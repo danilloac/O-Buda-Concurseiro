@@ -32,15 +32,9 @@ Sem essas variáveis o app funciona, só que salva apenas no navegador. Para rod
 
 ## Importar edital e IA das provas
 
-Em **Edital → Importar ou revisar edital** (rota `/importar`): concurso → PDF do edital (lido no navegador com pdf.js; vira uma árvore editável `# Matéria` / item / `[0-5]`) → incidência (provas anteriores com IA, prompt para copiar na sua IA, ou árvore do Tec colada) → quadro de provas (questões e peso; reparte um bloco pela incidência) → prévia dos minutos do giro.
+Em **Edital → Importar ou revisar edital** (rota `/importar`): concurso → PDF do edital (lido no navegador com pdf.js; vira uma árvore editável `# Matéria` / item / `[0-5]`) → incidência (prompt para copiar na sua IA, ou árvore do Tec colada) → quadro de provas (questões e peso; reparte um bloco pela incidência) → prévia dos minutos do giro.
 
-A classificação das provas com IA roda na função `api/classificar.ts` (Vercel), com o Claude. Para ligar:
-
-1. Crie uma chave em https://platform.claude.com (Settings → API keys) e coloque créditos.
-2. Na Vercel, em **Environment Variables**, adicione `ANTHROPIC_API_KEY` com a chave. Opcional: `EMAILS_PERMITIDOS` (e-mails separados por vírgula) para só você usar.
-3. Faça um novo deploy. A função só atende quem está logado no app (token do Supabase).
-
-Sem a chave, o resto do assistente funciona e o botão da IA explica o que falta; o prompt copiável continua grátis.
+O app não chama nenhuma API de IA: ele gera o prompt, você cola na sua IA (ChatGPT, Claude, Gemini) junto com as provas e cola a resposta de volta. Não precisa de chave nem de créditos.
 
 ## Leitura do Tec
 
