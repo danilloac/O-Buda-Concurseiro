@@ -77,6 +77,7 @@ export interface LinhaDaPrevia {
 }
 
 const PARECIDO_MINIMO = 0.34
+const palavras = (t: string) => t.trim().split(/\s+/).filter((w) => w.length > 2).length
 
 const numerosDe = (t: string) => new Set((t.match(/\d+/g) ?? []).map((x) => String(Number(x))))
 /** Dois textos com números diferentes (versões de tecnologia, leis). Só vale quando os dois citam número. */
@@ -107,6 +108,9 @@ export function ligarLinhas(indice: IndiceDoEdital, texto: string): { linhas: Li
     }
     const ok = melhor && melhor.nota >= PARECIDO_MINIMO
     const versaoDiferente = !!ok && citamVersoesDiferentes(ct.texto, melhor!.x.item.item)
+    // Linha de uma ou duas palavras casando com um item longo (ex.: "Conjunção" × "…de um conjunto de hipóteses…") coincide
+    // pela raiz de uma palavra só: vale como sugestão, nunca como certeza.
+    const curtaDemais = !!ok && palavras(ct.texto) <= 2 && palavras(melhor!.x.item.item) >= 6
     linhas.push({
       id: id++,
       origem: `${ct.texto} (${ct.questoes})`,
@@ -114,7 +118,7 @@ export function ligarLinhas(indice: IndiceDoEdital, texto: string): { linhas: Li
       materia: ct.materia,
       questoes: ct.questoes,
       n: ok ? melhor!.x.item.n : null,
-      confianca: ok ? (versaoDiferente ? Math.min(0.4, melhor!.nota) : Math.max(0, Math.min(1, melhor!.nota))) : 0,
+      confianca: ok ? (versaoDiferente ? Math.min(0.4, melhor!.nota) : Math.max(0, Math.min(curtaDemais ? 0.5 : 1, melhor!.nota))) : 0,
       versaoDiferente,
     })
   }

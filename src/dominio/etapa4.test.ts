@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { qualidadeDosDados } from './qualidadeDados'
-import { tempoAteProva } from './tempoAteProva'
+import { tempoAteProva, tempoConjunto } from './tempoAteProva'
 import { PCT_ERROS_MAX_RETA, PCT_ERROS_MIN_RETA, PCT_ERROS_REVISAO_MAX_RETA, PCT_REVISAO_MAX_RETA, PCT_REVISAO_MIN_RETA, percentuaisDaReta } from './retaFinal'
 import { planosEmFoco, tempoDosConcursos } from './multiConcurso'
 import type { Cofre } from './planos'
@@ -108,5 +108,23 @@ describe('teste 9: vários concursos não duplicam o tempo', () => {
     const t = tempoDosConcursos(foco)
     expect(t.find((x) => x.id === 'a')!.noCiclo).toBe(40)
     expect(t.find((x) => x.id === 'b')!.noCiclo).toBe(0)
+  })
+})
+
+describe('seção 23 com vários concursos em foco', () => {
+  const dois = (provaA: string, provaB: string | null): Cofre => {
+    const a = { ...base(provaA), planoId: 'a', parametros: { ...base(provaA).parametros, concurso: 'TRT 8' } }
+    const b = { ...base(provaB), planoId: 'b', parametros: { ...base(provaB).parametros, concurso: 'TRT 4' } }
+    return { atual: a, outros: [b], concursos: { emFoco: ['a', 'b'], prioridade: {}, ligacoes: [] } }
+  }
+  it('soma o que as provas pedem e compara com o tempo livre até cada véspera', () => {
+    const t = tempoConjunto(dois('2027-01-17', '2027-01-31'), HOJE)!
+    expect(t.linhas.map((l) => l.id)).toEqual(['a', 'b'])
+    expect(t.linhas[1].acumulado).toBe(t.linhas[0].necessario + t.linhas[1].necessario)
+    expect(t.linhas[1].disponivelAte).toBeGreaterThan(t.linhas[0].disponivelAte)
+    expect(t.linhas[0].disponivelAte).toBe(tempoAteProva(dois('2027-01-17', '2027-01-31').atual, HOJE)!.disponivel)
+  })
+  it('sem dois concursos com data não monta a conta conjunta', () => {
+    expect(tempoConjunto(dois('2027-01-17', null), HOJE)).toBeNull()
   })
 })
