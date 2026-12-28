@@ -1,114 +1,99 @@
 import { useCallback, useEffect, useState } from 'react'
 import { IconeAuto, IconeLua, IconeSol } from './Icones'
+import {
+  CHAVE_PALETA,
+  CHAVE_TEMA,
+  COR_BARRA,
+  PALETA_PADRAO,
+  PALETAS,
+  TEMAS,
+  gravarAparencia,
+  lerAparencia,
+  resolverEscuro,
+  type Paleta,
+  type Tema,
+} from './aparencia'
 
-export type Tema = 'auto' | 'claro' | 'escuro'
-const CHAVE = 'buda:tema'
-const CHAVE_PALETA = 'buda:paleta'
+export { PALETAS, TEMAS }
+export type { Paleta, Tema }
 
-export type Paleta = 'azul' | 'ambar' | 'verde' | 'terracota'
-/** As quatro paletas do app. A de grafite e âmbar é sempre escura. */
-export const PALETAS: { valor: Paleta; nome: string; descricao: string; cor: string; fixaEscura?: boolean }[] = [
-  { valor: 'azul', nome: 'Azul marinho', descricao: 'Clássico e confiável', cor: '#1f3a5f' },
-  { valor: 'ambar', nome: 'Grafite e âmbar', descricao: 'Escuro, com destaque dourado', cor: '#e0a030', fixaEscura: true },
-  { valor: 'verde', nome: 'Verde floresta', descricao: 'Calmo e natural', cor: '#2e5a43' },
-  { valor: 'terracota', nome: 'Terracota', descricao: 'Quente e firme', cor: '#b4532a' },
-]
-const COR_BARRA: Record<Paleta, { claro: string; escuro: string }> = {
-  azul: { claro: '#f3f4f6', escuro: '#0f141b' },
-  ambar: { claro: '#17181a', escuro: '#17181a' },
-  verde: { claro: '#f4f4f0', escuro: '#101512' },
-  terracota: { claro: '#f5f3f0', escuro: '#151210' },
-}
-
-function lerPaleta(): Paleta {
+const armazem = (): Storage | null => {
   try {
-    const v = localStorage.getItem(CHAVE_PALETA)
-    if (PALETAS.some((x) => x.valor === v)) return v as Paleta
+    return typeof localStorage === 'undefined' ? null : localStorage
   } catch {
-    /* sem armazenamento */
+    return null
   }
-  return 'azul'
 }
 
-export const TEMAS: { valor: Tema; nome: string }[] = [
-  { valor: 'auto', nome: 'Automático' },
-  { valor: 'claro', nome: 'Claro' },
-  { valor: 'escuro', nome: 'Escuro' },
-]
+const sistemaEscuro = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
 
-function lerTema(): Tema {
-  try {
-    const v = localStorage.getItem(CHAVE)
-    if (v === 'claro' || v === 'escuro') return v
-  } catch {
-    /* sem armazenamento */
-  }
-  return 'auto'
-}
-
-function escuroDoSistema() {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
-}
-
-/** Aplica paleta e modo no <html> (data-paleta, data-theme sempre explícito) e a cor da barra do navegador. */
-function aplicar(t: Tema, paleta: Paleta) {
+/** Aplica paleta e modo no <html> (data-paleta e data-theme, sempre explícitos) e a cor da barra do navegador. Só troca atributos: nada é recarregado. */
+function aplicar(tema: Tema, paleta: Paleta) {
   const raiz = document.documentElement
-  const escuro = PALETAS.find((x) => x.valor === paleta)?.fixaEscura || t === 'escuro' || (t === 'auto' && escuroDoSistema())
+  const escuro = resolverEscuro(tema, sistemaEscuro())
   raiz.setAttribute('data-paleta', paleta)
   raiz.setAttribute('data-theme', escuro ? 'dark' : 'light')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', escuro ? COR_BARRA[paleta].escuro : COR_BARRA[paleta].claro)
 }
 
-const ouvintes = new Set<(t: Tema) => void>()
-const ouvintesPaleta = new Set<(p: Paleta) => void>()
+interface Escolha {
+  paleta: Paleta
+  tema: Tema
+}
+let atual: Escolha | null = null
+const ouvintes = new Set<(e: Escolha) => void>()
+const escolhaAtual = (): Escolha => (atual ??= lerAparencia(armazem()))
 
-/** Paleta escolhida (azul, âmbar, verde ou terracota), lembrada neste aparelho. */
-export function usePaleta() {
-  const [paleta, setPaletaLocal] = useState<Paleta>(lerPaleta)
-  useEffect(() => {
-    ouvintesPaleta.add(setPaletaLocal)
-    return () => {
-      ouvintesPaleta.delete(setPaletaLocal)
-    }
-  }, [])
-  const setPaleta = useCallback((p: Paleta) => {
-    try {
-      localStorage.setItem(CHAVE_PALETA, p)
-    } catch {
-      /* só não lembra */
-    }
-    ouvintesPaleta.forEach((f) => f(p))
-  }, [])
-  return { paleta, setPaleta }
+function mudar(parcial: Partial<Escolha>) {
+  atual = { ...escolhaAtual(), ...parcial }
+  const a = armazem()
+  if (a) gravarAparencia(a, atual)
+  ouvintes.forEach((f) => f(atual!))
 }
 
-/** Tema escolhido (automático, claro ou escuro), lembrado neste aparelho. */
-export function useTema() {
-  const [tema, setTemaLocal] = useState<Tema>(lerTema)
+/** Paleta e modo escolhidos, lembrados neste aparelho. A troca é imediata e não mexe em filtros, relógio nem dados. */
+export function useAparencia() {
+  const [escolha, setEscolha] = useState<Escolha>(escolhaAtual)
+  const [sistema, setSistema] = useState(sistemaEscuro)
   useEffect(() => {
-    ouvintes.add(setTemaLocal)
+    ouvintes.add(setEscolha)
+    // Outra aba mudou a aparência: acompanha.
+    const noArmazem = (ev: StorageEvent) => {
+      if (ev.key === CHAVE_PALETA || ev.key === CHAVE_TEMA || ev.key === null) {
+        atual = lerAparencia(armazem())
+        ouvintes.forEach((f) => f(atual!))
+      }
+    }
+    window.addEventListener('storage', noArmazem)
     return () => {
-      ouvintes.delete(setTemaLocal)
+      ouvintes.delete(setEscolha)
+      window.removeEventListener('storage', noArmazem)
     }
   }, [])
-  const { paleta } = usePaleta()
+  // O sistema só importa no Automático.
   useEffect(() => {
-    aplicar(tema, paleta)
-    if (tema !== 'auto' || typeof matchMedia !== 'function') return
+    if (escolha.tema !== 'auto' || typeof matchMedia !== 'function') return
     const mq = matchMedia('(prefers-color-scheme: dark)')
-    const mudou = () => aplicar('auto', paleta)
+    const mudou = () => setSistema(mq.matches)
+    mudou()
     mq.addEventListener?.('change', mudou)
     return () => mq.removeEventListener?.('change', mudou)
-  }, [tema, paleta])
-  const setTema = useCallback((t: Tema) => {
-    try {
-      if (t === 'auto') localStorage.removeItem(CHAVE)
-      else localStorage.setItem(CHAVE, t)
-    } catch {
-      /* só não lembra */
-    }
-    ouvintes.forEach((f) => f(t))
-  }, [])
+  }, [escolha.tema])
+  useEffect(() => {
+    aplicar(escolha.tema, escolha.paleta)
+  }, [escolha, sistema])
+  const setPaleta = useCallback((paleta: Paleta) => mudar({ paleta }), [])
+  const setTema = useCallback((tema: Tema) => mudar({ tema }), [])
+  const restaurarPadrao = useCallback(() => mudar({ paleta: PALETA_PADRAO, tema: 'auto' }), [])
+  return { ...escolha, escuro: resolverEscuro(escolha.tema, sistema), setPaleta, setTema, restaurarPadrao }
+}
+
+export const usePaleta = () => {
+  const { paleta, setPaleta } = useAparencia()
+  return { paleta, setPaleta }
+}
+export const useTema = () => {
+  const { tema, setTema } = useAparencia()
   return { tema, setTema }
 }
 
@@ -116,21 +101,21 @@ const ICONE = { auto: <IconeAuto />, claro: <IconeSol />, escuro: <IconeLua /> }
 
 /** Botão compacto que alterna Automático → Claro → Escuro (barra lateral e menu Mais). */
 export function BotaoTema({ className = 'como-usar' }: { className?: string }) {
-  const { tema, setTema } = useTema()
+  const { tema, setTema } = useAparencia()
   const i = TEMAS.findIndex((t) => t.valor === tema)
   const proximo = TEMAS[(i + 1) % TEMAS.length]
   return (
-    <button type="button" className={className} onClick={() => setTema(proximo.valor)} aria-label={`Tema: ${TEMAS[i].nome}. Trocar para ${proximo.nome}`}>
-      {ICONE[tema]} Tema: {TEMAS[i].nome}
+    <button type="button" className={className} onClick={() => setTema(proximo.valor)} aria-label={`Modo: ${TEMAS[i].nome}. Trocar para ${proximo.nome}`}>
+      {ICONE[tema]} Modo: {TEMAS[i].nome}
     </button>
   )
 }
 
-/** Escolha do tema em botões segmentados (tela Conta). */
+/** Escolha do modo em botões segmentados (Aparência). Vale para qualquer paleta. */
 export function EscolhaTema() {
-  const { tema, setTema } = useTema()
+  const { tema, setTema } = useAparencia()
   return (
-    <div className="segmentado" role="radiogroup" aria-label="Tema">
+    <div className="segmentado" role="radiogroup" aria-label="Modo">
       {TEMAS.map((t) => (
         <button key={t.valor} type="button" role="radio" aria-checked={tema === t.valor} onClick={() => setTema(t.valor)}>
           {ICONE[t.valor]} {t.nome}
@@ -140,18 +125,38 @@ export function EscolhaTema() {
   )
 }
 
-/** Escolha da cor do app em cartões com a cor de marca (tela Conta). */
-export function EscolhaPaleta() {
-  const { paleta, setPaleta } = usePaleta()
+/** Prévia real: um mini cartão que usa os mesmos tokens da paleta, no modo que está valendo. */
+export function PreviaPaleta({ paleta, escuro }: { paleta: Paleta; escuro: boolean }) {
   return (
-    <div className="paletas" role="radiogroup" aria-label="Cor do app">
+    <span className="paleta-previa" data-paleta={paleta} data-theme={escuro ? 'dark' : 'light'} aria-hidden="true">
+      <span className="pp-cartao">
+        <span className="pp-titulo">Hoje · 45 min</span>
+        <span className="pp-barra">
+          <i />
+        </span>
+        <span className="pp-linha">
+          <span className="pp-botao">Iniciar</span>
+          <span className="pp-chip">Selecionado</span>
+          <span className="pp-aviso">Atenção</span>
+        </span>
+      </span>
+    </span>
+  )
+}
+
+/** Escolha da paleta em quatro cartões, com amostras e prévia real. */
+export function EscolhaPaleta() {
+  const { paleta, setPaleta, escuro } = useAparencia()
+  return (
+    <div className="paletas" role="radiogroup" aria-label="Paleta de cores">
       {PALETAS.map((p) => (
         <button key={p.valor} type="button" role="radio" aria-checked={paleta === p.valor} className="paleta-opcao" onClick={() => setPaleta(p.valor)}>
-          <span className="paleta-amostra" style={{ background: p.cor }} aria-hidden="true" />
-          <span>
+          <PreviaPaleta paleta={p.valor} escuro={escuro} />
+          <span className="paleta-nome">
             <b>{p.nome}</b>
-            <small>{p.descricao}</small>
+            {paleta === p.valor && <span>Em uso</span>}
           </span>
+          <small>{p.descricao}</small>
         </button>
       ))}
     </div>

@@ -3,7 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
-import { EscolhaPaleta, EscolhaTema, PALETAS, usePaleta } from '../componentes/Tema'
+import { EscolhaPaleta, EscolhaTema, useAparencia } from '../componentes/Tema'
+import { PALETA_PADRAO } from '../componentes/aparencia'
 import { hojeISO } from '../dominio/datas'
 import { BackupDados } from '../componentes/Backup'
 import { ZerarQuestoes } from '../componentes/ZerarQuestoes'
@@ -17,8 +18,7 @@ const TEXTO_SYNC = {
 } as const
 
 export function Conta() {
-  const { paleta } = usePaleta()
-  const semModo = !!PALETAS.find((x) => x.valor === paleta)?.fixaEscura
+  const { paleta, tema, restaurarPadrao } = useAparencia()
   const { estado, sessao, sync, restaurarInicial } = useEstado()
   const [confirmar, setConfirmar] = useState(false)
   const { hash } = useLocation()
@@ -65,11 +65,16 @@ export function Conta() {
 
       <section className="cartao conta">
         <h2>Aparência</h2>
-        <h3>Cor do app</h3>
+        <h3>Paleta de cores</h3>
         <EscolhaPaleta />
         <h3>Modo</h3>
-        <p>{semModo ? 'Grafite e âmbar é sempre escuro.' : 'Automático segue o modo claro ou escuro do aparelho.'} A escolha fica salva neste aparelho.</p>
-        {!semModo && <EscolhaTema />}
+        <p>Claro, Escuro ou Automático (segue o aparelho). O modo vale para qualquer paleta e a mudança é imediata. As duas escolhas ficam salvas neste aparelho.</p>
+        <EscolhaTema />
+        <div className="aparencia-acoes">
+          <button type="button" className="botao secundario" onClick={restaurarPadrao} disabled={paleta === PALETA_PADRAO && tema === 'auto'}>
+            Restaurar padrão (Azul e Terracota, Automático)
+          </button>
+        </div>
       </section>
 
       <section className="cartao conta">
