@@ -22,6 +22,9 @@ import {
   type Rascunho,
 } from '../dominio/log'
 import { resumoDoGiro } from '../dominio/giro'
+import { SeletorCausa } from '../componentes/CausasErros'
+import { marcarCausa } from '../dominio/causasErros'
+import type { CausaErro } from '../dominio/tipos'
 import { CartaoEtapas } from '../componentes/EtapasCadernos'
 
 const DIAS_POR_PAGINA = 3
@@ -68,6 +71,7 @@ export function Registrar() {
   })
 
   const [campos, setCampos] = useState<Campos>(() => vazio())
+  const [causa, setCausa] = useState<CausaErro | ''>('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -110,7 +114,14 @@ export function Registrar() {
       setEditandoId(null)
       setCampos(vazio(r.materiaId))
     } else {
-      atualizar((e) => registrar(e, r))
+      const causaDosErros = causa
+      atualizar((e) => {
+        const n = registrar(e, r)
+        const erros = r.resolvidas - r.acertos
+        if (!causaDosErros || erros < 1) return n
+        return marcarCausa(n, { data: r.data, materiaId: r.materiaId, topico: r.topico, causa: causaDosErros, qtd: erros, logId: n.log[n.log.length - 1].id })
+      })
+      setCausa('')
       setAviso(`${r.resolvidas} ${r.resolvidas === 1 ? 'questão registrada' : 'questões registradas'}`)
       // Mantém data e matéria para lançar o próximo tópico em seguida.
       setCampos((c) => ({ ...c, topico: '', resolvidas: '', acertos: '', obs: '' }))
@@ -274,6 +285,10 @@ export function Registrar() {
               </output>
             </div>
           </div>
+
+          {Number.isFinite(rascunho.resolvidas) && Number.isFinite(rascunho.acertos) && rascunho.resolvidas > rascunho.acertos && !editandoId && (
+            <SeletorCausa valor={causa} escolher={setCausa} rotulo={`Causa dos ${rascunho.resolvidas - rascunho.acertos} erros (opcional)`} />
+          )}
 
           <label className="campo">
             <span>Observações</span>
