@@ -3,16 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f3f4f6" />
+    <meta name="theme-color" content="#f5f3f0" />
     <script>
+      /* Repete a regra de src/componentes/aparencia.ts (conferida por aparencia.test.ts) para pintar certo na primeira renderização, sem flash. */
       try {
+        var A = ['azul-terracota', 'floresta-dourado', 'ametista-jade', 'grafite-ambar']
         var t = localStorage.getItem('buda:tema')
         var p = localStorage.getItem('buda:paleta')
-        if (p !== 'ambar' && p !== 'verde' && p !== 'terracota') p = 'azul'
+        var modo = t === 'claro' || t === 'escuro' ? t : 'auto'
+        var antes = p
+        if (A.indexOf(p) < 0) {
+          if (p === 'ambar') { p = 'grafite-ambar'; modo = 'escuro' }
+          else if (p === 'verde') p = 'floresta-dourado'
+          else p = 'azul-terracota'
+          if (antes) {
+            localStorage.setItem('buda:paleta', p)
+            if (modo === 'auto') localStorage.removeItem('buda:tema')
+            else localStorage.setItem('buda:tema', modo)
+          }
+        }
         var sis = matchMedia('(prefers-color-scheme: dark)').matches
-        var escuro = p === 'ambar' || t === 'escuro' || (t !== 'claro' && sis)
+        var escuro = modo === 'escuro' || (modo === 'auto' && sis)
         document.documentElement.setAttribute('data-paleta', p)
         document.documentElement.setAttribute('data-theme', escuro ? 'dark' : 'light')
+        var cores = { 'azul-terracota': ['#f5f3f0', '#131d2b'], 'floresta-dourado': ['#f4f4f0', '#14211c'], 'ametista-jade': ['#f7f4fa', '#201828'], 'grafite-ambar': ['#f4f4f2', '#17181a'] }
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', cores[p][escuro ? 1 : 0])
       } catch (e) {}
     </script>
     <link rel="icon" href="/icone.svg" type="image/svg+xml" />

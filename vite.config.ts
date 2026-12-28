@@ -14,7 +14,7 @@ export default defineConfig({
         description: 'Giro de estudos para concursos: plano do dia, blocos de questões e revisão.',
         lang: 'pt-BR',
         theme_color: '#1f3a5f',
-        background_color: '#f3f4f6',
+        background_color: '#f5f3f0',
         display: 'standalone',
         start_url: '/',
         icons: [
