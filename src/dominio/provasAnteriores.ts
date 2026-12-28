@@ -1,0 +1,394 @@
+// Provas anteriores guardadas uma a uma (concurso, órgão, cargo, banca, data, total de questões e fonte)
+// com as questões contadas em cada item do edital. A incidência de cada item (ItemEdital.incid) é
+// DERIVADA delas pelo critério do plano (filtros + peso por recência e semelhança), de forma visível e
+// sem inventar dado: prova sem ficha vale como "sem dados da prova", com peso neutro.
+//
+// Medidas que não se misturam:
+//  - incidência observada: questões contadas nas provas (esta conta);
+//  - previsão: a incidência repartida nas questões do quadro de provas (mapaPontos);
+//  - peso do edital: questões × peso do quadro de provas;
+//  - questões que você praticou: o Log (dominioAssunto).
+
+export interface FichaProva {
+  concurso: string
+  orgao: string
+  cargo: string
+  banca: string
+  /** AAAA-MM-DD, AAAA-MM, AAAA ou '' (sem data). */
+  data: string
+  /** Questões da prova objetiva; null = não informado. */
+  total: number | null
+  /** Questões anuladas (não entram na contagem). */
+  anuladas: number
+  /** De onde vieram as contagens (IA, Tec, à mão…). */
+  fonte: string
+}
+
+export interface ProvaAnterior extends FichaProva {
+  id: string
+  /** Contagens somadas antes de existir a ficha da prova: valem com peso neutro, sem inventar nada. */
+  semDados?: boolean
+  /** nº do item do edital → questões que a prova cobrou nele. */
+  contagens: Record<number, number>
+}
+
+/** A mesma prova ainda no rascunho do assistente: as contagens vão por matéria + item (chaveItem). */
+export interface ProvaRascunho extends FichaProva {
+  id: string
+  semDados?: boolean
+  contagens: Record<string, number>
+}
+
+export interface FiltroProvas {
+  bancas: string[]
+  cargos: string[]
+  orgaos: string[]
+  /** Período (pela data da prova): início e fim, no formato da data. '' = sem limite. */
+  de: string
+  ate: string
+  /** Provas sem ficha ("sem dados da prova") entram na conta. */
+  semDados: boolean
+}
+
+export interface CriterioProvas {
+  filtro: FiltroProvas
+  /** Prova mais recente pesa mais (cai pela metade a cada `meiaVidaAnos`). */
+  recencia: boolean
+  meiaVidaAnos: number
+  /** Prova mais parecida com o concurso-alvo (banca, cargo, órgão) pesa mais. */
+  semelhanca: boolean
+  alvo: { banca: string; cargo: string; orgao: string }
+}
+
+export const SEM_DADOS_ID = 'sem-dados'
+export const MEIA_VIDA_PADRAO = 3
+
+export const fichaVazia = (): FichaProva => ({ concurso: '', orgao: '', cargo: '', banca: '', data: '', total: null, anuladas: 0, fonte: '' })
+
+export const filtroVazio = (): FiltroProvas => ({ bancas: [], cargos: [], orgaos: [], de: '', ate: '', semDados: true })
+
+export const criterioPadrao = (banca = ''): CriterioProvas => ({
+  filtro: filtroVazio(),
+  recencia: false,
+  meiaVidaAnos: MEIA_VIDA_PADRAO,
+  semelhanca: false,
+  alvo: { banca, cargo: '', orgao: '' },
+})
+
+export const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** Item do rascunho: matéria + texto, sem depender da posição na árvore (que o usuário ainda pode mexer). */
+export const chaveItem = (materia: string, texto: string) => `${norm(materia)}||${norm(texto)}`
+
+type ComFicha = Pick<FichaProva, 'concurso' | 'orgao' | 'cargo' | 'banca' | 'data'> & { semDados?: boolean }
+
+/** Prova sem nenhum dado de identificação: não dá para saber de onde veio. */
+export const semDadosDaProva = (p: ComFicha) => !!p.semDados || (!p.concurso && !p.orgao && !p.cargo && !p.banca && !p.data)
+
+/** "2026-03-14", "14/03/2026", "03/2026" ou "2026" → AAAA-MM-DD, AAAA-MM ou AAAA; '' se não der para ler. */
+export function normalizarData(texto: string): string {
+  const t = texto.trim()
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (m) return mesDiaValidos(m[2], m[3]) ? t : ''
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (m) return mesDiaValidos(m[2], m[1]) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''
+  m = t.match(/^(\d{4})-(\d{2})$/)
+  if (m) return mesDiaValidos(m[2], '01') ? t : ''
+  m = t.match(/^(\d{1,2})\/(\d{4})$/)
+  if (m) return mesDiaValidos(m[1], '01') ? `${m[2]}-${m[1].padStart(2, '0')}` : ''
+  m = t.match(/^(\d{4})$/)
+  return m ? t : ''
+}
+const mesDiaValidos = (mes: string, dia: string) => Number(mes) >= 1 && Number(mes) <= 12 && Number(dia) >= 1 && Number(dia) <= 31
+
+/** A data como número de dias (meio do período quando só tem ano ou mês). */
+function dias(data: string): number | null {
+  const d = normalizarData(data)
+  if (!d) return null
+  const [a, m, dd] = d.split('-').map(Number)
+  const mes = m ?? 7
+  const dia = dd ?? (m ? 15 : 1)
+  return Date.UTC(a, mes - 1, dia) / 86_400_000
+}
+
+export function idadeEmAnos(data: string, hoje: string): number | null {
+  const a = dias(data)
+  const b = dias(hoje)
+  if (a === null || b === null) return null
+  return Math.max(0, (b - a) / 365.25)
+}
+
+// ---------------------------------------------------------------- repetidas, anuladas e questão em dois assuntos
+
+/** Chave de identificação da prova (campos normalizados). */
+export const chaveDaProva = (f: Pick<FichaProva, 'concurso' | 'orgao' | 'cargo' | 'banca' | 'data' | 'total'>) =>
+  [f.concurso, f.orgao, f.cargo, f.banca, normalizarData(f.data), f.total ?? ''].map((x) => norm(String(x))).join('|')
+
+/** Identificada o bastante para saber se é a mesma prova: pelo menos 2 entre concurso, cargo, banca e data. */
+export const identificada = (f: ComFicha) => [f.concurso, f.cargo, f.banca, f.data].filter((x) => x.trim()).length >= 2
+
+/** A prova que já está na lista com a mesma identificação (a mesma prova importada de novo). */
+type Identificacao = Pick<FichaProva, 'concurso' | 'orgao' | 'cargo' | 'banca' | 'data' | 'total'> & { semDados?: boolean }
+export function provaRepetida<T extends Identificacao>(f: Identificacao, lista: T[]): T | undefined {
+  if (!identificada(f)) return undefined
+  const k = chaveDaProva(f)
+  return lista.find((p) => !p.semDados && identificada(p) && chaveDaProva(p) === k)
+}
+
+/**
+ * Escala da prova: se as contagens somam mais questões do que a prova tem (já sem as anuladas),
+ * alguma questão foi ligada a mais de um assunto. Reduz tudo na mesma proporção para a prova
+ * valer no máximo o total dela. Sem o total da prova, não mexe.
+ */
+export function escalaDaProva(p: { total: number | null; anuladas: number; contagens: Record<string | number, number> }): number {
+  const soma = Object.values(p.contagens).reduce((s, v) => s + v, 0)
+  if (p.total === null || p.total <= 0 || soma <= 0) return 1
+  const limite = Math.max(1, p.total - Math.max(0, p.anuladas))
+  return soma > limite ? limite / soma : 1
+}
+
+export const somaDaProva = (p: { contagens: Record<string | number, number> }) => Object.values(p.contagens).reduce((s, v) => s + v, 0)
+
+// ---------------------------------------------------------------- peso de cada prova
+
+const PONTOS_SEMELHANCA = { banca: 0.5, cargo: 0.3, orgao: 0.2 }
+
+export interface PesoDaProva {
+  recencia: number
+  semelhanca: number
+  peso: number
+  /** Explica o peso em linguagem simples (aparece na tela). */
+  notas: string[]
+}
+
+export function pesoDaProva(p: ProvaAnterior, c: CriterioProvas, hoje: string): PesoDaProva {
+  const notas: string[] = []
+  let recencia = 1
+  let semelhanca = 1
+  if (c.recencia) {
+    const idade = idadeEmAnos(p.data, hoje)
+    if (idade === null) notas.push('sem data: peso de recência neutro')
+    else {
+      recencia = Math.pow(0.5, idade / Math.max(0.25, c.meiaVidaAnos))
+      notas.push(`${idade < 1 ? 'menos de 1 ano' : `${Math.round(idade)} ano(s)`} de idade: recência ${recencia.toFixed(2).replace('.', ',')}`)
+    }
+  }
+  if (c.semelhanca) {
+    let possivel = 0
+    let obtido = 0
+    const campos: ['banca' | 'cargo' | 'orgao', string][] = [
+      ['banca', 'banca'],
+      ['cargo', 'cargo'],
+      ['orgao', 'órgão'],
+    ]
+    const faltam: string[] = []
+    for (const [campo, nome] of campos) {
+      const alvo = norm(c.alvo[campo])
+      const dela = norm(p[campo])
+      if (!alvo) continue
+      if (!dela) {
+        faltam.push(nome)
+        continue
+      }
+      possivel += PONTOS_SEMELHANCA[campo]
+      if (campo === 'cargo' ? cargoParecido(alvo, dela) : alvo === dela) obtido += PONTOS_SEMELHANCA[campo]
+      else notas.push(`${nome} diferente do alvo`)
+    }
+    if (possivel > 0) {
+      semelhanca = 0.25 + 0.75 * (obtido / possivel)
+      notas.push(`semelhança ${semelhanca.toFixed(2).replace('.', ',')}`)
+    } else notas.push(faltam.length ? `sem ${faltam.join(', ')}: semelhança neutra` : 'sem alvo definido: semelhança neutra')
+  }
+  return { recencia, semelhanca, peso: recencia * semelhanca, notas }
+}
+
+/** Cargos parecidos: um contém o outro, ou dividem a maior parte das palavras. */
+function cargoParecido(a: string, b: string): boolean {
+  if (a === b || a.includes(b) || b.includes(a)) return true
+  const pa = new Set(a.split(' ').filter((w) => w.length > 2))
+  const pb = new Set(b.split(' ').filter((w) => w.length > 2))
+  if (!pa.size || !pb.size) return false
+  let comum = 0
+  for (const w of pa) if (pb.has(w)) comum++
+  return comum / Math.min(pa.size, pb.size) >= 0.6
+}
+
+// ---------------------------------------------------------------- filtro
+
+export type MotivoFora = 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período'
+
+export function motivoDeFora(p: ProvaAnterior, f: FiltroProvas): MotivoFora | null {
+  if (semDadosDaProva(p)) return f.semDados ? null : 'sem dados'
+  const fora = (campo: 'banca' | 'cargo' | 'orgao', lista: string[]) => lista.length > 0 && !lista.map(norm).includes(norm(p[campo]))
+  if (fora('banca', f.bancas)) return 'banca'
+  if (fora('cargo', f.cargos)) return 'cargo'
+  if (fora('orgao', f.orgaos)) return 'órgão'
+  if (f.de || f.ate) {
+    const d = dias(p.data)
+    if (d === null) return 'período'
+    const de = f.de ? dias(f.de) : null
+    const ate = f.ate ? diasFimDoPeriodo(f.ate) : null
+    if ((de !== null && d < de - 0.5) || (ate !== null && d > ate + 0.5)) return 'período'
+  }
+  return null
+}
+
+/** O fim do período inclui o mês ou o ano inteiros quando só eles foram informados. */
+function diasFimDoPeriodo(data: string): number | null {
+  const d = normalizarData(data)
+  if (!d) return null
+  const [a, m, dd] = d.split('-').map(Number)
+  if (dd) return Date.UTC(a, m - 1, dd) / 86_400_000
+  if (m) return Date.UTC(a, m, 0) / 86_400_000
+  return Date.UTC(a, 11, 31) / 86_400_000
+}
+
+export const filtroAtivo = (f: FiltroProvas) => f.bancas.length > 0 || f.cargos.length > 0 || f.orgaos.length > 0 || !!f.de || !!f.ate || !f.semDados
+
+export function criteriosIguais(a: CriterioProvas, b: CriterioProvas): boolean {
+  const lista = (x: string[]) => x.map(norm).sort().join('|')
+  return (
+    lista(a.filtro.bancas) === lista(b.filtro.bancas) &&
+    lista(a.filtro.cargos) === lista(b.filtro.cargos) &&
+    lista(a.filtro.orgaos) === lista(b.filtro.orgaos) &&
+    a.filtro.de === b.filtro.de &&
+    a.filtro.ate === b.filtro.ate &&
+    a.filtro.semDados === b.filtro.semDados &&
+    a.recencia === b.recencia &&
+    (!a.recencia || a.meiaVidaAnos === b.meiaVidaAnos) &&
+    a.semelhanca === b.semelhanca &&
+    (!a.semelhanca || (norm(a.alvo.banca) === norm(b.alvo.banca) && norm(a.alvo.cargo) === norm(b.alvo.cargo) && norm(a.alvo.orgao) === norm(b.alvo.orgao)))
+  )
+}
+
+// ---------------------------------------------------------------- a conta
+
+export interface UsoDaProva {
+  prova: ProvaAnterior
+  peso: PesoDaProva
+  /** Escala por questão ligada a mais de um assunto (1 = nada a reduzir). */
+  escala: number
+  /** Questões contadas (já sem o excesso) e o quanto valem na incidência (× peso). */
+  contadas: number
+  efetivas: number
+}
+
+export interface IncidenciaDasProvas {
+  /** nº do item → incidência (questões ponderadas, 2 casas). Item sem questão não aparece. */
+  porItem: Map<number, number>
+  usadas: UsoDaProva[]
+  fora: { prova: ProvaAnterior; motivo: MotivoFora }[]
+  amostra: { provas: number; questoes: number; semDados: number }
+}
+
+const arred = (v: number) => Math.round(v * 100) / 100
+
+export function incidenciaDasProvas(provas: ProvaAnterior[], c: CriterioProvas, hoje: string): IncidenciaDasProvas {
+  const porItem = new Map<number, number>()
+  const usadas: UsoDaProva[] = []
+  const fora: IncidenciaDasProvas['fora'] = []
+  for (const p of provas) {
+    const motivo = motivoDeFora(p, c.filtro)
+    if (motivo) {
+      fora.push({ prova: p, motivo })
+      continue
+    }
+    const peso = pesoDaProva(p, c, hoje)
+    const escala = escalaDaProva(p)
+    let contadas = 0
+    for (const [n, q] of Object.entries(p.contagens)) {
+      if (!(q > 0)) continue
+      contadas += q * escala
+      porItem.set(Number(n), (porItem.get(Number(n)) ?? 0) + q * escala * peso.peso)
+    }
+    usadas.push({ prova: p, peso, escala, contadas, efetivas: contadas * peso.peso })
+  }
+  for (const [n, v] of porItem) porItem.set(n, arred(v))
+  return {
+    porItem,
+    usadas,
+    fora,
+    amostra: { provas: usadas.length, questoes: Math.round(usadas.reduce((s, u) => s + u.contadas, 0)), semDados: usadas.filter((u) => semDadosDaProva(u.prova)).length },
+  }
+}
+
+/** De quais provas veio a incidência de um item (para rastrear o número). */
+export function origemDoItem(r: IncidenciaDasProvas, n: number): { prova: ProvaAnterior; questoes: number }[] {
+  return r.usadas.flatMap((u) => {
+    const q = (u.prova.contagens[n] ?? 0) * u.escala
+    return q > 0 ? [{ prova: u.prova, questoes: q }] : []
+  })
+}
+
+/** Rótulo curto da prova para listas. */
+export function rotuloDaProva(p: ProvaAnterior): string {
+  if (p.semDados) return 'Provas somadas antes (sem dados da prova)'
+  const partes = [p.concurso, p.cargo, p.banca, p.data].map((x) => x.trim()).filter(Boolean)
+  return partes.length ? partes.join(' · ') : 'Prova sem dados'
+}
+
+/** Valores distintos de um campo, para os filtros (o primeiro nome escrito de cada um). */
+export function valoresDe(provas: Pick<ProvaAnterior, 'banca' | 'cargo' | 'orgao'>[], campo: 'banca' | 'cargo' | 'orgao'): string[] {
+  const vistos = new Map<string, string>()
+  for (const p of provas) {
+    const v = p[campo].trim()
+    if (v && !vistos.has(norm(v))) vistos.set(norm(v), v)
+  }
+  return [...vistos.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+}
+
+// ---------------------------------------------------------------- resposta da IA com várias provas
+
+export interface BlocoDeProva {
+  /** Ficha lida da linha "PROVA: …"; null quando a resposta não trouxe cabeçalho. */
+  ficha: Partial<FichaProva> | null
+  texto: string
+}
+
+const CABECALHO = /^\s*[*_#>\-\s]*prova\s*\d*\s*[:|]\s*(.*)$/i
+
+/**
+ * Separa a resposta em provas. Cada prova começa numa linha
+ *   PROVA: concurso | órgão | cargo | banca | data | total de questões | anuladas
+ * (campos vazios valem, o que a IA não achou fica em branco). Sem esse cabeçalho, é uma prova só.
+ */
+export function dividirProvas(bruto: string): BlocoDeProva[] {
+  const blocos: BlocoDeProva[] = []
+  let atual: BlocoDeProva | null = null
+  for (const linha of bruto.replace(/\r/g, '').split('\n')) {
+    const m = linha.replace(/\*\*/g, '').match(CABECALHO)
+    if (m && !/^\s*\[?\d{1,3}\.\d{1,3}/.test(linha)) {
+      atual = { ficha: lerCabecalho(m[1]), texto: '' }
+      blocos.push(atual)
+      continue
+    }
+    if (!atual) {
+      if (!linha.trim()) continue
+      atual = { ficha: null, texto: '' }
+      blocos.push(atual)
+    }
+    atual.texto += `${linha}\n`
+  }
+  return blocos
+}
+
+function lerCabecalho(resto: string): Partial<FichaProva> {
+  const [concurso = '', orgao = '', cargo = '', banca = '', data = '', total = '', anuladas = ''] = resto.split('|').map((x) => x.replace(/\s+/g, ' ').trim())
+  const nt = Number(total.replace(/\D/g, ''))
+  const na = Number(anuladas.replace(/\D/g, ''))
+  return {
+    concurso,
+    orgao,
+    cargo,
+    banca,
+    data: normalizarData(data),
+    total: total && nt > 0 ? nt : null,
+    anuladas: anuladas && na > 0 ? na : 0,
+  }
+}

@@ -5,7 +5,6 @@ import { linhasDoPdf } from '../dados/pdf'
 import { metasDoGiro } from '../dominio/giro'
 import { TresTempos } from '../componentes/TresTempos'
 import {
-  aplicarContagens,
   aplicarQuadro,
   aplicarRascunho,
   arvoreParaTexto,
@@ -16,17 +15,21 @@ import {
   secoesDoCargo,
   secoesDoEdital,
   soDasSecoes,
-  lerContagens,
   limparPaginas,
   ocorrencias,
   pctDosItens,
   promptParaIA,
+  provasDoEstado,
   rascunhoDoEstado,
   regrasEntram,
   repartir,
+  somarProvaNoRascunho,
   sugerirQuadro,
+  editarProvaDoRascunho,
   textoParaArvore,
+  tirarProvaDoRascunho,
   trechoAPartirDe,
+  zerarContagensDoRascunho,
   type Contagem,
   type MateriaRascunho,
   type OpcoesAplicar,
@@ -35,6 +38,8 @@ import {
   vinculos,
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
+import { FichaDaProva } from '../componentes/FichaDaProva'
+import { dividirProvas, fichaVazia, type FichaProva, type ProvaAnterior } from '../dominio/provasAnteriores'
 import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResposta, type RespostaEdital } from '../dominio/iaExterna'
 import { fmtNota } from '../dominio/notaSimulada'
 import { mapaDePontos } from '../dominio/mapaPontos'
@@ -102,6 +107,11 @@ export function ImportarAssistente() {
     setR((x) => ({ ...x, materias }))
     setArvore(arvoreParaTexto(materias))
   }
+  /** Muda o rascunho inteiro (itens e provas juntos), como ao somar ou tirar uma prova. */
+  const mudarRascunho = (novo: Rascunho) => {
+    setR(novo)
+    setArvore(arvoreParaTexto(novo.materias))
+  }
 
   const podeAvancar = [
     r.concurso.trim().length > 0,
@@ -139,7 +149,7 @@ export function ImportarAssistente() {
   }
 
   const revisarAtual = () => {
-    const atual = rascunhoDoEstado(estado)
+    const atual = rascunhoDoEstado(estado, { bruta: true })
     setR(atual)
     setArvore(arvoreParaTexto(atual.materias))
     setFonte('')
@@ -215,7 +225,7 @@ export function ImportarAssistente() {
       )}
       {passo === 1 && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
       {passo === 3 && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
-      {passo === 2 && <PassoIncidencia r={r} mudar={mudarMaterias} verPontos={setJanela} />}
+      {passo === 2 && <PassoIncidencia r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
       {passo === 4 && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
       {passo >= 2 && r.materias.length > 0 && (
@@ -623,7 +633,17 @@ function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascu
 
 // ---------------------------------------------------------------- 4. Incidência
 
-function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: MateriaRascunho[]) => void; verPontos: (origem: string) => void }) {
+function PassoIncidencia({
+  r,
+  mudarR,
+  noPlano,
+  verPontos,
+}: {
+  r: Rascunho
+  mudarR: (r: Rascunho) => void
+  noPlano: ProvaAnterior[]
+  verPontos: (origem: string) => void
+}) {
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const [tipo, setTipo] = useState<TipoPrompt>('provas')
@@ -635,14 +655,44 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
   const materias = r.materias
   const total = materias.reduce((s, m) => s + m.itens.reduce((t, i) => t + i.incid, 0), 0)
 
+  /** Soma cada prova da resposta (uma por linha "PROVA: …", ou uma só) ao rascunho, guardando a ficha dela. */
   const aplicar = (texto: string, origem: string) => {
-    const c = lerContagens(texto)
-    const res = aplicarContagens(materias, c, true)
-    mudar(res.materias)
-    setSoltas(res.soltas)
-    const somadas = [...c.porCodigo.values()].reduce((s, v) => s + v, 0) + c.porTexto.reduce((s, v) => s + v.questoes, 0)
-    setAviso(res.ligadas ? `${origem}: ${somadas} questões em ${res.ligadas} item(ns) do edital.` : `${origem}: nada foi ligado a itens do edital.`)
-    if (res.ligadas) verPontos(`${origem}: ${somadas} questões ligadas ao edital`)
+    const blocos = tipo === 'provas' || origem !== 'Tec' ? dividirProvas(texto) : [{ ficha: null, texto }]
+    let atual = r
+    let somadas = 0
+    let ligadas = 0
+    let provasNovas = 0
+    const todasSoltas: Contagem[] = []
+    const repetidas: string[] = []
+    const errosDaConferencia: string[] = []
+    const avisosDaConferencia: string[] = []
+    for (const b of blocos) {
+      const conf = origem === 'Tec' ? { boas: b.texto, erros: [] as string[], avisos: [] as string[] } : conferirContagens(b.texto, atual.materias)
+      errosDaConferencia.push(...conf.erros)
+      avisosDaConferencia.push(...conf.avisos)
+      if (!conf.boas.trim()) continue
+      const ficha: FichaProva = { ...fichaVazia(), ...(b.ficha ?? {}), fonte: origem === 'Tec' ? 'Tec Concursos' : 'IA' }
+      const res = somarProvaNoRascunho(atual, ficha, conf.boas, noPlano)
+      if (res.repetida) {
+        repetidas.push(res.repetida)
+        continue
+      }
+      atual = res.rascunho
+      ligadas += res.ligadas
+      somadas += res.questoes
+      if (res.questoes) provasNovas++
+      todasSoltas.push(...res.soltas)
+    }
+    mudarR(atual)
+    setSoltas(todasSoltas)
+    setConferencia({ erros: provasNovas ? [] : errosDaConferencia, avisos: avisosDaConferencia })
+    const partes = [
+      ligadas ? `${origem}: ${somadas} questões em ${ligadas} item(ns) do edital, guardadas em ${provasNovas} prova(s).` : `${origem}: nada foi ligado a itens do edital.`,
+      repetidas.length ? `Já estava somada (não contei de novo): ${repetidas.join('; ')}.` : '',
+    ]
+    setAviso(partes.filter(Boolean).join(' '))
+    if (ligadas) verPontos(`${origem}: ${somadas} questões ligadas ao edital`)
+    return provasNovas > 0 || repetidas.length > 0
   }
 
   const copiar = async () => {
@@ -682,16 +732,12 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
           <button className="botao secundario" onClick={copiar} disabled={!materias.length}>
             {copiado ? 'Prompt copiado' : 'Copiar prompt'}
           </button>
-          <textarea rows={4} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder={'1.3: 4\n2.10: 1'} aria-label="Resposta da IA" />
+          <textarea rows={5} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder={'PROVA: TRT 4 | TRT da 4ª Região | Analista – TI | FCC | 2022-05-08 | 60 | 0\n1.3: 4\n2.10: 1'} aria-label="Resposta da IA" />
           <button
             className="botao"
             disabled={!resposta.trim()}
             onClick={() => {
-              const c = conferirContagens(resposta, materias)
-              setConferencia({ erros: c.erros, avisos: c.avisos })
-              if (c.erros.length) return
-              aplicar(c.boas, 'Resposta da IA')
-              setResposta('')
+              if (aplicar(resposta, 'Resposta da IA')) setResposta('')
             }}
           >
             Usar a resposta
@@ -721,6 +767,21 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
         </section>
       </div>
 
+      {((r.provas?.length ?? 0) > 0 || noPlano.length > 0) && (
+        <section className="cartao formulario">
+          <h2>Provas anteriores ({(r.provas ?? []).length})</h2>
+          <p className="discreto">
+            Cada prova guarda concurso, órgão, cargo, banca, data, total de questões e fonte. Corrija o que a IA errou ou deixou em branco: depois, na tela{' '}
+            <b>Pontos da prova</b>, dá para filtrar por banca, cargo e período e dar mais peso às provas recentes e parecidas com o seu concurso. Prova sem
+            dados continua valendo, com peso neutro. A mesma prova somada de novo não é contada duas vezes.
+            {noPlano.length > 0 && !(r.provas ?? []).some((p) => noPlano.some((q) => q.id === p.id)) && ` O plano já guarda ${noPlano.length} prova(s) de antes; elas ficam.`}
+          </p>
+          {(r.provas ?? []).map((p) => (
+            <FichaDaProva key={p.id} prova={p} onMudar={(m) => mudarR(editarProvaDoRascunho(r, p.id, m))} onTirar={() => mudarR(tirarProvaDoRascunho(r, p.id))} />
+          ))}
+        </section>
+      )}
+
       {soltas.length > 0 && (
         <section className="cartao">
           <h3>Ficaram sem item ({soltas.length})</h3>
@@ -740,7 +801,7 @@ function PassoIncidencia({ r, mudar, verPontos }: { r: Rascunho; mudar: (m: Mate
         <div className="secao-titulo">
           <h2>Por matéria</h2>
           {total > 0 && (
-            <button className="botao secundario pequeno" onClick={() => (mudar(materias.map((m) => ({ ...m, itens: m.itens.map((i) => ({ ...i, incid: 0 })) }))), setAviso(''), setSoltas([]))}>
+            <button className="botao secundario pequeno" onClick={() => (mudarR(zerarContagensDoRascunho(r)), setAviso(''), setSoltas([]))}>
               Zerar contagens
             </button>
           )}

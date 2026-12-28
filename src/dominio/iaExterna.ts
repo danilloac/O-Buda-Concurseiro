@@ -5,6 +5,7 @@
 import type { RegraBloco, RegrasNota } from './tipos'
 import { codigoDoItem, semAcento, type ItemRascunho, type MateriaRascunho, type Rascunho } from './importacao'
 import { nomeDoBloco } from './notaSimulada'
+import { chaveItem, fichaVazia, normalizarData, type ProvaRascunho } from './provasAnteriores'
 
 // ---------------------------------------------------------------- prompt do edital
 
@@ -28,13 +29,14 @@ O QUE FAZER
 3. Ache o quadro de provas: quantas questões e qual o peso de cada matéria (ou de cada bloco) na prova objetiva.
 4. Ache as regras de aprovação da prova objetiva: como a nota é calculada, se uma errada anula uma certa, a nota mínima geral, a mínima de cada bloco e o corte das cotas.
 5. Para cada item, dê uma "relevancia" de 0 a 5: o quanto essa banca costuma cobrar esse assunto nesse tipo de cargo (5 = cai sempre, 0 = quase nunca).
-6. Se eu também anexei provas anteriores, conte quantas questões de cada prova cobraram cada item e ponha em "questoesProvas". Sem provas anexadas, deixe 0.
+6. Se eu também anexei provas anteriores, liste cada prova em "provas" (concurso, órgão, cargo, banca, data, total de questões da prova objetiva, questões anuladas e a fonte) e, em cada item, ponha em "questoesPorProva" quantas questões cada prova cobrou nele, na mesma ordem de "provas". Ligue cada questão a UM item só, nunca conte a mesma questão em dois itens, e não conte questão anulada. Dado da prova que você não achar, deixe em branco: não invente. Sem provas anexadas, "provas" fica [] e "questoesPorProva" fica [].
 
 REGRAS DO JSON
 - "bloco": o grupo da matéria no edital ("Conhecimentos Gerais", "Conhecimentos Específicos", "Discursiva"…). Se o edital não agrupa, use "".
 - "questoes": nº de questões da matéria na prova objetiva; null se o edital só dá o total do bloco.
 - "peso": peso de cada questão da matéria (1, 2…). Sem peso no edital, use 1.
 - "dataProva": AAAA-MM-DD, ou "" se ainda não tem data.
+- "provas[].data": AAAA-MM-DD (ou só AAAA se for o que a prova diz); "totalQuestoes" e "anuladas": números, ou null/0 se não achar.
 - "regras.formula": "blocos" quando a nota é a média ponderada das notas de cada bloco (comum na FCC); "pontos" quando é a soma de acertos × peso (Cebraspe, FGV, Vunesp…).
 - "regras.erradaAnulaCerta": true só se uma errada anula uma certa (Cebraspe, certo/errado).
 - "regras.notaMinima" e "minimo" dos blocos: na escala de 0 a 10. Se o edital pede 60% dos pontos, escreva 6. Sem mínimo, null.
@@ -49,6 +51,9 @@ Responda SOMENTE com o JSON abaixo, preenchido, dentro de um bloco \`\`\`json. S
   "banca": "FCC",
   "cargo": "Analista Judiciário – Apoio Especializado – Tecnologia da Informação",
   "dataProva": "2027-03-14",
+  "provas": [
+    { "concurso": "TRT 4 2022", "orgao": "TRT da 4ª Região", "cargo": "Analista Judiciário – TI", "banca": "FCC", "data": "2022-05-08", "totalQuestoes": 60, "anuladas": 0, "fonte": "prova em PDF" }
+  ],
   "materias": [
     {
       "nome": "Língua Portuguesa",
@@ -56,9 +61,9 @@ Responda SOMENTE com o JSON abaixo, preenchido, dentro de um bloco \`\`\`json. S
       "questoes": 10,
       "peso": 1,
       "itens": [
-        { "texto": "Compreensão e interpretação de textos", "nivel": 1, "relevancia": 5, "questoesProvas": 0 },
-        { "texto": "Ortografia oficial", "nivel": 1, "relevancia": 2, "questoesProvas": 0 },
-        { "texto": "Acentuação gráfica", "nivel": 2, "relevancia": 1, "questoesProvas": 0 }
+        { "texto": "Compreensão e interpretação de textos", "nivel": 1, "relevancia": 5, "questoesPorProva": [3] },
+        { "texto": "Ortografia oficial", "nivel": 1, "relevancia": 2, "questoesPorProva": [1] },
+        { "texto": "Acentuação gráfica", "nivel": 2, "relevancia": 1, "questoesPorProva": [0] }
       ]
     }
   ],
@@ -175,6 +180,7 @@ export function lerRespostaEdital(bruto: string): LeituraEdital {
   if (!Array.isArray(lista)) return { ok: false, erros: ['Falta a lista "materias" na resposta. Confira se colou a resposta inteira.'] }
   if (!lista.length) return { ok: false, erros: ['A lista "materias" veio vazia. Confira se a IA achou o conteúdo programático do seu cargo.'] }
 
+  const provasLidas = lerProvas(campo(raiz, 'provas', 'provasAnteriores'), avisos)
   const materias: MateriaRascunho[] = []
   for (const [k, bruta] of lista.entries()) {
     const rotulo = `Matéria ${k + 1}`
@@ -240,6 +246,24 @@ export function lerRespostaEdital(bruto: string): LeituraEdital {
         if (Number.isNaN(iv) || iv < 0) avisos.push(`${qual}, ${ondeItem}: "questoesProvas" inválido; contei 0.`)
         else incid = Math.round(iv)
       }
+      // questões por prova: cada uma vai para a prova de onde veio; o total do item é a soma delas
+      const porProva = campo(it, 'questoesPorProva', 'porProva')
+      if (Array.isArray(porProva) && provasLidas.length) {
+        let soma = 0
+        porProva.slice(0, provasLidas.length).forEach((v, j) => {
+          const q = numero(v)
+          if (q === undefined || q === 0) return
+          if (Number.isNaN(q) || q < 0) {
+            avisos.push(`${qual}, ${ondeItem}: "questoesPorProva" inválido na prova ${j + 1}; contei 0.`)
+            return
+          }
+          const chave = chaveItem(nome, t)
+          provasLidas[j].contagens[chave] = (provasLidas[j].contagens[chave] ?? 0) + Math.round(q)
+          soma += Math.round(q)
+        })
+        if (porProva.length > provasLidas.length) avisos.push(`${qual}, ${ondeItem}: "questoesPorProva" tem mais números do que provas; os que sobraram ficaram de fora.`)
+        incid = soma
+      }
       itens.push({ texto: t, nivel, relev, incid })
       const subs = campo(it, 'subitens', 'filhos')
       if (Array.isArray(subs)) subs.forEach((s, j) => lerItem(s, `${ondeItem}.${j + 1}`, nivel + 1))
@@ -271,12 +295,52 @@ export function lerRespostaEdital(bruto: string): LeituraEdital {
   return {
     ok: true,
     resposta: {
-      rascunho: { concurso, banca: texto(campo(raiz, 'banca')), data: lerData(campo(raiz, 'dataProva', 'data', 'dataDaProva'), avisos), materias },
+      rascunho: {
+        concurso,
+        banca: texto(campo(raiz, 'banca')),
+        data: lerData(campo(raiz, 'dataProva', 'data', 'dataDaProva'), avisos),
+        materias,
+        ...(provasLidas.some((p) => Object.keys(p.contagens).length) ? { provas: provasLidas.filter((p) => Object.keys(p.contagens).length) } : {}),
+      },
       cargo,
       regras,
       avisos: avisos.length > MAX_LISTA ? [...avisos.slice(0, MAX_LISTA), `… e mais ${avisos.length - MAX_LISTA} aviso(s).`] : avisos,
     },
   }
+}
+
+/** Fichas das provas anteriores da resposta; dado que não veio fica em branco (nada é inventado). */
+function lerProvas(v: unknown, avisos: string[]): ProvaRascunho[] {
+  if (v === undefined || v === null) return []
+  if (!Array.isArray(v)) {
+    avisos.push('"provas" não é uma lista; as provas ficaram sem ficha.')
+    return []
+  }
+  return v.map((b, j) => {
+    const ficha = fichaVazia()
+    if (!ehObj(b)) {
+      avisos.push(`Prova ${j + 1}: não é um objeto; ficou sem ficha.`)
+      return { ...ficha, id: `ia-${j + 1}`, contagens: {} }
+    }
+    const dataBruta = texto(campo(b, 'data', 'dataDaProva'))
+    const data = dataBruta ? normalizarData(dataBruta) : ''
+    if (dataBruta && !data) avisos.push(`Prova ${j + 1}: data “${dataBruta}” não entendida; ficou sem data.`)
+    const total = numero(campo(b, 'totalQuestoes', 'total', 'questoes'))
+    const anuladas = numero(campo(b, 'anuladas', 'questoesAnuladas'))
+    return {
+      ...ficha,
+      id: `ia-${j + 1}`,
+      concurso: texto(campo(b, 'concurso', 'nome')),
+      orgao: texto(campo(b, 'orgao', 'órgão')),
+      cargo: texto(campo(b, 'cargo')),
+      banca: texto(campo(b, 'banca')),
+      data,
+      total: total !== undefined && !Number.isNaN(total) && total > 0 ? Math.round(total) : null,
+      anuladas: anuladas !== undefined && !Number.isNaN(anuladas) && anuladas > 0 ? Math.round(anuladas) : 0,
+      fonte: texto(campo(b, 'fonte')) || 'IA',
+      contagens: {},
+    }
+  })
 }
 
 /** Nota de 0 a 10 (aceita "60%"); null = sem. */
