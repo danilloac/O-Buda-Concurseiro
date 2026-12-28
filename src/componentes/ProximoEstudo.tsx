@@ -37,6 +37,7 @@ import {
   objetivoDaSessao,
   porQueDoItem,
   sessaoNoTempo,
+  segundosPorQuestaoReal,
   TEMPOS_AGORA,
   totalDaSessao,
   type ObjetivoDaSessao,
@@ -245,7 +246,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const assuntoDoItem = parteDoItem ? assuntoSugerido(assuntos.get(x.materiaId ?? ''), temCauda ? parteDoItem : undefined) : null
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
-  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem)
+  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeISO()))
   const sugerida = fila[0]
   const trocada = sugerida && sugerida.chave !== x.chave ? explicarAlternativa(sugerida, x, pontosPorHora(prioridades)) : null
   return (

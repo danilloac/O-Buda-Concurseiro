@@ -9,8 +9,8 @@ import {
 } from './dominioMateria'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { linhasDoGiro } from './giro'
-import { faixaDoItem, pctDosItens, rascunhoDoEstado, type Faixa } from './importacao'
-import { mapaDePontos, type FonteTopicos } from './mapaPontos'
+import { faixaDoItem, pctDosItens, type Faixa } from './importacao'
+import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import type { EstadoApp } from './tipos'
 
 /**
@@ -81,7 +81,7 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   const meta = e.parametros.metaAcerto
   const naProva = pesosNaProva(e, hoje)
   const linhas = linhasDoGiro(e)
-  const mapa = mapaDePontos(rascunhoDoEstado(e).materias)
+  const mapa = mapaDoEstado(e)
   const zona = new Map<string, boolean>()
   for (const m of mapa.materias) for (const t of m.topicos) zona.set(chave(m.nome, t.texto), t.dinheiro)
 

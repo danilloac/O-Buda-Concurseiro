@@ -60,6 +60,28 @@ export interface ItemFila {
   minutos: number
   /** Tópico já preenchido ao registrar (revisões). */
   topico?: string
+  /** Matéria com raiz e ramos no mesmo item: minutos de cada parte (a soma é `minutos`). Quem corta o item refaz o texto por aqui. */
+  partes?: { nucleo: number; cauda: number }
+}
+
+/** Texto de um item de matéria a partir dos minutos de cada parte. Único lugar que escreve "N min da raiz, depois M de ramos". */
+export function detalheDaMateria(temCauda: boolean, parte: FrenteSessao, minutos: number, partes?: { nucleo: number; cauda: number }): string {
+  if (!temCauda) return `${minutos} min de questões inéditas`
+  if (partes && partes.nucleo > 0 && partes.cauda > 0) return `${partes.nucleo} min de questões da raiz, depois ${partes.cauda} min de ramos`
+  return parte === 'cauda' ? `${minutos} min de questões dos ramos` : `${minutos} min de questões da raiz`
+}
+
+/** Corta um item da fila para `minutos`: a raiz fica com o tempo primeiro, os ramos com o que sobra. O texto acompanha o tempo. */
+export function cortarItem(x: ItemFila, minutos: number): ItemFila {
+  if (minutos >= x.minutos) return x
+  if (!x.partes) {
+    const depois = x.frente === 'nucleo' || x.frente === 'cauda' ? x.detalhe.replace(/^\d+ min/, `${minutos} min`) : x.detalhe
+    return { ...x, minutos, detalhe: depois }
+  }
+  const nucleo = Math.min(x.partes.nucleo, minutos)
+  const partes = { nucleo, cauda: minutos - nucleo }
+  const parte: FrenteSessao = partes.nucleo > 0 ? 'nucleo' : 'cauda'
+  return { ...x, minutos, partes, frente: parte, detalhe: detalheDaMateria(true, parte, minutos, partes) }
 }
 
 /** Caderno de erros e revisões já fatiados para hoje (ver blocosDoDia.ts). */
@@ -91,13 +113,8 @@ export function filaDoDia(
       frente: parte,
       materiaId: m.materia.id,
       titulo: m.materia.nome,
-      detalhe: m.materia.temCauda
-        ? m.cauda && m.nucleo
-          ? `${m.nucleo} min de questões da raiz, depois ${m.cauda} min de ramos`
-          : parte === 'cauda'
-            ? `${m.cauda || m.minutos} min de questões dos ramos`
-            : `${m.nucleo || m.minutos} min de questões da raiz`
-        : `${m.minutos} min de questões inéditas`,
+      detalhe: detalheDaMateria(m.materia.temCauda, parte, m.minutos, m.materia.temCauda ? { nucleo: m.nucleo, cauda: m.cauda } : undefined),
+      partes: m.materia.temCauda && m.nucleo > 0 && m.cauda > 0 ? { nucleo: m.nucleo, cauda: m.cauda } : undefined,
       minutos: m.minutos,
     })
   }

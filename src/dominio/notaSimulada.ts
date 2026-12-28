@@ -104,7 +104,14 @@ export interface BlocoNota {
   valorQuestao: number
 }
 
+/** Cobertura mínima (parte das questões da prova com desempenho medido) para falar em habilitação como resultado e não como parcial. */
+export const COBERTURA_CONCLUSIVA = 0.8
+
 export interface ResultadoNota {
+  /** Parte das questões da prova com desempenho medido (0 a 1). */
+  cobertura: number
+  /** Cobertura suficiente (total e nos blocos com nota mínima) para tratar a situação como conclusiva. Abaixo disso a tela diz "parcial". */
+  conclusiva: boolean
   blocos: BlocoNota[]
   nota: number | null // final, 0–10
   notaPior: number | null
@@ -128,6 +135,84 @@ export function materiasDaObjetiva(e: Pick<EstadoApp, 'materias' | 'editalItens'
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
+/** Uma matéria na estrutura da prova: de onde vêm as questões e quanto cada uma vale. */
+export interface MateriaNaProva {
+  materia: Materia
+  bloco: string
+  /** Peso do bloco da matéria. */
+  peso: number
+  /** Questões informadas em "Questões na prova" (null = não informadas; aí valem os itens do edital). */
+  base: number
+  baseEhItens: boolean
+  /** Questões da matéria na prova, reescaladas para o total do bloco. */
+  questoes: number
+  /** Quanto 1 questão vale na nota final (0 a 10). */
+  valorQuestao: number
+}
+
+export interface BlocoDaProva {
+  nome: string
+  peso: number
+  /** Total do bloco: o das regras da Nota simulada ou, sem ele, a soma das matérias. */
+  questoes: number
+  questoesAuto: boolean
+  /** Soma do que foi informado em "Questões na prova" nas matérias do bloco. */
+  informadas: number
+  materias: MateriaNaProva[]
+  valorQuestao: number
+}
+
+export interface EstruturaProva {
+  blocos: BlocoDaProva[]
+  materias: Map<string, MateriaNaProva>
+  /** Total de questões da prova objetiva (a base de todas as telas). */
+  questoes: number
+  /** Parte do total que veio de "Questões na prova" informadas. O resto é estimado pelos itens do edital ou ajustado pelas regras do bloco. */
+  informadas: number
+  pontosMax: number
+  somaPesos: number
+}
+
+/**
+ * Estrutura da prova objetiva: UMA fonte para quantas questões cada matéria e bloco têm, o peso e o valor de cada
+ * questão. Nota simulada, Pontos da prova, Matriz, Edital e Hoje leem daqui (nenhuma tela refaz essa conta).
+ * Total do bloco = regra da Nota simulada, senão a soma das matérias (questões informadas, ou itens do edital onde faltam).
+ * Cada matéria recebe a fatia do total pelo seu "base". Discursiva e redação ficam de fora.
+ */
+export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'>): EstruturaProva {
+  const r = regrasDe(e)
+  const grupos = new Map<string, Materia[]>()
+  for (const { m, bloco } of materiasDaObjetiva(e)) grupos.set(bloco, [...(grupos.get(bloco) ?? []), m])
+  const ordem = (n: string) => (n === GERAIS ? 0 : n === ESPECIFICOS ? 1 : 2)
+  const nomes = [...grupos.keys()].sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b))
+  const pesos = nomes.map((n) => r.blocos[n]?.peso || grupos.get(n)![0]?.pesoBloco || 1)
+  const baseDe = (m: Materia) => m.questoesProva ?? m.itensEdital
+  const totais = nomes.map((n) => {
+    const regra = r.blocos[n]
+    const soma = grupos.get(n)!.reduce((s, m) => s + baseDe(m), 0)
+    return { questoes: regra?.questoes || soma, auto: !regra?.questoes }
+  })
+  const somaPesos = pesos.reduce((s, p) => s + p, 0) || 1
+  const pontosMax = totais.reduce((s, t, i) => s + t.questoes * pesos[i], 0)
+  const valorQ = (i: number) => {
+    if (!totais[i].questoes) return 0
+    return r.formula === 'blocos' ? ((10 / totais[i].questoes) * pesos[i]) / somaPesos : pontosMax ? (10 * pesos[i]) / pontosMax : 0
+  }
+  const materias = new Map<string, MateriaNaProva>()
+  const blocos: BlocoDaProva[] = nomes.map((nome, i) => {
+    const ms = grupos.get(nome)!
+    const somaBase = ms.reduce((s, m) => s + baseDe(m), 0)
+    const lista = ms.map((m): MateriaNaProva => {
+      const q = somaBase ? (baseDe(m) / somaBase) * totais[i].questoes : 0
+      const x = { materia: m, bloco: nome, peso: pesos[i], base: baseDe(m), baseEhItens: m.questoesProva === null, questoes: q, valorQuestao: valorQ(i) }
+      materias.set(m.id, x)
+      return x
+    })
+    return { nome, peso: pesos[i], questoes: totais[i].questoes, questoesAuto: totais[i].auto, informadas: ms.reduce((s, m) => s + (m.questoesProva ?? 0), 0), materias: lista, valorQuestao: valorQ(i) }
+  })
+  return { blocos, materias, questoes: blocos.reduce((s, b) => s + b.questoes, 0), informadas: blocos.reduce((s, b) => s + b.informadas, 0), pontosMax, somaPesos }
+}
+
 type Base = Pick<EstadoApp, 'materias' | 'editalItens' | 'log' | 'historicoBase' | 'notaSimulada'> & { giro?: Pick<EstadoApp['giro'], 'inicio'> }
 
 export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> = {}, logFixo?: LogQuestao[]): ResultadoNota {
@@ -139,39 +224,19 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
         ? acertoPorMateria({ ...e, log: logDoGiro(e.log, e.giro?.inicio ?? '', null), historicoBase: undefined }, 0, hoje)
         : acertoPorMateria(e, 0, hoje)
   const fator = r.anulaErrada ? 2 : 1
-
-  // Agrupa por bloco, na ordem: Gerais, Específicos, os outros.
-  const grupos = new Map<string, Materia[]>()
-  for (const { m, bloco } of materiasDaObjetiva(e)) grupos.set(bloco, [...(grupos.get(bloco) ?? []), m])
-  const ordem = (n: string) => (n === GERAIS ? 0 : n === ESPECIFICOS ? 1 : 2)
-  const nomes = [...grupos.keys()].sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b))
-
-  const pesos = nomes.map((n) => {
-    const regra = r.blocos[n]
-    if (regra?.peso) return regra.peso
-    const ms = grupos.get(n)!
-    return ms[0]?.pesoBloco || 1
-  })
-  const totais = nomes.map((n) => {
-    const regra = r.blocos[n]
-    const soma = grupos.get(n)!.reduce((s, m) => s + (m.questoesProva ?? m.itensEdital), 0)
-    return { questoes: regra?.questoes || soma, auto: !regra?.questoes }
-  })
-  const somaPesos = pesos.reduce((s, p) => s + p, 0) || 1
-  const pontosMax = totais.reduce((s, t, i) => s + t.questoes * pesos[i], 0)
-  // Valor de 1 questão do bloco i na nota final (0–10).
-  const valorQ = (i: number) => {
-    if (!totais[i].questoes) return 0
-    return r.formula === 'blocos' ? ((10 / totais[i].questoes) * pesos[i]) / somaPesos : pontosMax ? (10 * pesos[i]) / pontosMax : 0
-  }
+  const est = estruturaDaProva(e)
+  const nomes = est.blocos.map((b) => b.nome)
+  const pesos = est.blocos.map((b) => b.peso)
+  const somaPesos = est.somaPesos
+  const pontosMax = est.pontosMax
+  const valorQ = (i: number) => est.blocos[i].valorQuestao
 
   const blocos: BlocoNota[] = nomes.map((nome, i) => {
-    const ms = grupos.get(nome)!
-    const somaBase = ms.reduce((s, m) => s + (m.questoesProva ?? m.itensEdital), 0)
-    const total = totais[i].questoes
-    const linhas: LinhaNota[] = ms.map((m) => {
-      const base = m.questoesProva ?? m.itensEdital
-      const questoes = somaBase ? (base / somaBase) * total : 0
+    const total = est.blocos[i].questoes
+    const linhas: LinhaNota[] = est.blocos[i].materias.map((mp) => {
+      const m = mp.materia
+      const base = mp.base
+      const questoes = mp.questoes
       const a = acerto.get(m.id)
       const pctMedido = a && a.resolvidas > 0 ? a.acertos / a.resolvidas : null
       const simulado = eSe[m.id] !== undefined
@@ -200,7 +265,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
       nome,
       peso: pesos[i],
       questoes: total,
-      questoesAuto: totais[i].auto,
+      questoesAuto: est.blocos[i].questoesAuto,
       minimo,
       linhas,
       cobertas,
@@ -238,7 +303,11 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
   }
   const questoes = blocos.reduce((s, b) => s + b.questoes, 0)
   const cobertas = blocos.reduce((s, b) => s + b.cobertas, 0)
+  const cobertura = questoes ? cobertas / questoes : 0
+  const conclusiva = cobertura >= COBERTURA_CONCLUSIVA && blocos.every((b) => b.minimo === null || !b.questoes || b.cobertas / b.questoes >= COBERTURA_CONCLUSIVA)
   return {
+    cobertura,
+    conclusiva,
     blocos,
     nota,
     notaPior,

@@ -47,10 +47,11 @@ describe('Outro tempo e janelas curtas', () => {
     }
   })
 
-  it('com menos de 5 min nada é recomendado e o app explica o motivo', () => {
+  it('com menos de 5 min ainda há uma atividade (1 a 4 min), só que curta; só 0 min não recomenda nada', () => {
     const fila = [item('a', 40)]
-    expect(sessaoNoTempo(fila, 3)).toEqual([])
-    expect(motivoSemSessao(fila, 3)).toMatch(/não cabe uma sessão útil/)
+    expect(sessaoNoTempo(fila, 3).map((x) => x.minutos)).toEqual([3])
+    expect(sessaoNoTempo(fila, 0)).toEqual([])
+    expect(motivoSemSessao(fila, 3)).toBeNull()
     expect(motivoSemSessao(fila, 20)).toBeNull()
     expect(motivoSemSessao(fila, null)).toBeNull()
     expect(motivoSemSessao([], 20)).toMatch(/fila de hoje está vazia/)

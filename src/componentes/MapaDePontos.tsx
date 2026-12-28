@@ -122,9 +122,11 @@ export function MapaDePontos({ mapa, compacto = false, origens }: { mapa: MapaPo
         </div>
       </div>
 
-      {(!mapa.quadroCompleto || mapa.semDados > 0) && (
+      {((!mapa.quadroCompleto && !mapa.daEstrutura) || (mapa.daEstrutura && mapa.totalQuestoes > mapa.informadas + 0.05) || mapa.semDados > 0) && (
         <p className="mp-aviso">
-          {!mapa.quadroCompleto &&
+          {mapa.daEstrutura &&
+            `${umaCasa(mapa.totalQuestoes)} questões na prova: ${umaCasa(mapa.informadas)} informadas no quadro e ${umaCasa(Math.max(0, mapa.totalQuestoes - mapa.informadas))} estimadas pelos itens do edital ou ajustadas pelas regras do bloco, o mesmo total da Nota simulada. `}
+          {!mapa.daEstrutura && !mapa.quadroCompleto &&
             (mapa.totalQuestoes
               ? 'Algumas matérias estão sem nº de questões no quadro de provas e ficaram fora da conta. Preencha o quadro no passo Quadro de provas. '
               : 'Sem o quadro de provas, o peso de cada matéria é estimado pelo nº de itens e a previsão por tópico fica em %. ')}

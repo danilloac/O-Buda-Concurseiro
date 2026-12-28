@@ -7,7 +7,7 @@ import { ondeGanhoMaisPontos, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '.
 import type { Assunto } from '../dominio/dominioAssunto'
 import { assuntosQueMaisElevam, projetarNota, type Cenario, type Projecao } from '../dominio/projecaoNota'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
-import { alterarRegras, calcularNota, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
+import { alterarRegras, calcularNota, COBERTURA_CONCLUSIVA, estruturaDaProva, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
 import type { RegraBloco, RegrasNota } from '../dominio/tipos'
 import { IntroTela } from '../componentes/Ajuda'
 import { GraficoLinha, type Ponto } from '../componentes/Graficos'
@@ -32,6 +32,7 @@ export function NotaSimulada() {
   const [regrasAbertas, setRegrasAbertas] = useState(false)
   const regras = regrasDe(estado)
   const res = useMemo(() => calcularNota(estado, hoje, eSe), [estado, hoje, eSe])
+  const estrutura = useMemo(() => estruturaDaProva(estado), [estado])
   const simulando = Object.keys(eSe).length > 0
   const real = useMemo(() => (simulando ? calcularNota(estado, hoje) : null), [estado, hoje, simulando])
   const meta = estado.parametros.metaAcerto
@@ -107,8 +108,15 @@ export function NotaSimulada() {
               <p className="discreto ns-cobertura">
                 {res.cobertas > 0 ? (
                   <>
-                    Projeção parcial: {fmtQ(res.cobertas)} de {fmtQ(res.questoes)} questões já têm desempenho medido ({Math.round((res.cobertas / (res.questoes || 1)) * 100)}%).
-                    {res.semDados.length > 0 && <> Se as matérias sem dados zerarem, a nota seria {fmtNota(res.notaPior)}.</>}
+                    <b>Nota sobre os conteúdos avaliados:</b> {fmtNota(res.nota)}, com {fmtQ(res.cobertas)} de {fmtQ(res.questoes)} questões medidas ({Math.round(res.cobertura * 100)}% da prova).
+                    {res.semDados.length > 0 && (
+                      <>
+                        {' '}
+                        <b>Prova completa:</b> entre {fmtNota(res.notaPior)} (matérias sem dados zeradas) e {fmtNota(res.nota)} (só se as demais renderem como as medidas, uma suposição). Não é previsão.
+                      </>
+                    )}
+                    {' '}Total de {fmtQ(res.questoes)} questões: {fmtQ(estrutura.informadas)} informadas em Matérias
+                    {estrutura.questoes - estrutura.informadas > 0.05 && <> e {fmtQ(estrutura.questoes - estrutura.informadas)} estimadas pelos itens do edital ou ajustadas pelas regras do bloco</>}.
                   </>
                 ) : (
                   'Resolva questões no app (ou simule um % abaixo) para ver a projeção.'
@@ -283,9 +291,19 @@ function Situacao({ r }: { r: ReturnType<typeof calcularNota> }) {
   if (r.situacao === 'abaixo')
     return (
       <div className="ns-status">
-        <span className="selo alerta">Abaixo do corte</span>
+        <span className="selo alerta">{r.conclusiva ? 'Abaixo do corte' : 'Abaixo do corte (parcial)'}</span>
         <span>
           Faltam <b>{fmtNota(r.falta)}</b> para o corte de {fmtNota(r.corte)} ({r.corteNome}).
+        </span>
+      </div>
+    )
+  if (!r.conclusiva)
+    return (
+      <div className="ns-status">
+        <span className="selo neutro">Parcial, sem conclusão</span>
+        <span>
+          Só {Math.round(r.cobertura * 100)}% da prova tem desempenho medido. Nesses conteúdos a nota está {fmtNota((r.nota ?? 0) - r.corte)} acima do corte de {fmtNota(r.corte)}, mas isso não diz que você
+          estaria habilitado(a): faltam dados das outras matérias (precisa de {Math.round(COBERTURA_CONCLUSIVA * 100)}%).
         </span>
       </div>
     )
@@ -741,7 +759,7 @@ function textoSituacao(c: Cenario, corte: number | null): string {
   if (c.nota === null) return 'sem dados'
   if (c.res.situacao === 'eliminado-bloco') return `eliminado: abaixo da nota mínima em ${c.blocosAbaixo.join(' e ')}`
   if (c.res.situacao === 'abaixo') return `abaixo do corte (${fmtNota(corte)}), faltam ${fmtNota(c.res.falta)}`
-  return `acima do corte (${fmtNota(corte)})`
+  return c.res.conclusiva ? `acima do corte (${fmtNota(corte)})` : `acima do corte (${fmtNota(corte)}) só nos conteúdos medidos`
 }
 
 /** Projeção da nota em três cenários, com faixa de incerteza e simulação de melhorias de domínio. */
@@ -762,7 +780,7 @@ function Cenarios({ p, corte, corteNome, n, setN }: { p: Projecao; corte: number
               <div key={c.id} className={`ns-cen ${c.id} ${c.res.situacao}`}>
                 <span className="kpi-rotulo">{c.nome}</span>
                 <b>{fmtNota(c.nota)}</b>
-                <small className={c.res.situacao === 'habilitado' ? 'discreto' : 'ns-cen-alerta'}>{textoSituacao(c, corte)}</small>
+                <small className={c.res.situacao === 'habilitado' && c.res.conclusiva ? 'discreto' : 'ns-cen-alerta'}>{textoSituacao(c, corte)}</small>
               </div>
             ))}
           </div>

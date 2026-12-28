@@ -1,3 +1,5 @@
+import type { EstadoApp } from './tipos'
+import { tempoPorQuestao } from './indicadores'
 import { MIN_DIAGNOSTICO, rotuloDeGanho, type PrioridadeMateria } from './dominioMateria'
 import type { RetaFinal } from './retaFinal'
 import { chavePlano, type PlanoRecuperacao } from './recuperacao'
@@ -5,23 +7,27 @@ import { assuntoSugerido, rotuloDoAssunto, type Assunto, type AssuntosDaMateria 
 import { faixaDaParte, metaEmDestaque, ROTULO_META, type FaseDoGiro, type LinhaGiro } from './giro'
 import type { RitmoMateria } from './ritmoMaterias'
 import { textoParada } from './ritmoMaterias'
-import type { ItemFila } from './sessoes'
+import { cortarItem, type ItemFila } from './sessoes'
 
 /** Atalhos do "Tenho X min". */
 export const TEMPOS_AGORA = [5, 10, 15, 20, 30, 45, 60] as const
 
+/** Primeira atividade pode ter qualquer tamanho a partir de 1 min; as seguintes só entram com 5 min ou mais, para não picotar o tempo. */
+const MINIMO_ENCAIXE_MIN = 5
+
 /**
- * Monta uma sessão do tamanho do tempo que a pessoa tem agora, seguindo a fila do dia:
- * pega os itens na ordem e corta o último para caber. Blocos menores que 5 min ficam de fora.
+ * Monta uma sessão do tamanho do tempo que a pessoa tem agora, seguindo a fila do dia: pega os itens na ordem e
+ * corta o último para caber. Ao cortar, o texto do item é refeito (raiz e ramos acompanham o tempo): nada fica
+ * com a instrução do tempo original. Nenhuma atividade passa do tempo informado.
  */
 export function sessaoNoTempo(fila: ItemFila[], minutos: number): ItemFila[] {
   const out: ItemFila[] = []
   let resta = Math.max(0, Math.round(minutos))
   for (const x of fila) {
-    if (resta < 5) break
+    if (resta < (out.length ? MINIMO_ENCAIXE_MIN : MINIMO_SESSAO_MIN)) break
     const m = Math.min(x.minutos, resta)
-    if (m < 5) continue
-    out.push(m === x.minutos ? x : { ...x, minutos: m })
+    if (m < (out.length ? MINIMO_ENCAIXE_MIN : MINIMO_SESSAO_MIN)) continue
+    out.push(cortarItem(x, m))
     resta -= m
   }
   return out
@@ -123,8 +129,8 @@ export function frasesDaReta(reta: RetaFinal, materiaId: string, prioridades?: M
 
 // ---------------------------------------------------------------- tempo livre personalizado
 
-/** Menor passada que vale abrir: abaixo disso nenhuma atividade da fila compensa. */
-export const MINIMO_SESSAO_MIN = 5
+/** Menor tempo que o app aceita: 1 min já vira uma atividade (uma questão, uma retomada). */
+export const MINIMO_SESSAO_MIN = 1
 /** Maior tempo digitado em "Outro tempo". */
 export const MAXIMO_TEMPO_MIN = 600
 
@@ -141,8 +147,7 @@ export function lerTempoDigitado(texto: string): number | null {
  */
 export function motivoSemSessao(fila: ItemFila[], tenho: number | null): string | null {
   if (tenho === null) return null
-  if (tenho < MINIMO_SESSAO_MIN)
-    return `Com ${tenho} min não cabe uma sessão útil: a menor atividade do app é de ${MINIMO_SESSAO_MIN} min. Volte quando tiver ${MINIMO_SESSAO_MIN} min ou mais.`
+  if (tenho < MINIMO_SESSAO_MIN) return `Informe pelo menos ${MINIMO_SESSAO_MIN} min.`
   if (!fila.length) return 'A fila de hoje está vazia: não há nada a encaixar neste tempo.'
   if (sessaoNoTempo(fila, tenho).length === 0) return `Nenhuma atividade de hoje cabe em ${tenho} min.`
   return null
@@ -153,7 +158,50 @@ export function motivoSemSessao(fila: ItemFila[], tenho: number | null): string 
 export interface ObjetivoDaSessao {
   objetivo: string
   criterio: string
+  /** Como o tempo se reparte (teoria, resolução, análise de erros) e quantas questões cabem; null em caderno de erros e revisão. */
+  divisao: DivisaoDaSessao | null
 }
+
+export interface DivisaoDaSessao {
+  teoria: number
+  resolucao: number
+  analise: number
+  /** Questões que cabem na resolução, só com o seu tempo por questão medido (sessões × Log); null sem esse dado. Nunca inventado. */
+  questoes: number | null
+}
+
+/** Partes de teoria e análise de erros numa sessão de questões inéditas. Resolução fica com o resto. */
+export const MIN_AMOSTRA_TEMPO_QUESTAO = 20
+export const PARTE_ANALISE = 0.25
+export const PARTE_TEORIA_FRACO = 0.25
+/** Abaixo disso a sessão é uma microjanela: sem teoria, só questões e uma olhada nos erros. */
+export const MICROJANELA_MIN = 10
+
+/**
+ * Divisão do tempo de uma sessão de inéditas. Análise de erros = 25% (arredondada, 0 abaixo de 3 min); teoria = 25%
+ * só quando o assunto está Crítico/Fraco e a sessão tem 10 min ou mais; resolução = o resto (sempre ao menos 1 min).
+ * Quantas questões cabem = minutos de resolução × 60 ÷ segundos por questão REAIS do usuário; sem esse dado, null.
+ */
+export function dividirSessao(minutos: number, estadoDominio: string | null, segPorQuestao: number | null): DivisaoDaSessao {
+  const min = Math.max(1, Math.round(minutos))
+  const fraco = estadoDominio === 'Crítico' || estadoDominio === 'Fraco'
+  const teoria = fraco && min >= MICROJANELA_MIN ? Math.round(min * PARTE_TEORIA_FRACO) : 0
+  const analise = min >= 3 ? Math.round(min * PARTE_ANALISE) : 0
+  const resolucao = Math.max(1, min - teoria - analise)
+  const questoes = segPorQuestao && segPorQuestao > 0 ? Math.max(0, Math.floor((resolucao * 60) / segPorQuestao)) : null
+  return { teoria, resolucao, analise, questoes }
+}
+
+/** Segundos por questão medidos nos últimos 60 dias, só com 20 questões ou mais comparáveis (o mesmo mínimo da tela Evolução) (sessão e Log no mesmo dia e matéria). */
+export function segundosPorQuestaoReal(e: Pick<EstadoApp, 'log' | 'sessoes'>, hoje: string): number | null {
+  const a = tempoPorQuestao(e, hoje, 60).comparacao.atual
+  return a.valor !== null && a.n >= MIN_AMOSTRA_TEMPO_QUESTAO ? a.valor : null
+}
+
+const textoDivisao = (d: DivisaoDaSessao): string =>
+  [d.teoria > 0 ? `${d.teoria} min de teoria` : null, `${d.resolucao} min resolvendo questões${d.questoes !== null ? ` (cerca de ${d.questoes}, pelo seu tempo por questão)` : ''}`, d.analise > 0 ? `${d.analise} min analisando os erros` : null]
+    .filter(Boolean)
+    .join(', ')
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
@@ -161,34 +209,45 @@ const pct = (v: number) => `${Math.round(v * 100)}%`
  * O que a sessão busca e como saber se deu certo. Usa só dados do app: o assunto sugerido e o domínio dele,
  * a meta de acerto do plano e o mínimo de questões para diagnosticar. Sem estimativa de quantas questões cabem.
  */
-export function objetivoDaSessao(x: ItemFila, meta: number, assunto?: Assunto | null): ObjetivoDaSessao {
+export function objetivoDaSessao(x: ItemFila, meta: number, assunto?: Assunto | null, segPorQuestao: number | null = null): ObjetivoDaSessao {
   if (x.frente === 'erros')
     return {
       objetivo: `Refazer ${x.minutos} min de questões que você errou, olhando o comentário de cada uma.`,
       criterio: 'Acertar na nova tentativa o que errou antes. O que errar de novo continua no caderno de erros.',
+      divisao: null,
     }
   if (x.frente === 'revisao') {
     const quem = x.topico || x.detalhe
     return {
       objetivo: `Rever ${quem} e fixar o que está sendo esquecido.`,
       criterio: `Fechar a sessão acertando ${pct(meta)} ou mais nas questões do tópico; abaixo disso a revisão volta mais cedo.`,
+      divisao: null,
     }
   }
+  const divisao = dividirSessao(x.minutos, assunto?.dominio.estado ?? null, segPorQuestao)
+  const como = textoDivisao(divisao)
+  const micro = x.minutos < MICROJANELA_MIN
+  // Poucas questões não mudam o domínio: o critério da microjanela é fazer e registrar, não bater a meta.
+  const poucas = divisao.questoes !== null ? divisao.questoes < 5 : micro
+  const criterio = (cheio: string) => (poucas ? `Registrar o que fez no fim. Com tão poucas questões o acerto é só um sinal: o domínio muda a partir de ${MIN_DIAGNOSTICO} questões do assunto.` : cheio)
   if (assunto && assunto.dominio.resolvidas < MIN_DIAGNOSTICO)
     return {
-      objetivo: `Descobrir seu nível em ${assunto.item}, ainda sem diagnóstico.`,
-      criterio: `Registrar pelo menos ${MIN_DIAGNOSTICO} questões inéditas do assunto: com elas o app calcula o domínio (ainda provisório).`,
+      objetivo: `${micro ? `Em ${x.minutos} min, começar o diagnóstico de` : 'Descobrir seu nível em'} ${assunto.item}, ainda sem diagnóstico. Neste tempo: ${como}.`,
+      criterio: `Registrar pelo menos ${MIN_DIAGNOSTICO} questões inéditas do assunto (somando sessões): com elas o app calcula o domínio (ainda provisório).`,
+      divisao,
     }
   if (assunto) {
     const d = assunto.dominio
     return {
-      objetivo: `Subir o acerto em ${assunto.item}, hoje em ${pct(d.estimado)} (estimado), rumo a ${pct(meta)}.`,
-      criterio: `Acertar ${pct(meta)} ou mais nas questões inéditas da sessão. Abaixo disso o assunto segue na fila.`,
+      objetivo: `Subir o acerto em ${assunto.item}, hoje em ${pct(d.estimado)} (estimado), rumo a ${pct(meta)}. Neste tempo: ${como}.`,
+      criterio: criterio(`Acertar ${pct(meta)} ou mais nas questões inéditas da sessão. Abaixo disso o assunto segue na fila.`),
+      divisao,
     }
   }
   return {
-    objetivo: `Resolver questões inéditas de ${x.titulo} por ${x.minutos} min.`,
-    criterio: `Acerto de ${pct(meta)} ou mais nas questões da sessão, registrado no fim.`,
+    objetivo: `Resolver questões inéditas de ${x.titulo} por ${x.minutos} min. Neste tempo: ${como}.`,
+    criterio: criterio(`Acerto de ${pct(meta)} ou mais nas questões da sessão, registrado no fim.`),
+    divisao,
   }
 }
 
