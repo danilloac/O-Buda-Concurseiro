@@ -5,6 +5,7 @@ import { comEvento, type ImpactoDaAtualizacao } from '../../dominio/central'
 import {
   contagensDasLinhas,
   incorporarProva,
+  marcarRepetidasNoLote,
   indiceDoEdital,
   nivelDaConfianca,
   previaDaProva,
@@ -38,16 +39,13 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
 
   const indice = useMemo(() => indiceDoEdital(estado), [estado])
   const blocos = useMemo(() => (texto.trim() ? provasDoTexto(texto, base) : []), [texto, base])
+  const [deFora, setDeFora] = useState<Record<number, boolean>>({})
   const previas = useMemo(
     () =>
-      blocos.map((b, k) => {
-        const mias: Record<number, number | null> = {}
-        for (const [chave, v] of Object.entries(escolhas)) {
-          const [bi, li] = chave.split(':').map(Number)
-          if (bi === k) mias[li] = v
-        }
-        return previaDaProva(estado, b.ficha, b.texto, fonte, mias)
-      }),
+      marcarRepetidasNoLote(
+        blocos.map((b, k) => previaDaProva(estado, b.ficha, b.texto, fonte, escolhasDoBloco(escolhas, k), b.erros)),
+        blocos.map((_, k) => escolhasDoBloco(escolhas, k)),
+      ),
     [blocos, estado, fonte, escolhas],
   )
 
@@ -80,15 +78,11 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
     let n = 0
     let questoes = 0
     previas.forEach((p, k) => {
-      const mias: Record<number, number | null> = {}
-      for (const [chave, v] of Object.entries(escolhas)) {
-        const [bi, li] = chave.split(':').map(Number)
-        if (bi === k) mias[li] = v
-      }
-      const prova = provaDaPrevia(atual, p, mias, hoje)
+      if (deFora[k] || p.erros.length || (p.repetida?.motivo === 'lote')) return
+      const prova = provaDaPrevia(atual, p, escolhasDoBloco(escolhas, k), hoje)
       if (!prova) return
       const r = incorporarProva(atual, prova, { hoje, somarMesmoAssim: !!somar[k] })
-      if (r.repetida) return
+      if (r.repetida || r.erro) return
       atual = r.estado
       n++
       questoes += Math.round(Object.values(prova.contagens).reduce((s, v) => s + v, 0))
@@ -101,12 +95,17 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
     const resumo = `${n} ${n === 1 ? 'prova adicionada' : 'provas adicionadas'} (${questoes} questões). Prioridades recalculadas; seus registros ficaram como estavam.`
     setTexto('')
     setEscolhas({})
+    setDeFora({})
+    setSomar({})
     setBase(fichaVazia())
     setFonte('')
     aoTerminar(resumo, impacto)
   }
 
-  const podeIncorporar = previas.some((p, k) => (!p.repetida || somar[k]) && Object.keys(contagensDasLinhas(p.linhas, escolhasDoBloco(escolhas, k)).contagens).length > 0)
+  // Entra quem não está repetido (ou foi liberado à mão) e não foi deixado de fora; qualquer um deles com erro trava o botão até ser corrigido.
+  const entram = previas.map((p, k) => !deFora[k] && p.repetida?.motivo !== 'lote' && (!p.repetida || (somar[k] && p.repetida.motivo === 'contagens')))
+  const comErro = previas.filter((p, k) => entram[k] && p.erros.length > 0).length
+  const podeIncorporar = comErro === 0 && previas.some((p, k) => entram[k] && Object.keys(contagensDasLinhas(p.linhas, escolhasDoBloco(escolhas, k)).contagens).length > 0)
 
   return (
     <section className="cartao formulario central-adicionar">
@@ -241,13 +240,19 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
               escolher={(linha, n) => setEscolhas((x) => ({ ...x, [`${k}:${linha}`]: n }))}
               somarMesmoAssim={!!somar[k]}
               setSomar={(v) => setSomar((x) => ({ ...x, [k]: v }))}
+              deFora={!!deFora[k]}
+              setDeFora={(v) => setDeFora((x) => ({ ...x, [k]: v }))}
             />
           ))}
           <div className="acoes-form">
             <button className="botao" disabled={!podeIncorporar} onClick={incorporar}>
               Incorporar {previas.length > 1 ? 'as provas' : 'a prova'} e recalcular
             </button>
-            <span className="discreto">Nada é gravado antes disto. Seus registros de estudo não mudam.</span>
+            <span className="discreto">
+              {comErro > 0
+                ? `${comErro} ${comErro === 1 ? 'prova tem erro' : 'provas têm erro'}: corrija ou deixe de fora para incorporar.`
+                : 'Nada é gravado antes disto. Seus registros de estudo não mudam.'}
+            </span>
           </div>
         </div>
       )}
@@ -274,6 +279,8 @@ function PreviaDeUma(p: {
   escolher: (linha: number, n: number | null) => void
   somarMesmoAssim: boolean
   setSomar: (v: boolean) => void
+  deFora: boolean
+  setDeFora: (v: boolean) => void
 }) {
   const { previa } = p
   const f = previa.ficha
@@ -289,13 +296,28 @@ function PreviaDeUma(p: {
           {f.total ? ` · prova de ${f.total}` : ''}
           {f.anuladas ? ` · ${f.anuladas} anulada(s)` : ''}
         </span>
+        <label className="check-simples">
+          <input type="checkbox" checked={p.deFora} onChange={(e) => p.setDeFora(e.target.checked)} /> Deixar esta prova de fora
+        </label>
       </div>
+      {previa.erros.length > 0 && !p.deFora && (
+        <div className="aviso" role="alert">
+          <b>Corrija antes de salvar:</b>
+          <ul>
+            {previa.erros.map((x, k) => (
+              <li key={k}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {previa.repetida && (
         <div className="aviso" role="alert">
           <span>
             {previa.repetida.motivo === 'documento' && 'Este mesmo documento já foi importado'}
             {previa.repetida.motivo === 'identificacao' && 'Esta prova já está cadastrada com a mesma identificação'}
             {previa.repetida.motivo === 'contagens' && 'As contagens são idênticas às de uma prova já cadastrada'}
+            {previa.repetida.motivo === 'questoes' && 'As questões (número e item) são as mesmas de uma prova já cadastrada, talvez de outro caderno'}
+            {previa.repetida.motivo === 'lote' && 'Esta prova repete outra do mesmo lote'}
             : <b>{previa.repetida.rotulo}</b>. Nada será somado de novo.
           </span>
           {previa.repetida.motivo === 'contagens' && (
@@ -304,6 +326,11 @@ function PreviaDeUma(p: {
             </label>
           )}
         </div>
+      )}
+      {previa.sobrepostas.length > 0 && !previa.repetida && (
+        <label className="check-simples">
+          <input type="checkbox" checked={p.somarMesmoAssim} onChange={(e) => p.setSomar(e.target.checked)} /> É outra prova (não outro caderno): contar mesmo assim
+        </label>
       )}
       {previa.avisos.map((a, k) => (
         <p key={k} className="discreto previa-aviso">

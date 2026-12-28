@@ -4,14 +4,21 @@ import { regrasDe, type ResultadoNota } from './notaSimulada'
 import type { EstadoApp, ItemEdital } from './tipos'
 
 /**
- * "Onde ganho mais pontos": cada tópico do Log vale um pedaço das questões da matéria na prova.
- * Se o acerto nele subir até a meta, a nota simulada sobe quanto? O ranking cruza o peso do
- * tópico no edital (incidência), o quanto falta de acerto e o peso da matéria na prova.
+ * "Onde ganho mais pontos": cada tópico do Log LIGADO a um item do edital vale um pedaço das questões da
+ * matéria na prova. Se o acerto nele subir até a meta, a nota simulada sobe quanto? O ranking cruza o peso
+ * do item no edital (incidência medida, relevância ou divisão igual provisória), o quanto falta de acerto e
+ * o peso da matéria na prova. Tópico sem item do edital NÃO entra: sem ligação não há como saber quanto ele
+ * cai, e estimar pelo volume praticado confundiria o que a pessoa estudou com o que a banca cobra. Eles
+ * aparecem à parte (`topicosSemLigacao`), com a ação de ligar em Tec × edital.
  */
 
 export const MINIMO_QUESTOES_PONTOS = 5
 
-export type FontePeso = 'edital' | 'questoes'
+/**
+ * De onde vem o peso do tópico. Só do edital (item ligado pelo Tec × edital): o volume de questões que a
+ * pessoa resolveu mede o que ela praticou, nunca quanto a banca cobra, então não vira peso.
+ */
+export type FontePeso = 'edital'
 
 export interface LinhaPontos {
   chave: string
@@ -80,19 +87,9 @@ export function ondeGanhoMaisPontos(
   }
   const topicos = [...grupos.entries()].map(([chave, g]) => ({ chave, ...g, item: resolver(g.materiaId, g.topico).item }))
 
-  // Vários tópicos do Tec ligados ao mesmo item dividem o peso dele (pelas questões feitas).
-  const resolvidasPorItem = new Map<number, number>()
-  for (const t of topicos) if (t.item) resolvidasPorItem.set(t.item.n, (resolvidasPorItem.get(t.item.n) ?? 0) + Math.max(1, t.resolvidas))
-  // Sem item do edital: parte pelas questões feitas na matéria, só no que os itens ligados não cobrem.
-  const porMateria = new Map<string, { semItem: number; coberta: number; itens: Set<number> }>()
-  for (const t of topicos) {
-    const x = porMateria.get(t.materiaId) ?? { semItem: 0, coberta: 0, itens: new Set<number>() }
-    if (t.item) {
-      if (!x.itens.has(t.item.n)) x.coberta += pesoItem.get(t.item.n) ?? 0
-      x.itens.add(t.item.n)
-    } else x.semItem += t.resolvidas
-    porMateria.set(t.materiaId, x)
-  }
+  // Vários tópicos do Tec ligados ao mesmo item dividem o peso dele por igual (não pelas questões feitas).
+  const topicosPorItem = new Map<number, number>()
+  for (const t of topicos) if (t.item) topicosPorItem.set(t.item.n, (topicosPorItem.get(t.item.n) ?? 0) + 1)
 
   // Acerto da matéria no Log todo, para simular quando a nota não tem acerto medido nela (ex.: giro novo).
   const acertoMateria = new Map<string, { r: number; a: number }>()
@@ -106,19 +103,10 @@ export function ondeGanhoMaisPontos(
   const linhas: LinhaPontos[] = []
   for (const t of topicos) {
     if (t.resolvidas < minimo) continue
+    if (!t.item) continue
     const prova = naProva.get(t.materiaId)!
-    const pm = porMateria.get(t.materiaId)!
-    let parte: number
-    let fonte: FontePeso
-    if (t.item) {
-      const doItem = pesoItem.get(t.item.n) ?? 0
-      parte = (doItem * Math.max(1, t.resolvidas)) / (resolvidasPorItem.get(t.item.n) || 1)
-      fonte = 'edital'
-    } else {
-      const livre = Math.max(0, 1 - pm.coberta)
-      parte = pm.semItem ? (t.resolvidas / pm.semItem) * livre : 0
-      fonte = 'questoes'
-    }
+    const parte = (pesoItem.get(t.item.n) ?? 0) / (topicosPorItem.get(t.item.n) || 1)
+    const fonte: FontePeso = 'edital'
     const pct = t.acertos / t.resolvidas
     const questoes = prova.questoes * parte
     const subir = Math.max(0, meta - pct)
@@ -144,4 +132,32 @@ export function ondeGanhoMaisPontos(
     })
   }
   return linhas.filter((l) => l.ganho > 0.0005).sort((a, b) => b.ganho - a.ganho || a.pct - b.pct)
+}
+
+export interface TopicoSemLigacao {
+  materiaId: string
+  materia: string
+  topico: string
+  resolvidas: number
+}
+
+/** Tópicos praticados que o ranking não pôde pesar porque ainda não têm item do edital (nem estão marcados fora do escopo). */
+export function topicosSemLigacao(
+  e: Pick<EstadoApp, 'log' | 'materias' | 'editalItens' | 'equivalencias'>,
+  o: { minimo?: number } = {},
+): TopicoSemLigacao[] {
+  const minimo = o.minimo ?? MINIMO_QUESTOES_PONTOS
+  const resolver = resolvedorDeEquivalencias(e)
+  const nomes = new Map(e.materias.map((m) => [m.id, m.nome]))
+  const grupos = new Map<string, TopicoSemLigacao>()
+  for (const l of e.log) {
+    if (!l.topico.trim() || !nomes.has(l.materiaId)) continue
+    const k = `${l.materiaId}|${norm(l.topico)}`
+    const g = grupos.get(k) ?? { materiaId: l.materiaId, materia: nomes.get(l.materiaId) ?? '', topico: l.topico.replace(/\s+/g, ' ').trim(), resolvidas: 0 }
+    g.resolvidas += l.resolvidas
+    grupos.set(k, g)
+  }
+  return [...grupos.values()]
+    .filter((g) => g.resolvidas >= minimo && !resolver(g.materiaId, g.topico).item && !resolver(g.materiaId, g.topico).foraDoEscopo)
+    .sort((a, b) => b.resolvidas - a.resolvidas)
 }

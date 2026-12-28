@@ -2,6 +2,7 @@ import { diasEntre } from './datas'
 import { centralDe } from './central'
 import { resumoDasCausas } from './causasErros'
 import { assuntosDoEstado } from './dominioAssunto'
+import { pendenciasDoTec } from './pendenciasTec'
 import { projetarNota } from './projecaoNota'
 import type { EstadoApp } from './tipos'
 
@@ -68,7 +69,8 @@ export function qualidadeDosDados(e: EstadoApp, hoje: string): QualidadeDados {
   const { pesos, provasSolidas, fonteVelhaDias } = CRITERIOS_QUALIDADE
   const mapa = [...assuntosDoEstado(e, hoje).values()]
   const assuntos = mapa.flatMap((d) => d.assuntos)
-  const semItem = mapa.reduce((s, d) => s + d.semItem, 0)
+  const vinculo = pendenciasDoTec(e, hoje)
+  const noEscopo = vinculo.totalQuestoes - vinculo.foraDoEscopo
   const totalQ = e.log.reduce((s, l) => s + Math.max(0, l.resolvidas), 0)
   const medidas: Medida[] = []
 
@@ -83,8 +85,8 @@ export function qualidadeDosDados(e: EstadoApp, hoje: string): QualidadeDados {
   medidas.push({
     id: 'vinculo',
     nome: 'Questões ligadas ao edital',
-    valor: totalQ > 0 && assuntos.length ? (totalQ - semItem) / totalQ : null,
-    texto: totalQ > 0 ? `${totalQ - semItem} de ${totalQ} questões do Log estão em tópicos com item do edital.` : 'Nenhuma questão registrada ainda.',
+    valor: noEscopo > 0 && assuntos.length ? vinculo.vinculadas / noEscopo : null,
+    texto: noEscopo > 0 ? `${vinculo.vinculadas} de ${noEscopo} questões no escopo do edital estão em tópicos ligados a um item${vinculo.foraDoEscopo ? ` (${vinculo.foraDoEscopo} marcadas fora do escopo não contam)` : ''}. Mesmo cálculo da tela Tec × edital.` : totalQ > 0 ? 'Nenhuma questão do Log está em matéria com edital ainda.' : 'Nenhuma questão registrada ainda.',
     acao: totalQ > 0 ? { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } : { texto: 'Lançar as questões feitas', rota: '/registrar' },
   })
   const diag = assuntos.filter((a) => a.dominio.estado !== 'Não diagnosticado').length

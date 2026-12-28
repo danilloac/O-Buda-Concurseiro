@@ -16,6 +16,7 @@ import type { ImpactoDaAtualizacao } from '../../dominio/central'
 import { hojeISO } from '../../dominio/datas'
 import { provasDoEstado } from '../../dominio/importacao'
 import { criterioDoPlano } from '../../dominio/incidencia'
+import { provasQuePrecisamDeCorrecao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
 import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
 import { AdicionarProva } from './AdicionarProva'
 import { ImpactoLista } from './ImpactoLista'
@@ -33,11 +34,16 @@ export function ProvasCentral() {
   const sobrepostas = useMemo(() => pares(provas), [provas])
   const hoje = hojeISO()
 
-  const aplicar = (titulo: string, f: (e: ReturnType<typeof lerEstado>) => { estado: ReturnType<typeof lerEstado>; impacto: ImpactoDaAtualizacao }) => {
+  const aplicar = (titulo: string, f: (e: ReturnType<typeof lerEstado>) => { estado: ReturnType<typeof lerEstado>; impacto: ImpactoDaAtualizacao; erro?: string }) => {
     const r = f(lerEstado())
+    if (r.erro) {
+      setUltimo({ titulo: 'Não aplicado', impacto: r.impacto })
+      return
+    }
     atualizar(() => r.estado)
     setUltimo({ titulo, impacto: r.impacto })
   }
+  const precisam = useMemo(() => provasQuePrecisamDeCorrecao(provas), [provas])
 
   const duas = comparar.length === 2 ? comparar.map((id) => provas.find((p) => p.id === id)).filter((p): p is ProvaAnterior => !!p) : []
 
@@ -76,6 +82,25 @@ export function ProvasCentral() {
         </section>
       )}
 
+      {precisam.length > 0 && (
+        <section className="cartao aviso-sobreposicao" role="alert">
+          <h3>{precisam.length === 1 ? 'Uma prova precisa de correção' : `${precisam.length} provas precisam de correção`}</h3>
+          <p className="discreto">
+            Elas já estavam salvas com contagem que não fecha. Continuam valendo (reduzidas na mesma proporção, para não pesarem mais que o total) até você corrigir; nada foi apagado.
+          </p>
+          <ul>
+            {precisam.map(({ prova, erros }) => (
+              <li key={prova.id}>
+                <b>{rotuloDaProva(prova)}</b>: {erros[0]}{' '}
+                <button className="botao secundario pequeno" onClick={() => setAberta(prova.id)}>
+                  Corrigir
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {sobrepostas.length > 0 && (
         <section className="cartao aviso-sobreposicao">
           <h3>Possível mesma prova contada duas vezes</h3>
@@ -94,6 +119,7 @@ export function ProvasCentral() {
           {provas.map((p) => {
             const fora = motivoDeFora(p, criterio.filtro)
             const escala = escalaDaProva(p)
+            const situacao = situacaoDaProva(p)
             const conf = Object.values(p.confianca ?? {})
             const confMedia = conf.length ? conf.reduce((s, c) => s + c, 0) / conf.length : null
             return (
@@ -108,13 +134,16 @@ export function ProvasCentral() {
                       {p.adicionadaEm ? ` · entrou em ${p.adicionadaEm.split('-').reverse().join('/')}` : ''}
                       {p.fonte ? ` · ${p.fonte}` : ''}
                     </div>
+                    {!semDadosDaProva(p) && p.total ? <div className="discreto">{textoDaCobertura(situacao.cobertura)}</div> : null}
                   </div>
                   <div className="prova-central-chips">
                     {fora ? <span className="chip acento">fora da conta: {fora}</span> : <span className="chip primaria">conta na incidência</span>}
                     {semDadosDaProva(p) && <span className="chip">sem dados da prova</span>}
                     {confMedia !== null && confMedia < 0.8 && <span className="chip acento">classificação a conferir</span>}
                     {possivelmenteSemAnuladas(p) && <span className="chip acento" title="A soma das contagens é o total menos as anuladas: a IA parece ter deixado as anuladas de fora.">anuladas talvez fora</span>}
+                    {situacao.precisaCorrecao && <span className="chip acento" title={situacao.erros.join(' ')}>precisa de correção</span>}
                     {escala < 1 && <span className="chip acento">reduzida a {Math.round(escala * 100)}%</span>}
+                    {p.contrato === 'detalhado-v1' && <span className="chip">contrato detalhado</span>}
                   </div>
                 </div>
                 <div className="acoes-form">

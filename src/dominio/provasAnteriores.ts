@@ -47,6 +47,29 @@ export interface ProvaAnterior extends FichaProva {
   confianca?: Record<number, number>
   /** Quando o gabarito (anuladas) foi dado ou atualizado pela última vez (AAAA-MM-DD). */
   gabaritoEm?: string
+  /** Contrato de entrada: agregado ("código: quantidade", sem rastro por questão) ou detalhado (uma linha por questão). Ausente = agregado. */
+  contrato?: 'agregado' | 'detalhado-v1'
+  /** Questões da prova que NÃO entraram em nenhum assunto, por motivo (só o que a importação soube dizer). */
+  semClassificacao?: { ignoradas: number; foraEscopo: number; ambiguas: number }
+  /** Contrato detalhado: uma entrada por questão, com status, item primário, confiança, justificativa e fonte. */
+  questoes?: QuestaoDetalhada[]
+  /** Contrato detalhado: impressão digital do conjunto (número da questão → item). Cadernos com as mesmas questões repetem a impressão. */
+  impressao?: string
+}
+
+export type StatusDaQuestao = 'classificada' | 'anulada' | 'ambigua' | 'fora' | 'nao-classificada'
+
+export interface QuestaoDetalhada {
+  /** Número da questão na prova. */
+  num: number
+  status: StatusDaQuestao
+  /** Código do item primário ("3.12"), quando classificada ou anulada com assunto. */
+  codigo: string
+  /** nº do item do edital em que a questão contou (quando o código foi resolvido). */
+  n?: number
+  confianca: number | null
+  justificativa: string
+  fonte: string
 }
 
 /** A mesma prova ainda no rascunho do assistente: as contagens vão por matéria + item (chaveItem). */
@@ -112,9 +135,9 @@ export const semDadosDaProva = (p: ComFicha) => !!p.semDados || (!p.concurso && 
 export function normalizarData(texto: string): string {
   const t = texto.trim()
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (m) return mesDiaValidos(m[2], m[3]) ? t : ''
+  if (m) return mesDiaValidos(m[2], m[3], m[1]) ? t : ''
   m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
-  if (m) return mesDiaValidos(m[2], m[1]) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''
+  if (m) return mesDiaValidos(m[2], m[1], m[3]) ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''
   m = t.match(/^(\d{4})-(\d{2})$/)
   if (m) return mesDiaValidos(m[2], '01') ? t : ''
   m = t.match(/^(\d{1,2})\/(\d{4})$/)
@@ -122,7 +145,13 @@ export function normalizarData(texto: string): string {
   m = t.match(/^(\d{4})$/)
   return m ? t : ''
 }
-const mesDiaValidos = (mes: string, dia: string) => Number(mes) >= 1 && Number(mes) <= 12 && Number(dia) >= 1 && Number(dia) <= 31
+const mesDiaValidos = (mes: string, dia: string, ano?: string) => {
+  const m = Number(mes)
+  const d = Number(dia)
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return false
+  if (ano === undefined) return true
+  return d <= new Date(Date.UTC(Number(ano), m, 0)).getUTCDate() // 31/02, 30/02 e 29/02 de ano comum não existem
+}
 
 /** A data como número de dias (meio do período quando só tem ano ou mês). */
 function dias(data: string): number | null {
@@ -375,6 +404,8 @@ export interface BlocoDeProva {
   /** Ficha lida da linha "PROVA: …"; null quando a resposta não trouxe cabeçalho. */
   ficha: Partial<FichaProva> | null
   texto: string
+  /** Campos do cabeçalho que não deram para ler (total negativo ou fracionário, data impossível…): impedem salvar. */
+  erros: string[]
 }
 
 const CABECALHO = /^\s*[*_#>\-\s]*prova\s*\d*\s*[:|]\s*(.*)$/i
@@ -390,13 +421,14 @@ export function dividirProvas(bruto: string): BlocoDeProva[] {
   for (const linha of bruto.replace(/\r/g, '').split('\n')) {
     const m = linha.replace(/\*\*/g, '').match(CABECALHO)
     if (m && !/^\s*\[?\d{1,3}\.\d{1,3}/.test(linha)) {
-      atual = { ficha: lerCabecalho(m[1]), texto: '' }
+      const cab = lerCabecalho(m[1])
+      atual = { ficha: cab.ficha, texto: '', erros: cab.erros }
       blocos.push(atual)
       continue
     }
     if (!atual) {
       if (!linha.trim()) continue
-      atual = { ficha: null, texto: '' }
+      atual = { ficha: null, texto: '', erros: [] }
       blocos.push(atual)
     }
     atual.texto += `${linha}\n`
@@ -404,17 +436,31 @@ export function dividirProvas(bruto: string): BlocoDeProva[] {
   return blocos
 }
 
-function lerCabecalho(resto: string): Partial<FichaProva> {
+function lerCabecalho(resto: string): { ficha: Partial<FichaProva>; erros: string[] } {
   const [concurso = '', orgao = '', cargo = '', banca = '', data = '', total = '', anuladas = ''] = resto.split('|').map((x) => x.replace(/\s+/g, ' ').trim())
-  const nt = Number(total.replace(/\D/g, ''))
-  const na = Number(anuladas.replace(/\D/g, ''))
+  const erros: string[] = []
+  const inteiro = (texto: string, nome: string): number | null => {
+    if (!texto) return null
+    if (!/^\d+$/.test(texto)) {
+      erros.push(`${nome} “${texto}” não é um número inteiro de questões.`)
+      return null
+    }
+    return Number(texto)
+  }
+  const nt = inteiro(total, 'Total da prova')
+  const na = inteiro(anuladas, 'Número de anuladas')
+  const dataLida = normalizarData(data)
+  if (data && !dataLida) erros.push(`Data “${data}” inválida. Use AAAA-MM-DD, DD/MM/AAAA ou só o ano.`)
   return {
-    concurso,
-    orgao,
-    cargo,
-    banca,
-    data: normalizarData(data),
-    total: total && nt > 0 ? nt : null,
-    anuladas: anuladas && na > 0 ? na : 0,
+    ficha: {
+      concurso,
+      orgao,
+      cargo,
+      banca,
+      data: dataLida,
+      total: nt !== null && nt > 0 ? nt : null,
+      anuladas: na !== null && na > 0 ? na : 0,
+    },
+    erros,
   }
 }
