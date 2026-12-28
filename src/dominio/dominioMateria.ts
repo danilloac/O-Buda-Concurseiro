@@ -1,0 +1,164 @@
+import { diasEntre } from './datas'
+import { acertoDaMateria, type LinhaGiro } from './giro'
+import { calcularNota, regrasDe } from './notaSimulada'
+import type { EstadoApp, Materia } from './tipos'
+
+/**
+ * Diagnóstico de domínio e prioridade por ganho de pontos.
+ *
+ * Tudo aqui é conta, sem IA: o mesmo estado dá sempre o mesmo resultado e cada número tem fonte.
+ *
+ * Domínio observado = acertos ÷ questões do Log (mais o histórico trazido de outro plano).
+ * Domínio estimado  = observado puxado para 50% quando há poucas questões (prior de PRIOR_PESO
+ *                     questões a 50%), contando em dobro as questões dos últimos RECENTE_DIAS dias.
+ *                     Assim 100% em 2 questões vale bem menos que 90% em 100.
+ * Confiança         = nº de questões: sem dados (0), baixa (< 10), média (< 30), alta (30+).
+ * Prioridade        = ganho de nota se a matéria chegar à meta de acerto ÷ esforço em horas.
+ */
+
+export const PRIOR_ACERTO = 0.5
+export const PRIOR_PESO = 10
+export const RECENTE_DIAS = 14
+export const PESO_RECENTE = 2
+export const MIN_DIAGNOSTICO = 5
+export const QUESTOES_CONFIANCA_MEDIA = 10
+export const QUESTOES_CONFIANCA_ALTA = 30
+/** Limites do estado (domínio estimado). "Bom" começa na meta de acerto do plano. */
+export const LIMITE_CRITICO = 0.45
+export const LIMITE_FRACO = 0.6
+export const LIMITE_DOMINADO = 0.85
+/** Dominado e sem estudar há mais que isso vira "Em manutenção" (precisa só de revisão leve). */
+export const DIAS_MANUTENCAO = 14
+/** Esforço mínimo (min) usado na divisão, para a matéria quase sem tempo no ciclo não disparar o ranking. */
+export const ESFORCO_MINIMO_MIN = 15
+
+export type EstadoDominio = 'Não diagnosticado' | 'Crítico' | 'Fraco' | 'Em desenvolvimento' | 'Bom' | 'Dominado' | 'Em manutenção'
+export type NivelConfianca = 'sem dados' | 'baixa' | 'média' | 'alta'
+
+export interface Dominio {
+  resolvidas: number
+  acertos: number
+  /** Acerto bruto; null sem questões. */
+  observado: number | null
+  /** Acerto estimado (puxado para 50% quando há poucas questões). */
+  estimado: number
+  confianca: NivelConfianca
+  estado: EstadoDominio
+  ultimo: string | null
+  /** Poucas questões: qualquer recomendação baseada nisto é provisória. */
+  provisorio: boolean
+}
+
+const nivelDaConfianca = (n: number): NivelConfianca =>
+  n <= 0 ? 'sem dados' : n < QUESTOES_CONFIANCA_MEDIA ? 'baixa' : n < QUESTOES_CONFIANCA_ALTA ? 'média' : 'alta'
+
+/** Domínio de uma matéria pelo Log (e pelo histórico de outro plano). */
+export function dominioDaMateria(
+  e: Pick<EstadoApp, 'log' | 'historicoBase' | 'parametros'>,
+  m: Materia,
+  hoje: string,
+): Dominio {
+  const { resolvidas, acertos } = acertoDaMateria(m, e.log, e.historicoBase)
+  let ultimo: string | null = null
+  // Os últimos dias contam em dobro: o desempenho recente pesa mais que o de meses atrás.
+  let rec = 0
+  let acRec = 0
+  for (const l of e.log) {
+    if (l.materiaId !== m.id || l.resolvidas <= 0) continue
+    if (!ultimo || l.data > ultimo) ultimo = l.data
+    if (diasEntre(l.data, hoje) <= RECENTE_DIAS) {
+      rec += l.resolvidas
+      acRec += l.acertos
+    }
+  }
+  const r = resolvidas + (PESO_RECENTE - 1) * rec
+  const a = acertos + (PESO_RECENTE - 1) * acRec
+  const estimado = (a + PRIOR_ACERTO * PRIOR_PESO) / (r + PRIOR_PESO)
+  const observado = resolvidas > 0 ? acertos / resolvidas : null
+  const meta = e.parametros.metaAcerto
+  let estado: EstadoDominio
+  if (resolvidas < MIN_DIAGNOSTICO) estado = 'Não diagnosticado'
+  else if (estimado < LIMITE_CRITICO) estado = 'Crítico'
+  else if (estimado < LIMITE_FRACO) estado = 'Fraco'
+  else if (estimado < meta) estado = 'Em desenvolvimento'
+  else if (estimado < LIMITE_DOMINADO || resolvidas < QUESTOES_CONFIANCA_ALTA) estado = 'Bom'
+  else estado = ultimo && diasEntre(ultimo, hoje) > DIAS_MANUTENCAO ? 'Em manutenção' : 'Dominado'
+  return {
+    resolvidas,
+    acertos,
+    observado,
+    estimado,
+    confianca: nivelDaConfianca(resolvidas),
+    estado,
+    ultimo,
+    provisorio: resolvidas < QUESTOES_CONFIANCA_MEDIA,
+  }
+}
+
+export interface PrioridadeMateria {
+  materiaId: string
+  dominio: Dominio
+  /** Quanto a nota final (0 a 10) sobe se a matéria chegar à meta de acerto. */
+  ganho: number
+  /** Esforço de referência, em horas: o tempo ideal da matéria no ciclo. */
+  horas: number
+  /** Pontos de nota por hora de estudo (ganho ÷ horas). Estimativa, não garantia. */
+  porHora: number
+  /** Questões da matéria na prova (estimadas). */
+  questoes: number
+  /** A matéria não está na prova objetiva da Nota simulada: sem ganho calculado. */
+  foraDaProva: boolean
+}
+
+/**
+ * Prioridade de cada matéria do Ciclo: ganho estimado de nota por hora. Reaproveita o peso da
+ * matéria da Nota simulada (questões na prova × valor de cada questão na nota final).
+ */
+export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Map<string, PrioridadeMateria> {
+  const res = calcularNota(e, hoje)
+  const fator = regrasDe(e).anulaErrada ? 2 : 1
+  const naProva = new Map<string, { questoes: number; valorQ: number }>()
+  for (const b of res.blocos) for (const l of b.linhas) naProva.set(l.materia.id, { questoes: l.questoes, valorQ: b.valorQuestao })
+  const meta = e.parametros.metaAcerto
+  const out = new Map<string, PrioridadeMateria>()
+  for (const l of linhas) {
+    const dominio = dominioDaMateria(e, l.materia, hoje)
+    const p = naProva.get(l.materia.id)
+    const horas = Math.max(ESFORCO_MINIMO_MIN, l.metas.ideal) / 60
+    const ganho = p ? p.questoes * Math.max(0, meta - dominio.estimado) * fator * p.valorQ : 0
+    out.set(l.materia.id, {
+      materiaId: l.materia.id,
+      dominio,
+      ganho,
+      horas,
+      porHora: ganho / horas,
+      questoes: p?.questoes ?? 0,
+      foraDaProva: !p,
+    })
+  }
+  return out
+}
+
+/** Só os pontos por hora, para ordenar o dia (ver planoDoDia). */
+export const pontosPorHora = (m: Map<string, PrioridadeMateria>): Map<string, number> =>
+  new Map([...m].map(([id, p]) => [id, p.porHora]))
+
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const pontos = (v: number) => v.toFixed(2).replace('.', ',')
+
+/** Frases do "Por que esta?" sobre domínio e ganho de pontos, com a fonte dos números. */
+export function rotuloDeGanho(p: PrioridadeMateria): string[] {
+  const d = p.dominio
+  const out: string[] = []
+  if (d.resolvidas === 0) out.push('Domínio não diagnosticado: ainda não há questões registradas nesta matéria.')
+  else
+    out.push(
+      `Domínio ${d.estado.toLowerCase()}: ${pct(d.observado ?? 0)} de acerto em ${d.resolvidas} questões (estimado ${pct(d.estimado)}, confiança ${d.confianca}).`,
+    )
+  if (p.foraDaProva) out.push('Não entra na prova objetiva da Nota simulada, então o ganho de pontos não foi calculado.')
+  else if (p.ganho > 0.0005)
+    out.push(`Ganho estimado de ${pontos(p.ganho)} ponto na nota se chegar à meta, cerca de ${pontos(p.porHora)} por hora do tempo ideal (${p.questoes.toFixed(1).replace('.', ',')} questões na prova).`)
+  else out.push('Já está na meta de acerto: o ganho de nota esperado aqui é pequeno.')
+  if (d.provisorio) out.push('Recomendação provisória: poucas questões registradas, a estimativa pode mudar bastante com mais dados.')
+  return out
+}
