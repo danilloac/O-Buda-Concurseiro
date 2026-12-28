@@ -4,6 +4,8 @@ import { assuntosDoEstado, pontuacao, type Assunto, type AssuntosDaMateria } fro
 import { infoDaCausa, intervencaoDaTag, resumoDasCausas, sugestoesDeCausa, tagsDe, type SugestaoDeCausa } from './causasErros'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
+import { ganhoProvavel, type GanhoProvavel } from './ganhoProvavel'
+import { retornoPorHora } from './custoIntervencao'
 import { MAX_MATERIAS_POR_DIA, MAX_PASSADA_MIN, MIN_PASSADA_MIN } from './giro'
 import type { CausaErro, EstadoApp, RecuperacaoIniciada, ResultadoRecuperacao } from './tipos'
 
@@ -35,6 +37,11 @@ export interface ProgressoPlano {
   situacao: 'andamento' | 'a-confirmar' | 'atingida' | 'nao-atingida' | 'vencido'
   /** Dias diferentes em que houve questões novas do assunto. */
   dias: number
+  /** Tudo o que foi registrado do assunto desde o início do plano, inéditas e refeitas: o acerto bruto. Não é a medida do plano. */
+  brutas: number
+  acertosBrutos: number
+  /** Refeitas informadas no período: a prática repetida, que não conta como evidência de aprendizagem nova. */
+  refeitas: number
 }
 
 export interface PlanoRecuperacao {
@@ -47,19 +54,32 @@ export interface PlanoRecuperacao {
   causaTexto: string
   prioridade: Prioridade
   atividades: AtividadePlano[]
+  /** Tempo total do plano concreto, já com a reavaliação (as questões inéditas) e a análise dos erros, sem contar nada duas vezes. */
   minutos: number
+  /** Parte de `minutos` que é a reavaliação (as questões inéditas que provam o ganho). */
+  minutosReavaliacao: number
   metaDe: number | null
   metaPara: number
   questoesReavaliacao: number
   reavaliacao: string
   prazo: string
+  /** Ganho potencial: quanto a nota sobe se o assunto chegar à meta. */
   ganho: number
+  /** Ganho provável ao reavaliar: potencial × taxa de captura (provisória até haver planos fechados). Estimativa, não garantia. */
+  ganhoProvavel: GanhoProvavel
+  /** Retorno do PLANO concreto: ganho potencial ÷ `minutos` do plano (em horas). É o número que a fila usa para este plano. */
   porHora: number
+  /** Retorno da OPORTUNIDADE do assunto: ganho ÷ custo genérico de uma intervenção (sessão de teoria + inéditas). Não é o do plano. */
+  porHoraOportunidade: number
   /** Causa só provável (sem causa marcada): a pessoa ainda não confirmou. */
   causaProvavel: SugestaoDeCausa | null
   /** Poucas questões ou poucos erros com causa marcada: o plano pode mudar. */
   provisorio: boolean
   progresso: ProgressoPlano | null
+  /** A pessoa recusou o plano (encerrou sem ele ter começado): não aparece no Hoje nem pede tempo; só "Seguir este plano" o reabre. */
+  recusado: boolean
+  /** Plano adiado: some do Hoje até esta data (inclusive o dia anterior). null = não adiado. */
+  adiadoAte: string | null
 }
 
 export const chavePlano = (materiaId: string, n: number) => `${materiaId}|${n}`
@@ -120,6 +140,8 @@ export function atividadesDaCausa(e: EstadoApp, causa: CausaErro | null, ctx: Co
         // Sem causa conhecida: o diagnóstico é proporcional à importância do assunto (5 a 10 questões).
         { titulo: 'Diagnóstico', como: `Resolver ${Math.round(5 + 5 * ctx.importancia)} questões do assunto e marcar a causa de cada erro (Questões ou Erros) para o plano escolher a intervenção.`, minutos: q(Math.round(5 + 5 * ctx.importancia)) },
         { titulo: 'Refazer os erros', como: 'Refazer no Tec os erros do assunto.', minutos: erros },
+        // A reavaliação também é tempo do plano: sem ela o tempo e o retorno por hora sairiam menores do que o plano custa.
+        novas,
       ]
   }
 }
@@ -145,12 +167,18 @@ export function progressoPorChave(e: EstadoApp, materiaId: string, n: number, in
   const resolver = resolvedorDeEquivalencias(e)
   let feitas = 0
   let acertos = 0
+  let brutas = 0
+  let acertosBrutos = 0
+  let refeitasTotal = 0
   const diasComQuestoes = new Set<string>()
   for (const l of e.log) {
     if (l.materiaId !== materiaId || l.data < ini.desde || resolver(l.materiaId, l.topico).item?.n !== n) continue
     // A reavaliação é por questões inéditas: onde a pessoa informou as refeitas, elas ficam de fora; onde não informou, o app
     // não sabe e conta tudo (e o aviso do plano diz isso).
     const refeitas = Math.min(l.refeitas ?? 0, l.resolvidas)
+    brutas += l.resolvidas
+    acertosBrutos += Math.min(l.acertos, l.resolvidas)
+    refeitasTotal += refeitas
     const novas = l.resolvidas - refeitas
     if (novas > 0) diasComQuestoes.add(l.data)
     feitas += novas
@@ -170,7 +198,7 @@ export function progressoPorChave(e: EstadoApp, materiaId: string, n: number, in
       : hoje > ini.prazo
         ? 'vencido'
         : 'andamento'
-  return { ...ini, feitas, acertos, acerto, situacao, dias }
+  return { ...ini, feitas, acertos, acerto, situacao, dias, brutas, acertosBrutos, refeitas: refeitasTotal }
 }
 
 const progressoDe = (e: EstadoApp, a: Assunto, ini: RecuperacaoIniciada, hoje: string, nq: number): ProgressoPlano =>
@@ -201,6 +229,9 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
     const ctx: ContextoDoPlano = { critico: a.dominio.estado === 'Crítico', erros: Math.max(0, a.dominio.resolvidas - a.dominio.acertos), importancia: Math.min(1, rel) }
     const nq = questoesDeReavaliacao(ctx)
     const atividades = atividadesDaCausa(e, r.predominante, ctx)
+    const minutos = atividades.reduce((s, x) => s + x.minutos, 0)
+    // A reavaliação é a última atividade do plano (questões inéditas ou, no plano de tempo, as cronometradas): conta uma vez só.
+    const minutosReavaliacao = atividades[atividades.length - 1]?.minutos ?? 0
     const prazoSugerido = proximaProva && proximaProva <= prazoPadrao ? addDias(proximaProva, -1) : prazoPadrao
     const ini = iniciados.get(chave)
     let causaTexto: string
@@ -219,16 +250,21 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
       causaTexto,
       prioridade: rel >= 0.6 ? 'alta' : rel >= 0.25 ? 'media' : 'baixa',
       atividades,
-      minutos: atividades.reduce((s, x) => s + x.minutos, 0),
+      minutos,
+      minutosReavaliacao,
       metaDe: a.dominio.observado,
       metaPara: e.parametros.metaAcerto,
       questoesReavaliacao: nq,
       reavaliacao: `Depois das atividades, resolver ${nq} questões inéditas do assunto: se o acerto chegar a ${pct(e.parametros.metaAcerto)}, o plano termina; se não, rever a causa.`,
       prazo: ini?.prazo ?? prazoSugerido,
       ganho: a.ganho,
-      porHora: a.porHora,
+      ganhoProvavel: ganhoProvavel(a.ganho, a.captura),
+      porHora: retornoPorHora(a.ganho, minutos / 60),
+      porHoraOportunidade: a.porHora,
       provisorio: a.provisorio || r.provisorio,
       progresso: ini ? progressoDe(e, a, ini, hoje, nq) : null,
+      recusado: !ini && (e.recuperacoesEncerradas ?? []).includes(chave),
+      adiadoAte: !ini && (e.recuperacoesAdiadas?.[chave] ?? '') > hoje ? (e.recuperacoesAdiadas?.[chave] ?? null) : null,
     }
   })
 }
@@ -254,7 +290,26 @@ export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chav
   const outras = (e.recuperacoes ?? []).filter((r) => r.chave !== p.chave)
   const extra: Partial<RecuperacaoIniciada> = { ...(p.questoesReavaliacao ? { questoes: p.questoesReavaliacao } : {}), ...(p.metaPara ? { meta: p.metaPara } : {}) }
   const encerradas = (e.recuperacoesEncerradas ?? []).filter((c) => c !== p.chave)
-  return { ...e, recuperacoes: [...outras, { chave: p.chave, desde: hoje, prazo: p.prazo, ...extra }], recuperacoesEncerradas: encerradas.length ? encerradas : undefined }
+  return { ...e, recuperacoes: [...outras, { chave: p.chave, desde: hoje, prazo: p.prazo, ...extra }], recuperacoesEncerradas: encerradas.length ? encerradas : undefined, recuperacoesAdiadas: semChave(e.recuperacoesAdiadas, p.chave) }
+}
+
+function semChave(m: Record<string, string> | undefined, chave: string): Record<string, string> | undefined {
+  if (!m || !(chave in m)) return m
+  const { [chave]: _fora, ...resto } = m
+  return Object.keys(resto).length ? resto : undefined
+}
+
+/** O plano é sugerido no Hoje: não foi recusado nem está adiado (um plano já seguido sempre aparece). */
+export const planoVisivelNoHoje = (p: Pick<PlanoRecuperacao, 'recusado' | 'adiadoAte' | 'progresso'>): boolean => !!p.progresso || (!p.recusado && !p.adiadoAte)
+
+/** Adia a sugestão do plano: ele some do Hoje até `ate` e volta sozinho nesse dia. Não começa o plano e não o recusa. Idempotente. */
+export function adiarRecuperacao(e: EstadoApp, chave: string, ate: string): EstadoApp {
+  return { ...e, recuperacoesAdiadas: { ...(e.recuperacoesAdiadas ?? {}), [chave]: ate } }
+}
+
+/** Recusa o plano: encerrado sem ter começado, não volta sozinho (nem ao registrar questões); "Seguir este plano" o reabre. */
+export function recusarRecuperacao(e: EstadoApp, chave: string): EstadoApp {
+  return encerrarRecuperacao({ ...e, recuperacoesAdiadas: semChave(e.recuperacoesAdiadas, chave) }, chave)
 }
 
 /**
@@ -360,7 +415,8 @@ export interface PlanoDiagnostico {
   minutos: number
   criterio: string
   ganho: number
-  porHora: number
+  /** Retorno da oportunidade do assunto (intervenção completa), não do diagnóstico: o ganho só existe se o acerto sair abaixo da meta. */
+  porHoraOportunidade: number
   /** Incidência vinda do edital (provas anteriores ou relevância). */
   incidencia: string
 }
@@ -398,7 +454,7 @@ export function planosDeDiagnostico(e: EstadoApp, porMateria: Map<string, Assunt
       minutos,
       criterio: `Com ${MIN_DIAGNOSTICO} questões registradas o app já calcula o domínio (provisório); com ${QUESTOES_CONFIANCA_MEDIA}, a confiança passa a média. Se o acerto ficar abaixo de ${pct(e.parametros.metaAcerto)}, o assunto ganha um plano de recuperação.`,
       ganho: a.ganho,
-      porHora: a.porHora,
+      porHoraOportunidade: a.porHora,
       incidencia: `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'relevância do edital'}, cerca de ${(i.esperado ?? 0).toFixed(1).replace('.', ',')} questões na prova`,
     }
   })

@@ -13,6 +13,7 @@ import { itensNovos, materiaDosItens } from '../dominio/itensNovos'
 import { ProvasDaPrevisao } from '../componentes/ProvasDaPrevisao'
 import { aplicarCriterioDasProvas, provasBancaDe, provasDoEstado } from '../dominio/importacao'
 import { hojeISO } from '../dominio/datas'
+import { concursosDoPlano } from '../dominio/quadroConcurso'
 import { mapaDoEstado } from '../dominio/mapaPontos'
 import { chaveItem, criterioPadrao, criteriosIguais, origemDoItem, type CriterioProvas, type FichaProva } from '../dominio/provasAnteriores'
 
@@ -149,7 +150,7 @@ export function PontosDaProva() {
               </select>
             </label>
           )}
-          <MapaDePontos mapa={mapa} origens={origens} tendencias={tendencias} filtroTendencia={filtroTendencia} />
+          <MapaDePontos mapa={mapa} origens={origens} tendencias={tendencias} filtroTendencia={filtroTendencia} agregado={concursosDoPlano(estado).length >= 2} />
           <h3>O que cada número quer dizer</h3>
           <ul className="discreto">
             <li><b>Incidência observada</b>: questões que as provas anteriores cobraram em cada tópico (as provas e filtros acima).</li>

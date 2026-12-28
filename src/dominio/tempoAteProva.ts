@@ -102,7 +102,7 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
   if (revFalta > 0) lista.push({ tipo: 'erros-revisao', titulo: 'Revisão: mínimo do Ciclo', minutos: revFalta })
   // 4. Recuperação dos pontos fracos, dos que mais rendem; planos já em andamento só contam o que falta.
   const planos = planosDeRecuperacao(e, hoje)
-    .filter((x) => x.ganho > 0)
+    .filter((x) => x.ganho > 0 && !x.recusado)
     .sort((a, b) => b.porHora - a.porHora)
   for (const x of planos.slice(0, 8)) lista.push({ tipo: 'recuperacao', titulo: `Recuperar ${x.item}`, minutos: x.minutos })
   // 4b. Diagnóstico dos assuntos que caem na prova e ainda não têm questões (o tempo sai do minutos por inédita do plano).
@@ -139,7 +139,12 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
 
   const frases: string[] = []
   if (cabe) {
-    frases.push(`O tempo da rotina cobre o que está pendente: ${fmtMin(necessario)} pedidos para ${fmtMin(disponivel)} livres até ${dm(somarDias(p.prova.data, -1))}.`)
+    const parcial = incompleto || assuntosSemDiagnostico > diagnosticos.length
+    frases.push(
+      parcial
+        ? `As pendências com tempo estimado cabem na rotina: ${fmtMin(necessario)} pedidos para ${fmtMin(disponivel)} livres até ${dm(somarDias(p.prova.data, -1))}. O esforço total é desconhecido.`
+        : `O tempo da rotina cobre o que está pendente: ${fmtMin(necessario)} pedidos para ${fmtMin(disponivel)} livres até ${dm(somarDias(p.prova.data, -1))}.`,
+    )
     if (incompleto) frases.push(`Há itens sem estimativa de tempo (veja abaixo), então o total pedido é um mínimo: de ${fmtMin(faixaNecessario.min)} a ${fmtMin(faixaNecessario.max)} só contando os ${semEstimativa} ${semEstimativa === 1 ? 'item sem estimativa' : 'itens sem estimativa'}, com palpite de até 30 min cada (palpite, não dado). A faixa não inclui os assuntos sem diagnóstico.`)
     if (assuntosSemDiagnostico > diagnosticos.length) frases.push(`Cobertura parcial das estimativas: ${assuntosSemDiagnostico} assuntos ainda sem diagnóstico, só ${diagnosticos.length} com tempo estimado aqui. Dizer que tudo cabe seria palpite: o que falta saber pode pedir mais tempo.`)
   } else {

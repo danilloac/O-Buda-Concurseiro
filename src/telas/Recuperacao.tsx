@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
-import { encerrarRecuperacao, iniciarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, type PlanoDiagnostico, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
+import { somarDias } from '../dominio/evolucao'
+import { adiarRecuperacao, encerrarRecuperacao, iniciarRecuperacao, recusarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, type PlanoDiagnostico, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
 import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 import { infoDaCausa, tagsDe } from '../dominio/causasErros'
@@ -14,7 +15,9 @@ const PRIORIDADE: Record<Prioridade, { texto: string; classe: string }> = {
   baixa: { texto: 'Prioridade baixa', classe: 'neutro' },
 }
 const pct = (v: number) => `${Math.round(v * 100)}%`
-const num = (v: number) => v.toFixed(2).replace('.', ',')
+const num = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
+/** Retorno por hora costuma ser pequeno: três casas para não virar 0,00 nem 0,04 por arredondamento. */
+const numH = (v: number) => num(v, v > 0 && v < 0.1 ? 3 : 2)
 
 function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
   const { estado, atualizar } = useEstado()
@@ -37,7 +40,7 @@ function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
         <dd>{p.problema}</dd>
         <dt>Causa provável</dt>
         <dd>{p.causaTexto}</dd>
-        <dt>Atividades · {p.minutos} min</dt>
+        <dt>Atividades · {p.minutos} min no total</dt>
         <dd>
           <ol className="plano-ativ">
             {p.atividades.map((a) => (
@@ -51,7 +54,13 @@ function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
         </dd>
         <dt>Meta</dt>
         <dd>
-          Acerto de {p.metaDe === null ? 'sem dado' : pct(p.metaDe)} para {pct(p.metaPara)}. Ganho estimado de {num(p.ganho)} ponto na nota, cerca de {num(p.porHora)} por hora (estimativa, não garantia).
+          Acerto de {p.metaDe === null ? 'sem dado' : pct(p.metaDe)} para {pct(p.metaPara)}.
+        </dd>
+        <dt>Retorno do plano</dt>
+        <dd>
+          Ganho potencial de {num(p.ganho)} ponto na nota se chegar à meta; provável ao reavaliar, cerca de {num(p.ganhoProvavel.valor)} (faixa de {num(p.ganhoProvavel.min)} a {num(p.ganhoProvavel.max)}). Dividido pelas {num(p.minutos / 60, 1)} h do plano, com a reavaliação de {p.minutosReavaliacao} min incluída, dá cerca de {numH(p.porHora)} ponto por hora do plano. Estimativa, não garantia.
+          <br />
+          <span className="discreto">Para comparar: o assunto, numa intervenção genérica (uma sessão de teoria e as inéditas), rende cerca de {numH(p.porHoraOportunidade)} por hora. É outra conta, e a fila usa a do plano quando há plano.</span>
         </dd>
         <dt>Reavaliação</dt>
         <dd>{p.reavaliacao}</dd>
@@ -67,11 +76,32 @@ function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
           {g.situacao === 'andamento' && `Em andamento desde ${dataCurta(g.desde)}: ${g.feitas} de ${p.questoesReavaliacao} questões novas para reavaliar.`}
         </p>
       )}
+      {g && g.brutas > 0 && (
+        <p className="discreto">
+          Acerto bruto desde {dataCurta(g.desde)}: {pct(g.acertosBrutos / g.brutas)} em {g.brutas} questões
+          {g.refeitas > 0 ? `, das quais ${g.refeitas} refeitas (prática repetida, que não prova aprendizagem nova)` : ''}. Só as inéditas contam para a meta do plano: {g.feitas} de {p.questoesReavaliacao}
+          {g.acerto !== null ? `, com ${pct(g.acerto)} de acerto` : ''}. Questões que você não marcou como refeitas entram como inéditas: informe as refeitas ao registrar.
+        </p>
+      )}
       <div className="acoes-form">
         {!g ? (
-          <button type="button" className="botao" onClick={() => atualizar((e) => iniciarRecuperacao(e, p, hoje))}>
-            Seguir este plano
-          </button>
+          <>
+            <button type="button" className="botao" onClick={() => atualizar((e) => iniciarRecuperacao(e, p, hoje))}>
+              Seguir este plano
+            </button>
+            {!p.recusado && (
+              <>
+                <button type="button" className="botao secundario" onClick={() => atualizar((e) => adiarRecuperacao(e, p.chave, somarDias(hoje, 7)))}>
+                  Adiar 7 dias
+                </button>
+                <button type="button" className="botao secundario" onClick={() => atualizar((e) => recusarRecuperacao(e, p.chave))}>
+                  Recusar
+                </button>
+              </>
+            )}
+            {p.recusado && <span className="chip">Recusado: não volta sozinho</span>}
+            {p.adiadoAte && <span className="chip">Adiado até {dataCurta(p.adiadoAte)}</span>}
+          </>
         ) : (
           <button type="button" className="botao secundario" onClick={() => atualizar((e) => encerrarRecuperacao(e, p.chave))}>
             {g.situacao === 'andamento' || g.situacao === 'a-confirmar' ? 'Parar de seguir' : 'Encerrar plano'}
@@ -115,7 +145,7 @@ function CartaoDiagnostico({ p, materia }: { p: PlanoDiagnostico; materia: strin
         <dd>{p.criterio}</dd>
         <dt>Retorno</dt>
         <dd>
-          Se o acerto estiver abaixo da meta, o ganho estimado é de {num(p.ganho)} ponto na nota, cerca de {num(p.porHora)} por hora (estimativa, não garantia).
+          Se o acerto estiver abaixo da meta, o ganho potencial é de {num(p.ganho)} ponto na nota. Uma intervenção completa no assunto rende cerca de {numH(p.porHoraOportunidade)} ponto por hora (oportunidade do assunto, não o retorno deste diagnóstico: o plano concreto sai depois do diagnóstico). Estimativa, não garantia.
         </dd>
       </dl>
     </article>

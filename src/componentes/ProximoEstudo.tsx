@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
+import { somarDias } from '../dominio/evolucao'
 import {
   faixaDaParte,
   horasDeDiaComum,
@@ -28,7 +29,7 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { chavePlano, etapaDoPlano, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao } from '../dominio/recuperacao'
+import { adiarRecuperacao, chavePlano, etapaDoPlano, iniciarRecuperacao, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import {
   comAlternativa,
@@ -117,7 +118,7 @@ export function useFilaDoDia() {
   const desfazerAdiar = () => setAdiados([])
   const ritmos = ritmoDasMaterias(estado, linhas, hoje)
   const assuntos = comum.assuntos
-  const planos = new Map(planosDeRecuperacao(visao.estado, hoje, assuntos).map((p) => [p.chave, p]))
+  const planos = new Map(planosDeRecuperacao(visao.estado, hoje, assuntos).filter(planoVisivelNoHoje).map((p) => [p.chave, p]))
   const diagnosticos = new Map(planosDeDiagnostico(visao.estado, assuntos).map((p) => [p.chave, p]))
   const aviso = avisoDeTempo(estado, hoje, pontosPorHora(prioridades))
   return { fila, pular, adiar, desfazerAdiar, adiadas, semDisp, linhas, fase, ritmos, prioridades, assuntos, planos, diagnosticos, aviso, reta: retaFinalDe(estado, hoje) }
@@ -299,6 +300,22 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             })()}
             {planoDoItem.causa === null ? <span className="provisorio"> · causa não informada</span> : planoDoItem.causaProvavel ? <span className="provisorio"> · causa provável</span> : null}{' '}
             <Link to="/recuperacao">ver plano</Link>
+            {!planoDoItem.progresso && (
+              <span className="proximo-plano-acoes">
+                {' '}
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => iniciarRecuperacao(e, planoDoItem, hojeISO()))}>
+                  Seguir este plano
+                </button>
+                {' · '}
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => adiarRecuperacao(e, planoDoItem.chave, somarDias(hojeISO(), 7)))}>
+                  Adiar 7 dias
+                </button>
+                {' · '}
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => recusarRecuperacao(e, planoDoItem.chave))}>
+                  Recusar
+                </button>
+              </span>
+            )}
           </p>
         )}
         {diagnosticoDoItem && !planoDoItem && (

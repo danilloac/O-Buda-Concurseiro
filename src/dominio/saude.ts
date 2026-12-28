@@ -3,6 +3,7 @@ import { infoDaCausa, resumoDasCausas, tagsDe } from './causasErros'
 import { diasEntre } from './datas'
 import { assuntosDoEstado, type Assunto } from './dominioAssunto'
 import { contar, pctVisto } from './edital'
+import { linhasDoEdital, resumoDoEdital } from './editalInteligente'
 import { gruposAgendadas } from './agendadas'
 import { linhasDoGiro } from './giro'
 import { pendenciasDoTec } from './pendenciasTec'
@@ -101,16 +102,18 @@ const todosAssuntos = (e: EstadoApp, hoje: string): { assuntos: Assunto[]; semIt
 
 // ---------------------------------------------------------------- indicadores
 
-function cobertura(e: EstadoApp, dias: number | null): Indicador {
+function cobertura(e: EstadoApp, dias: number | null, hoje: string): Indicador {
   const nome = 'Cobertura do edital'
   if (!e.editalItens.length)
     return { id: 'cobertura', nome, situacao: 'sem-dados', resumo: 'O plano não tem itens de edital para medir a cobertura.', detalhes: [], acao: { texto: 'Importar o edital', rota: ROTA.importar } }
   const c = contar(e.editalItens, e.edital)
   const total = e.editalItens.length
   const visto = pctVisto(c)
+  // Duas medidas com nome: o que a pessoa marcou à mão e o que os registros confirmam (questões no Log, estudo, revisão).
+  const r = resumoDoEdital(e.editalItens, linhasDoEdital(e, hoje))
   const detalhes = [
-    `${total - c['Não visto']} de ${total} itens vistos (${pct(visto)}).`,
-    `Estudado não é aprendido: ${c.Questões} com questões feitas e ${c.Revisado} revisados (${pct(c.Revisado / total)}).`,
+    `À mão: ${total - c['Não visto']} de ${total} itens marcados como vistos (${pct(visto)}); ${c.Questões} marcados como "Questões" e ${c.Revisado} como revisados.`,
+    `Pelos registros: ${r.comQuestoes} itens com questões no Log, ${r.soEstudados} só estudados e ${r.aprendidos} aprendidos (${pct(r.aprendidos / total)}). Estudado não é aprendido, e questões feitas não são domínio: o grau de diagnóstico está em Domínio dos conteúdos.`,
   ]
   // Quanto mais perto da prova, mais cobertura se espera.
   const [problema, atencao] = dias !== null && dias <= 60 ? [0.5, 0.75] : dias !== null && dias <= 120 ? [0.25, 0.4] : [0, 0.2]
@@ -151,7 +154,7 @@ function dominio(e: EstadoApp, assuntos: Assunto[], hoje: string): Indicador {
   const fracos = diag.filter((a) => a.dominio.estado === 'Crítico' || a.dominio.estado === 'Fraco').sort((a, b) => b.ganho - a.ganho)
   const parte = fracos.length / diag.length
   const situacao: SituacaoSaude = parte >= L.fracosProblema ? 'problema' : parte >= L.fracosAtencao ? 'atencao' : 'ok'
-  const planos = planosDeRecuperacao(e, hoje).length
+  const planos = planosDeRecuperacao(e, hoje).filter((p) => !p.recusado).length
   return {
     id: 'dominio',
     nome,
@@ -289,7 +292,7 @@ function erros(e: EstadoApp, hoje: string): Indicador {
   const detalhes = [`${materia} tem ${pct(parteErros)} dos erros e ${pct(parteQuestoes)} das questões (${topo.err} de ${err} erros).`]
   if (causas.predominante) detalhes.push(`Causa predominante marcada: ${infoDaCausa(causas.predominante, tagsDe(e)).nome.toLowerCase()}.`)
   else if (causas.semCausa > 0) detalhes.push(`${causas.semCausa} erros dela sem causa marcada.`)
-  const temPlano = planosDeRecuperacao(e, hoje).some((p) => p.materiaId === id)
+  const temPlano = planosDeRecuperacao(e, hoje).some((p) => p.materiaId === id && !p.recusado)
   return {
     id: 'erros',
     nome,
@@ -442,7 +445,7 @@ export function saudeDaPreparacao(e: EstadoApp, hoje: string): Saude {
   const { assuntos } = todosAssuntos(e, hoje)
   const prova = proximaProva(e, hoje)
   const lista = [
-    cobertura(e, prova?.dias ?? null),
+    cobertura(e, prova?.dias ?? null, hoje),
     dominio(e, assuntos, hoje),
     evolucao(e, hoje),
     negligencia(e, hoje),

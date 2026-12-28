@@ -88,7 +88,7 @@ function MateriaPrevisao({ m, origens, tendencias, filtro }: { m: MateriaPontos;
 }
 
 /** Onde estão os pontos da prova e a previsão de questões por tópico. */
-export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filtroTendencia = '' }: { mapa: MapaPontos; compacto?: boolean; origens?: OrigensDosTopicos; tendencias?: TendenciasDosTopicos; filtroTendencia?: string }) {
+export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filtroTendencia = '', agregado = false }: { mapa: MapaPontos; compacto?: boolean; origens?: OrigensDosTopicos; tendencias?: TendenciasDosTopicos; filtroTendencia?: string; agregado?: boolean }) {
   const [todos, setTodos] = useState(false)
   if (!mapa.materias.length) return <p className="discreto">Ainda não há edital com matérias e itens para analisar.</p>
   const maior = mapa.materias[0]?.pontos ?? 0
@@ -124,7 +124,7 @@ export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filt
         <div className="mp-numero">
           <b>{mapa.quadroCompleto ? mapa.totalQuestoes : mapa.totalQuestoes || '—'}</b>
           <span>
-            questões na prova
+            {agregado ? 'questões no quadro agregado estimado (não é o total oficial de nenhuma prova)' : mapa.quadroCompleto && !mapa.daEstrutura ? 'questões na prova' : 'questões no quadro estimado'}
             {mapa.contadas ? ` · previsão com ${umaCasa(mapa.contadas)} questões de provas anteriores` : ''}
           </span>
         </div>
@@ -133,7 +133,7 @@ export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filt
       {((!mapa.quadroCompleto && !mapa.daEstrutura) || (mapa.daEstrutura && mapa.totalQuestoes > mapa.informadas + 0.05) || mapa.semDados > 0) && (
         <p className="mp-aviso">
           {mapa.daEstrutura &&
-            `${umaCasa(mapa.totalQuestoes)} questões na prova: ${umaCasa(mapa.informadas)} informadas no quadro e ${umaCasa(Math.max(0, mapa.totalQuestoes - mapa.informadas))} estimadas pelos itens do edital ou ajustadas pelas regras do bloco, o mesmo total da Nota simulada. `}
+            `${umaCasa(mapa.totalQuestoes)} questões no quadro: ${umaCasa(mapa.informadas)} informadas no quadro e ${umaCasa(Math.max(0, mapa.totalQuestoes - mapa.informadas))} estimadas pelos itens do edital ou ajustadas pelas regras do bloco, o mesmo total da Nota simulada. ${agregado ? 'Com mais de um concurso no plano, este é um quadro único estimado do plano, e cada concurso tem o seu total em Nota simulada → Por concurso. ' : ''}Não tome este número como o total oficial da prova. `}
           {!mapa.daEstrutura && !mapa.quadroCompleto &&
             (mapa.totalQuestoes
               ? 'Algumas matérias estão sem nº de questões no quadro de provas e ficaram fora da conta. Preencha o quadro no passo Quadro de provas. '

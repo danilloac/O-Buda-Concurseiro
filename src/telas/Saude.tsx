@@ -26,8 +26,8 @@ function CartaoIndicador({ i }: { i: Indicador }) {
       <p className="saude-resumo">{i.resumo}</p>
       {i.detalhes.length > 0 && (
         <ul className="saude-detalhes discreto">
-          {i.detalhes.map((d) => (
-            <li key={d}>{d}</li>
+          {i.detalhes.map((d, k) => (
+            <li key={`${k}-${d}`}>{d}</li>
           ))}
         </ul>
       )}

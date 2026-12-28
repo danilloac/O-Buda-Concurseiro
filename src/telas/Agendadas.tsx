@@ -130,7 +130,7 @@ export function Agendadas({ abas }: { abas: ReactNode }) {
                   ? 'Nenhuma revisão agendada: o app não tem o que cobrar. Registre um estudo com "Agendar revisões".'
                   : 'Nenhuma revisão vence hoje.'
                 : (estado.agendadas ?? []).length === 0
-                  ? 'Ao registrar um estudo, marque "Agendar revisões" e escolha os dias (1, 7, 30, 60…). Cada revisão aparece aqui e no Hoje na data certa.'
+                  ? 'Ao registrar um estudo, marque "Agendar revisões": as datas saem do seu desempenho e da data da prova, e você pode escolher os dias à mão se preferir. Cada revisão aparece aqui e no Hoje na data certa.'
                   : 'Nada aqui.'}
             </p>
             {(estado.agendadas ?? []).length === 0 && (
