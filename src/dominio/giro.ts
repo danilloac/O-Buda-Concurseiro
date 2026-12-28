@@ -480,6 +480,8 @@ export function planoDoDia(
   ineditasFeitasHoje = 0,
   feitoHoje: { erros: number; revisao: number; porMateria?: Record<string, number> } = { erros: 0, revisao: 0 },
   hojeDia = hojeISO(),
+  /** Pontos de nota por hora de cada matéria (ver dominioMateria.ts). Com isto, ela decide quem entra e a ordem do dia. */
+  pontosPorHora?: Map<string, number>,
 ): PlanoDoDia {
   const p = estado.parametros
   const h = Math.max(0, horas)
@@ -525,15 +527,30 @@ export function planoDoDia(
     .filter((l) => !jaHoje.has(l.materia.id))
     .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos), peso: pesos?.get(l.materia.id) }))
     // Na reta final a Zona de pontos vem primeiro (as maiores da prova antes); depois, a mais longe da meta.
-    .sort((a, b) => Number(!!b.peso?.dinheiro) - Number(!!a.peso?.dinheiro) || (b.peso?.parte ?? 0) - (a.peso?.parte ?? 0) || b.longe - a.longe || a.i - b.i)
+    .sort(
+      (a, b) =>
+        Number(!!b.peso?.dinheiro) - Number(!!a.peso?.dinheiro) ||
+        (b.peso?.parte ?? 0) - (a.peso?.parte ?? 0) ||
+        // Com os pontos por hora, o maior ganho de nota por tempo vem antes; sem eles, a mais longe da meta.
+        (pontosPorHora ? (pontosPorHora.get(b.l.materia.id) ?? 0) - (pontosPorHora.get(a.l.materia.id) ?? 0) : 0) ||
+        b.longe - a.longe ||
+        a.i - b.i,
+    )
     .slice(0, vagas)
     .map((x) => x.l)
   const escolhidas = [...continuam, ...novas]
   const nivelDe = new Map(escolhidas.map((l) => [l.materia.id, l.nivel]))
-  const ordemDoDia = intercalarPorNivel(
-    escolhidas.map((l) => l.materia.id),
-    (id) => ehLeve(nivelDe.get(id)!),
-  )
+  // Com os pontos por hora, o dia segue essa ordem (a primeira é a de maior ganho); sem eles,
+  // alterna fáceis e difíceis como antes.
+  const ordemDoDia = pontosPorHora && !reta
+    ? escolhidas
+        .map((l, i) => ({ id: l.materia.id, i, p: pontosPorHora.get(l.materia.id) ?? 0 }))
+        .sort((a, b) => b.p - a.p || a.i - b.i)
+        .map((x) => x.id)
+    : intercalarPorNivel(
+        escolhidas.map((l) => l.materia.id),
+        (id) => ehLeve(nivelDe.get(id)!),
+      )
   const ordenadas = ordemDoDia.map((id) => escolhidas.find((l) => l.materia.id === id)!)
   const dado = new Map<string, number>()
   let resta = fase === 'descanso' ? 0 : ineditas

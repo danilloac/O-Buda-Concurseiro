@@ -1,3 +1,4 @@
+import { rotuloDeGanho, type PrioridadeMateria } from './dominioMateria'
 import { faixaDaParte, metaEmDestaque, ROTULO_META, type FaseDoGiro, type LinhaGiro } from './giro'
 import type { RitmoMateria } from './ritmoMaterias'
 import { textoParada } from './ritmoMaterias'
@@ -29,7 +30,7 @@ export const totalDaSessao = (itens: ItemFila[]) => itens.reduce((s, x) => s + x
 /**
  * Por que o Próximo escolheu este item: os motivos, em frases curtas, na ordem do que mais pesou.
  */
-export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = []): string[] {
+export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = [], prioridades?: Map<string, PrioridadeMateria>): string[] {
   const motivos: string[] = []
   if (x.frente === 'erros') {
     motivos.push('É a parte de hoje do caderno de erros, dividida pelos dias da semana para não acumular no fim.')
@@ -50,6 +51,8 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   const l = linhas.find((y) => y.materia.id === x.materiaId)
   if (!l) return motivos
   const r = ritmos.find((y) => y.materiaId === x.materiaId)
+  const pr = prioridades?.get(x.materiaId ?? '')
+  if (pr) motivos.push(...rotuloDeGanho(pr))
   const parte = x.frente === 'cauda' || x.frente === 'nucleo' ? x.frente : undefined
   const f = faixaDaParte(l, l.materia.temCauda ? parte : undefined)
   const alvo = metaEmDestaque(f.feito, f)
@@ -71,3 +74,6 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   else if (r?.atrasada) motivos.push(`Está ${r.atraso} min atrás do ritmo da semana.`)
   return motivos
 }
+
+/** A recomendação de uma matéria é provisória quando há poucas questões registradas. */
+export const tenhoPouco = (p: PrioridadeMateria): boolean => p.dominio.provisorio
