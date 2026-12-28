@@ -14,6 +14,7 @@ import {
   esquecerDecisao,
   ligacoesDosPlanos,
   rankingDosConcursos,
+  tempoDosConcursos,
   type LigacaoDoPar,
   type PontaResolvida,
 } from '../dominio/multiConcurso'
@@ -183,6 +184,28 @@ export function Concursos() {
               : 'Marque pelo menos dois planos (incluindo o ativo) para estudar juntos. Peso = prioridade × urgência da prova (quanto mais perto, mais pesa).'}
         </p>
       </section>
+
+      {marcados.length >= 2 && (
+        <section className="cartao">
+          <div className="secao-titulo">
+            <h2>Como o tempo é contado</h2>
+          </div>
+          <p className="discreto">
+            O tempo estudado fica só no plano em que foi registrado: nenhum minuto é copiado para o outro concurso. Num assunto em comum, o outro plano aproveita o <b>domínio</b> (acertos e erros), não o tempo
+            do Ciclo, então nada conta duas vezes. {valem.length > 0 ? `Hoje há ${valem.length} ${valem.length === 1 ? 'assunto ligado' : 'assuntos ligados'} entre os concursos.` : 'Ainda não há assuntos ligados.'}
+          </p>
+          <ul className="conc-lista">
+            {tempoDosConcursos(marcados).map((t) => (
+              <li key={t.id} className="conc-item">
+                <b>{t.nome}</b>
+                <span className="discreto">
+                  {t.noCiclo} min no Ciclo deste plano, de {t.idealDoCiclo} min ideais
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {marcados.length >= 2 && (
         <section className="cartao">

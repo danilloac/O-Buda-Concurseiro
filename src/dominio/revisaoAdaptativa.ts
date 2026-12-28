@@ -1,6 +1,6 @@
 import { diasEntre } from './datas'
 import { somarDias } from './evolucao'
-import { horasDoDia } from './giro'
+import { horasDoDiaReal } from './giro'
 import { proximaProva, retaFinalDe } from './retaFinal'
 import type { EstadoApp, Incidencia, RevisaoAgendada } from './tipos'
 
@@ -212,7 +212,7 @@ const PESO_TIPO: Record<TipoRevisao, number> = { teoria: 0, ativa: 1, validacao:
  */
 export function revisoesDoDia(e: EstadoApp, hoje: string): RevisoesDoDia {
   const vencidas = (e.agendadas ?? []).filter((r) => r.status === 'pendente' && r.data <= hoje)
-  const horas = e.horasHoje?.data === hoje ? e.horasHoje.horas : horasDoDia(e.parametros, hoje)
+  const horas = horasDoDiaReal(e, hoje, hoje)
   const reta = retaFinalDe(e, hoje)
   const parte = reta ? reta.pctRevisao : e.parametros.pctRevisao
   const porRevisao = Math.max(5, e.parametros.minPorRevisao || 30)

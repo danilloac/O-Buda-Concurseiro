@@ -1,5 +1,5 @@
 import { somarDias } from './evolucao'
-import { horasDoDia, linhasDoGiro, resumoDoGiro, temRevisaoPendente } from './giro'
+import { horasDoDiaReal, linhasDoGiro, resumoDoGiro, temRevisaoPendente } from './giro'
 import { minutosNoDia } from './sessoes'
 import type { EstadoApp, Parametros, TipoDeDia } from './tipos'
 
@@ -92,7 +92,7 @@ export function avisoDeTempo(e: EstadoApp, hoje: string, pontosPorHora?: Map<str
   let diasComTempo = 0
   for (let d = hoje; d <= ate; d = somarDias(d, 1)) {
     if (folgas.has(d)) continue
-    const horas = d === hoje && e.horasHoje?.data === hoje ? e.horasHoje.horas : horasDoDia(e.parametros, d)
+    const horas = horasDoDiaReal(e, d, hoje)
     const min = Math.max(0, Math.round(horas * 60) - (d === hoje ? minutosNoDia(e.sessoes ?? [], hoje) : 0))
     if (min > 0) diasComTempo++
     disponivel += min

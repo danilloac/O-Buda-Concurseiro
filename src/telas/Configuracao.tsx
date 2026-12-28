@@ -9,6 +9,7 @@ import { faixaAutomatica, faixaDeErros, faixaDeRevisao, ritmoEstimado, tempoDoGi
 import { TresTempos } from '../componentes/TresTempos'
 import type { FaixaMeta, NivelExperiencia, Parametros } from '../dominio/tipos'
 import { provasDoPlano } from '../dominio/cartaoProva'
+import { PCT_ERROS_MAX_RETA, PCT_ERROS_MIN_RETA, PCT_ERROS_REVISAO_MAX_RETA, PCT_REVISAO_MAX_RETA, PCT_REVISAO_MIN_RETA } from '../dominio/retaFinal'
 import { CriteriosPrioridade } from '../componentes/CriteriosPrioridade'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
@@ -200,8 +201,11 @@ export function Configuracao() {
           <span className="caixa">{p.retaFinal !== false ? '✓' : ''}</span> Ligar o modo reta final
         </button>
         <p className="discreto cfg-nota">
-          Nas últimas semanas antes da prova deste plano, o dia troca matéria nova por caderno de erros (25%) e revisão (35%), puxa as matérias pela Zona de pontos
-          e lembra de fazer simulado. O balanceamento do dia continua o mesmo. Precisa de uma prova com data, com o nome do plano.
+          Nas últimas semanas antes da prova deste plano, o dia troca matéria nova por caderno de erros e revisão, puxa as matérias pelo retorno de pontos (primeiro os blocos abaixo da nota mínima)
+          e lembra de fazer simulado. Os percentuais não são fixos: o caderno de erros fica entre {Math.round(PCT_ERROS_MIN_RETA * 100)}% e {Math.round(PCT_ERROS_MAX_RETA * 100)}% do dia (sobe 1 ponto por erro
+          recorrente lido do Tec) e a revisão entre {Math.round(PCT_REVISAO_MIN_RETA * 100)}% e {Math.round(PCT_REVISAO_MAX_RETA * 100)}% (sobe 3 pontos por revisão atrasada ou para hoje, mais 5 na última semana).
+          Juntos, erros e revisão ocupam no máximo {Math.round(PCT_ERROS_REVISAO_MAX_RETA * 100)}% do dia. O Hoje mostra os números do dia e o motivo. O balanceamento do dia continua o mesmo. Precisa de uma prova
+          com data, com o nome do plano.
         </p>
         {p.retaFinal !== false && (
           <Numero rotulo="Começa quantos dias antes da prova" valor={p.diasRetaFinal ?? 21} passo={1} min={7} max={60} onValor={(v) => par({ diasRetaFinal: v })} sufixo="dias" />

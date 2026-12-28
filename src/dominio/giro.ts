@@ -461,6 +461,17 @@ export function horasDoDia(p: Parametros, iso: string): number {
   return p.horasSemana[(dow + 6) % 7] ?? 0
 }
 
+/** Horas de um dia: a rotina da semana, ou o que foi ajustado hoje (tipo de dia ou horas só de hoje). Fonte única. */
+export function horasDoDiaReal(e: Pick<EstadoApp, 'parametros' | 'horasHoje'>, iso: string, hoje: string): number {
+  return iso === hoje && e.horasHoje?.data === hoje ? e.horasHoje.horas : horasDoDia(e.parametros, iso)
+}
+
+/** Horas de um dia comum da rotina (média dos dias com horas), usada quando hoje não tem horas. */
+export function horasDeDiaComum(p: Pick<Parametros, 'horasSemana'>): number {
+  const dias = p.horasSemana.filter((h) => h > 0)
+  return dias.length ? dias.reduce((a, b) => a + b, 0) / dias.length : 0
+}
+
 /**
  * "Programe seu dia" do Diário: caderno de erros e revisão levam a % do tempo do
  * dia; o resto vai para inéditas.
