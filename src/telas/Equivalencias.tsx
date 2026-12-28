@@ -4,6 +4,8 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEquivalencia } from '../componentes/TopicoTec'
 import { aplicarRespostaIA, definirEquivalencia, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
+import { aplicarMapa, lerMapa, previaDoMapa } from '../dominio/mapaPlanilha'
+import type { EstadoApp } from '../dominio/tipos'
 
 const ORIGEM: Record<string, { texto: string; classe: string }> = {
   manual: { texto: 'confirmado', classe: 'primaria' },
@@ -24,6 +26,24 @@ export function Equivalencias() {
   const [ia, setIa] = useState<{ erro?: string; ok?: string }>({})
   const [resposta, setResposta] = useState('')
   const [copiado, setCopiado] = useState(false)
+  const [mapaTexto, setMapaTexto] = useState('')
+  const [comDuvidosas, setComDuvidosas] = useState(false)
+  const [antes, setAntes] = useState<{ eq: EstadoApp['equivalencias']; n: number } | null>(null)
+  const previa = useMemo(() => (mapaTexto.trim() ? previaDoMapa(estado, lerMapa(mapaTexto)) : null), [estado, mapaTexto])
+  const cont = (s: string) => previa?.ligacoes.filter((l) => l.situacao === s).length ?? 0
+  const duvidosas = previa?.ligacoes.filter((l) => l.situacao === 'duvidosa') ?? []
+  const aplicarDoMapa = () => {
+    if (!previa) return
+    const escolhidas = previa.ligacoes.filter((l) => l.situacao !== 'duvidosa' || (comDuvidosas && l.item))
+    setAntes({ eq: estado.equivalencias, n: escolhidas.filter((l) => l.situacao !== 'mantida').length })
+    atualizar((e) => aplicarMapa(e, escolhidas))
+    setMapaTexto('')
+  }
+  const desfazerMapa = () => {
+    if (!antes) return
+    atualizar((e) => ({ ...e, equivalencias: antes.eq }))
+    setAntes(null)
+  }
 
   const itens = estado.editalItens.filter((i) => i.materiaId === materiaId)
   const topicos = todos.filter((t) => t.materiaId === materiaId).sort((a, b) => b.resolvidas - a.resolvidas || a.topico.localeCompare(b.topico))
@@ -66,6 +86,55 @@ export function Equivalencias() {
           nome parecido (sugerido); aqui você confirma, troca ou copia o prompt, cola na sua IA e traz a resposta para ligar uma matéria inteira.
         </p>
       </IntroTela>
+
+      <section className="cartao formulario">
+        <h2>Trazer o Mapa da planilha</h2>
+        <p className="discreto">
+          Na aba Mapa da planilha, selecione as colunas Matéria a Item do edital, copie e cole aqui. Só entram os tópicos que o plano já tem, e o que você já
+          confirmou não muda.
+        </p>
+        <textarea rows={3} value={mapaTexto} onChange={(ev) => (setMapaTexto(ev.target.value), setAntes(null))} placeholder="Cole aqui as linhas do Mapa" aria-label="Mapa da planilha" />
+        {previa && (
+          <>
+            <p>
+              <b>{cont('certa')}</b> certas (o texto do item bate com o edital) · <b>{cont('sem-item')}</b> sem item (Geral ou Fora) · <b>{cont('mantida')}</b> já confirmadas, mantidas ·{' '}
+              <b>{duvidosas.length}</b> duvidosas
+              {previa.semTopico > 0 && ` · ${previa.semTopico} linhas de tópicos que o plano ainda não tem`}
+            </p>
+            {previa.materiasSemPar.length > 0 && <p className="erro">Matérias sem par no plano: {previa.materiasSemPar.join(', ')}.</p>}
+            {duvidosas.length > 0 && (
+              <>
+                <button type="button" className={`check${comDuvidosas ? ' feito' : ''}`} aria-pressed={comDuvidosas} onClick={() => setComDuvidosas((v) => !v)}>
+                  <span className="caixa">{comDuvidosas ? '✓' : ''}</span> Incluir as duvidosas que têm item
+                </button>
+                <ul className="eq-lista">
+                  {duvidosas.slice(0, 15).map((l) => (
+                    <li key={l.materiaId + l.topico}>
+                      <b>{l.topico}</b>
+                      <small className="discreto">
+                        {' '}
+                        {l.item ? `→ ${l.item.n} · ${l.item.item}` : 'sem item'} ({l.motivo})
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+                {duvidosas.length > 15 && <p className="discreto">E mais {duvidosas.length - 15} duvidosas.</p>}
+              </>
+            )}
+            <button type="button" className="botao" onClick={aplicarDoMapa}>
+              Aplicar
+            </button>
+          </>
+        )}
+        {antes && (
+          <p className="aviso-ok">
+            Liguei {antes.n} tópicos.{' '}
+            <button type="button" className="link-discreto" onClick={desfazerMapa}>
+              Desfazer
+            </button>
+          </p>
+        )}
+      </section>
 
       {comTopicos.length === 0 ? (
         <section className="cartao">
