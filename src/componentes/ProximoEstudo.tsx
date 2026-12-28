@@ -27,7 +27,7 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { chavePlano, planosDeDiagnostico, planosDeRecuperacao } from '../dominio/recuperacao'
+import { chavePlano, etapaDoPlano, planosDeDiagnostico, planosDeRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import {
   comAlternativa,
@@ -286,8 +286,18 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         )}
         {planoDoItem && (
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
-            Plano de recuperação: <b>{planoDoItem.atividades[0].titulo}</b>
-            {planoDoItem.causa === null && <span className="provisorio"> · causa não informada</span>}{' '}
+            Plano de recuperação: <b>{etapaDoPlano(planoDoItem, x.minutos)?.titulo ?? planoDoItem.atividades[0].titulo}</b>
+            {(() => {
+              const et = etapaDoPlano(planoDoItem, x.minutos)
+              return et ? (
+                <span className="provisorio">
+                  {' '}
+                  · {et.hoje} de {et.total} min hoje{et.continua ? ', o resto na próxima sessão' : ''}
+                  {et.depois ? `, depois ${et.depois.toLowerCase()}` : ''}
+                </span>
+              ) : null
+            })()}
+            {planoDoItem.causa === null ? <span className="provisorio"> · causa não informada</span> : planoDoItem.causaProvavel ? <span className="provisorio"> · causa provável</span> : null}{' '}
             <Link to="/recuperacao">ver plano</Link>
           </p>
         )}

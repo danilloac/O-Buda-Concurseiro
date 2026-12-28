@@ -1,7 +1,8 @@
 import { diasEntre } from './datas'
-import { assuntosDoEstado, ehAprendido, grupoDoAssunto, type Assunto, type GrupoMatriz } from './dominioAssunto'
+import { assuntosDoEstado, ehAprendido, grupoDoAssunto, pontuacao, type Assunto, type GrupoMatriz } from './dominioAssunto'
 import { statusDe } from './edital'
 import { resolvedorDeEquivalencias } from './equivalencia'
+import { MIN_DIAGNOSTICO } from './dominioMateria'
 import type { EstadoApp } from './tipos'
 
 /**
@@ -28,7 +29,32 @@ export interface LinhaEdital {
   revisoesAtrasadas: number
   /** Dias desde o último estudo/questão deste item (null se nunca). */
   diasSemEstudar: number | null
+  etapa: Etapa
+  marcos: Record<Exclude<Etapa, 'nao-estudado'>, MarcoEtapa>
+  /** A etapa só existe porque foi marcada à mão (nenhum registro a confirma). */
+  soManual: boolean
+  /** Contradição entre o que foi marcado e o que os registros mostram. */
+  aviso: string | null
 }
+
+/**
+ * Progresso do item no edital (seção 21), derivado dos registros e não só do que foi marcado à mão.
+ * Cada marco vale `auto` (veio do Log, das sessões ou das revisões), `manual` (só o status marcado no edital) ou `false`.
+ * A etapa é o marco mais alto alcançado; o status manual continua existindo e nunca é sobrescrito.
+ */
+export type Etapa = 'nao-estudado' | 'teoria' | 'questoes' | 'diagnostico' | 'revisado' | 'aprendido' | 'dominado'
+export type MarcoEtapa = 'auto' | 'manual' | false
+
+export const ETAPAS: { id: Etapa; nome: string; como: string }[] = [
+  { id: 'nao-estudado', nome: 'Não estudado', como: 'Sem status marcado, sessões, questões nem revisões.' },
+  { id: 'teoria', nome: 'Teoria estudada', como: 'Status marcado como Teoria (ou mais) ou aula/áudio registrado com este tópico.' },
+  { id: 'questoes', nome: 'Questões realizadas', como: 'Há questões no Log ligadas a este item pela equivalência Tec × edital.' },
+  { id: 'diagnostico', nome: 'Diagnóstico concluído', como: `Ao menos ${MIN_DIAGNOSTICO} questões: o domínio já pode ser calculado (ainda provisório).` },
+  { id: 'revisado', nome: 'Revisado', como: 'Revisão agendada feita, sessão de revisão com este tópico ou status Revisado.' },
+  { id: 'aprendido', nome: 'Aprendido', como: 'Domínio estimado na meta com confiança (não provisório).' },
+  { id: 'dominado', nome: 'Dominado', como: 'Domínio na faixa de dominado (85%+ com 30 questões ou mais).' },
+]
+const ORDEM_ETAPA: Etapa[] = ['dominado', 'aprendido', 'revisado', 'diagnostico', 'questoes', 'teoria']
 
 export const ROTULO_PRIORIDADE: Record<Prioridade, string> = {
   alta: 'prioridade alta',
@@ -66,20 +92,29 @@ export function linhasDoEdital(e: EstadoApp, hoje: string): Map<number, LinhaEdi
   const posicao = new Map<number, number>()
   todos
     .filter((a) => a.ganho > 0)
-    .sort((a, b) => b.porHora - a.porHora || a.n - b.n)
+    .sort((a, b) => pontuacao(b) - pontuacao(a) || a.n - b.n)
     .forEach((a, k) => posicao.set(a.n, k + 1))
 
   const minutos = new Map<number, number>()
+  const aula = new Set<number>()
+  const sessaoRevisao = new Set<number>()
   const ultimoSessao = new Map<number, string>()
   for (const s of e.sessoes ?? []) {
     if (!s.materiaId || !s.topico.trim()) continue
     const item = resolver(s.materiaId, s.topico).item
     if (!item) continue
     minutos.set(item.n, (minutos.get(item.n) ?? 0) + s.minutos)
+    if (s.frente === 'aula') aula.add(item.n)
+    if (s.frente === 'revisao') sessaoRevisao.add(item.n)
     if (s.data > (ultimoSessao.get(item.n) ?? '')) ultimoSessao.set(item.n, s.data)
   }
   const pendentes = new Map<number, { total: number; atrasadas: number }>()
+  const feitas = new Set<number>()
   for (const r of e.agendadas ?? []) {
+    if (r.status === 'feita' && r.topico.trim()) {
+      const f = resolver(r.materiaId, r.topico).item
+      if (f) feitas.add(f.n)
+    }
     if (r.status !== 'pendente' || !r.topico.trim()) continue
     const item = resolver(r.materiaId, r.topico).item
     if (!item) continue
@@ -95,7 +130,29 @@ export function linhasDoEdital(e: EstadoApp, hoje: string): Map<number, LinhaEdi
     const visto = statusDe(e.edital, a.n) !== 'Não visto' || a.dominio.resolvidas > 0 || (minutos.get(a.n) ?? 0) > 0
     const ult = [a.dominio.ultimo, ultimoSessao.get(a.n)].filter((d): d is string => !!d).sort().pop() ?? null
     const p = pendentes.get(a.n)
+    const manual = statusDe(e.edital, a.n)
+    const nivelManual = ['Não visto', 'Teoria', 'Questões', 'Revisado'].indexOf(manual)
+    const d = a.dominio
+    const marcos: LinhaEdital['marcos'] = {
+      teoria: aula.has(a.n) ? 'auto' : nivelManual >= 1 ? 'manual' : false,
+      questoes: d.resolvidas > 0 ? 'auto' : nivelManual >= 2 ? 'manual' : false,
+      diagnostico: d.resolvidas >= MIN_DIAGNOSTICO ? 'auto' : false,
+      revisado: feitas.has(a.n) || sessaoRevisao.has(a.n) ? 'auto' : nivelManual >= 3 ? 'manual' : false,
+      aprendido: ehAprendido(a, meta) ? 'auto' : false,
+      dominado: d.estado === 'Dominado' || d.estado === 'Em manutenção' ? 'auto' : false,
+    }
+    const etapa = ORDEM_ETAPA.find((x) => marcos[x as keyof typeof marcos]) ?? 'nao-estudado'
+    const aviso =
+      nivelManual >= 3 && d.resolvidas >= MIN_DIAGNOSTICO && (d.estado === 'Crítico' || d.estado === 'Fraco')
+        ? `Marcado como revisado, mas o acerto estimado é ${Math.round(d.estimado * 100)}% (${d.estado.toLowerCase()}): o item continua pedindo trabalho.`
+        : nivelManual >= 2 && d.resolvidas === 0 && !a.topicosTec.length
+          ? 'Marcado com questões, mas nenhum registro do Log está ligado a este item (confira em Tec × edital).'
+          : null
     out.set(a.n, {
+      etapa,
+      marcos,
+      soManual: etapa !== 'nao-estudado' && marcos[etapa as keyof typeof marcos] === 'manual',
+      aviso,
       assunto: a,
       grupo,
       aprendizado: ehAprendido(a, meta) ? 'aprendido' : visto ? 'estudado' : 'nao-visto',
@@ -120,8 +177,8 @@ export function ordenarItens<T extends { n: number }>(itens: T[], ordem: OrdemEd
     const x = v(a)
     const y = v(b)
     if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1) || a.n - b.n
-    if (ordem === 'pontos') return y.assunto.ganho - x.assunto.ganho || y.assunto.porHora - x.assunto.porHora || a.n - b.n
-    return PESO_PRIORIDADE[x.prioridade] - PESO_PRIORIDADE[y.prioridade] || y.assunto.porHora - x.assunto.porHora || a.n - b.n
+    if (ordem === 'pontos') return y.assunto.ganho - x.assunto.ganho || pontuacao(y.assunto) - pontuacao(x.assunto) || a.n - b.n
+    return PESO_PRIORIDADE[x.prioridade] - PESO_PRIORIDADE[y.prioridade] || pontuacao(y.assunto) - pontuacao(x.assunto) || a.n - b.n
   })
 }
 

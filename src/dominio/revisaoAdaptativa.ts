@@ -1,6 +1,7 @@
 import { diasEntre } from './datas'
 import { somarDias } from './evolucao'
-import { proximaProva } from './retaFinal'
+import { horasDoDia } from './giro'
+import { proximaProva, retaFinalDe } from './retaFinal'
 import type { EstadoApp, Incidencia, RevisaoAgendada } from './tipos'
 
 /**
@@ -117,4 +118,121 @@ export function reajustarSeguintes(e: EstadoApp, id: string, hoje: string): Esta
   }
   if (!novas.size) return e
   return { ...e, agendadas: (e.agendadas ?? []).map((r) => (novas.has(r.id) ? { ...r, ...novas.get(r.id) } : r)) }
+}
+
+
+// ---------------------------------------------------------------- tipo e eficácia da revisão (seção 18)
+
+export type TipoRevisao = 'teoria' | 'ativa' | 'validacao'
+
+export const ROTULO_TIPO_REVISAO: Record<TipoRevisao, { nome: string; como: string }> = {
+  teoria: { nome: 'Revisão de teoria', como: 'Reler o resumo ou a anotação do assunto e depois resolver poucas questões.' },
+  ativa: { nome: 'Recuperação ativa', como: 'Sem consultar o material: refazer os erros e explicar o assunto de memória.' },
+  validacao: { nome: 'Validação por questões inéditas', como: 'Resolver questões novas do assunto: o acerto diz se o assunto está mesmo firme.' },
+}
+
+const mesmaCadeia = (a: RevisaoAgendada, b: Pick<RevisaoAgendada, 'materiaId' | 'topico' | 'estudadoEm'>) => a.materiaId === b.materiaId && sem(a.topico) === sem(b.topico) && a.estudadoEm === b.estudadoEm
+
+/** Acerto do tópico (questões do Log) numa faixa de datas: [de, ate]. */
+function acertoDoTopico(e: EstadoApp, r: Pick<RevisaoAgendada, 'materiaId' | 'topico'>, de: string, ate: string) {
+  const t = sem(r.topico)
+  let n = 0
+  let ac = 0
+  for (const l of e.log) {
+    if (l.materiaId !== r.materiaId || sem(l.topico) !== t || l.data < de || l.data > ate) continue
+    n += l.resolvidas
+    ac += Math.min(l.acertos, l.resolvidas)
+  }
+  return { n, acerto: n > 0 ? ac / n : null }
+}
+
+export interface EficaciaRevisao {
+  situacao: 'eficaz' | 'parcial' | 'ineficaz' | 'sem-dados'
+  antes: { n: number; acerto: number | null }
+  depois: { n: number; acerto: number | null }
+  motivo: string
+}
+
+/**
+ * Uma revisão feita só é eficaz se o desempenho no tópico mostra isso: o acerto depois dela (até 30 dias) chega à meta ou sobe
+ * 10 pontos sobre o de antes; abaixo de 55% foi ineficaz. Sem 5 questões depois, não dá para saber (nunca "eficaz" só por ter sido feita).
+ */
+export function eficaciaDaRevisao(e: EstadoApp, r: RevisaoAgendada, hoje: string): EficaciaRevisao | null {
+  if (r.status !== 'feita' || !r.resolvidaEm) return null
+  const R = REGRAS_ADAPTATIVAS
+  const dia = r.resolvidaEm
+  const antes = acertoDoTopico(e, r, somarDias(dia, -R.janelaDias), somarDias(dia, -1))
+  const depois = acertoDoTopico(e, r, dia, somarDias(dia, 30) < hoje ? somarDias(dia, 30) : hoje)
+  const meta = e.parametros.metaAcerto
+  if (depois.n < R.minimoQuestoes || depois.acerto === null) return { situacao: 'sem-dados', antes, depois, motivo: `Só ${depois.n} questões do tópico depois da revisão (mínimo ${R.minimoQuestoes}): ainda não dá para dizer se ajudou.` }
+  const ga = antes.n >= R.minimoQuestoes && antes.acerto !== null ? depois.acerto - antes.acerto : null
+  if (depois.acerto >= meta) return { situacao: 'eficaz', antes, depois, motivo: `${pct(depois.acerto)} de acerto depois da revisão, na meta.` }
+  if (ga !== null && ga >= 0.1) return { situacao: 'eficaz', antes, depois, motivo: `O acerto subiu de ${pct(antes.acerto!)} para ${pct(depois.acerto)}.` }
+  if (depois.acerto < 0.55) return { situacao: 'ineficaz', antes, depois, motivo: `${pct(depois.acerto)} de acerto depois da revisão: abaixo de 55%, ela não fixou o assunto.` }
+  return { situacao: 'parcial', antes, depois, motivo: `${pct(depois.acerto)} de acerto depois da revisão: melhor, mas ainda abaixo da meta.` }
+}
+
+/**
+ * Que tipo de revisão fazer agora. Sem desempenho (menos de 5 questões depois do estudo): a primeira (1 dia) é de teoria e as seguintes
+ * de recuperação ativa. Com desempenho: na meta ou acima → validação por questões inéditas; abaixo de 55% → teoria de novo;
+ * no meio → recuperação ativa. Se a revisão anterior da cadeia foi ineficaz, volta para teoria.
+ */
+export function tipoDaRevisao(e: EstadoApp, r: RevisaoAgendada, hoje: string): { tipo: TipoRevisao; porque: string } {
+  const anterior = (e.agendadas ?? [])
+    .filter((x) => mesmaCadeia(x, r) && x.status === 'feita' && x.intervalo < r.intervalo)
+    .sort((a, b) => b.intervalo - a.intervalo)[0]
+  const ef = anterior ? eficaciaDaRevisao(e, anterior, hoje) : null
+  if (ef?.situacao === 'ineficaz') return { tipo: 'teoria', porque: `A revisão anterior não fixou o assunto (${ef.motivo}) Volta para a teoria.` }
+  const d = acertoDoTopico(e, r, r.estudadoEm, hoje)
+  if (d.n < REGRAS_ADAPTATIVAS.minimoQuestoes || d.acerto === null)
+    return r.intervalo <= 1 ? { tipo: 'teoria', porque: 'Primeira revisão, ainda sem questões do tópico: releitura curta.' } : { tipo: 'ativa', porque: 'Ainda sem questões do tópico para medir: recuperação ativa, sem olhar o material.' }
+  if (d.acerto >= e.parametros.metaAcerto) return { tipo: 'validacao', porque: `${pct(d.acerto)} em ${d.n} questões depois do estudo: vale validar com questões inéditas.` }
+  if (d.acerto < 0.55) return { tipo: 'teoria', porque: `${pct(d.acerto)} em ${d.n} questões depois do estudo: o assunto precisa de teoria.` }
+  return { tipo: 'ativa', porque: `${pct(d.acerto)} em ${d.n} questões depois do estudo: recuperação ativa para fixar.` }
+}
+
+// ---------------------------------------------------------------- limite de tempo das revisões do dia
+
+export interface RevisoesDoDia {
+  /** Revisões que cabem no tempo de revisão de hoje, as mais urgentes primeiro. */
+  cabem: RevisaoAgendada[]
+  /** As que passam do limite: continuam pendentes e entram nos próximos dias. */
+  ficam: RevisaoAgendada[]
+  /** Tempo reservado à revisão hoje e o que as que cabem somam (min). */
+  limite: number
+  usado: number
+}
+
+const PESO_TIPO: Record<TipoRevisao, number> = { teoria: 0, ativa: 1, validacao: 2 }
+
+/**
+ * As revisões marcadas (hoje e atrasadas) não podem comer o dia: cabem no tempo que o balanceamento reserva à revisão
+ * (percentual de revisão do plano, ou o da reta final) sobre as horas de hoje, com pelo menos uma. A ordem é a urgência:
+ * tipo (teoria, de retenção baixa, antes), incidência alta e a data mais antiga.
+ */
+export function revisoesDoDia(e: EstadoApp, hoje: string): RevisoesDoDia {
+  const vencidas = (e.agendadas ?? []).filter((r) => r.status === 'pendente' && r.data <= hoje)
+  const horas = e.horasHoje?.data === hoje ? e.horasHoje.horas : horasDoDia(e.parametros, hoje)
+  const reta = retaFinalDe(e, hoje)
+  const parte = reta ? reta.pctRevisao : e.parametros.pctRevisao
+  const porRevisao = Math.max(5, e.parametros.minPorRevisao || 30)
+  const limite = Math.max(porRevisao, Math.round(horas * 60 * parte))
+  const incid = (r: RevisaoAgendada) => {
+    const i = e.errosTec?.topicos.find((x) => x.materiaId === r.materiaId && sem(x.topico) === sem(r.topico))?.incidencia
+    return i === 'Alta' || i === 'Altíssima' ? 0 : 1
+  }
+  const ordenadas = vencidas
+    .map((r) => ({ r, t: PESO_TIPO[tipoDaRevisao(e, r, hoje).tipo] }))
+    .sort((a, b) => a.t - b.t || incid(a.r) - incid(b.r) || a.r.data.localeCompare(b.r.data))
+    .map((x) => x.r)
+  const cabem: RevisaoAgendada[] = []
+  const ficam: RevisaoAgendada[] = []
+  let usado = 0
+  for (const r of ordenadas) {
+    if (usado + porRevisao <= limite || cabem.length === 0) {
+      cabem.push(r)
+      usado += porRevisao
+    } else ficam.push(r)
+  }
+  return { cabem, ficam, limite, usado }
 }

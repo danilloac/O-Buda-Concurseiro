@@ -1,6 +1,8 @@
 import { diasEntre } from './datas'
+import { juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, retencaoDeLinhas, velocidadeDe } from './sinaisDominio'
 import {
   dominioDeContagens,
+  pesosDoDiagnostico,
   ESFORCO_MINIMO_MIN,
   pesosNaProva,
   somarNaContagem,
@@ -11,6 +13,7 @@ import { resolvedorDeEquivalencias } from './equivalencia'
 import { linhasDoGiro } from './giro'
 import { faixaDoItem, type Faixa } from './importacao'
 import { partesDosItens } from './incidencia'
+import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import type { EstadoApp } from './tipos'
 
@@ -55,6 +58,9 @@ export interface Assunto {
   horas: number
   /** Pontos de nota por hora (ganho ÷ horas). Estimativa, não garantia. */
   porHora: number
+  /** Ajuste dos critérios de prioridade de Ajustes (1 = nenhum). A ordem dos assuntos usa porHora × fator (ver pontuacao). */
+  fator: number
+  criterios?: FatorPrioridade
   /** Está na Zona de pontos (os tópicos que juntos valem metade da prova). */
   zona: boolean
   /** Recomendação provisória: poucas questões ou incidência desconhecida. */
@@ -76,6 +82,9 @@ export interface AssuntosDaMateria {
 
 const chave = (materia: string, texto: string) => `${materia}|${texto}`
 
+/** Pontuação usada para ordenar: pontos por hora ajustados pelos critérios de Ajustes (sem critério ativo, igual a porHora). */
+export const pontuacao = (a: Pick<Assunto, 'porHora' | 'fator'>): number => a.porHora * (a.fator ?? 1)
+
 /** Assuntos de todas as matérias com edital, na ordem do edital. */
 export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
   const resolver = resolvedorDeEquivalencias(e)
@@ -86,29 +95,68 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   const zona = new Map<string, boolean>()
   for (const m of mapa.materias) for (const t of m.topicos) zona.set(chave(m.nome, t.texto), t.dinheiro)
 
+  const pesosLog = pesosDoDiagnostico(e.parametros)
+  const pesos = pesosDe(e)
+  const ativo = temCriterioAtivo(e)
+  const diasProva = ativo ? diasAteProva(e, hoje) : null
+  const recorrentes = new Map<number, number>()
+  if (ativo)
+    for (const t of e.errosTec?.topicos ?? []) {
+      const n = resolver(t.materiaId, t.topico).item?.n
+      if (n !== undefined && t.recorrentes > 0) recorrentes.set(n, (recorrentes.get(n) ?? 0) + t.recorrentes)
+    }
+  const minutosPorDia = minutosDeQuestoesPorDia(e)
+  const mediaSeg = mediaSegPorQuestao(e)
   const out = new Map<string, AssuntosDaMateria>()
   for (const m of e.materias) {
     const itens = e.editalItens.filter((i) => i.materiaId === m.id)
     if (!itens.length) continue
     // Questões do Log por item do edital (pelo Tec × edital).
-    const contagens = new Map<number, { c: ContagemQuestoes; topicos: Set<string> }>()
+    const contagens = new Map<number, { c: ContagemQuestoes; topicos: Set<string>; linhas: { data: string; resolvidas: number; acertos: number }[] }>()
+    const itensDoDia = new Map<string, Set<string>>()
+    const questoesDoDia = new Map<string, Map<number, number>>()
     const soltos = new Set<string>()
     let semItem = 0
+    const { fonte, partes } = partesDosItens(itens)
+    const parteDe = new Map(itens.map((i, k) => [i.n, partes[k]]))
+    const acumula = (n: number, l: Parameters<typeof somarNaContagem>[1], topico: string) => {
+      const x = contagens.get(n) ?? { c: { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, topicos: new Set<string>(), linhas: [] }
+      somarNaContagem(x.c, l, hoje, pesosLog)
+      x.linhas.push({ data: l.data, resolvidas: l.resolvidas, acertos: l.acertos })
+      const dia = questoesDoDia.get(l.data) ?? new Map<number, number>()
+      dia.set(n, (dia.get(n) ?? 0) + l.resolvidas)
+      questoesDoDia.set(l.data, dia)
+      x.topicos.add(topico)
+      contagens.set(n, x)
+    }
     for (const l of e.log) {
       if (l.materiaId !== m.id || l.resolvidas <= 0) continue
       const eq = resolver(m.id, l.topico)
       if (!eq.item) {
+        if (eq.foraDoEscopo) {
+          itensDoDia.set(l.data, new Set(['solto']))
+          continue
+        } // marcado como fora do edital: não é pendência
         semItem += l.resolvidas
+        itensDoDia.set(l.data, new Set(['solto']))
         if (l.topico.trim()) soltos.add(l.topico.trim())
         continue
       }
-      const x = contagens.get(eq.item.n) ?? { c: { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, topicos: new Set<string>() }
-      somarNaContagem(x.c, l, hoje)
-      x.topicos.add(l.topico.trim())
-      contagens.set(eq.item.n, x)
+      if (!eq.extras?.length) {
+        acumula(eq.item.n, l, l.topico.trim())
+        continue
+      }
+      // Tópico abrangente ligado a vários itens: as questões são divididas pela parte de cada item na matéria (ou por igual
+      // sem dado de incidência). A soma das partes é a linha original: nada é contado em dobro.
+      const alvos = [eq.item, ...eq.extras]
+      const pesos = alvos.map((i) => parteDe.get(i.n) ?? 0)
+      const total = pesos.reduce((a, b) => a + b, 0)
+      alvos.forEach((i, k) => {
+        const w = total > 0 ? pesos[k] / total : 1 / alvos.length
+        acumula(i.n, { ...l, resolvidas: l.resolvidas * w, acertos: l.acertos * w, chutes: l.chutes === undefined ? undefined : l.chutes * w, acertosRefeitas: l.acertosRefeitas === undefined ? undefined : l.acertosRefeitas * w }, l.topico.trim())
+      })
     }
 
-    const { fonte, partes } = partesDosItens(itens)
     const comParte = partes.filter((p) => p > 0).length || itens.length
     const l = linhas.find((y) => y.materia.id === m.id)
     const horas = Math.max(ESFORCO_MINIMO_MIN, (l?.metas.ideal ?? 0) / comParte) / 60
@@ -117,10 +165,32 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
 
     const assuntos: Assunto[] = itens.map((i, k) => {
       const x = contagens.get(i.n)
-      const dominio = dominioDeContagens(x?.c ?? { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, meta, hoje)
+      const base = x?.c ?? { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }
+      // Velocidade por assunto: só dias em que todas as questões da matéria são deste assunto (senão o tempo seria dividido no chute).
+      let vm = 0
+      let vq = 0
+      for (const [dia, por] of questoesDoDia) {
+        if (por.size !== 1 || !por.has(i.n) || itensDoDia.get(dia)?.has('solto')) continue
+        const t = minutosPorDia.get(`${dia}|${m.id}`)
+        if (t && t > 0) {
+          vm += t
+          vq += por.get(i.n)!
+        }
+      }
+      const sinais = x ? juntarSinais(retencaoDeLinhas(x.linhas), velocidadeDe(vm, vq, mediaSeg)) : undefined
+      const dominio = dominioDeContagens(sinais ? { ...base, sinais } : base, meta, hoje, pesosLog)
       const parte = partes[k]
       const esperado = peso ? parte * peso.questoes : null
       const ganho = peso && esperado !== null ? esperado * Math.max(0, meta - dominio.estimado) * peso.valorQ : 0
+      const zonaDoItem = zona.get(chave(m.nome, i.item)) ?? false
+      const criterios = ativo
+        ? fatorDePrioridade(
+            pesos,
+            { dominio, recorrentes: recorrentes.get(i.n) ?? 0, deficit: l && l.metas.ideal > 0 ? Math.max(0, 1 - l.minutos / l.metas.ideal) : null, importancia: zonaDoItem ? 1 : 0.5 },
+            hoje,
+            diasProva,
+          )
+        : undefined
       return {
         materiaId: m.id,
         n: i.n,
@@ -132,7 +202,9 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
         ganho,
         horas,
         porHora: ganho / horas,
-        zona: zona.get(chave(m.nome, i.item)) ?? false,
+        fator: criterios?.fator ?? 1,
+        criterios,
+        zona: zonaDoItem,
         provisorio: dominio.provisorio || fonte === 'igual',
         topicosTec: x ? [...x.topicos] : [],
       }
@@ -148,7 +220,7 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
  */
 export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucleo' | 'cauda'): Assunto | null {
   if (!d) return null
-  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => b.porHora - a.porHora || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
+  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
   const daParte = parte ? d.assuntos.filter((a) => (parte === 'nucleo' ? a.faixa !== 'cauda' : a.faixa === 'cauda')) : d.assuntos
   return candidatos(daParte)[0] ?? candidatos(d.assuntos)[0] ?? null
 }
@@ -180,6 +252,8 @@ export function rotuloDoAssunto(a: Assunto): string[] {
     )
   if (a.ganho > 0.0005) out.push(`Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora.`)
   if (a.provisorio && !i.desconhecida) out.push('Assunto provisório: poucas questões registradas nele.')
+  out.push(...d.ajustes)
+  out.push(...frasesDosCriterios(a.criterios))
   out.push(...frasesDeCompartilhado(a.serve))
   return out
 }

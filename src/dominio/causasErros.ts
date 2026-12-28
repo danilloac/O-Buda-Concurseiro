@@ -1,4 +1,6 @@
+import { diasEntre } from './datas'
 import { resolvedorDeEquivalencias } from './equivalencia'
+import { semAcento } from './importacao'
 import type { CausaErro, EstadoApp, RegistroCausa } from './tipos'
 
 /**
@@ -67,6 +69,10 @@ export interface FiltroCausas {
   materiaId?: string
   /** Só os erros deste item do edital (pela equivalência Tec × edital). */
   itemN?: number
+  /** Só os erros desta data em diante (AAAA-MM-DD). */
+  desde?: string
+  /** Só os erros desta banca (linhas do Log com banca informada; causas marcadas sem ligação a uma linha ficam de fora). */
+  banca?: string
 }
 
 export interface LinhaCausa {
@@ -101,11 +107,17 @@ export function resumoDasCausas(e: EstadoApp, f: FiltroCausas = {}): ResumoCausa
     if (f.itemN !== undefined) return resolver!(materiaId, topico).item?.n === f.itemN
     return true
   }
-  const erros = e.log.filter((l) => noFiltro(l.materiaId, l.topico)).reduce((s, l) => s + Math.max(0, l.resolvidas - l.acertos), 0)
+  const bancaDe = (logId?: string) => (logId ? e.log.find((l) => l.id === logId)?.banca : undefined)
+  const mesmaBanca = (b: string | undefined) => !f.banca || semAcento((b ?? '').trim()) === semAcento(f.banca.trim())
+  const erros = e.log
+    .filter((l) => noFiltro(l.materiaId, l.topico) && (!f.desde || l.data >= f.desde) && mesmaBanca(l.banca))
+    .reduce((s, l) => s + Math.max(0, l.resolvidas - l.acertos), 0)
   const soma = new Map<CausaErro, number>()
   let marcados = 0
   for (const c of e.causasErros ?? []) {
     if (!noFiltro(c.materiaId, c.topico)) continue
+    if (f.desde && c.data < f.desde) continue
+    if (f.banca && !mesmaBanca(bancaDe(c.logId))) continue
     soma.set(c.causa, (soma.get(c.causa) ?? 0) + c.qtd)
     marcados += c.qtd
   }
@@ -115,4 +127,108 @@ export function resumoDasCausas(e: EstadoApp, f: FiltroCausas = {}): ResumoCausa
   const lider = porCausa[0]
   const predominante = lider && marcados >= MIN_MARCADOS && (porCausa.length === 1 || lider.qtd > porCausa[1].qtd) ? lider.causa : null
   return { erros: Math.max(erros, marcados), marcados, semCausa: Math.max(0, erros - marcados), porCausa, predominante, provisorio: marcados < MARCADOS_CONFIAVEL }
+}
+
+// ---------------------------------------------------------------- causa provável (sugestão a confirmar)
+
+export type ConfiancaCausa = 'media' | 'baixa'
+
+export interface SugestaoDeCausa {
+  materiaId: string
+  topico: string
+  causa: CausaErro
+  confianca: ConfiancaCausa
+  /** O que nos registros levou a esta sugestão, em palavras. */
+  evidencia: string
+  /** Erros do tópico ainda sem causa marcada (os que a confirmação marca). */
+  erros: number
+}
+
+export const LIMITES_CAUSA = {
+  /** Acertos com o campo de chutes informado, no mínimo, para sugerir "chute". */
+  minAcertosChute: 5,
+  /** Parte dos acertos informados que foi chute. */
+  parteChute: 0.3,
+  /** Questões mínimas antes e depois da pausa para sugerir "esquecimento". */
+  minQuestoes: 10,
+  /** Dias entre o trecho bom e o ruim. */
+  pausaDias: 14,
+  bom: 0.7,
+  ruim: 0.5,
+  /** Acerto no tópico (com 10+ questões) abaixo do qual a teoria é a hipótese. */
+  teoria: 0.45,
+  /** Erros recorrentes no caderno de erros para sugerir "confusão". */
+  recorrentes: 3,
+} as const
+const LC = LIMITES_CAUSA
+const pctc = (v: number) => `${Math.round(v * 100)}%`
+
+/**
+ * Sugere a causa provável dos erros ainda sem causa, por tópico, a partir do que já está nos registros. É só hipótese:
+ * a pessoa confirma com um toque (vira uma marcação como as outras) ou ignora. Sem evidência suficiente, nenhuma sugestão.
+ *
+ * Regras, em ordem (a primeira que bate):
+ *  1. Chute: parte grande dos acertos informados como chute → o acerto não mostra conhecimento.
+ *  2. Esquecimento: acerto bom num trecho antigo e ruim depois de uma pausa de 14 dias ou mais.
+ *  3. Confusão: erros recorrentes no caderno do Tec e acerto mediano (nem baixo, nem alto).
+ *  4. Falta de teoria: acerto baixo com 10 questões ou mais, sem trecho bom antes.
+ */
+export function sugestoesDeCausa(e: EstadoApp): SugestaoDeCausa[] {
+  const norm = (t: string) => semAcento(t.trim()).toLowerCase()
+  const grupos = new Map<string, { materiaId: string; topico: string; linhas: EstadoApp['log'] }>()
+  for (const l of e.log) {
+    if (!l.topico.trim() || l.resolvidas <= 0) continue
+    const k = `${l.materiaId}|${norm(l.topico)}`
+    const g = grupos.get(k) ?? { materiaId: l.materiaId, topico: l.topico.trim(), linhas: [] }
+    g.linhas.push(l)
+    grupos.set(k, g)
+  }
+  const marcados = new Map<string, number>()
+  for (const c of e.causasErros ?? []) marcados.set(`${c.materiaId}|${norm(c.topico)}`, (marcados.get(`${c.materiaId}|${norm(c.topico)}`) ?? 0) + c.qtd)
+  const out: SugestaoDeCausa[] = []
+  for (const [k, g] of grupos) {
+    const erros = g.linhas.reduce((s, l) => s + Math.max(0, l.resolvidas - l.acertos), 0) - (marcados.get(k) ?? 0)
+    if (erros < 1) continue
+    const linhas = [...g.linhas].sort((a, b) => a.data.localeCompare(b.data))
+    const resolvidas = linhas.reduce((s, l) => s + l.resolvidas, 0)
+    const acertos = linhas.reduce((s, l) => s + l.acertos, 0)
+    const base = { materiaId: g.materiaId, topico: g.topico, erros }
+    // 1. chute
+    const inf = linhas.filter((l) => l.chutes !== undefined)
+    const acInf = inf.reduce((s, l) => s + l.acertos, 0)
+    const chutes = inf.reduce((s, l) => s + (l.chutes ?? 0), 0)
+    if (acInf >= LC.minAcertosChute && chutes / acInf >= LC.parteChute) {
+      out.push({ ...base, causa: 'chute', confianca: acInf >= 10 ? 'media' : 'baixa', evidencia: `${chutes} de ${acInf} acertos informados foram chute (${pctc(chutes / acInf)}).` })
+      continue
+    }
+    // 2. esquecimento
+    const ultima = linhas[linhas.length - 1].data
+    const corte = linhas.filter((l) => diasEntre(l.data, ultima) >= LC.pausaDias)
+    const depois = linhas.filter((l) => diasEntre(l.data, ultima) < LC.pausaDias)
+    const soma = (ls: typeof linhas) => ({ r: ls.reduce((s, l) => s + l.resolvidas, 0), a: ls.reduce((s, l) => s + l.acertos, 0) })
+    const ant = soma(corte)
+    const dep = soma(depois)
+    const intervalo = corte.length && depois.length ? diasEntre(corte[corte.length - 1].data, depois[0].data) : 0
+    if (ant.r >= LC.minQuestoes && dep.r >= LC.minQuestoes && intervalo >= LC.pausaDias && ant.a / ant.r >= LC.bom && dep.a / dep.r < LC.ruim) {
+      out.push({ ...base, causa: 'esquecimento', confianca: 'media', evidencia: `Acertava ${pctc(ant.a / ant.r)} (${ant.r} questões) e depois de ${intervalo} dias sem o assunto caiu para ${pctc(dep.a / dep.r)} (${dep.r} questões).` })
+      continue
+    }
+    // 3. confusão
+    const rec = e.errosTec?.topicos.filter((t) => t.materiaId === g.materiaId && norm(t.topico) === norm(g.topico)).reduce((s, t) => s + t.recorrentes, 0) ?? 0
+    const acerto = acertos / resolvidas
+    if (rec >= LC.recorrentes && resolvidas >= LC.minQuestoes && acerto >= LC.ruim && acerto < LC.bom) {
+      out.push({ ...base, causa: 'confusao', confianca: 'baixa', evidencia: `${rec} erros recorrentes no caderno do Tec, com acerto mediano de ${pctc(acerto)} em ${resolvidas} questões: pode ser conceito confundido.` })
+      continue
+    }
+    // 4. teoria
+    if (resolvidas >= LC.minQuestoes && acerto < LC.teoria) {
+      out.push({ ...base, causa: 'teoria', confianca: resolvidas >= 20 ? 'media' : 'baixa', evidencia: `Acerto de ${pctc(acerto)} em ${resolvidas} questões, sem um trecho bom antes: o conteúdo provavelmente ainda não está firme.` })
+    }
+  }
+  return out.sort((a, b) => b.erros - a.erros || a.topico.localeCompare(b.topico))
+}
+
+/** Aceita a sugestão: marca a causa nos erros do tópico que ainda estavam sem causa. */
+export function confirmarSugestaoDeCausa(e: EstadoApp, s: SugestaoDeCausa, hoje: string): EstadoApp {
+  return marcarCausa(e, { data: hoje, materiaId: s.materiaId, topico: s.topico, causa: s.causa, qtd: s.erros })
 }

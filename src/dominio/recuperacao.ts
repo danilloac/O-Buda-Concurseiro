@@ -1,6 +1,6 @@
 import { somarDias as addDias } from './evolucao'
-import { assuntosDoEstado, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
-import { infoDaCausa, resumoDasCausas } from './causasErros'
+import { assuntosDoEstado, pontuacao, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
+import { infoDaCausa, resumoDasCausas, sugestoesDeCausa, type SugestaoDeCausa } from './causasErros'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
 import { MAX_MATERIAS_POR_DIA, MAX_PASSADA_MIN, MIN_PASSADA_MIN } from './giro'
@@ -51,6 +51,8 @@ export interface PlanoRecuperacao {
   prazo: string
   ganho: number
   porHora: number
+  /** Causa só provável (sem causa marcada): a pessoa ainda não confirmou. */
+  causaProvavel: SugestaoDeCausa | null
   /** Poucas questões ou poucos erros com causa marcada: o plano pode mudar. */
   provisorio: boolean
   progresso: ProgressoPlano | null
@@ -63,16 +65,31 @@ const PRAZO_DIAS = 14
 const MAX_PLANOS = 12
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
+/** O que muda o tamanho do plano de um assunto para outro: a gravidade, os erros que ele tem e a importância dele. */
+export interface ContextoDoPlano {
+  /** Crítico leva mais teoria e mais questões de reavaliação que Fraco. */
+  critico: boolean
+  /** Erros do assunto no Log (resolvidas − acertos): definem quanto tempo vale refazer. */
+  erros: number
+  /** Importância relativa (0 a 1) entre os assuntos com plano: define o tamanho do diagnóstico quando a causa é desconhecida. */
+  importancia: number
+}
+const CONTEXTO_PADRAO: ContextoDoPlano = { critico: false, erros: 5, importancia: 1 }
+export const questoesDeReavaliacao = (c: Pick<ContextoDoPlano, 'critico'>) => (c.critico ? QUESTOES_REAVALIACAO + 5 : QUESTOES_REAVALIACAO)
+
 /** Atividades por causa; os minutos saem dos tempos por questão do próprio plano de estudo. */
-function atividadesDaCausa(e: EstadoApp, causa: CausaErro | null): AtividadePlano[] {
+export function atividadesDaCausa(e: EstadoApp, causa: CausaErro | null, ctx: ContextoDoPlano = CONTEXTO_PADRAO): AtividadePlano[] {
   const p = e.parametros
   const q = (n: number) => Math.max(5, Math.round(n * p.minPorInedita))
-  const erros = Math.max(5, Math.round(5 * p.minPorErro))
+  // Refazer: tempo proporcional aos erros que o assunto realmente tem (5 a 10 erros por vez).
+  const erros = Math.max(5, Math.round(Math.min(10, Math.max(1, ctx.erros)) * p.minPorErro))
   const rev = Math.max(5, p.minPorRevisao)
-  const novas = { titulo: `${QUESTOES_REAVALIACAO} questões inéditas`, como: 'Questões que você ainda não fez: elas dizem se o plano funcionou.', minutos: q(QUESTOES_REAVALIACAO) }
+  const teoria = ctx.critico ? 30 : 20
+  const nq = questoesDeReavaliacao(ctx)
+  const novas = { titulo: `${nq} questões inéditas`, como: 'Questões que você ainda não fez: elas dizem se o plano funcionou.', minutos: q(nq) }
   switch (causa) {
     case 'teoria':
-      return [{ titulo: 'Teoria direcionada', como: 'Estudar só este assunto no material, sem abrir outros.', minutos: 20 }, novas]
+      return [{ titulo: 'Teoria direcionada', como: 'Estudar só este assunto no material, sem abrir outros.', minutos: teoria }, novas]
     case 'esquecimento':
       return [
         { titulo: 'Revisão espaçada', como: 'Pôr o assunto na fila de revisão e rever nos intervalos do ciclo.', minutos: rev },
@@ -84,18 +101,19 @@ function atividadesDaCausa(e: EstadoApp, causa: CausaErro | null): AtividadePlan
     case 'desatencao':
       return [{ titulo: 'Resolução controlada', como: 'Resolver sem pressa, conferindo cada alternativa, e anotar onde a atenção falhou.', minutos: q(8) }, novas]
     case 'confusao':
-      return [{ titulo: 'Estudo comparativo', como: 'Montar uma tabela lado a lado dos conceitos que você mistura.', minutos: 20 }, { titulo: 'Refazer os erros', como: 'Refazer os erros do assunto olhando a tabela.', minutos: erros }, novas]
+      return [{ titulo: 'Estudo comparativo', como: 'Montar uma tabela lado a lado dos conceitos que você mistura.', minutos: teoria }, { titulo: 'Refazer os erros', como: 'Refazer os erros do assunto olhando a tabela.', minutos: erros }, novas]
     case 'calculo':
       return [{ titulo: 'Cálculo passo a passo', como: 'Refazer as contas dos erros no papel, uma etapa por vez.', minutos: q(6) }, novas]
     case 'pratica':
       return [{ titulo: 'Exercícios práticos', como: 'Praticar o assunto aplicado, do mais simples ao mais cobrado.', minutos: 25 }, novas]
     case 'chute':
-      return [{ titulo: 'Estudo antes de responder', como: 'Estudar o assunto e só marcar quando souber justificar a alternativa.', minutos: 20 }, novas]
+      return [{ titulo: 'Estudo antes de responder', como: 'Estudar o assunto e só marcar quando souber justificar a alternativa.', minutos: teoria }, novas]
     case 'tempo':
-      return [{ titulo: 'Exercícios cronometrados', como: 'Resolver com o tempo por questão da prova.', minutos: q(QUESTOES_REAVALIACAO) }]
+      return [{ titulo: 'Exercícios cronometrados', como: 'Resolver com o tempo por questão da prova.', minutos: q(nq) }]
     default:
       return [
-        { titulo: 'Diagnóstico', como: 'Resolver questões do assunto e marcar a causa de cada erro (Questões ou Erros) para o plano escolher a intervenção.', minutos: q(QUESTOES_REAVALIACAO) },
+        // Sem causa conhecida: o diagnóstico é proporcional à importância do assunto (5 a 10 questões).
+        { titulo: 'Diagnóstico', como: `Resolver ${Math.round(5 + 5 * ctx.importancia)} questões do assunto e marcar a causa de cada erro (Questões ou Erros) para o plano escolher a intervenção.`, minutos: q(Math.round(5 + 5 * ctx.importancia)) },
         { titulo: 'Refazer os erros', como: 'Refazer no Tec os erros do assunto.', minutos: erros },
       ]
   }
@@ -111,16 +129,19 @@ function problemaDe(a: Assunto): string {
 export const temPlano = (a: Assunto) => a.ganho > 0 && a.faixa !== 'fora' && (a.dominio.estado === 'Crítico' || a.dominio.estado === 'Fraco')
 
 /** Questões do assunto registradas a partir de uma data. */
-function progressoDe(e: EstadoApp, a: Assunto, ini: { desde: string; prazo: string }, hoje: string): ProgressoPlano {
+function progressoDe(e: EstadoApp, a: Assunto, ini: { desde: string; prazo: string }, hoje: string, nq: number): ProgressoPlano {
   const resolver = resolvedorDeEquivalencias(e)
   let feitas = 0
   let acertos = 0
   for (const l of e.log) {
     if (l.materiaId !== a.materiaId || l.data < ini.desde || resolver(l.materiaId, l.topico).item?.n !== a.n) continue
-    feitas += l.resolvidas
-    acertos += l.acertos
+    // A reavaliação é por questões inéditas: onde a pessoa informou as refeitas, elas ficam de fora; onde não informou, o app
+    // não sabe e conta tudo (e o aviso do plano diz isso).
+    const refeitas = Math.min(l.refeitas ?? 0, l.resolvidas)
+    feitas += l.resolvidas - refeitas
+    acertos += l.acertos - Math.min(l.acertosRefeitas ?? 0, l.acertos)
   }
-  const acerto = feitas >= QUESTOES_REAVALIACAO ? acertos / feitas : null
+  const acerto = feitas >= nq ? acertos / feitas : null
   const situacao = acerto !== null ? (acerto >= e.parametros.metaAcerto ? 'atingida' : 'nao-atingida') : hoje > ini.prazo ? 'vencido' : 'andamento'
   return { ...ini, feitas, acertos, acerto, situacao }
 }
@@ -129,20 +150,32 @@ function progressoDe(e: EstadoApp, a: Assunto, ini: { desde: string; prazo: stri
 export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<string, AssuntosDaMateria> = assuntosDoEstado(e, hoje)): PlanoRecuperacao[] {
   const fracos: Assunto[] = []
   for (const d of porMateria.values()) for (const a of d.assuntos) if (temPlano(a)) fracos.push(a)
-  fracos.sort((a, b) => b.porHora - a.porHora || a.dominio.estimado - b.dominio.estimado)
-  const topo = fracos[0]?.porHora ?? 0
+  fracos.sort((a, b) => pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado)
+  const topo = fracos[0] ? pontuacao(fracos[0]) : 0
   const proximaProva = e.provas.map((p) => p.data).filter((d) => d && d > hoje).sort()[0]
   const prazoPadrao = addDias(hoje, PRAZO_DIAS)
   const iniciados = new Map((e.recuperacoes ?? []).map((r) => [r.chave, r]))
+  // Causa provável por assunto (as sugestões são por tópico do Tec; aqui chegam ao item do edital).
+  const resolver = resolvedorDeEquivalencias(e)
+  const provaveis = new Map<number, SugestaoDeCausa>()
+  for (const sg of sugestoesDeCausa(e)) {
+    const n = resolver(sg.materiaId, sg.topico).item?.n
+    const atual = n === undefined ? undefined : provaveis.get(n)
+    if (n !== undefined && (!atual || sg.erros > atual.erros)) provaveis.set(n, sg)
+  }
   return fracos.slice(0, MAX_PLANOS).map((a) => {
     const chave = chavePlano(a.materiaId, a.n)
     const r = resumoDasCausas(e, { materiaId: a.materiaId, itemN: a.n })
-    const atividades = atividadesDaCausa(e, r.predominante)
-    const rel = topo > 0 ? a.porHora / topo : 0
+    const rel = topo > 0 ? pontuacao(a) / topo : 0
+    const sug = r.predominante ? null : (provaveis.get(a.n) ?? null)
+    const ctx: ContextoDoPlano = { critico: a.dominio.estado === 'Crítico', erros: Math.max(0, a.dominio.resolvidas - a.dominio.acertos), importancia: Math.min(1, rel) }
+    const nq = questoesDeReavaliacao(ctx)
+    const atividades = atividadesDaCausa(e, r.predominante, ctx)
     const prazoSugerido = proximaProva && proximaProva <= prazoPadrao ? addDias(proximaProva, -1) : prazoPadrao
     const ini = iniciados.get(chave)
     let causaTexto: string
     if (r.predominante) causaTexto = `${infoDaCausa(r.predominante).nome}: ${r.porCausa[0].qtd} de ${r.marcados} erros com causa marcada.`
+    else if (sug) causaTexto = `Causa provável, a confirmar: ${infoDaCausa(sug.causa).nome.toLowerCase()} (confiança ${sug.confianca === 'media' ? 'média' : 'baixa'}). ${sug.evidencia} Enquanto você não confirmar, o plano começa por um diagnóstico.`
     else if (r.marcados > 0) causaTexto = `Sem causa predominante ainda (${r.marcados} erro${r.marcados > 1 ? 's' : ''} com causa marcada).`
     else causaTexto = 'Causa não informada: marque a causa dos erros para o plano escolher a intervenção.'
     return {
@@ -152,19 +185,20 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
       item: a.item,
       problema: problemaDe(a),
       causa: r.predominante,
+      causaProvavel: sug,
       causaTexto,
       prioridade: rel >= 0.6 ? 'alta' : rel >= 0.25 ? 'media' : 'baixa',
       atividades,
       minutos: atividades.reduce((s, x) => s + x.minutos, 0),
       metaDe: a.dominio.observado,
       metaPara: e.parametros.metaAcerto,
-      questoesReavaliacao: QUESTOES_REAVALIACAO,
-      reavaliacao: `Depois das atividades, resolver ${QUESTOES_REAVALIACAO} questões inéditas do assunto: se o acerto chegar a ${pct(e.parametros.metaAcerto)}, o plano termina; se não, rever a causa.`,
+      questoesReavaliacao: nq,
+      reavaliacao: `Depois das atividades, resolver ${nq} questões inéditas do assunto: se o acerto chegar a ${pct(e.parametros.metaAcerto)}, o plano termina; se não, rever a causa.`,
       prazo: ini?.prazo ?? prazoSugerido,
       ganho: a.ganho,
       porHora: a.porHora,
       provisorio: a.provisorio || r.provisorio,
-      progresso: ini ? progressoDe(e, a, ini, hoje) : null,
+      progresso: ini ? progressoDe(e, a, ini, hoje, nq) : null,
     }
   })
 }
@@ -213,15 +247,15 @@ export function planosDeDiagnostico(e: EstadoApp, porMateria: Map<string, Assunt
   for (const d of porMateria.values()) {
     const melhores = d.assuntos
       .filter((a) => a.dominio.estado === 'Não diagnosticado' && a.ganho > 0 && a.faixa !== 'fora' && !a.incidencia.desconhecida)
-      .sort((a, b) => b.porHora - a.porHora || a.n - b.n)
+      .sort((a, b) => pontuacao(b) - pontuacao(a) || a.n - b.n)
     if (melhores[0]) candidatos.push(melhores[0])
   }
-  candidatos.sort((a, b) => b.porHora - a.porHora || a.materiaId.localeCompare(b.materiaId))
-  const topo = candidatos[0]?.porHora ?? 0
+  candidatos.sort((a, b) => pontuacao(b) - pontuacao(a) || a.materiaId.localeCompare(b.materiaId))
+  const topo = candidatos[0] ? pontuacao(candidatos[0]) : 0
   return candidatos.slice(0, MAX_MATERIAS_POR_DIA).map((a) => {
     const questoes = Math.max(MIN_DIAGNOSTICO - a.dominio.resolvidas, QUESTOES_CONFIANCA_MEDIA - a.dominio.resolvidas)
     const minutos = Math.min(MAX_PASSADA_MIN, Math.max(MIN_PASSADA_MIN, Math.round((questoes * e.parametros.minPorInedita) / 5) * 5))
-    const rel = topo > 0 ? a.porHora / topo : 0
+    const rel = topo > 0 ? pontuacao(a) / topo : 0
     const i = a.incidencia
     return {
       chave: chavePlano(a.materiaId, a.n),
@@ -238,4 +272,42 @@ export function planosDeDiagnostico(e: EstadoApp, porMateria: Map<string, Assunt
       incidencia: `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'relevância do edital'}, cerca de ${(i.esperado ?? 0).toFixed(1).replace('.', ',')} questões na prova`,
     }
   })
+}
+
+
+// ---------------------------------------------------------------- dividir o plano em sessões
+
+export interface EtapaDoPlano {
+  titulo: string
+  como: string
+  /** Minutos desta atividade que cabem na sessão de hoje. */
+  hoje: number
+  /** Minutos da atividade inteira. */
+  total: number
+  /** A atividade é maior que a sessão: o resto fica para a próxima. */
+  continua: boolean
+  /** Atividade seguinte do plano, se sobrar tempo na sessão depois desta. */
+  depois: string | null
+}
+
+/**
+ * O que fazer do plano numa sessão de `minutos` (uma microjanela de 5 min ou a passada de 60). Atividade maior que o tempo é
+ * dividida: o que cabe hoje e o resto numa próxima sessão. Sobrando tempo, a próxima atividade entra em seguida.
+ * `jaFeitos` = minutos do plano já feitos em sessões anteriores (para continuar de onde parou).
+ */
+export function etapaDoPlano(p: Pick<PlanoRecuperacao, 'atividades'>, minutos: number, jaFeitos = 0): EtapaDoPlano | null {
+  let pulo = Math.max(0, jaFeitos)
+  for (let i = 0; i < p.atividades.length; i++) {
+    const a = p.atividades[i]
+    if (pulo >= a.minutos) {
+      pulo -= a.minutos
+      continue
+    }
+    const falta = a.minutos - pulo
+    const hoje = Math.min(falta, Math.max(1, Math.round(minutos)))
+    const sobra = minutos - hoje
+    const seguinte = p.atividades[i + 1]
+    return { titulo: a.titulo, como: a.como, hoje, total: a.minutos, continua: hoje < falta, depois: sobra >= 5 && seguinte ? seguinte.titulo : null }
+  }
+  return null
 }

@@ -1,7 +1,9 @@
 import { diasEntre } from './datas'
 import { acertoDaMateria, type LinhaGiro } from './giro'
 import { calcularNota, regrasDe } from './notaSimulada'
-import type { EstadoApp, Materia } from './tipos'
+import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, type FatorPrioridade } from './prioridade'
+import { aplicarSinais, juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, PESO_RETENCAO_PADRAO, PESO_VELOCIDADE_PADRAO, retencaoDeLinhas, velocidadeDe, type PesosSinais, type SinaisDominio } from './sinaisDominio'
+import type { EstadoApp, Materia, Parametros } from './tipos'
 
 /**
  * Diagnóstico de domínio e prioridade por ganho de pontos.
@@ -47,6 +49,25 @@ export interface Dominio {
   ultimo: string | null
   /** Poucas questões: qualquer recomendação baseada nisto é provisória. */
   provisorio: boolean
+  /** O que entrou no domínio estimado além do acerto bruto (chutes, refeitas), para explicar. Vazio = nada. */
+  ajustes: string[]
+  /** Sinais de retenção e velocidade usados (ou só informativos) e o que faltou para usá-los. */
+  sinais?: SinaisDominio
+  /** Por que retenção ou velocidade não entraram (amostra curta, sem tempo registrado). */
+  semDado: string[]
+}
+
+export const PESO_CHUTE_PADRAO = 0.5
+export const PESO_REFEITA_PADRAO = 1
+/** Quanto vale um acerto de chute e um acerto em questão refeita no domínio estimado (configurável em Ajustes). */
+export function pesosDoDiagnostico(p: Pick<Parametros, 'pesosDiagnostico'>): { chute: number; refeita: number; retencao: number; velocidade: number } {
+  const c = (v: number | undefined, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d)
+  return {
+    chute: c(p.pesosDiagnostico?.chute, PESO_CHUTE_PADRAO),
+    refeita: c(p.pesosDiagnostico?.refeita, PESO_REFEITA_PADRAO),
+    retencao: c(p.pesosDiagnostico?.retencao, PESO_RETENCAO_PADRAO),
+    velocidade: c(p.pesosDiagnostico?.velocidade, PESO_VELOCIDADE_PADRAO),
+  }
 }
 
 const nivelDaConfianca = (n: number): NivelConfianca =>
@@ -60,15 +81,25 @@ export interface ContagemQuestoes {
   rec: number
   acRec: number
   ultimo: string | null
+  /** Acertos que não valem inteiros no estimado (chute e refeita) e a parte deles dos últimos dias. Ausente = 0. */
+  ajuste?: number
+  ajusteRec?: number
+  /** Acertos de chute e acertos em refeitas informados (só para explicar). */
+  chutes?: number
+  acRefeitas?: number
+  /** Parte do ajuste que vem das refeitas (para explicar). */
+  ajusteRefeitas?: number
+  /** Retenção e velocidade medidas para esta matéria ou assunto, quando há amostra. */
+  sinais?: SinaisDominio
 }
 
 /** Domínio a partir das contagens: a mesma conta para a matéria e para o assunto. */
-export function dominioDeContagens(c: ContagemQuestoes, meta: number, hoje: string): Dominio {
+export function dominioDeContagens(c: ContagemQuestoes, meta: number, hoje: string, pesosSinais: PesosSinais = { retencao: PESO_RETENCAO_PADRAO, velocidade: PESO_VELOCIDADE_PADRAO }): Dominio {
   const { resolvidas, acertos, ultimo } = c
   // Os últimos dias contam em dobro: o desempenho recente pesa mais que o de meses atrás.
   const r = resolvidas + (PESO_RECENTE - 1) * c.rec
-  const a = acertos + (PESO_RECENTE - 1) * c.acRec
-  const estimado = (a + PRIOR_ACERTO * PRIOR_PESO) / (r + PRIOR_PESO)
+  const a = acertos - (c.ajuste ?? 0) + (PESO_RECENTE - 1) * (c.acRec - (c.ajusteRec ?? 0))
+  const { estimado, usados } = aplicarSinais((a + PRIOR_ACERTO * PRIOR_PESO) / (r + PRIOR_PESO), c.sinais, pesosSinais)
   const observado = resolvidas > 0 ? acertos / resolvidas : null
   let estado: EstadoDominio
   if (resolvidas < MIN_DIAGNOSTICO) estado = 'Não diagnosticado'
@@ -86,38 +117,82 @@ export function dominioDeContagens(c: ContagemQuestoes, meta: number, hoje: stri
     estado,
     ultimo,
     provisorio: resolvidas < QUESTOES_CONFIANCA_MEDIA,
+    sinais: c.sinais,
+    semDado: c.sinais?.semDado ?? [],
+    ajustes: [
+      ...usados,
+      ...(c.chutes ? [`${c.chutes} ${c.chutes === 1 ? 'acerto foi chute' : 'acertos foram chute'} e ${c.chutes === 1 ? 'vale' : 'valem'} menos no domínio estimado.`] : []),
+      ...((c.ajusteRefeitas ?? 0) > 0 ? [`${c.acRefeitas} acertos em questões refeitas valem menos no domínio estimado.`] : []),
+    ],
   }
 }
 
 /** Soma uma linha do Log na contagem (ignora linhas sem questões). */
-export function somarNaContagem(c: ContagemQuestoes, l: { data: string; resolvidas: number; acertos: number }, hoje: string): void {
+export function somarNaContagem(
+  c: ContagemQuestoes,
+  l: { data: string; resolvidas: number; acertos: number; chutes?: number; acertosRefeitas?: number },
+  hoje: string,
+  pesos: { chute: number; refeita: number } = { chute: PESO_CHUTE_PADRAO, refeita: PESO_REFEITA_PADRAO },
+): void {
   if (l.resolvidas <= 0) return
   c.resolvidas += l.resolvidas
   c.acertos += l.acertos
   if (!c.ultimo || l.data > c.ultimo) c.ultimo = l.data
+  // Um acerto que foi chute (ou acerto em refeita) vale menos que um acerto limpo; sem informar, vale inteiro.
+  const chutes = Math.min(l.chutes ?? 0, l.acertos)
+  const refeitas = Math.min(l.acertosRefeitas ?? 0, Math.max(0, l.acertos - chutes))
+  const ajuste = chutes * (1 - pesos.chute) + refeitas * (1 - pesos.refeita)
+  c.ajuste = (c.ajuste ?? 0) + ajuste
+  c.chutes = (c.chutes ?? 0) + chutes
+  c.acRefeitas = (c.acRefeitas ?? 0) + refeitas
+  c.ajusteRefeitas = (c.ajusteRefeitas ?? 0) + refeitas * (1 - pesos.refeita)
   if (diasEntre(l.data, hoje) <= RECENTE_DIAS) {
     c.rec += l.resolvidas
     c.acRec += l.acertos
+    c.ajusteRec = (c.ajusteRec ?? 0) + ajuste
   }
 }
 
 /** Domínio de uma matéria pelo Log (e pelo histórico de outro plano). */
 export function dominioDaMateria(
-  e: Pick<EstadoApp, 'log' | 'historicoBase' | 'parametros'>,
+  e: Pick<EstadoApp, 'log' | 'historicoBase' | 'parametros'> & Partial<Pick<EstadoApp, 'sessoes'>>,
   m: Materia,
   hoje: string,
 ): Dominio {
   const { resolvidas, acertos } = acertoDaMateria(m, e.log, e.historicoBase)
   const c: ContagemQuestoes = { resolvidas, acertos, rec: 0, acRec: 0, ultimo: null }
+  const pesos = pesosDoDiagnostico(e.parametros)
   for (const l of e.log) {
     if (l.materiaId !== m.id || l.resolvidas <= 0) continue
     if (!c.ultimo || l.data > c.ultimo) c.ultimo = l.data
+    const chutes = Math.min(l.chutes ?? 0, l.acertos)
+    const refeitas = Math.min(l.acertosRefeitas ?? 0, Math.max(0, l.acertos - chutes))
+    const ajuste = chutes * (1 - pesos.chute) + refeitas * (1 - pesos.refeita)
+    c.ajuste = (c.ajuste ?? 0) + ajuste
+    c.chutes = (c.chutes ?? 0) + chutes
+    c.acRefeitas = (c.acRefeitas ?? 0) + refeitas
+    c.ajusteRefeitas = (c.ajusteRefeitas ?? 0) + refeitas * (1 - pesos.refeita)
     if (diasEntre(l.data, hoje) <= RECENTE_DIAS) {
       c.rec += l.resolvidas
       c.acRec += l.acertos
+      c.ajusteRec = (c.ajusteRec ?? 0) + ajuste
     }
   }
-  return dominioDeContagens(c, e.parametros.metaAcerto, hoje)
+  const linhas = e.log.filter((l) => l.materiaId === m.id)
+  const min = minutosDeQuestoesPorDia(e)
+  let tm = 0
+  let tq = 0
+  const porDia = new Map<string, number>()
+  for (const l of linhas) porDia.set(l.data, (porDia.get(l.data) ?? 0) + l.resolvidas)
+  for (const [d, q] of porDia) {
+    const t = min.get(`${d}|${m.id}`)
+    if (t && t > 0) {
+      tm += t
+      tq += q
+    }
+  }
+  c.sinais = juntarSinais(retencaoDeLinhas(linhas), velocidadeDe(tm, tq, mediaSegPorQuestao({ log: e.log, sessoes: e.sessoes ?? [] })))
+  return dominioDeContagens(c, e.parametros.metaAcerto, hoje, pesos)
 }
 
 /** Questões de cada matéria na prova objetiva e quanto vale cada uma na nota final (Nota simulada). */
@@ -142,6 +217,9 @@ export interface PrioridadeMateria {
   questoes: number
   /** A matéria não está na prova objetiva da Nota simulada: sem ganho calculado. */
   foraDaProva: boolean
+  /** Ajuste dos critérios de prioridade de Ajustes (1 = nenhum). A ordem do dia usa porHora × fator. */
+  fator: number
+  criterios?: FatorPrioridade
 }
 
 /**
@@ -152,8 +230,24 @@ export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: 
   const naProva = pesosNaProva(e, hoje)
   const meta = e.parametros.metaAcerto
   const out = new Map<string, PrioridadeMateria>()
+  const pesos = pesosDe(e)
+  const ativo = temCriterioAtivo(e)
+  const diasProva = ativo ? diasAteProva(e, hoje) : null
   for (const l of linhas) {
     const dominio = dominioDaMateria(e, l.materia, hoje)
+    const criterios = ativo
+      ? fatorDePrioridade(
+          pesos,
+          {
+            dominio,
+            recorrentes: e.errosTec?.materias.find((x) => x.materiaId === l.materia.id)?.recorrentes ?? 0,
+            deficit: l.metas.ideal > 0 ? Math.max(0, 1 - l.minutos / l.metas.ideal) : null,
+            importancia: 0.5,
+          },
+          hoje,
+          diasProva,
+        )
+      : undefined
     const p = naProva.get(l.materia.id)
     const horas = Math.max(ESFORCO_MINIMO_MIN, l.metas.ideal) / 60
     const ganho = p ? p.questoes * Math.max(0, meta - dominio.estimado) * p.valorQ : 0
@@ -165,6 +259,8 @@ export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: 
       porHora: ganho / horas,
       questoes: p?.questoes ?? 0,
       foraDaProva: !p,
+      fator: criterios?.fator ?? 1,
+      criterios,
     })
   }
   return out
@@ -172,7 +268,7 @@ export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: 
 
 /** Só os pontos por hora, para ordenar o dia (ver planoDoDia). */
 export const pontosPorHora = (m: Map<string, PrioridadeMateria>): Map<string, number> =>
-  new Map([...m].map(([id, p]) => [id, p.porHora]))
+  new Map([...m].map(([id, p]) => [id, p.porHora * (p.fator ?? 1)]))
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const pontos = (v: number) => v.toFixed(2).replace('.', ',')
@@ -186,6 +282,7 @@ export function rotuloDeGanho(p: PrioridadeMateria): string[] {
     out.push(
       `Domínio ${d.estado.toLowerCase()}: ${pct(d.observado ?? 0)} de acerto em ${d.resolvidas} questões (estimado ${pct(d.estimado)}, confiança ${d.confianca}).`,
     )
+  out.push(...d.ajustes)
   if (p.foraDaProva) out.push('Não entra na prova objetiva da Nota simulada, então o ganho de pontos não foi calculado.')
   else if (p.ganho > 0.0005)
     out.push(`Ganho estimado de ${pontos(p.ganho)} ponto na nota se chegar à meta, cerca de ${pontos(p.porHora)} por hora do tempo ideal (${p.questoes.toFixed(1).replace('.', ',')} questões na prova).`)

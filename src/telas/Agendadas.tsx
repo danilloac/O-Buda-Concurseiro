@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { dataCurta, diasEntre, hojeISO } from '../dominio/datas'
+import { eficaciaDaRevisao, revisoesDoDia, ROTULO_TIPO_REVISAO, tipoDaRevisao } from '../dominio/revisaoAdaptativa'
 import { apagarAgendada, gruposAgendadas, marcarAgendada, type GruposAgendadas } from '../dominio/agendadas'
 import type { RevisaoAgendada } from '../dominio/tipos'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
@@ -44,6 +45,24 @@ export function LinhaAgendada({ r, compacta = false }: { r: RevisaoAgendada; com
           {!compacta && pendente ? ` · ${quando(r, hoje)}` : ''}
           {!pendente && r.resolvidaEm ? ` · ${r.status === 'feita' ? 'feita' : 'ignorada'} em ${curta(r.resolvidaEm)}` : ''}
         </small>
+        {pendente && !compacta && (() => {
+          const t = tipoDaRevisao(estado, r, hoje)
+          return (
+            <small className="discreto" title={ROTULO_TIPO_REVISAO[t.tipo].como}>
+              {ROTULO_TIPO_REVISAO[t.tipo].nome}: {t.porque}
+            </small>
+          )
+        })()}
+        {r.status === 'feita' && !compacta && (() => {
+          const ef = eficaciaDaRevisao(estado, r, hoje)
+          if (!ef) return null
+          const nome = { eficaz: 'Eficaz', parcial: 'Parcial', ineficaz: 'Pouco eficaz', 'sem-dados': 'Sem como medir' }[ef.situacao]
+          return (
+            <small className="discreto">
+              {nome}: {ef.motivo}
+            </small>
+          )
+        })()}
         {r.motivo && r.status !== 'feita' && (
           <small className="discreto" title={r.dataOriginal ? `Data original: ${curta(r.dataOriginal)}` : undefined}>
             {pendente ? 'Prazo ajustado' : 'Dispensada'}{r.dataOriginal ? ` (era ${curta(r.dataOriginal)})` : ''}: {r.motivo}
@@ -136,7 +155,9 @@ export function RevisoesDoDia() {
   const { estado } = useEstado()
   const hoje = hojeISO()
   const g = gruposAgendadas(estado, hoje)
-  const lista = [...g.atrasadas, ...g.hoje]
+  const vencidas = [...g.atrasadas, ...g.hoje]
+  const dia = revisoesDoDia(estado, hoje)
+  const lista = dia.cabem
   if (!(estado.agendadas ?? []).length) return null
   return (
     <section className="cartao">
@@ -158,6 +179,11 @@ export function RevisoesDoDia() {
         </ul>
       )}
       {lista.length > 5 && <p className="discreto" style={{ margin: '8px 0 0' }}>e mais {lista.length - 5}.</p>}
+      {dia.ficam.length > 0 && (
+        <p className="discreto" style={{ margin: '8px 0 0' }}>
+          Hoje cabem {lista.length} de {vencidas.length} no tempo de revisão ({dia.limite} min). As outras {dia.ficam.length} continuam pendentes e entram nos próximos dias, as mais urgentes primeiro.
+        </p>
+      )}
     </section>
   )
 }

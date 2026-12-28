@@ -518,8 +518,8 @@ const pctSimulado = (s: Simulado) => {
 }
 
 /**
- * O Log não guarda a banca de cada questão, então a evolução por banca só pode vir dos simulados (que têm banca).
- * Simulados sem banca informada ficam de fora.
+ * Evolução por banca dos simulados (que têm banca). Simulados sem banca informada ficam de fora; as questões do Log
+ * com banca informada têm a sua própria comparação (evolucaoPorBancaDoLog).
  */
 export function evolucaoPorBanca(simulados: Simulado[]): EvolucaoBanca[] {
   const g = new Map<string, EvolucaoBanca['serie']>()
@@ -541,6 +541,42 @@ export function evolucaoPorBanca(simulados: Simulado[]): EvolucaoBanca[] {
       }
     })
     .sort((a, b) => b.simulados - a.simulados || a.banca.localeCompare(b.banca))
+}
+
+// ------------------------------------------------------------ 10b. evolução por banca (Log)
+
+export interface EvolucaoBancaLog {
+  banca: string
+  /** Acerto nas questões da banca, no período atual e no anterior (mesma regra de amostra das outras comparações). */
+  comparacao: Comparacao
+  /** Questões da banca no Log, em qualquer período. */
+  total: number
+}
+
+/**
+ * Evolução por banca com as questões do Log em que a banca foi informada (campo opcional de Registrar). Linhas sem banca
+ * não entram em nenhuma banca: o app não supõe a banca de registros antigos.
+ */
+export function evolucaoPorBancaDoLog(e: Pick<EstadoApp, 'log'>, hoje: string, dias: number): { bancas: EvolucaoBancaLog[]; semBanca: number } {
+  const { atual, anterior } = janelasDe(hoje, dias)
+  const por = new Map<string, { nome: string; ls: LogQuestao[] }>()
+  let semBanca = 0
+  for (const l of e.log) {
+    const nome = (l.banca ?? '').trim()
+    if (!nome) {
+      semBanca += l.resolvidas
+      continue
+    }
+    const k = norm(nome)
+    const g = por.get(k) ?? { nome, ls: [] }
+    g.ls.push(l)
+    por.set(k, g)
+  }
+  const med = (ls: LogQuestao[]): Medida => ({ valor: pctDe(soma(ls, (l) => l.acertos), soma(ls, (l) => l.resolvidas)), n: soma(ls, (l) => l.resolvidas) })
+  const bancas = [...por.values()]
+    .map((g) => ({ banca: g.nome, comparacao: comparar(med(naJanela(g.ls, atual)), med(naJanela(g.ls, anterior)), L.minQuestoes), total: soma(g.ls, (l) => l.resolvidas) }))
+    .sort((a, b) => b.total - a.total || a.banca.localeCompare(b.banca))
+  return { bancas, semBanca }
 }
 
 // ------------------------------------------------------------ 11. cobertura do edital
@@ -599,6 +635,7 @@ export interface Indicadores {
   erros: EvolucaoErrosRecorrentes
   pontos: GanhoDePontos
   bancas: EvolucaoBanca[]
+  bancasLog: ReturnType<typeof evolucaoPorBancaDoLog>
   cobertura: CoberturaEvolucao
 }
 
@@ -618,6 +655,7 @@ export function indicadoresDeEvolucao(e: EstadoApp, hoje: string, dias: number):
     erros: evolucaoDosErrosRecorrentes(e, hoje, dias),
     pontos: ganhoEstimadoDePontos(e, hoje, dias),
     bancas: evolucaoPorBanca(e.simulados ?? []),
+    bancasLog: evolucaoPorBancaDoLog(e, hoje, dias),
     cobertura: coberturaDoEdital(e, hoje, dias),
   }
 }
