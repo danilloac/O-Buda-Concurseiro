@@ -237,7 +237,8 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
 export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chave' | 'prazo'> & Partial<Pick<PlanoRecuperacao, 'questoesReavaliacao' | 'metaPara'>>, hoje: string): EstadoApp {
   const outras = (e.recuperacoes ?? []).filter((r) => r.chave !== p.chave)
   const extra: Partial<RecuperacaoIniciada> = { ...(p.questoesReavaliacao ? { questoes: p.questoesReavaliacao } : {}), ...(p.metaPara ? { meta: p.metaPara } : {}) }
-  return { ...e, recuperacoes: [...outras, { chave: p.chave, desde: hoje, prazo: p.prazo, ...extra }] }
+  const encerradas = (e.recuperacoesEncerradas ?? []).filter((c) => c !== p.chave)
+  return { ...e, recuperacoes: [...outras, { chave: p.chave, desde: hoje, prazo: p.prazo, ...extra }], recuperacoesEncerradas: encerradas.length ? encerradas : undefined }
 }
 
 /**
@@ -251,7 +252,7 @@ export function iniciarRecuperacoesPorRegistro(antes: EstadoApp, depois: EstadoA
   const vistos = new Set(antes.log.map((l) => l.id))
   const novos = depois.log.filter((l) => !vistos.has(l.id) && l.resolvidas > 0)
   if (!novos.length) return depois
-  const jaSeguidos = new Set((depois.recuperacoes ?? []).map((r) => r.chave))
+  const jaSeguidos = new Set([...(depois.recuperacoes ?? []).map((r) => r.chave), ...(depois.recuperacoesEncerradas ?? [])])
   const resolver = resolvedorDeEquivalencias(depois)
   const dataPorChave = new Map<string, string>()
   for (const l of novos) {
@@ -311,7 +312,8 @@ export function fecharRecuperacoes(e: EstadoApp, hoje: string): EstadoApp {
 
 export function encerrarRecuperacao(e: EstadoApp, chave: string): EstadoApp {
   const ficam = (e.recuperacoes ?? []).filter((r) => r.chave !== chave)
-  return { ...e, recuperacoes: ficam.length ? ficam : undefined }
+  const encerradas = new Set([...(e.recuperacoesEncerradas ?? []), chave])
+  return { ...e, recuperacoes: ficam.length ? ficam : undefined, recuperacoesEncerradas: [...encerradas] }
 }
 
 // ---------------------------------------------------------------- diagnóstico de assuntos sem dado
