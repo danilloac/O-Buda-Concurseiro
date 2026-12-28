@@ -25,6 +25,8 @@ import { linkDoItem, rotuloDoLink } from '../dominio/cadernos'
 import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
 import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria'
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
+import { comGanhoCompartilhado } from '../dominio/multiConcurso'
+import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { chavePlano, planosDeRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import { porQueDoItem, sessaoNoTempo, TEMPOS_AGORA, totalDaSessao } from '../dominio/tenhoMinutos'
@@ -54,7 +56,10 @@ export function useFilaDoDia() {
   const linhas = linhasDoGiro(estado)
   // O que já foi de inéditas hoje sai da fila; erros e revisão vêm fatiados (a parte de hoje).
   const feito = feitoHoje(estado.sessoes, hoje)
-  const prioridades = prioridadesDasMaterias(estado, linhas, hoje)
+  // Vários concursos em foco: domínio e ganho leem também o que foi estudado nos outros concursos, nos assuntos ligados.
+  const visao = useVisaoConcursos()
+  const comum = comGanhoCompartilhado(assuntosDoEstado(visao.estado, hoje), prioridadesDasMaterias(visao.estado, linhas, hoje), visao.serve)
+  const prioridades = comum.prioridades
   const plano = planoDoDia(estado, horas, linhas, feito.ineditas, feito, hoje, pontosPorHora(prioridades))
   const fase = plano.fase
   const urgencias = fase === 'descanso' ? [] : oQueFazerAgora(estado, linhas, resumoDoGiro(estado, linhas), fase)
@@ -75,8 +80,8 @@ export function useFilaDoDia() {
     }
   }
   const ritmos = ritmoDasMaterias(estado, linhas, hoje)
-  const assuntos = assuntosDoEstado(estado, hoje)
-  const planos = new Map(planosDeRecuperacao(estado, hoje, assuntos).map((p) => [p.chave, p]))
+  const assuntos = comum.assuntos
+  const planos = new Map(planosDeRecuperacao(visao.estado, hoje, assuntos).map((p) => [p.chave, p]))
   return { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos, reta: retaFinalDe(estado, hoje) }
 }
 
@@ -164,6 +169,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que esta?">
             Assunto: <b>{assuntoDoItem.item}</b>
             {assuntoDoItem.provisorio && <span className="provisorio"> · provisório</span>}
+            {assuntoDoItem.serve && <span className="provisorio"> · serve também a {assuntoDoItem.serve.join(', ')}</span>}
           </p>
         )}
         {planoDoItem && (

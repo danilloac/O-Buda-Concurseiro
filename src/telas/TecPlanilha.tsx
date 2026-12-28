@@ -170,7 +170,7 @@ export function TecPlanilha() {
     atualizarCofre((c2) => {
       const p2 = c2 === c ? p : previaPlanilha(c2.atual, tabela!.linhas, destinos, contraLog)
       const atual = c2 === c ? r.estado : aplicarPlanilha(c2.atual, p2, o).estado
-      return { atual, outros: c2.outros.map((x) => aplicarPlanilhaEmOutro(x, c2.atual, p2, o)) }
+      return { ...c2, atual, outros: c2.outros.map((x) => aplicarPlanilhaEmOutro(x, c2.atual, p2, o)) }
     })
     const resumo = r.resumo
     setFeito(resumo)

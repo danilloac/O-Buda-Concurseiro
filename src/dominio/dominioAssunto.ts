@@ -60,6 +60,8 @@ export interface Assunto {
   provisorio: boolean
   /** Tópicos do Tec ligados a este item e usados na conta. */
   topicosTec: string[]
+  /** Outros concursos em foco em que este assunto também cai (ver multiConcurso). Ausente = só neste plano. */
+  serve?: string[]
 }
 
 export interface AssuntosDaMateria {
@@ -157,6 +159,13 @@ export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucle
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const num = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
 
+/** Frase do "Por que esta?" quando o assunto cai em mais de um concurso em foco. */
+export function frasesDeCompartilhado(concursos: string[] | undefined): string[] {
+  if (!concursos?.length) return []
+  const quem = concursos.length === 1 ? concursos[0] : `${concursos.slice(0, -1).join(', ')} e ${concursos[concursos.length - 1]}`
+  return [`Este assunto também cai em ${quem}: estudar uma vez serve a todos, e o ganho de pontos dos concursos entrou na escolha.`]
+}
+
 /** Frases do "Por que esta?" sobre o assunto sugerido, com os números e a fonte. */
 export function rotuloDoAssunto(a: Assunto): string[] {
   const d = a.dominio
@@ -174,6 +183,7 @@ export function rotuloDoAssunto(a: Assunto): string[] {
     )
   if (a.ganho > 0.0005) out.push(`Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora.`)
   if (a.provisorio && !i.desconhecida) out.push('Assunto provisório: poucas questões registradas nele.')
+  out.push(...frasesDeCompartilhado(a.serve))
   return out
 }
 
