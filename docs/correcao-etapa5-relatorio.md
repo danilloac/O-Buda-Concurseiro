@@ -79,6 +79,6 @@ Legenda: **Completo** = implementado e com teste automático; **Em parte** = fal
 
 ## Riscos e rollback
 
-- Início automático: se você encerrar um plano, o próximo registro do assunto o começa de novo. Para parar, deixe o plano encerrado depois do último registro ou não registre o assunto até decidir.
+- Início automático: plano encerrado à mão não recomeça sozinho (fica em `recuperacoesEncerradas`); só "Seguir este plano" o reabre.
 - Campos novos são opcionais (`recuperacoes[].automatico`); reverter o PR os ignora, nada é apagado. As causas em lote são marcas comuns e saem pelo "Desfazer" na lista de recentes.
 - Cada etapa anterior tem seu rollback em `docs/correcao-etapa*.md`.

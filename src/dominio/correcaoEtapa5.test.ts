@@ -6,7 +6,7 @@ import { assuntosDoEstado } from './dominioAssunto'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { linhasDoGiro } from './giro'
 import { errosSemCausaPorTopico, marcarCausaEmLote, resumoDasCausas, sugestoesDeCausa, confirmarSugestoesEmLote } from './causasErros'
-import { fecharRecuperacoes, iniciarRecuperacoesPorRegistro, planosDeRecuperacao } from './recuperacao'
+import { encerrarRecuperacao, fecharRecuperacoes, iniciarRecuperacao, iniciarRecuperacoesPorRegistro, planosDeRecuperacao } from './recuperacao'
 import { fichaVazia } from './provasAnteriores'
 import { incorporarProva, previaDaProva, provaDaPrevia } from './centralProvas'
 import { analiseDaIncidencia } from './incidencia'
@@ -99,6 +99,24 @@ describe('P1.4 recuperação começa ao registrar, sem o botão', () => {
     const seguido = { ...e, recuperacoes: [{ chave: plano.chave, desde: '2026-12-26', prazo: plano.prazo }] }
     const r = iniciarRecuperacoesPorRegistro(seguido, { ...depois, recuperacoes: seguido.recuperacoes }, HOJE)
     expect(r.recuperacoes).toEqual(seguido.recuperacoes)
+  })
+})
+
+describe('encerrar à mão vale até a pessoa apertar "Seguir este plano"', () => {
+  it('o plano encerrado não recomeça ao registrar; o botão o reabre e o registro seguinte não duplica', () => {
+    const { e, log } = base()
+    const registrar = (x: EstadoApp, id: string) => ({ ...x, log: [...x.log, log('Assunto Beta', 5, 2, HOJE, id)] })
+    const a = iniciarRecuperacoesPorRegistro(e, registrar(e, 'r1'), HOJE)
+    expect(a.recuperacoes).toHaveLength(1)
+    const b = encerrarRecuperacao(a, a.recuperacoes![0].chave)
+    expect(b.recuperacoes).toBeUndefined()
+    const c = iniciarRecuperacoesPorRegistro(b, registrar(b, 'r2'), HOJE)
+    expect(c.recuperacoes).toBeUndefined()
+    const plano = planosDeRecuperacao(c, HOJE).find((p) => p.n === 2)!
+    const d = iniciarRecuperacao(c, plano, HOJE)
+    expect(d.recuperacoes).toHaveLength(1)
+    expect(d.recuperacoesEncerradas).toBeUndefined()
+    expect(iniciarRecuperacoesPorRegistro(d, registrar(d, 'r3'), HOJE).recuperacoes).toHaveLength(1)
   })
 })
 
