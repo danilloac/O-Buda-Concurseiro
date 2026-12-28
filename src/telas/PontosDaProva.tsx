@@ -5,9 +5,9 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { MapaDePontos, type OrigensDosTopicos } from '../componentes/MapaDePontos'
 import { ProvasDaPrevisao } from '../componentes/ProvasDaPrevisao'
-import { aplicarCriterioDasProvas, provasBancaDe, provasDoEstado, rascunhoDoEstado } from '../dominio/importacao'
+import { aplicarCriterioDasProvas, provasBancaDe, provasDoEstado } from '../dominio/importacao'
 import { hojeISO } from '../dominio/datas'
-import { mapaDePontos } from '../dominio/mapaPontos'
+import { mapaDoEstado } from '../dominio/mapaPontos'
 import { chaveItem, criterioPadrao, criteriosIguais, incidenciaDasProvas, origemDoItem, type CriterioProvas, type FichaProva } from '../dominio/provasAnteriores'
 
 /** Onde estão os pontos da prova (matérias e tópicos) e quantas questões cada tópico deve ter. */
@@ -26,7 +26,7 @@ export function PontosDaProva() {
         : { ...estado, editalItens: estado.editalItens.map((i) => ((uso.porItem.get(i.n) ?? 0) === 0 && i.incid === undefined ? i : { ...i, incid: uso.porItem.get(i.n) ?? 0 })) },
     [estado, igualAoSalvo, provas.length, uso],
   )
-  const mapa = useMemo(() => mapaDePontos(rascunhoDoEstado(visto).materias), [visto])
+  const mapa = useMemo(() => mapaDoEstado(visto), [visto])
   const origens = useMemo(() => {
     const out: OrigensDosTopicos = {}
     for (const i of estado.editalItens) {

@@ -1,7 +1,6 @@
 import { diasEntre } from './datas'
 import { provasDoPlano } from './cartaoProva'
-import { rascunhoDoEstado } from './importacao'
-import { mapaDePontos } from './mapaPontos'
+import { mapaDoEstado } from './mapaPontos'
 import { blocoDaMateria, calcularNota } from './notaSimulada'
 import type { EstadoApp, Prova } from './tipos'
 
@@ -111,7 +110,7 @@ export interface PesoDaMateria {
 
 /** Peso de cada matéria (pelo id) no quadro de provas e no edital, o mesmo da tela Pontos da prova. */
 export function pesosDasMaterias(e: EstadoApp): Map<string, PesoDaMateria> {
-  const mapa = mapaDePontos(rascunhoDoEstado(e).materias)
+  const mapa = mapaDoEstado(e)
   const out = new Map<string, PesoDaMateria>()
   for (const m of e.materias) {
     const x = mapa.materias.find((y) => y.nome === m.nome)

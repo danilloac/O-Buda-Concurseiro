@@ -1,4 +1,6 @@
-import { pctDosItens, type MateriaRascunho } from './importacao'
+import { pctDosItens, rascunhoDoEstado, type MateriaRascunho } from './importacao'
+import { estruturaDaProva, type EstruturaProva } from './notaSimulada'
+import type { EstadoApp } from './tipos'
 
 // "Onde estão os pontos": a partir do edital (quadro de provas: questões × peso) e da
 // incidência das provas anteriores, mostra quais matérias e tópicos concentram a nota
@@ -55,6 +57,10 @@ export interface MapaPontos {
   contadas: number
   /** Matérias sem incidência nem relevância: a previsão por tópico é por igual. */
   semDados: number
+  /** Questões informadas em "Questões na prova" (parte do total; o resto é estimado pelos itens do edital ou vem das regras do bloco). */
+  informadas: number
+  /** Veio da estrutura única da prova (a mesma da Nota simulada). Só o assistente de importação, antes de existir plano, calcula sozinho. */
+  daEstrutura: boolean
 }
 
 /** Arredonda frações para inteiros que somam `total` (maiores restos ficam com a sobra). */
@@ -73,18 +79,33 @@ export function repartirInteiros(fracoes: number[], total: number): number[] {
   return out
 }
 
-export function mapaDePontos(materiasRascunho: MateriaRascunho[]): MapaPontos {
-  const comItens = materiasRascunho.filter((m) => m.itens.length)
+/** Mapa de pontos do plano, sobre a estrutura única da prova (mesmas questões, pesos e blocos da Nota simulada). */
+export function mapaDoEstado(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada' | 'provas' | 'parametros'> & Partial<EstadoApp>): MapaPontos {
+  const est = estruturaDaProva(e)
+  return mapaDePontos(rascunhoDoEstado(e as EstadoApp).materias, est)
+}
+
+/**
+ * Sem `estrutura` (assistente de importação, ainda sem plano): questões = o quadro informado, peso = peso do bloco.
+ * Com `estrutura`: questões e valor de cada questão vêm dela; discursiva e redação ficam fora, como na Nota simulada.
+ */
+export function mapaDePontos(materiasRascunho: MateriaRascunho[], estrutura?: EstruturaProva): MapaPontos {
+  const porNome = new Map<string, { questoes: number; valor: number; informada: boolean }>()
+  if (estrutura) for (const x of estrutura.materias.values()) porNome.set(x.materia.nome, { questoes: x.questoes, valor: x.valorQuestao, informada: !x.baseEhItens })
+  const doRascunho = estrutura ? materiasRascunho.filter((m) => porNome.has(m.nome)) : materiasRascunho
+  const comItens = doRascunho.filter((m) => m.itens.length)
   // Com o quadro de provas preenchido, matéria sem nº de questões não entra na conta (senão os itens
   // dela pesariam como se fossem questões). Sem quadro nenhum, os itens servem de estimativa.
-  const algumQuadro = comItens.some((m) => m.questoes !== null && m.questoes > 0)
+  const algumQuadro = !estrutura && comItens.some((m) => m.questoes !== null && m.questoes > 0)
   const base = comItens.map((m) => {
     const contadas = m.itens.reduce((s, i) => s + i.incid, 0)
     const temRelev = m.itens.some((i) => (i.relev ?? 0) > 0)
     const fonte: FonteTopicos = contadas > 0 ? 'incidencia' : temRelev ? 'relevancia' : 'igual'
     const pct = fonte === 'igual' ? m.itens.map(() => 1 / m.itens.length) : pctDosItens(m)
-    const pontos = (m.questoes ?? (algumQuadro ? 0 : m.itens.length)) * (m.peso || 1)
-    return { m, contadas, fonte, pct, pontos }
+    const est = porNome.get(m.nome)
+    const questoes = est ? est.questoes : m.questoes
+    const pontos = est ? est.questoes * est.valor : (m.questoes ?? (algumQuadro ? 0 : m.itens.length)) * (m.peso || 1)
+    return { m: { ...m, questoes }, contadas, fonte, pct, pontos }
   })
   const totalPontos = base.reduce((s, b) => s + b.pontos, 0)
 
@@ -143,5 +164,7 @@ export function mapaDePontos(materiasRascunho: MateriaRascunho[]): MapaPontos {
     totalTopicos: materias.reduce((s, m) => s + m.topicos.length, 0),
     contadas: materias.reduce((s, m) => s + m.contadas, 0),
     semDados: materias.filter((m) => m.fonte === 'igual').length,
+    informadas: estrutura ? estrutura.informadas : materias.reduce((s, m) => s + (m.questoes ?? 0), 0),
+    daEstrutura: !!estrutura,
   }
 }
