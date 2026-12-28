@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import { faixaAcerto, fmtPct } from '../dominio/log'
-import { ondeGanhoMaisPontos, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '../dominio/pontos'
+import { ondeGanhoMaisPontos, topicosSemLigacao, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '../dominio/pontos'
 import type { Assunto } from '../dominio/dominioAssunto'
 import { assuntosQueMaisElevam, projetarNota, type Cenario, type Projecao } from '../dominio/projecaoNota'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
@@ -41,6 +41,7 @@ export function NotaSimulada() {
   const historico = useMemo(() => notasPorGiro(estado, hoje), [estado, hoje])
   // O ranking usa sempre o acerto real (sem o "e se"), para não mudar enquanto se simula.
   const pontos = useMemo(() => ondeGanhoMaisPontos(estado, real ?? res), [estado, real, res])
+  const semLigacao = useMemo(() => topicosSemLigacao(estado), [estado])
   const doGiro = regras.acertoDe === 'giro'
   const [nMelhorias, setNMelhorias] = useState(0)
   const melhorias = useMemo(() => assuntosQueMaisElevam(estado, hoje, nMelhorias), [estado, hoje, nMelhorias])
@@ -156,6 +157,8 @@ export function NotaSimulada() {
             linhas={pontos}
             rende={res.nota !== null ? rende : []}
             meta={meta}
+            semLigacao={semLigacao.length}
+            questoesSemLigacao={semLigacao.reduce((t, x) => t + x.resolvidas, 0)}
             simulados={eSe}
             simular={(l) => l.pctMateriaSimulado !== null && mudaESe(l.materiaId, Math.round(l.pctMateriaSimulado * 1000) / 10)}
             naRevisao={(l) => estaNaRevisao(estado.revisao, l.materia, l.topico)}
@@ -627,6 +630,8 @@ function GanhoPorTopico({
   linhas,
   rende,
   meta,
+  semLigacao,
+  questoesSemLigacao,
   simulados,
   simular,
   naRevisao,
@@ -636,6 +641,8 @@ function GanhoPorTopico({
   linhas: LinhaPontos[]
   rende: LinhaNota[]
   meta: number
+  semLigacao: number
+  questoesSemLigacao: number
   simulados: Record<string, number>
   simular: (l: LinhaPontos) => void
   naRevisao: (l: LinhaPontos) => boolean
@@ -706,7 +713,7 @@ function GanhoPorTopico({
       ) : null}
       {porMateria || porAssunto ? null : linhas.length === 0 ? (
         <p className="vazio">
-          Nenhum tópico abaixo da meta com {MINIMO_QUESTOES_PONTOS} ou mais questões. Lance questões por tópico (pela folha ou pela planilha do Tec) para ver o ranking.
+          Nenhum tópico ligado ao edital abaixo da meta com {MINIMO_QUESTOES_PONTOS} ou mais questões. Lance questões por tópico (pela folha ou pela planilha do Tec) e ligue cada tópico a um item do edital para ver o ranking.
         </p>
       ) : (
         <>
@@ -720,7 +727,7 @@ function GanhoPorTopico({
                     <b>{l.topico}</b>
                     <small className="discreto">
                       {l.materia} · <span className={`pct ${faixaAcerto(l.pct, meta)}`}>{fmtPct(l.pct)}</span> em {l.resolvidas} questões · ≈ {fmtQ(l.questoes)} questões na prova
-                      {l.fonte === 'edital' ? (l.item ? ` (item ${l.item.n} do edital)` : '') : ' (estimado pelas questões feitas)'}
+                      {l.item ? ` (item ${l.item.n} do edital)` : ''}
                     </small>
                   </div>
                   <span className="nsp-ganho" title="Quanto a nota final (0 a 10) sobe se este tópico chegar à meta">
@@ -750,10 +757,15 @@ function GanhoPorTopico({
             </button>
           )}
           <p className="discreto ns-nota-rodape">
-            O peso de cada tópico vem do item do edital ligado a ele (Tec × edital): a parte do item na matéria, ou a incidência nas provas. Sem item ligado, o app estima pelas
-            questões feitas. <b>Simular</b> põe na matéria o acerto que ela teria com o tópico na meta, para ver a nota mudar acima.
+            O peso de cada tópico vem do item do edital ligado a ele (Tec × edital): a parte do item na matéria, ou a incidência nas provas. Vários tópicos do Tec no mesmo item dividem o peso dele por igual.
+            Tópico sem item ligado fica de fora: quanto você praticou não diz quanto a banca cobra. <b>Simular</b> põe na matéria o acerto que ela teria com o tópico na meta, para ver a nota mudar acima.
           </p>
         </>
+      )}
+      {semLigacao > 0 && (
+        <p className="discreto ns-nota-rodape">
+          {semLigacao} {semLigacao === 1 ? 'tópico praticado ficou' : 'tópicos praticados ficaram'} fora deste ranking por não ter item do edital ({questoesSemLigacao} questões). <Link to="/equivalencias">Ligar em Tec × edital</Link>.
+        </p>
       )}
     </section>
   )

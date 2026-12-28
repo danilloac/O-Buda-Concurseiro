@@ -5,6 +5,7 @@ import { assuntosDoEstado, type Assunto } from './dominioAssunto'
 import { contar, pctVisto } from './edital'
 import { gruposAgendadas } from './agendadas'
 import { linhasDoGiro } from './giro'
+import { pendenciasDoTec } from './pendenciasTec'
 import { planosDeRecuperacao } from './recuperacao'
 import { proximaProva } from './retaFinal'
 import { fracaoDoGiro, materiasEmAtencao, ritmoDasMaterias, textoParada } from './ritmoMaterias'
@@ -343,7 +344,7 @@ function ciclo(e: EstadoApp, hoje: string): Indicador {
   }
 }
 
-function dados(e: EstadoApp, assuntos: Assunto[], semItem: number): Indicador {
+function dados(e: EstadoApp, assuntos: Assunto[], hoje: string): Indicador {
   const nome = 'Qualidade e suficiência dos dados'
   const falhas: { nivel: 'problema' | 'atencao'; texto: string; acao: AcaoSaude }[] = []
   const total = e.log.reduce((s, l) => s + Math.max(0, l.resolvidas), 0)
@@ -352,9 +353,11 @@ function dados(e: EstadoApp, assuntos: Assunto[], semItem: number): Indicador {
     const semIncid = assuntos.filter((a) => a.incidencia.desconhecida).length
     if (assuntos.length && semIncid / assuntos.length >= L.semIncidenciaAtencao)
       falhas.push({ nivel: 'atencao', texto: `${semIncid} de ${assuntos.length} assuntos sem incidência nem relevância: a prioridade usa só o domínio.`, acao: { texto: 'Importar as provas anteriores', rota: '/central' } })
-    const ligadas = total - semItem
-    if (total > 0 && semItem / total >= L.semItemAtencao)
-      falhas.push({ nivel: 'atencao', texto: `${pct(semItem / total)} das questões estão em tópicos sem item do edital e ficam fora do domínio por assunto (${ligadas} ligadas).`, acao: { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } })
+    // Mesmo cálculo e mesmo denominador da tela Tec × edital: questões de matérias com edital, sem as marcadas fora do escopo.
+    const v = pendenciasDoTec(e, hoje)
+    const noEscopo = v.totalQuestoes - v.foraDoEscopo
+    if (noEscopo > 0 && v.pendentes / noEscopo >= L.semItemAtencao)
+      falhas.push({ nivel: 'atencao', texto: `${pct(v.pendentes / noEscopo)} das questões no escopo do edital estão em tópicos sem item ligado e ficam fora do domínio por assunto (${v.vinculadas} de ${noEscopo} ligadas${v.foraDoEscopo ? `; ${v.foraDoEscopo} fora do escopo não contam` : ''}).`, acao: { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } })
   }
   if (total < L.minQuestoesLog) falhas.push({ nivel: 'atencao', texto: `${plural(total, 'questão registrada', 'questões registradas')}: abaixo de ${L.minQuestoesLog}, as estimativas ficam provisórias.`, acao: { texto: 'Lançar as questões feitas', rota: '/registrar' } })
   falhas.sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === 'problema' ? -1 : 1))
@@ -387,7 +390,7 @@ const PESO: Record<SituacaoSaude, number> = { problema: 0, atencao: 1, 'sem-dado
 
 /** Todos os indicadores, dos que mais pedem ação para os que estão em dia. */
 export function saudeDaPreparacao(e: EstadoApp, hoje: string): Saude {
-  const { assuntos, semItem } = todosAssuntos(e, hoje)
+  const { assuntos } = todosAssuntos(e, hoje)
   const prova = proximaProva(e, hoje)
   const lista = [
     cobertura(e, prova?.dias ?? null),
@@ -399,7 +402,7 @@ export function saudeDaPreparacao(e: EstadoApp, hoje: string): Saude {
     projecao(e, hoje),
     ciclo(e, hoje),
     tempo(e, hoje),
-    dados(e, assuntos, semItem),
+    dados(e, assuntos, hoje),
   ]
   const indicadores = lista.map((i, n) => ({ i, n })).sort((a, b) => PESO[a.i.situacao] - PESO[b.i.situacao] || a.n - b.n).map((x) => x.i)
   const contagem: Record<SituacaoSaude, number> = { problema: 0, atencao: 0, 'sem-dados': 0, ok: 0 }

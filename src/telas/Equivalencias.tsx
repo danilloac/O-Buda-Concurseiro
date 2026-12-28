@@ -108,7 +108,7 @@ export function Equivalencias() {
           <div className="tec-resumo">
             <span>
               <b>{resumo.pctVinculadas === null ? '—' : `${Math.round(resumo.pctVinculadas * 100)}%`}</b>
-              <small>das questões ligadas ao edital</small>
+              <small>das questões no escopo ligadas ao edital (fora do escopo não contam)</small>
             </span>
             <span>
               <b>{resumo.pendentes}</b>

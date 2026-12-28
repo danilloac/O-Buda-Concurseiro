@@ -45,7 +45,7 @@ function CartaoTopico({ t }: { t: TopicoRevisao }) {
           <ItemEquivalente materiaId={idDaMateria(estado.materias, t.materia) ?? ""} topico={t.topico} />
           <span className="discreto">
             {t.materia}
-            {t.incidencia ? ` · incidência ${t.incidencia.toLowerCase()}` : ''}
+            {t.incidencia ? ` · relevância (sua nota) ${t.incidencia.toLowerCase()}` : ''}
             {t.entrouEm ? ` · entrou ${dm(t.entrouEm)}` : ''}
             {t.concluidoEm
               ? t.saiuComAcerto !== undefined
@@ -220,7 +220,7 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
             </label>
             <div className="linha-campos">
               <label className="campo">
-                <span>Incidência</span>
+                <span>Relevância (sua nota)</span>
                 <select id="rev-incidencia" value={novo.incidencia} onChange={(e) => setNovo({ ...novo, incidencia: e.target.value as Incidencia })}>
                   <option value="">—</option>
                   {INCIDENCIAS.map((i) => (

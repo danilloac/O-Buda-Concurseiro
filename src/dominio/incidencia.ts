@@ -16,6 +16,7 @@ import { hojeISO } from './datas'
 import { pctDosItens } from './importacao'
 import {
   criterioPadrao,
+  filtroAtivo,
   incidenciaDasProvas,
   rotuloDaProva,
   semDadosDaProva,
@@ -26,6 +27,22 @@ import {
 import type { EstadoApp, ItemEdital } from './tipos'
 
 export type FonteIncidencia = 'incidencia' | 'relevancia' | 'igual'
+
+/** Versão do cálculo de incidência (aparece no escopo da análise e nas explicações, para auditar). */
+export const VERSAO_INCIDENCIA = 'incidencia-v2'
+
+/**
+ * As medidas que o app mostra, com o nome fixo de cada uma. Nenhuma tela chama uma de outra: uma "previsão
+ * provisória" (divisão igual ou relevância) nunca é chamada de incidência medida, e "praticadas" nunca prevê nada.
+ */
+export const MEDIDAS = {
+  observada: { nome: 'Incidência observada', texto: 'Questões contadas nas provas anteriores ativas, sem peso.' },
+  ponderada: { nome: 'Incidência ponderada', texto: 'A observada com os pesos de recência e semelhança do critério aplicado ao plano.' },
+  previsao: { nome: 'Previsão', texto: 'A ponderada repartida nas questões do quadro de provas; é uma expectativa, não uma certeza.' },
+  provisoria: { nome: 'Divisão provisória', texto: 'Sem prova contada: partes iguais ou pela relevância. Não é incidência medida.' },
+  relevancia: { nome: 'Relevância manual', texto: 'Nota de 0 a 5 que você deu ao item; estimativa sua, não contagem.' },
+  praticadas: { nome: 'Praticadas', texto: 'Questões que você resolveu. Medem o seu estudo e nunca entram na incidência da banca.' },
+} as const
 
 export interface PartesDosItens {
   fonte: FonteIncidencia
@@ -96,6 +113,19 @@ export interface AnaliseDaIncidencia {
   cobertura: number
   /** Há provas contadas? Sem elas toda recomendação por incidência é provisória. */
   temProvas: boolean
+  /** Escopo do cálculo: de onde, quando e com que critério. Todas as telas que citam incidência leem o mesmo. */
+  escopo: EscopoDaIncidencia
+}
+
+export interface EscopoDaIncidencia {
+  versao: string
+  /** Data de corte do cálculo (hoje): a recência é medida até ela. */
+  dataDeCorte: string
+  /** Provas no plano (ativas ou não) e quantas entram na conta com o critério aplicado. */
+  provasNoPlano: number
+  provasNaConta: number
+  /** O critério aplicado ao plano tem filtro, recência ou semelhança ligados. */
+  filtroAplicado: boolean
 }
 
 /**
@@ -137,7 +167,14 @@ export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'edi
     })
   }
 
-  return { assuntos, rastro: rastroDe(calculada, criterio, provas), cobertura: e.editalItens.length ? medidos / e.editalItens.length : 0, temProvas: calculada.usadas.length > 0 }
+  const filtroAplicado = filtroAtivo(criterio.filtro) || criterio.recencia || criterio.semelhanca
+  return {
+    assuntos,
+    rastro: rastroDe(calculada, criterio, provas),
+    cobertura: e.editalItens.length ? medidos / e.editalItens.length : 0,
+    temProvas: calculada.usadas.length > 0,
+    escopo: { versao: VERSAO_INCIDENCIA, dataDeCorte: hoje, provasNoPlano: provas.length, provasNaConta: calculada.usadas.length, filtroAplicado },
+  }
 }
 
 function rastroDe(r: IncidenciaDasProvas, criterio: CriterioProvas, todas: ProvaAnterior[]): RastroDaIncidencia {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { linhasDoGiro } from './giro'
 import { calcularNota } from './notaSimulada'
-import { ondeGanhoMaisPontos } from './pontos'
+import { ondeGanhoMaisPontos, topicosSemLigacao } from './pontos'
 import { chaveTec } from './tecPlanilha'
 import { diasParada, fracaoDoGiro, materiasEmAtencao, ritmoDasMaterias } from './ritmoMaterias'
 import { registrarSessao, type ItemFila } from './sessoes'
@@ -115,25 +115,58 @@ describe('ritmo das matérias', () => {
 })
 
 describe('onde ganho mais pontos', () => {
-  it('tópico fraco em matéria de muitas questões rende mais que tópico quase na meta', () => {
+  it('tópico sem item do edital não entra: o volume praticado não vira peso (teste 9)', () => {
     const e = base()
-    const res0 = calcularNota(e, HOJE)
-    const linhasNota = res0.blocos.flatMap((b) => b.linhas).sort((x, y) => y.questoes - x.questoes)
-    const grande = linhasNota[0].materia.id
+    const grande = calcularNota(e, HOJE).blocos.flatMap((b) => b.linhas).sort((x, y) => y.questoes - x.questoes)[0].materia.id
     const log: LogQuestao[] = [
-      { id: '1', data: '2026-12-02', materiaId: grande, topico: 'Fraco', resolvidas: 20, acertos: 6, obs: '' },
+      { id: '1', data: '2026-12-02', materiaId: grande, topico: 'Fraco', resolvidas: 500, acertos: 150, obs: '' },
       { id: '2', data: '2026-12-02', materiaId: grande, topico: 'Quase', resolvidas: 20, acertos: 15, obs: '' },
-      { id: '3', data: '2026-12-02', materiaId: grande, topico: 'Pouco', resolvidas: 3, acertos: 0, obs: '' },
     ]
     const e2 = { ...e, log, editalItens: [], parametros: { ...e.parametros, metaAcerto: 0.8 } }
-    const res = calcularNota(e2, HOJE)
-    const r = ondeGanhoMaisPontos(e2, res)
-    expect(r.map((x) => x.topico)).toEqual(['Fraco', 'Quase']) // "Pouco" tem menos de 5 questões
-    expect(r[0].ganho).toBeGreaterThan(r[1].ganho)
-    expect(r[0].fonte).toBe('questoes')
-    // Simular: a matéria ganha a parte do tópico vezes o que falta até a meta.
-    // (o "Pouco" fica fora do ranking, mas conta no acerto da matéria e na divisão pelas questões feitas)
-    expect(r[0].pctMateriaSimulado).toBeCloseTo(21 / 43 + (20 / 43) * (0.8 - 0.3))
+    expect(ondeGanhoMaisPontos(e2, calcularNota(e2, HOJE))).toEqual([])
+    expect(topicosSemLigacao(e2).map((t) => t.topico)).toEqual(['Fraco', 'Quase'])
+    // 25× mais questões no mesmo tópico não muda nada no ranking dos tópicos ligados
+    const itens = [
+      { n: 1, bloco: '', materiaId: grande, item: 'Item A', edital: '', pct: 0.5 },
+      { n: 2, bloco: '', materiaId: grande, item: 'Item B', edital: '', pct: 0.5 },
+    ]
+    const ligar = (qtd: number) => {
+      const ee = {
+        ...e2,
+        editalItens: itens,
+        log: [
+          { id: '1', data: '2026-12-02', materiaId: grande, topico: 'Fraco', resolvidas: qtd, acertos: Math.round(qtd * 0.3), obs: '' },
+          { id: '2', data: '2026-12-02', materiaId: grande, topico: 'Quase', resolvidas: 20, acertos: 15, obs: '' },
+        ],
+        equivalencias: {
+          [chaveTec(grande, 'Fraco')]: { n: 1, item: 'Item A', origem: 'manual' as const },
+          [chaveTec(grande, 'Quase')]: { n: 2, item: 'Item B', origem: 'manual' as const },
+        },
+      }
+      return ondeGanhoMaisPontos(ee, calcularNota(ee, HOJE))
+    }
+    const poucas = ligar(20)
+    const muitas = ligar(500)
+    expect(muitas[0].parte).toBeCloseTo(poucas[0].parte)
+    expect(muitas[0].parte).toBeCloseTo(0.5)
+  })
+
+  it('dois tópicos do Tec no mesmo item dividem o peso dele por igual, não pelas questões feitas', () => {
+    const e = base()
+    const m = calcularNota(e, HOJE).blocos[0].linhas[0].materia.id
+    const editalItens = [{ n: 1, bloco: '', materiaId: m, item: 'Item', edital: '', pct: 0.6 }]
+    const log: LogQuestao[] = [
+      { id: '1', data: '2026-12-02', materiaId: m, topico: 'T1', resolvidas: 90, acertos: 30, obs: '' },
+      { id: '2', data: '2026-12-02', materiaId: m, topico: 'T2', resolvidas: 10, acertos: 3, obs: '' },
+    ]
+    const equivalencias = {
+      [chaveTec(m, 'T1')]: { n: 1, item: 'Item', origem: 'manual' as const },
+      [chaveTec(m, 'T2')]: { n: 1, item: 'Item', origem: 'manual' as const },
+    }
+    const e2 = { ...e, log, editalItens, equivalencias, parametros: { ...e.parametros, metaAcerto: 0.8 } }
+    const r = ondeGanhoMaisPontos(e2, calcularNota(e2, HOJE))
+    expect(r.find((x) => x.topico === 'T1')?.parte).toBeCloseTo(0.3)
+    expect(r.find((x) => x.topico === 'T2')?.parte).toBeCloseTo(0.3)
   })
 
   it('com o item do edital ligado, o peso vem da parte do item na matéria', () => {
