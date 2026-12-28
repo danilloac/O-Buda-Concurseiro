@@ -19,7 +19,7 @@ export function montarPrompt(itens: ItemIA[], tipo: TipoPrompt, banca: string): 
   const daBanca = banca.trim() ? ` da banca ${banca.trim()}` : ''
   const tarefa =
     tipo === 'provas'
-      ? `Vou te mandar uma ou mais provas anteriores${daBanca} (texto ou PDF). Para CADA questão, identifique o item do edital abaixo que ela cobra (o mais específico) e ligue a questão a UM item só: nunca conte a mesma questão em dois itens. Questão anulada não entra na contagem (só some no total de anuladas). Questão que teve o gabarito alterado conta normalmente. Questão que não cabe em nenhum item, ignore.`
+      ? `Vou te mandar uma ou mais provas anteriores${daBanca} (texto ou PDF). Para CADA questão, identifique o item do edital abaixo que ela cobra (o mais específico) e ligue a questão a UM item só: nunca conte a mesma questão em dois itens. Questão anulada CONTA normalmente: a banca a cobrou, então ligue-a ao item como qualquer outra (ela conta uma vez só). Questão que teve o gabarito alterado também conta. Questão que não cabe em nenhum item, ignore.`
       : `Vou te mandar a árvore de assuntos do Tec Concursos com o número de questões${daBanca} em cada assunto. Para cada assunto, identifique o item do edital abaixo a que ele corresponde e some as questões no item. Assunto que não cabe em nenhum item, ignore.`
   const formato =
     tipo === 'provas'

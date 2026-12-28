@@ -18,7 +18,7 @@ export interface FichaProva {
   data: string
   /** Questões da prova objetiva; null = não informado. */
   total: number | null
-  /** Questões anuladas (não entram na contagem). */
+  /** Questões anuladas: só informação, elas contam na incidência como as outras. */
   anuladas: number
   /** De onde vieram as contagens (IA, Tec, à mão…). */
   fonte: string
@@ -159,15 +159,23 @@ export function provaRepetida<T extends Identificacao>(f: Identificacao, lista: 
 }
 
 /**
- * Escala da prova: se as contagens somam mais questões do que a prova tem (já sem as anuladas),
- * alguma questão foi ligada a mais de um assunto. Reduz tudo na mesma proporção para a prova
- * valer no máximo o total dela. Sem o total da prova, não mexe.
+ * Escala da prova: se as contagens somam mais questões do que a prova tem, alguma questão foi ligada a
+ * mais de um assunto. Reduz tudo na mesma proporção para a prova valer no máximo o total dela.
+ * Questão anulada CONTA (a banca a cobrou): o nº de anuladas é só informação e não reduz nada.
+ * Sem o total da prova, não mexe.
  */
 export function escalaDaProva(p: { total: number | null; anuladas: number; contagens: Record<string | number, number> }): number {
   const soma = Object.values(p.contagens).reduce((s, v) => s + v, 0)
   if (p.total === null || p.total <= 0 || soma <= 0) return 1
-  const limite = Math.max(1, p.total - Math.max(0, p.anuladas))
+  const limite = Math.max(1, p.total)
   return soma > limite ? limite / soma : 1
+}
+
+/** A prova tem anuladas e as contagens só somam o resto: a IA provavelmente deixou as anuladas de fora. */
+export function possivelmenteSemAnuladas(p: { total: number | null; anuladas: number; contagens: Record<string | number, number> }): boolean {
+  if (p.total === null || p.anuladas <= 0) return false
+  const soma = Object.values(p.contagens).reduce((s, v) => s + v, 0)
+  return soma > 0 && soma <= p.total - p.anuladas + 0.5
 }
 
 export const somaDaProva = (p: { contagens: Record<string | number, number> }) => Object.values(p.contagens).reduce((s, v) => s + v, 0)

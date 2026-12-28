@@ -18,7 +18,7 @@ import {
   previaDoReprocesso,
   aplicarReprocesso,
 } from './centralProvas'
-import { fichaVazia, type ProvaAnterior } from './provasAnteriores'
+import { fichaVazia, possivelmenteSemAnuladas, type ProvaAnterior } from './provasAnteriores'
 import { provasDoEstado, type Rascunho } from './importacao'
 import { dominioDoItem } from './central.test.helpers'
 import { prioridadesDasMaterias } from './dominioMateria'
@@ -160,10 +160,10 @@ describe('gerenciar provas', () => {
     const corr = corrigirClassificacao(um, id, { 1: 3, 2: 3, 3: 1, 4: 2 }, HOJE).estado
     expect(corr.editalItens.find((i) => i.n === 4)?.incid).toBe(2)
     expect(provasDoEstado(corr)[0].confianca?.[4]).toBe(1)
-    // gabarito: 3 anuladas num total de 9 → no máximo 6 questões contam
+    // gabarito: 3 anuladas num total de 9 → anulada conta, nada é reduzido (as contagens somam 9)
     const gab = atualizarGabarito(corr, id, 3, HOJE).estado
     const soma = gab.editalItens.reduce((s, i) => s + (i.incid ?? 0), 0)
-    expect(soma).toBeCloseTo(6, 5)
+    expect(soma).toBeCloseTo(9, 5)
     expect(provasDoEstado(gab)[0].gabaritoEm).toBe(HOJE)
     // reprocessar com o texto guardado volta às contagens do texto
     const r = previaDoReprocesso(gab, id)!
@@ -302,5 +302,30 @@ describe('teste 12: preservação dos dados', () => {
     if (volta.ok) expect(JSON.stringify(volta.cofre.atual.central)).toBe(JSON.stringify(depois.central))
     const semCentral = { ...depois, central: undefined }
     expect(semCentral.editalItens).toEqual(depois.editalItens)
+  })
+})
+
+describe('anuladas contam na incidência', () => {
+  it('prova com anuladas não é reduzida; a migração refaz a incidência de quem foi reduzido pela regra antiga', () => {
+    const { e } = plano()
+    // 10 questões contadas numa prova de 10 com 2 anuladas: pela regra antiga valeria 8
+    const prova = nova(e, 'Alfa (6)\nBeta (3)\nGama (1)', ficha({ total: 10, anuladas: 2 }))
+    const depois = incorporarProva(e, prova, { hoje: HOJE }).estado
+    expect(depois.editalItens.reduce((s, i) => s + (i.incid ?? 0), 0)).toBeCloseTo(10, 5)
+    expect(provasDoEstado(depois)[0].anuladas).toBe(2)
+    // estado gravado com a incidência reduzida (regra antiga): ao abrir, volta a 10
+    const antigo = { ...depois, editalItens: depois.editalItens.map((i) => (i.incid ? { ...i, incid: i.incid * 0.8 } : i)) }
+    const aberto = migrar(JSON.parse(JSON.stringify(antigo)))
+    expect(aberto.editalItens.reduce((s, i) => s + (i.incid ?? 0), 0)).toBeCloseTo(10, 5)
+    expect(aberto.log).toEqual(antigo.log)
+    expect(aberto.sessoes).toEqual(antigo.sessoes)
+  })
+
+  it('avisa quando as contagens são só o total menos as anuladas', () => {
+    const { e } = plano()
+    const previa = previaDaProva(e, ficha({ total: 10, anuladas: 2 }), 'Alfa (5)\nBeta (3)', 'x')
+    expect(previa.avisos.join(' ')).toMatch(/deixou as anuladas de fora/)
+    expect(possivelmenteSemAnuladas({ total: 10, anuladas: 2, contagens: { 1: 5, 2: 3 } })).toBe(true)
+    expect(possivelmenteSemAnuladas({ total: 10, anuladas: 2, contagens: { 1: 6, 2: 4 } })).toBe(false)
   })
 })

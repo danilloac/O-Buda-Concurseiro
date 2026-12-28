@@ -63,7 +63,7 @@ export function FichaDaProva({ prova, onMudar, onTirar }: { prova: ProvaComConta
       {escala < 1 && (
         <p className="aviso-ia discreto">
           Contei {soma} questões numa prova de {prova.total}
-          {prova.anuladas ? ` (${prova.anuladas} anulada(s))` : ''}: alguma questão foi ligada a mais de um assunto. Na conta, esta prova vale no máximo o total dela: reduzo todas as contagens na mesma proporção
+: alguma questão foi ligada a mais de um assunto. Na conta, esta prova vale no máximo o total dela: reduzo todas as contagens na mesma proporção
           ({Math.round(escala * 100)}%).
         </p>
       )}

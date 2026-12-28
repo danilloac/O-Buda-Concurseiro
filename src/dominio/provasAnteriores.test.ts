@@ -78,8 +78,9 @@ describe('datas e identificação', () => {
 })
 
 describe('anuladas e questão em dois assuntos', () => {
-  it('reduz as contagens quando passam do total (já sem as anuladas)', () => {
-    expect(escalaDaProva({ total: 60, anuladas: 2, contagens: { 1: 40, 2: 30 } })).toBeCloseTo(58 / 70)
+  it('reduz as contagens só quando passam do total; anulada conta e não reduz nada', () => {
+    expect(escalaDaProva({ total: 60, anuladas: 2, contagens: { 1: 40, 2: 30 } })).toBeCloseTo(60 / 70)
+    expect(escalaDaProva({ total: 60, anuladas: 2, contagens: { 1: 40, 2: 20 } })).toBe(1)
     expect(escalaDaProva({ total: 60, anuladas: 0, contagens: { 1: 40, 2: 20 } })).toBe(1)
     expect(escalaDaProva({ total: null, anuladas: 0, contagens: { 1: 999 } })).toBe(1)
   })

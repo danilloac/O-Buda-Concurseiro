@@ -2,6 +2,8 @@ import type { EstadoApp, GiroAtual, Materia, Parametros } from '../dominio/tipos
 import { MATERIAS, PESOS_PLANILHA, giroInicial, historicoInicial, lembretesIniciais, logInicial, parametrosIniciais } from './inicial'
 import { errosIniciais } from './erros-inicial'
 import { EDITAL } from './edital'
+import { aplicarCriterioDasProvas } from '../dominio/importacao'
+import { criterioDoPlano } from '../dominio/incidencia'
 
 /** Atualiza um estado salvo por uma versão anterior do app. */
 export function migrar(bruto: unknown): EstadoApp {
@@ -60,6 +62,13 @@ export function migrar(bruto: unknown): EstadoApp {
     // v9 tinha matérias só com núcleo: núcleo e cauda ficam abertos em todas
     // (quem não usa marca "Matéria de caderno único").
     e = { ...e, versao: 10, materias: (e.materias ?? []).map((m) => ({ ...m, temCauda: true })) }
+  }
+  // Regra de 28/12/2026: questão anulada conta na incidência. Provas com anuladas foram reduzidas pela regra antiga
+  // ao gravar a incidência dos itens; refaz esse cálculo (idempotente: só deriva dos números das próprias provas).
+  const provas = (e as Partial<EstadoApp>).provasAnteriores
+  if (provas?.some((p) => p.anuladas > 0 && p.total !== null)) {
+    const antes = e as EstadoApp
+    e = aplicarCriterioDasProvas(antes, criterioDoPlano(antes))
   }
   return e as EstadoApp
 }
