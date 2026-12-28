@@ -15,6 +15,8 @@ export interface NovaSessao {
   topico?: string
   obs?: string
   origem?: SessaoEstudo['origem']
+  /** Id da sessão de foco que gerou este registro: com ele, concluir duas vezes (dois toques, duas abas) grava uma só. */
+  focoId?: string
 }
 
 /** A data cai no giro atual? (do início do giro em diante) */
@@ -24,6 +26,7 @@ export const noGiroAtual = (e: Pick<EstadoApp, 'giro'>, data: string) => data >=
 export function registrarSessao(e: EstadoApp, n: NovaSessao): EstadoApp {
   const minutos = Math.max(0, Math.round(n.minutos))
   if (minutos <= 0) return e
+  if (n.focoId && (e.sessoes ?? []).some((s) => s.focoId === n.focoId)) return e
   const conta = noGiroAtual(e, n.data)
   const sessao: SessaoEstudo = {
     id: novoId(),
@@ -35,6 +38,7 @@ export function registrarSessao(e: EstadoApp, n: NovaSessao): EstadoApp {
     obs: (n.obs ?? '').trim(),
     origem: n.origem ?? 'registro',
     giro: conta ? e.giro.numero : 0,
+    ...(n.focoId ? { focoId: n.focoId } : {}),
   }
   let novo: EstadoApp = { ...e, sessoes: [...(e.sessoes ?? []), sessao] }
   if (conta) {

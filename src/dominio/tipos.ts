@@ -276,6 +276,8 @@ export interface SessaoEstudo {
   obs: string
   origem: 'registro' | 'foco' | 'giro' // giro = +5/−5 na tela Giro ou minutos antigos que ganharam data
   giro: number // giro em que somou (0 = antes do giro atual, só fica no histórico)
+  /** Sessão do modo foco que gerou este registro (evita gravar a mesma sessão duas vezes). Ausente nos registros antigos e nos manuais. */
+  focoId?: string
 }
 
 export interface EstadoApp {

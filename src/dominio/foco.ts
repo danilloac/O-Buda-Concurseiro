@@ -18,6 +18,10 @@ export interface Relogio {
   focoMin: number
   pausaMin: number
   avisouFim: boolean // o timer já tocou
+  /** Tempo de pausa já acumulado (pausas manuais e intervalos do pomodoro). Não conta como estudo. Ausente nas sessões antigas = 0. */
+  pausaMs?: number
+  /** Quando a pausa manual começou (Date.now); 0 ou ausente = não está em pausa manual. */
+  pausadoEm?: number
 }
 
 export function novoRelogio(alvoMin: number, focoMin = 25, pausaMin = 5, modo: ModoFoco = 'timer'): Relogio {
@@ -33,20 +37,53 @@ export function novoRelogio(alvoMin: number, focoMin = 25, pausaMin = 5, modo: M
     focoMin: Math.max(1, focoMin),
     pausaMin: Math.max(1, pausaMin),
     avisouFim: false,
+    pausaMs: 0,
+    pausadoEm: 0,
+  }
+}
+
+/** Relógio salvo no formato antigo (sem pausa contada) ou com lixo: devolve um relógio válido, sem perder o estudo. */
+export function normalizar(bruto: unknown): Relogio | null {
+  if (!bruto || typeof bruto !== 'object') return null
+  const b = bruto as Partial<Relogio>
+  const num = (v: unknown, padrao: number, min = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= min ? v : padrao)
+  const modo: ModoFoco = b.modo === 'cronometro' || b.modo === 'pomodoro' ? b.modo : 'timer'
+  return {
+    modo,
+    rodando: b.rodando === true,
+    ultimoTick: num(b.ultimoTick, 0),
+    estudoMs: num(b.estudoMs, 0),
+    fase: b.fase === 'pausa' ? 'pausa' : 'foco',
+    faseMs: num(b.faseMs, 0),
+    ciclos: Math.floor(num(b.ciclos, 0)),
+    alvoMin: Math.max(1, Math.round(num(b.alvoMin, 30, 1))),
+    focoMin: Math.max(1, num(b.focoMin, 25, 1)),
+    pausaMin: Math.max(1, num(b.pausaMin, 5, 1)),
+    avisouFim: b.avisouFim === true,
+    pausaMs: num(b.pausaMs, 0),
+    pausadoEm: num(b.pausadoEm, 0),
   }
 }
 
 export function iniciar(r: Relogio, agora: number): Relogio {
-  return r.rodando ? r : { ...r, rodando: true, ultimoTick: agora }
+  if (r.rodando) return r
+  const parada = r.pausadoEm ? Math.max(0, agora - r.pausadoEm) : 0
+  return { ...r, rodando: true, ultimoTick: agora, pausaMs: (r.pausaMs ?? 0) + parada, pausadoEm: 0 }
 }
 
 export function pausar(r: Relogio, agora: number): Relogio {
   if (!r.rodando) return r
-  return { ...avancar(r, agora).relogio, rodando: false }
+  return { ...avancar(r, agora).relogio, rodando: false, pausadoEm: agora }
 }
 
 export function zerar(r: Relogio): Relogio {
-  return { ...r, rodando: false, estudoMs: 0, fase: 'foco', faseMs: 0, ciclos: 0, avisouFim: false }
+  return { ...r, rodando: false, estudoMs: 0, fase: 'foco', faseMs: 0, ciclos: 0, avisouFim: false, pausaMs: 0, pausadoEm: 0 }
+}
+
+/** Tempo de pausa até `agora`, separado do estudo: pausas manuais (inclusive a em andamento) e intervalos do pomodoro. */
+export function pausaTotalMs(r: Relogio, agora: number): number {
+  const emAndamento = !r.rodando && r.pausadoEm ? Math.max(0, agora - r.pausadoEm) : 0
+  return (r.pausaMs ?? 0) + emAndamento
 }
 
 /** Troca o modo mantendo o tempo já estudado. */
@@ -75,6 +112,7 @@ export function avancar(r: Relogio, agora: number): { relogio: Relogio; eventos:
     const passo = Math.min(resta, dur - n.faseMs)
     n.faseMs += passo
     if (n.fase === 'foco') n.estudoMs += passo
+    else n.pausaMs = (n.pausaMs ?? 0) + passo
     resta -= passo
     if (n.faseMs >= dur) {
       if (n.fase === 'foco') {
