@@ -8,7 +8,7 @@ Origem: `prompt-correcao-buda-concurseiro.md`, seção P0.3. Vale sobre o arquiv
 | --- | --- | --- |
 | Séries por ano, com numerador, denominador, provas e cobertura | Implementado (por ano e por assunto; banca/cargo entram pelo filtro e pelo peso de semelhança já existentes) | `tendencia.ts` `calcularTendencias`, `serieDasProvas` |
 | Normalizar por oportunidades (total da prova) | Implementado: taxa = questões ÷ total; com a recência ligada, a prova entra reescalada ao total médio | `incidenciaDasProvas` (provasAnteriores.ts) |
-| Pesos de similaridade, recência e qualidade; meia-vida inicial de 2 anos | Recência (2 anos) e semelhança implementadas e ajustáveis. **Qualidade**: não há peso extra; cobertura parcial já baixa a taxa (denominador é o total da prova) e aparece na cobertura da prova | `MEIA_VIDA_PADRAO = 2` |
+| Pesos de similaridade, recência e qualidade; meia-vida inicial de 2 anos | Recência (2 anos) e semelhança implementadas e ajustáveis. **Qualidade**: não há peso extra; o denominador da taxa são as questões com destino conhecido (classificadas + fora do edital); questão sem classificação é desconhecida e não conta, e prova com cobertura média abaixo de 80% reduz a confiança da tendência em um nível | `MEIA_VIDA_PADRAO = 2` |
 | Cadernos duplicados | Já tratado na etapa 1 (mesmo exame em outro caderno entra desativado) | `centralProvas.ts` |
 | Histórica simples, taxa recente, anterior, ponderada, tendência, variação em p.p., força, confiança, amostra efetiva, recorte | Implementado | `TendenciaDoAssunto` |
 | Taxa anterior zero sem razão infinita; falta de prova não é queda | Implementado: só pontos percentuais; sem prova recente/anterior ou com menos de 3 provas datadas = "inconclusiva" | `calcularTendencias` |
@@ -34,7 +34,7 @@ Não feito (fora desta etapa): peso de qualidade da prova; calibrar automaticame
 
 ## Fórmulas e parâmetros (`PARAMETROS_TENDENCIA`)
 
-- Taxa da prova p no assunto i: `c(p,i) ÷ total(p)`, com `c` já reduzido se a prova tinha contagem acima do total.
+- Taxa da prova p no assunto i: `c(p,i) ÷ oportunidades(p)`, com oportunidades = classificadas (já com a escala) + fora do edital (nunca as sem classificação), com `c` já reduzido se a prova tinha contagem acima do total.
 - Histórica simples: `Σ c ÷ Σ total`.
 - Peso da prova: `0,5^(idade ÷ meia-vida) × semelhança` (idade medida até a data de referência; prova sem data fica com peso de recência neutro, 1, e sem entrar nas janelas de tendência).
 - Ponderada: `Σ peso·c ÷ Σ peso·total`. Previsão = ponderada × multiplicador (se o ajuste vale).
