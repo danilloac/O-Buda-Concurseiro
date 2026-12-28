@@ -72,6 +72,14 @@ export interface QuadroConcurso {
   historico: EntradaDoQuadro[]
 }
 
+/**
+ * Quadro "preenchido" = a pessoa informou algo que muda a conta: questões por matéria, regras, importância ou conclusão.
+ * Um quadro que só guarda a versão do edital (criado por retificações antigas) não conta e não liga o cálculo por concurso.
+ * Nada é apagado: o quadro continua salvo.
+ */
+export const quadroPreenchido = (q: QuadroConcurso | undefined): boolean =>
+  !!q && (Object.keys(q.materias).length > 0 || (!!q.regras && Object.keys(q.regras).length > 0) || q.prioridade !== undefined || !!q.concluidoEm)
+
 export const quadroVazio = (): QuadroConcurso => ({ v: 1, versao: 0, materias: {}, historico: [] })
 export const quadroDe = (e: Pick<EstadoApp, 'quadros'>, concurso: string): QuadroConcurso | undefined => e.quadros?.[concurso]
 
@@ -122,11 +130,11 @@ export interface ConcursoVivo {
 
 /**
  * Os concursos que valem nas prioridades do plano, com o peso de cada um. Só devolve algo quando o plano tem 2 ou mais
- * concursos E a pessoa já preencheu o quadro de algum: sem isso, a conta é a de sempre (um quadro só para o plano).
+ * concursos E a pessoa já preencheu o quadro de algum (ver `quadroPreenchido`; quadro só com a versão do edital não vale): sem isso, a conta é a de sempre (um quadro só para o plano).
  */
 export function concursosVivos(e: Pick<EstadoApp, 'editalItens' | 'provas' | 'quadros'>, hoje: string): ConcursoVivo[] | null {
   const nomes = concursosDoPlano(e)
-  if (!nomes.length || !e.quadros || !Object.keys(e.quadros).length) return null
+  if (!nomes.length || !e.quadros || !Object.values(e.quadros).some(quadroPreenchido)) return null
   return nomes.map((nome) => ({ nome, peso: pesoDoConcurso(e, nome, hoje) }))
 }
 

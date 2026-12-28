@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aplicarRetificacao } from './centralEdital'
 import { AGORA, HOJE, comTrt4, comTrt8, plano as planoDeConcursos } from './concursos.test.helpers'
 import { concursoDoItem } from './edital'
+import { concursosVivos, definirQuestoesDaMateria, quadroPreenchido, salvarQuadro } from './quadroConcurso'
 import { assuntosDoEstado } from './dominioAssunto'
 import { pontosPorHora, prioridadesDasMaterias, rotuloDeGanho } from './dominioMateria'
 import { linhasDoGiro, planoDoDia } from './giro'
@@ -220,17 +221,56 @@ describe('Hoje: antes e depois com dados de teste (7 matérias, 5 vagas, 8 h)', 
 
   it('antes: a cota igual para todas empata o ranking e o ganho bruto decide; depois: entram as que rendem por hora de intervenção', () => {
     expect(ordem(antes)).toEqual(['m1', 'm2', 'm7', 'm3', 'm4'])
-    expect(ordem(depois)).toEqual(['m6', 'm1', 'm3', 'm5', 'm7'])
+    expect(ordem(depois)).toEqual(['m6', 'm1', 'm3', 'm7', 'm2'])
   })
 
-  it('as matérias de edital enorme (12 a 14 assuntos) deixam de passar na frente das de edital curto com ganho parecido', () => {
+  it('o tamanho do edital pesa só até 5 intervenções: m2 (12 assuntos) custa 5 unidades, m1 (2 assuntos) custa 2, com o mesmo ganho', () => {
     const p = prio(e)
     expect(p.get('m2')!.ganho).toBeCloseTo(p.get('m1')!.ganho, 9)
-    expect(p.get('m1')!.porHora).toBeGreaterThan(p.get('m2')!.porHora * 4)
+    expect(p.get('m2')!.horas / p.get('m1')!.horas).toBeCloseTo(5 / 2, 6)
   })
 
   it('a ordem do Hoje continua sendo a do plano do dia (a matéria com plano de recuperação não passa na frente por isso)', () => {
     expect(ordem(depois).length).toBe(5)
     expect(new Set(ordem(depois)).size).toBe(5)
+  })
+})
+
+describe('o mesmo conteúdo fatiado em 5 ou em 14 itens rende o mesmo por hora', () => {
+  const com = (k: number) => {
+    const e = planoDeSete()
+    const itens = e.editalItens.filter((i) => i.materiaId !== 'm3')
+    const novos: ItemEdital[] = Array.from({ length: k }, (_, i) => ({ n: 1000 + i, bloco: 'Gerais', materiaId: 'm3', item: `fatia ${i + 1}`, edital: '', nivel: 1 }))
+    return { ...e, editalItens: [...itens, ...novos], materias: e.materias.map((m) => (m.id === 'm3' ? { ...m, itensEdital: k } : m)) }
+  }
+  it('mesma matéria, mesmas questões e mesmo domínio: o retorno e a ordem não mudam com o nº de itens (a partir de 5)', () => {
+    const a = prio(com(5)).get('m3')!
+    const b = prio(com(14)).get('m3')!
+    expect(a.ganho).toBeCloseTo(b.ganho, 9)
+    expect(b.horas).toBeCloseTo(a.horas, 6)
+    expect(b.porHora).toBeCloseTo(a.porHora, 6)
+    // as outras matérias não se mexem, e m3 continua exatamente no mesmo lugar da escala
+    const x = pontosPorHora(prio(com(5)))
+    const y = pontosPorHora(prio(com(14)))
+    for (const [id, v] of x) expect(y.get(id)!).toBeCloseTo(v, 6)
+  })
+})
+
+describe('quadro vazio já gravado por retificação antiga', () => {
+  it('um quadro só com a versão do edital não liga o cálculo por concurso nem muda o Hoje, e nada é apagado', () => {
+    const e = planoDeConcursos()
+    const gravado: EstadoApp = { ...e, quadros: { 'TRT 8': { v: 1, versao: 1, versaoEdital: 'Retificação 1', materias: {}, historico: [{ versao: 1, em: AGORA, resumo: 'Edital: Retificação 1' }] } } }
+    expect(quadroPreenchido(gravado.quadros!['TRT 8'])).toBe(false)
+    expect(concursosVivos(gravado, HOJE)).toBeNull()
+    expect(ganhoTotal(gravado)).toBeCloseTo(ganhoTotal(e), 9)
+    const p1 = prio(gravado)
+    const p0 = prio(e)
+    for (const [id, p] of p0) expect(p1.get(id)!.porHora).toBeCloseTo(p.porHora, 9)
+    expect(gravado.quadros!['TRT 8']).toBeDefined()
+    // com qualquer informação de verdade (questões, regras, importância ou conclusão) volta a valer
+    const comQuestoes = definirQuestoesDaMateria(gravado, 'TRT 8', 'port', 20, 'oficial', AGORA)
+    expect(concursosVivos(comQuestoes, HOJE)).not.toBeNull()
+    const comPrioridade = salvarQuadro(gravado, 'TRT 8', { prioridade: 'alta' }, 'x', AGORA)
+    expect(concursosVivos(comPrioridade, HOJE)).not.toBeNull()
   })
 })

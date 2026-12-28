@@ -29,5 +29,21 @@ export function custoDaIntervencao(p: Pick<Parametros, 'minPorRevisao' | 'minPor
   return { estudo, reavaliacao, total: estudo + reavaliacao }
 }
 
+/**
+ * Um assunto que é 1/REFERENCIA ou mais da matéria custa uma intervenção inteira; os menores custam a parte proporcional.
+ * Assim o custo da matéria vale no máximo REFERENCIA intervenções e não depende de como o edital fatia o mesmo conteúdo
+ * (5 ou 14 itens com os mesmos pontos dão o mesmo retorno). Piso de 15 min por assunto (passada mínima).
+ */
+export const REFERENCIA_DE_ASSUNTOS = 5
+const PISO_DO_ASSUNTO_H = 15 / 60
+
+export function custoDoAssunto(p: Pick<Parametros, 'minPorRevisao' | 'minPorInedita'>, critico: boolean, parte: number): CustoDaIntervencao {
+  const cheio = custoDaIntervencao(p, critico)
+  const f = Math.min(1, Math.max(0, parte) * REFERENCIA_DE_ASSUNTOS)
+  const total = Math.max(PISO_DO_ASSUNTO_H, cheio.total * f)
+  const k = cheio.total > 0 ? total / cheio.total : 0
+  return { estudo: cheio.estudo * k, reavaliacao: cheio.reavaliacao * k, total }
+}
+
 /** Pontos por hora sem dividir por zero: custo ou ganho nulos dão 0. */
 export const retornoPorHora = (ganho: number, horas: number): number => (ganho > 0 && horas > 0 ? ganho / horas : 0)

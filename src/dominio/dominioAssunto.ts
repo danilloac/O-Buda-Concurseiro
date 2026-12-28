@@ -16,7 +16,7 @@ import { partesDosItens } from './incidencia'
 import { diasAteProva, fatorDePrioridade, VERSAO_PRIORIDADE, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
-import { custoDaIntervencao, retornoPorHora } from './custoIntervencao'
+import { custoDoAssunto, retornoPorHora } from './custoIntervencao'
 import type { EstadoApp } from './tipos'
 import { fraseDaTendencia, tendenciaDoPlano } from './tendenciaPlano'
 import type { TendenciaDoAssunto } from './tendencia'
@@ -244,7 +244,7 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
       // Custo de reavaliação = as 10 questões inéditas do plano de recuperação (15 se crítico), as mesmas de recuperacao.ts.
       // Faixa: quanto menos confiança no domínio, mais largo o intervalo (±5 alta, ±10 média, ±20 baixa ou sem dados).
       const margem = dominio.confianca === 'alta' ? 0.05 : dominio.confianca === 'média' ? 0.1 : 0.2
-      const custo = custoDaIntervencao(e.parametros, dominio.estado === 'Crítico')
+      const custo = custoDoAssunto(e.parametros, dominio.estado === 'Crítico', parte)
       const custoReavaliacao = custo.reavaliacao
       const horasTotais = custo.total
       const zonaDoItem = zona.get(chave(m.nome, i.item)) ?? false
@@ -330,7 +330,7 @@ export function rotuloDoAssunto(a: Assunto): string[] {
     )
   if (a.ganho > 0.0005)
     out.push(
-      `Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} ponto por hora do assunto (faixa de ${num(a.porHoraFaixa.min)} a ${num(a.porHoraFaixa.max)}): é o ganho dividido por cerca de ${num(a.horasAteReavaliar, 1)} h até reavaliar (uma sessão de teoria de ${Math.round(a.horasAteReavaliar * 60 - a.custoReavaliacao * 60)} min mais ${Math.round(a.custoReavaliacao * 60)} min de questões inéditas para confirmar o resultado). O tempo ideal do ciclo é só a cota da agenda e não entra na conta. Estimativa, não garantia. Cálculo ${a.versaoCalculo}.`,
+      `Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} ponto por hora do assunto (faixa de ${num(a.porHoraFaixa.min)} a ${num(a.porHoraFaixa.max)}): é o ganho dividido por cerca de ${num(a.horasAteReavaliar, 1)} h até reavaliar (teoria de ${Math.round(a.horasAteReavaliar * 60 - a.custoReavaliacao * 60)} min mais ${Math.round(a.custoReavaliacao * 60)} min de questões inéditas para confirmar o resultado, proporcional ao tamanho do assunto na matéria). O tempo ideal do ciclo é só a cota da agenda e não entra na conta. Estimativa, não garantia. Cálculo ${a.versaoCalculo}.`,
     )
   if (a.novo && a.dominio.resolvidas === 0) out.push('Diagnóstico de assunto novo: uma passada curta de questões para saber onde você está, dentro do tempo desta matéria.')
   if (a.fraseTendencia) out.push(a.fraseTendencia)
