@@ -1,6 +1,6 @@
 import { somarDias as addDias } from './evolucao'
 import { assuntosDoEstado, pontuacao, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
-import { infoDaCausa, resumoDasCausas, sugestoesDeCausa, type SugestaoDeCausa } from './causasErros'
+import { infoDaCausa, intervencaoDaTag, resumoDasCausas, sugestoesDeCausa, tagsDe, type SugestaoDeCausa } from './causasErros'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
 import { MAX_MATERIAS_POR_DIA, MAX_PASSADA_MIN, MIN_PASSADA_MIN } from './giro'
@@ -87,7 +87,8 @@ export function atividadesDaCausa(e: EstadoApp, causa: CausaErro | null, ctx: Co
   const teoria = ctx.critico ? 30 : 20
   const nq = questoesDeReavaliacao(ctx)
   const novas = { titulo: `${nq} questões inéditas`, como: 'Questões que você ainda não fez: elas dizem se o plano funcionou.', minutos: q(nq) }
-  switch (causa) {
+  // Cada tag escolhe a intervenção que usa; tag sem intervenção escolhida cai no diagnóstico.
+  switch (intervencaoDaTag(e, causa)) {
     case 'teoria':
       return [{ titulo: 'Teoria direcionada', como: 'Estudar só este assunto no material, sem abrir outros.', minutos: teoria }, novas]
     case 'esquecimento':
@@ -174,8 +175,8 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
     const prazoSugerido = proximaProva && proximaProva <= prazoPadrao ? addDias(proximaProva, -1) : prazoPadrao
     const ini = iniciados.get(chave)
     let causaTexto: string
-    if (r.predominante) causaTexto = `${infoDaCausa(r.predominante).nome}: ${r.porCausa[0].qtd} de ${r.marcados} erros com causa marcada.`
-    else if (sug) causaTexto = `Causa provável, a confirmar: ${infoDaCausa(sug.causa).nome.toLowerCase()} (confiança ${sug.confianca === 'media' ? 'média' : 'baixa'}). ${sug.evidencia} Enquanto você não confirmar, o plano começa por um diagnóstico.`
+    if (r.predominante) causaTexto = `${infoDaCausa(r.predominante, tagsDe(e)).nome}: ${r.porCausa[0].qtd} de ${r.marcados} erros com causa confirmada${r.porCausa[0].doCaderno ? ` (${r.porCausa[0].doCaderno} lidos do caderno do Tec)` : ' à mão'}.`
+    else if (sug) causaTexto = `Causa provável, a confirmar: ${infoDaCausa(sug.causa, tagsDe(e)).nome.toLowerCase()} (confiança ${sug.confianca === 'media' ? 'média' : 'baixa'}). ${sug.evidencia} Enquanto você não confirmar, o plano começa por um diagnóstico.`
     else if (r.marcados > 0) causaTexto = `Sem causa predominante ainda (${r.marcados} erro${r.marcados > 1 ? 's' : ''} com causa marcada).`
     else causaTexto = 'Causa não informada: marque a causa dos erros para o plano escolher a intervenção.'
     return {

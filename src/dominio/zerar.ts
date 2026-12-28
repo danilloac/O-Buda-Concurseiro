@@ -42,7 +42,7 @@ export function zerarRegistros(e: EstadoApp, partes: ParteZerar[], hoje: string)
     n = { ...n, sessoes: [], agendadas: [], horasHoje: null, giro: { ...n.giro, marcacoes: {}, errosMin: 0 } }
   }
   if (z.has('questoes')) {
-    n = { ...n, log: [], causasErros: undefined, historicoBase: undefined, importacoes: [], tecBase: undefined, tecPlanilhaEm: undefined, errosTec: { leitura: '', materias: [], topicos: [] } }
+    n = { ...n, log: [], causasErros: undefined, causasCaderno: undefined, historicoBase: undefined, importacoes: [], tecBase: undefined, tecPlanilhaEm: undefined, errosTec: { leitura: '', materias: [], topicos: [] } }
   }
   if (z.has('simulados')) n = { ...n, simulados: [] }
   if (z.has('giros')) {
@@ -86,6 +86,10 @@ export function zerarQuestoes(e: EstadoApp, op: OpcoesZerarQuestoes = {}): Estad
     : undefined
   let n: EstadoApp = limparCausasSemLog({ ...e, log, historicoBase: historicoBase?.length ? historicoBase : undefined })
   if (n.causasErros?.length && (materiaId || !log.length)) n = { ...n, causasErros: materiaId ? n.causasErros.filter((c) => c.materiaId !== materiaId) : undefined }
+  if (n.causasCaderno?.length && (materiaId || !log.length)) {
+    const ficam = materiaId ? n.causasCaderno.filter((c) => c.materiaId !== materiaId) : []
+    n = { ...n, causasCaderno: ficam.length ? ficam : undefined }
+  }
   if (tecBase && e.tecBase) {
     const base = materiaId ? Object.fromEntries(Object.entries(e.tecBase).filter(([k]) => !k.startsWith(materiaId + '|'))) : {}
     n = { ...n, tecBase: Object.keys(base).length ? base : undefined, tecPlanilhaEm: Object.keys(base).length ? n.tecPlanilhaEm : undefined }

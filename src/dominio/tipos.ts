@@ -335,11 +335,43 @@ export interface EstadoApp {
   desafios?: DesafioCiclo[]
   /** Causa dos erros marcada à mão (opcional). Ausente = nenhuma marcada. */
   causasErros?: RegistroCausa[]
+  /** Tags de causa de erro (cada uma com o link do caderno do Tec e a intervenção). Ausente = as tags padrão. */
+  tagsErro?: TagErro[]
+  /** Causa lida dos cadernos de erros por tag do Tec: confirmada por quem leu, é a fotografia mais recente. */
+  causasCaderno?: CausaCaderno[]
   /** Planos de recuperação que a pessoa iniciou (os demais são só sugeridos). Ausente = nenhum. */
   recuperacoes?: RecuperacaoIniciada[]
 }
 
-export type CausaErro = 'teoria' | 'esquecimento' | 'interpretacao' | 'desatencao' | 'confusao' | 'calculo' | 'pratica' | 'chute' | 'tempo'
+/** Id de uma tag de causa. Padrão: teoria, esquecimento (Esqueci), interpretacao, desatencao, decoreba, e as anteriores (confusao, calculo, pratica, chute, tempo). Tags novas ganham ids próprios. */
+export type CausaErro = string
+
+/** Uma tag de causa de erro. */
+export interface TagErro {
+  id: string
+  nome: string
+  /** Mostrada nas fila e botões; ausente = o nome. */
+  curto?: string
+  /** Qual intervenção a recuperação usa para os erros dessa tag: o id de uma intervenção pronta, ou 'diagnostico'. */
+  intervencao: string
+  /** Link do caderno de erros dessa tag no Tec. Vazio = ainda não colado. */
+  link?: string
+  /** Aparece nos botões do Log. As outras ficam em "mais causas". */
+  principal: boolean
+}
+
+/** Erros de um tópico que estão no caderno de uma tag (fotografia da última leitura). */
+export interface CausaCaderno {
+  tag: string
+  materiaId: string
+  topico: string
+  /** Questões do tópico no caderno da tag = erros com essa causa. Não muda quando a questão é refeita. */
+  noCaderno: number
+  /** Dessas, refeitas e acertadas (já recuperadas). Informação: não soma questão nem mexe no acerto. */
+  refeitasAcertos: number
+  refeitasErros: number
+  leitura: string // AAAA-MM-DD
+}
 
 /** Causa de alguns erros de um tópico do Log. `qtd` erros receberam essa causa. */
 export interface RegistroCausa {

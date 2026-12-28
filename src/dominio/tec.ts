@@ -2,6 +2,7 @@ import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
 import { somarNaBase } from './tecPlanilha'
 import { idDoCaderno } from './marcos'
+import { acharTag, adicionarTag, aplicarCadernoDaTag, tagsDe, type LinhaCadernoTag } from './causasErros'
 import type { ErrosTec, EstadoApp, LogQuestao, Materia, ParteCaderno } from './tipos'
 
 /**
@@ -21,6 +22,15 @@ export interface LeituraTec {
    */
   cadernos?: CadernoTec[]
   erros?: { linhas: [string, string, number, number, number, number][]; substituir?: boolean }
+  /**
+   * Cadernos de erros por tag (Teoria, Esqueci, Interpretação, Desatenção, Decoreba, ou tags novas): dizem em que tópico
+   * e por que ele errou. Cada item é a leitura de UM caderno de tag, com as linhas
+   * [matéria, tópico, questões no caderno, refeitas acertos, refeitas erros] (como as de `erros`).
+   * Só grava a causa: não soma questões no Log nem muda o acerto. Ler de novo troca a leitura anterior da tag.
+   * `tag` é o nome ou o id da tag; nome que o app não conhece cria uma tag nova (intervenção: diagnóstico).
+   * Em partes: a primeira com substituir: true (o padrão), as seguintes com false.
+   */
+  causas?: { tag: string; linhas: [string, string, number, number, number][]; substituir?: boolean }[]
 }
 
 export interface CadernoTec {
@@ -45,6 +55,9 @@ export interface ResumoImportacao {
   /** Cadernos atualizados e os que ficaram sem saber se são raiz ou ramos (cadastre o link na tela Matérias). */
   cadernos?: number
   cadernosSemParte?: { id: string; materia: string }[]
+  /** Cadernos de tag lidos (a causa dos erros) e as tags novas que a leitura criou. */
+  causasTags?: { tag: string; topicos: number; erros: number }[]
+  tagsNovas?: string[]
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -74,6 +87,13 @@ export function validarLeituraTec(d: unknown): string | null {
   for (const [i, l] of (x.erros?.linhas ?? []).entries()) {
     if (!Array.isArray(l) || l.length < 6 || typeof l[0] !== 'string' || typeof l[1] !== 'string' || l.slice(2, 6).some((v) => inteiro(v) === null))
       return `Linha ${i + 1} dos erros: use [matéria, tópico, no caderno, refeitas acertos, refeitas erros, recorrentes].`
+  }
+  for (const [i, c] of (x.causas ?? []).entries()) {
+    if (!c || typeof c.tag !== 'string' || !c.tag.trim() || !Array.isArray(c.linhas)) return `Causa ${i + 1}: falta o nome da tag ou as linhas.`
+    for (const [j, l] of c.linhas.entries()) {
+      if (!Array.isArray(l) || l.length < 5 || typeof l[0] !== 'string' || typeof l[1] !== 'string' || l.slice(2, 5).some((v) => inteiro(v) === null))
+        return `Tag ${c.tag}, linha ${j + 1}: use [matéria, tópico, no caderno, refeitas acertos, refeitas erros].`
+    }
   }
   return null
 }
@@ -152,6 +172,27 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
     errosTec = { leitura: d.leitura, topicos, materias: materiasDosErros(topicos, e.errosTec.materias) }
   }
 
+  // Cadernos de erros por tag: só a causa (onde e por que errou). Não entra no Log.
+  let estadoCausas = e
+  const causasTags: { tag: string; topicos: number; erros: number }[] = []
+  const tagsNovas: string[] = []
+  for (const c of d.causas ?? []) {
+    let tag = acharTag(tagsDe(estadoCausas), c.tag)
+    if (!tag) {
+      const r = adicionarTag(estadoCausas, c.tag)
+      estadoCausas = r.estado
+      tag = r.tag!
+      tagsNovas.push(tag.nome)
+    }
+    const linhasTag: LinhaCadernoTag[] = []
+    for (const [materia, topico, noCaderno, refeitasAcertos, refeitasErros] of c.linhas) {
+      const materiaId = idDe(materia)
+      if (materiaId) linhasTag.push({ materiaId, topico, noCaderno, refeitasAcertos, refeitasErros })
+    }
+    estadoCausas = aplicarCadernoDaTag(estadoCausas, tag.id, linhasTag, d.leitura, c.substituir !== false)
+    causasTags.push({ tag: tag.nome, topicos: linhasTag.length, erros: linhasTag.reduce((s, l) => s + l.noCaderno, 0) })
+  }
+
   // Totais dos cadernos: guardam o número lido e o total em cada matéria.
   const semParte: { id: string; materia: string }[] = []
   let cadernosOk = 0
@@ -180,7 +221,7 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
   }
 
   const estado: EstadoApp = {
-    ...e,
+    ...estadoCausas,
     materias,
     log: [...e.log, ...linhas],
     tecBase: somarNaBase(e.tecBase, linhas),
@@ -197,6 +238,7 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
       topicosErros: d.erros?.linhas.length ?? 0,
       materiasNovas: novas,
       ...(d.cadernos ? { cadernos: cadernosOk, cadernosSemParte: semParte } : {}),
+      ...(d.causas ? { causasTags, tagsNovas } : {}),
     },
   }
 }

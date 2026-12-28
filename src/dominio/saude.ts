@@ -1,5 +1,5 @@
 import { assuntosQueMaisElevam, projetarNota } from './projecaoNota'
-import { infoDaCausa, resumoDasCausas } from './causasErros'
+import { infoDaCausa, resumoDasCausas, tagsDe } from './causasErros'
 import { diasEntre } from './datas'
 import { assuntosDoEstado, type Assunto } from './dominioAssunto'
 import { contar, pctVisto } from './edital'
@@ -262,7 +262,7 @@ function erros(e: EstadoApp, hoje: string): Indicador {
     parteErros >= L.concentracaoProblema && excesso >= L.excessoProblema ? 'problema' : parteErros >= L.concentracaoAtencao && excesso >= L.excessoAtencao ? 'atencao' : 'ok'
   const causas = resumoDasCausas(e, { materiaId: id })
   const detalhes = [`${materia} tem ${pct(parteErros)} dos erros e ${pct(parteQuestoes)} das questões (${topo.err} de ${err} erros).`]
-  if (causas.predominante) detalhes.push(`Causa predominante marcada: ${infoDaCausa(causas.predominante).nome.toLowerCase()}.`)
+  if (causas.predominante) detalhes.push(`Causa predominante marcada: ${infoDaCausa(causas.predominante, tagsDe(e)).nome.toLowerCase()}.`)
   else if (causas.semCausa > 0) detalhes.push(`${causas.semCausa} erros dela sem causa marcada.`)
   const temPlano = planosDeRecuperacao(e, hoje).some((p) => p.materiaId === id)
   return {
