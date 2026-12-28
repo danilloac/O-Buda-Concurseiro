@@ -4,6 +4,18 @@ import { regrasDe } from './notaSimulada'
 import { idDoNome, materiaNova, ordenarProvas } from './config'
 import { materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
+import { hojeISO } from './datas'
+import {
+  SEM_DADOS_ID,
+  chaveItem,
+  criterioPadrao,
+  incidenciaDasProvas,
+  provaRepetida,
+  type CriterioProvas,
+  type FichaProva,
+  type ProvaAnterior,
+  type ProvaRascunho,
+} from './provasAnteriores'
 
 // Assistente "Importar edital": PDF ou texto do edital → árvore de matérias e itens
 // (editável como texto), quadro de provas (questões e peso), incidência por item
@@ -37,6 +49,11 @@ export interface Rascunho {
   materias: MateriaRascunho[]
   /** Regras da Nota simulada lidas do edital (pela IA por fora); ausente = ficam as atuais. */
   regras?: Partial<RegrasNota> | null
+  /**
+   * Provas anteriores que sustentam a incidência dos itens (cada uma com a ficha e as questões por item).
+   * Contagem sem prova (resposta da IA com total só por item, itens editados) entra como "sem dados da prova".
+   */
+  provas?: ProvaRascunho[]
 }
 
 /** As regras do rascunho entram no plano? Ao somar outro concurso, só se o plano ainda não tem regras. */
@@ -746,6 +763,10 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   let n = base.reduce((max, i) => Math.max(max, i.n), 0)
   const novos: ItemEdital[] = []
   const vistos = new Set<number>()
+  // as provas anteriores: o estado de antes (só ao acrescentar) e o item do edital de cada contagem do rascunho
+  const baseProvas = o.modo === 'acrescentar' ? provasDoEstado(e) : []
+  const numeroDaChave = new Map<string, number>()
+  const ligados: { alvo: ItemEdital; mi: number; chave: string; incid: number }[] = []
 
   const vinc = vinculos(e.materias, r.materias)
   const tocadas = new Set<string>()
@@ -767,11 +788,17 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     const pct = pctDosItens(mr)
     for (const [k, it] of mr.itens.entries()) {
       const extra = { nivel: it.nivel, relev: it.relev, incid: it.incid, pct: pct[k] || 0 }
+      const chave = chaveItem(mr.nome, it.texto)
+      const ligar = (alvo: ItemEdital) => {
+        if (!numeroDaChave.has(chave)) numeroDaChave.set(chave, alvo.n)
+        ligados.push({ alvo, mi, chave, incid: it.incid })
+      }
       if (atualizar) {
         const igual = base.find((b) => !vistos.has(b.n) && b.materiaId === m!.id && b.item === it.texto)
         if (igual) {
           vistos.add(igual.n)
           Object.assign(igual, extra, { bloco: mr.bloco || igual.bloco })
+          ligar(igual)
           continue
         }
       } else if (!substituir) {
@@ -779,11 +806,14 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
         if (igual) {
           if (igual.edital && !/^ambos$/i.test(igual.edital)) igual.edital = 'Ambos'
           Object.assign(igual, extra)
+          ligar(igual)
           continue
         }
       }
       const edital = substituir || atualizar || !concurso ? '' : `Só ${concurso}`
-      novos.push({ n: ++n, bloco: mr.bloco, materiaId: m.id, item: it.texto, edital, ...extra })
+      const novo: ItemEdital = { n: ++n, bloco: mr.bloco, materiaId: m.id, item: it.texto, edital, ...extra }
+      novos.push(novo)
+      ligar(novo)
     }
   }
 
@@ -808,9 +838,15 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     notaSimulada = { ...atual, ...r.regras, blocos: { ...(substituir ? {} : atual.blocos), ...r.regras.blocos } }
   }
 
+  // provas anteriores: cada contagem fica na prova de onde veio e a incidência dos itens é derivada
+  // delas pelo critério do plano (sem filtro nem peso, dá a soma de sempre).
+  const provasAnt = provasDoRascunho(r, baseProvas, ligados, numeroDaChave)
+  aplicarIncidenciaDerivada(ligados, provasAnt, e.criterioProvas ?? criterioPadrao(r.banca.trim() || provasBancaDe(e)))
+
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
   return religar({
     ...e,
+    provasAnteriores: provasAnt.length || e.provasAnteriores ? provasAnt : undefined,
     notaSimulada,
     parametros: (substituir || atualizar) && concurso ? { ...e.parametros, concurso } : e.parametros,
     provas,
@@ -822,20 +858,218 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   })
 }
 
-/** Rascunho a partir do edital que já está no app (para refazer a incidência ou o quadro). */
-export function rascunhoDoEstado(e: EstadoApp): Rascunho {
+// ---------------------------------------------------------------- provas anteriores no plano
+
+/** Banca do concurso-alvo do plano (a da prova que leva o nome dele). */
+export function provasBancaDe(e: Pick<EstadoApp, 'provas' | 'parametros'>): string {
+  return e.provas.find((p) => semAcento(p.nome) === semAcento(e.parametros.concurso))?.banca ?? ''
+}
+
+/** As provas anteriores do plano. Sem elas guardadas, as contagens já somadas viram uma só, "sem dados da prova". */
+export function provasDoEstado(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'>): ProvaAnterior[] {
+  if (e.provasAnteriores) return e.provasAnteriores
+  const contagens: Record<number, number> = {}
+  for (const i of e.editalItens) if ((i.incid ?? 0) > 0) contagens[i.n] = i.incid ?? 0
+  if (!Object.keys(contagens).length) return []
+  return [
+    {
+      id: SEM_DADOS_ID,
+      concurso: '',
+      orgao: '',
+      cargo: '',
+      banca: '',
+      data: '',
+      total: null,
+      anuladas: 0,
+      fonte: 'Contagens somadas antes de existir a ficha da prova',
+      semDados: true,
+      contagens,
+    },
+  ]
+}
+
+const idLivre = (lista: { id: string }[], preferido: string) => {
+  let id = preferido || 'prova'
+  for (let k = 2; lista.some((p) => p.id === id); k++) id = `${preferido || 'prova'}-${k}`
+  return id
+}
+
+function juntarSemDados(lista: ProvaAnterior[], p: ProvaAnterior) {
+  const alvo = lista.find((x) => x.semDados)
+  if (!alvo) {
+    lista.push({ ...p, id: idLivre(lista, SEM_DADOS_ID), semDados: true })
+    return
+  }
+  for (const [n, q] of Object.entries(p.contagens)) alvo.contagens[Number(n)] = (alvo.contagens[Number(n)] ?? 0) + q
+}
+
+/** Provas do plano depois de aplicar o rascunho: as de antes (ao acrescentar), as do rascunho e o que sobrou sem prova. */
+function provasDoRascunho(r: Rascunho, base: ProvaAnterior[], ligados: { alvo: ItemEdital; chave: string; incid: number }[], numeroDaChave: Map<string, number>): ProvaAnterior[] {
+  const out: ProvaAnterior[] = base.map((p) => ({ ...p, contagens: { ...p.contagens } }))
+  const restante = new Map<string, number>()
+  for (const p of r.provas ?? []) {
+    const contagens: Record<number, number> = {}
+    for (const [chave, q] of Object.entries(p.contagens)) {
+      restante.set(chave, (restante.get(chave) ?? 0) + q)
+      const n = numeroDaChave.get(chave)
+      if (n !== undefined && q > 0) contagens[n] = (contagens[n] ?? 0) + q
+    }
+    if (!Object.keys(contagens).length) continue
+    const { contagens: _c, ...ficha } = p
+    const ap: ProvaAnterior = { ...ficha, contagens }
+    if (p.semDados) juntarSemDados(out, ap)
+    else if (!provaRepetida(ap, out)) out.push({ ...ap, id: idLivre(out, ap.id) })
+  }
+  // o que o rascunho tem a mais do que as provas dele explicam (IA que só deu o total por item, item editado)
+  const sobra: Record<number, number> = {}
+  for (const l of ligados) {
+    const usar = Math.min(l.incid, restante.get(l.chave) ?? 0)
+    restante.set(l.chave, (restante.get(l.chave) ?? 0) - usar)
+    if (l.incid - usar > 0.005) sobra[l.alvo.n] = (sobra[l.alvo.n] ?? 0) + (l.incid - usar)
+  }
+  if (Object.keys(sobra).length) {
+    juntarSemDados(out, { id: SEM_DADOS_ID, concurso: '', orgao: '', cargo: '', banca: '', data: '', total: null, anuladas: 0, fonte: 'Contagens sem dados da prova', semDados: true, contagens: sobra })
+  }
+  return out
+}
+
+/**
+ * A incidência de cada item passa a ser a derivada das provas pelo critério do plano (com o critério
+ * padrão é a soma das contagens). Se o critério deixasse todos os itens sem contagem, mantém as contagens.
+ */
+function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; incid: number }[], provas: ProvaAnterior[], criterio: CriterioProvas) {
+  if (!provas.length) return
+  const inc = incidenciaDasProvas(provas, criterio, hojeISO())
+  const valor = (l: { alvo: ItemEdital }) => inc.porItem.get(l.alvo.n) ?? 0
+  const antes = ligados.reduce((t, l) => t + l.incid, 0)
+  const depois = ligados.reduce((t, l) => t + valor(l), 0)
+  if (antes > 0 && depois === 0) return
+  const porMateria = new Map<number, typeof ligados>()
+  for (const l of ligados) porMateria.set(l.mi, [...(porMateria.get(l.mi) ?? []), l])
+  for (const grupo of porMateria.values()) {
+    if (!grupo.some((l) => Math.abs(valor(l) - l.incid) > 1e-9)) continue
+    const soma = grupo.reduce((t, l) => t + valor(l), 0)
+    for (const l of grupo) {
+      l.alvo.incid = valor(l)
+      if (soma > 0) l.alvo.pct = valor(l) / soma
+    }
+  }
+}
+
+/**
+ * Grava no plano o critério das provas (filtros e pesos) e recalcula a incidência dos itens a partir
+ * das provas guardadas. Só é chamado quando a pessoa pede; mudar o filtro na tela não passa por aqui.
+ * Devolve o estado como estava se o critério deixasse o plano sem nenhuma contagem.
+ */
+export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas): EstadoApp {
+  const provas = provasDoEstado(e)
+  const inc = incidenciaDasProvas(provas, criterio, hojeISO())
+  if (!inc.porItem.size && provas.length) return e
+  const soma = new Map<string, number>()
+  for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + (inc.porItem.get(i.n) ?? 0))
+  const editalItens = e.editalItens.map((i) => {
+    const v = inc.porItem.get(i.n) ?? 0
+    if (v === 0 && i.incid === undefined) return i
+    const total = soma.get(i.materiaId) ?? 0
+    return { ...i, incid: v, pct: total > 0 ? v / total : i.pct }
+  })
+  return { ...e, provasAnteriores: provas, criterioProvas: criterio, editalItens }
+}
+
+const novoIdDeProva = (existentes: { id: string }[]) => {
+  let k = existentes.length + 1
+  while (existentes.some((p) => p.id === `prova-${k}`)) k++
+  return `prova-${k}`
+}
+
+export interface ResultadoSomaProva {
+  rascunho: Rascunho
+  ligadas: number
+  soltas: Contagem[]
+  questoes: number
+  /** Nome da prova já somada com a mesma identificação: nada foi somado. */
+  repetida?: string
+}
+
+/** Soma uma prova ao rascunho: as contagens vão para os itens e ficam guardadas na prova, com a ficha. */
+export function somarProvaNoRascunho(r: Rascunho, ficha: FichaProva, contagensTexto: string, jaNoPlano: ProvaAnterior[]): ResultadoSomaProva {
+  const sufixo = (p: { concurso: string; cargo: string; banca: string; data: string }) => [p.concurso, p.cargo, p.banca, p.data].filter(Boolean).join(' · ')
+  const repetida = provaRepetida(ficha, [...jaNoPlano, ...(r.provas ?? [])])
+  if (repetida) return { rascunho: r, ligadas: 0, soltas: [], questoes: 0, repetida: sufixo(repetida) }
+  const c = lerContagens(contagensTexto)
+  const res = aplicarContagens(r.materias, c, true)
+  const contagens: Record<string, number> = {}
+  let questoes = 0
+  r.materias.forEach((m, mi) =>
+    m.itens.forEach((it, ii) => {
+      const delta = res.materias[mi].itens[ii].incid - it.incid
+      if (delta > 0) {
+        const chave = chaveItem(m.nome, it.texto)
+        contagens[chave] = (contagens[chave] ?? 0) + delta
+        questoes += delta
+      }
+    }),
+  )
+  if (!questoes) return { rascunho: r, ligadas: res.ligadas, soltas: res.soltas, questoes: 0 }
+  const provas = [...(r.provas ?? []), { ...ficha, id: novoIdDeProva(r.provas ?? []), contagens }]
+  return { rascunho: { ...r, materias: res.materias, provas }, ligadas: res.ligadas, soltas: res.soltas, questoes }
+}
+
+/** Tira uma prova do rascunho e as questões dela dos itens. */
+export function tirarProvaDoRascunho(r: Rascunho, id: string): Rascunho {
+  const prova = (r.provas ?? []).find((p) => p.id === id)
+  if (!prova) return r
+  const materias = r.materias.map((m) => ({
+    ...m,
+    itens: m.itens.map((it) => ({ ...it, incid: Math.max(0, it.incid - (prova.contagens[chaveItem(m.nome, it.texto)] ?? 0)) })),
+  }))
+  return { ...r, materias, provas: (r.provas ?? []).filter((p) => p.id !== id) }
+}
+
+/** Corrige a ficha de uma prova do rascunho (à mão). */
+export function editarProvaDoRascunho(r: Rascunho, id: string, mudar: Partial<FichaProva>): Rascunho {
+  return { ...r, provas: (r.provas ?? []).map((p) => (p.id === id ? { ...p, ...mudar, semDados: false } : p)) }
+}
+
+export function zerarContagensDoRascunho(r: Rascunho): Rascunho {
+  return { ...r, materias: r.materias.map((m) => ({ ...m, itens: m.itens.map((i) => ({ ...i, incid: 0 })) })), provas: [] }
+}
+
+/**
+ * Rascunho a partir do edital que já está no app (para refazer a incidência ou o quadro).
+ * Com `bruta` (assistente), a incidência de cada item é a soma das provas sem peso nem filtro e as provas
+ * vão junto; sem ela, é a incidência do plano, como as telas a usam.
+ */
+export function rascunhoDoEstado(e: EstadoApp, opcoes: { bruta?: boolean } = {}): Rascunho {
   const materias: MateriaRascunho[] = []
+  const chaves = new Map<number, string>()
+  const provasEstado = opcoes.bruta ? provasDoEstado(e) : []
+  const bruta = new Map<number, number>()
+  for (const p of provasEstado) for (const [n, q] of Object.entries(p.contagens)) bruta.set(Number(n), (bruta.get(Number(n)) ?? 0) + q)
   for (const m of e.materias) {
     const itens = e.editalItens.filter((i) => i.materiaId === m.id)
     if (!itens.length) continue
+    for (const i of itens) chaves.set(i.n, chaveItem(m.nome, i.item))
     materias.push({
       nome: m.nome,
       bloco: itens[0].bloco ?? '',
-      itens: itens.map((i) => ({ texto: i.item, nivel: i.nivel ?? 1, relev: i.relev ?? null, incid: i.incid ?? 0 })),
+      itens: itens.map((i) => ({ texto: i.item, nivel: i.nivel ?? 1, relev: i.relev ?? null, incid: opcoes.bruta ? (bruta.get(i.n) ?? 0) : (i.incid ?? 0) })),
       questoes: m.questoesProva,
       peso: m.pesoBloco,
     })
   }
   const prova = e.provas.find((p) => semAcento(p.nome) === semAcento(e.parametros.concurso))
-  return { concurso: e.parametros.concurso, banca: prova?.banca ?? '', data: prova?.data ?? '', materias }
+  const r: Rascunho = { concurso: e.parametros.concurso, banca: prova?.banca ?? '', data: prova?.data ?? '', materias }
+  if (opcoes.bruta && provasEstado.length) {
+    r.provas = provasEstado.map((p) => {
+      const contagens: Record<string, number> = {}
+      for (const [n, q] of Object.entries(p.contagens)) {
+        const chave = chaves.get(Number(n))
+        if (chave) contagens[chave] = (contagens[chave] ?? 0) + q
+      }
+      const { contagens: _c, ...ficha } = p
+      return { ...ficha, contagens }
+    })
+  }
+  return r
 }

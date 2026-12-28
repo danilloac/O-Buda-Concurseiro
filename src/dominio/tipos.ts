@@ -2,6 +2,8 @@
 // Formulário inicial + Configuração inicial (parâmetros e matérias),
 // Diário (giro atual), Histórico (giros fechados) e Revisão (fila de teoria).
 
+import type { CriterioProvas, ProvaAnterior } from './provasAnteriores'
+
 export type NivelExperiencia = 'Iniciante' | 'Intermediário' | 'Avançado'
 export type NivelMateria = 'Facilidade' | 'Dificuldade' | 'Lei seca'
 export type Incidencia = 'Altíssima' | 'Alta' | 'Moderada' | 'Baixa' | 'Baixíssima' | ''
@@ -269,6 +271,13 @@ export interface EstadoApp {
   criadoEm?: string // AAAA-MM-DD
   /** Acerto trazido de outro plano só para balancear as matérias (sem copiar o Log). */
   historicoBase?: BaseHistorica[]
+  /**
+   * Provas anteriores guardadas uma a uma, com a ficha (banca, cargo, data…) e as questões por item do edital.
+   * Ausente = as contagens já somadas viram "sem dados da prova" quando for preciso (ver provasDoEstado).
+   */
+  provasAnteriores?: ProvaAnterior[]
+  /** Filtros e pesos que valem para o plano (a incidência dos itens é derivada deles). Ausente = todas as provas, peso igual. */
+  criterioProvas?: CriterioProvas
   parametros: Parametros
   provas: Prova[]
   materias: Materia[]

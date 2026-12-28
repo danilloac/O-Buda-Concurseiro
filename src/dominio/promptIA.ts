@@ -19,16 +19,27 @@ export function montarPrompt(itens: ItemIA[], tipo: TipoPrompt, banca: string): 
   const daBanca = banca.trim() ? ` da banca ${banca.trim()}` : ''
   const tarefa =
     tipo === 'provas'
-      ? `Vou te mandar uma ou mais provas anteriores${daBanca} (texto ou PDF). Para CADA questão, identifique o item do edital abaixo que ela cobra (o mais específico). Questão que não cabe em nenhum item, ignore.`
+      ? `Vou te mandar uma ou mais provas anteriores${daBanca} (texto ou PDF). Para CADA questão, identifique o item do edital abaixo que ela cobra (o mais específico) e ligue a questão a UM item só: nunca conte a mesma questão em dois itens. Questão anulada não entra na contagem (só some no total de anuladas). Questão que teve o gabarito alterado conta normalmente. Questão que não cabe em nenhum item, ignore.`
       : `Vou te mandar a árvore de assuntos do Tec Concursos com o número de questões${daBanca} em cada assunto. Para cada assunto, identifique o item do edital abaixo a que ele corresponde e some as questões no item. Assunto que não cabe em nenhum item, ignore.`
-  return `${tarefa}
-
-Responda SOMENTE com uma linha por item que recebeu questões, no formato
+  const formato =
+    tipo === 'provas'
+      ? `Responda SOMENTE neste formato, um bloco por prova:
+PROVA: concurso | órgão | cargo | banca | data da prova (AAAA-MM-DD) | total de questões da prova objetiva | questões anuladas
+código: quantidade
+Exemplo:
+PROVA: TRT 4 | TRT da 4ª Região | Analista Judiciário – TI | FCC | 2023-03-12 | 60 | 1
+1.3: 4
+2.10: 1
+Se não achar algum dado da prova (órgão, cargo, data, total), deixe o campo em branco entre as barras: não invente. Use uma linha PROVA para cada prova e as linhas de código logo abaixo dela. Sem comentários, sem títulos, sem tabela.`
+      : `Responda SOMENTE com uma linha por item que recebeu questões, no formato
 código: quantidade
 Exemplo:
 1.3: 4
 2.10: 1
-Sem comentários, sem títulos, sem tabela.
+Sem comentários, sem títulos, sem tabela.`
+  return `${tarefa}
+
+${formato}
 
 ITENS DO EDITAL (código e texto):${linhas.join('\n')}
 `

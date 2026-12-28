@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react'
 import type { MapaPontos, MateriaPontos, TopicoPrevisto } from '../dominio/mapaPontos'
 import { useAoAbrir } from './useAoAbrir'
+import { chaveItem } from '../dominio/provasAnteriores'
+
+/** De quais provas veio a incidência de cada tópico (chave = chaveItem(matéria, tópico)). */
+export type OrigensDosTopicos = Record<string, string>
 
 /** 0,234 → "23%"; abaixo de 10%, uma casa: "4,5%". */
 const pct = (v: number) => {
@@ -48,7 +52,7 @@ function LinhaMateria({ m, maior }: { m: MateriaPontos; maior: number }) {
   )
 }
 
-function MateriaPrevisao({ m }: { m: MateriaPontos }) {
+function MateriaPrevisao({ m, origens }: { m: MateriaPontos; origens?: OrigensDosTopicos }) {
   const comQuestao = m.topicos.filter((t) => (t.previstas ?? 0) > 0).length
   return (
     <details className="eg mp-prevmateria">
@@ -58,7 +62,7 @@ function MateriaPrevisao({ m }: { m: MateriaPontos }) {
         <span className="eg-log discreto">
           {m.questoes !== null && m.fonte !== 'igual' ? `${comQuestao} de ${m.topicos.length} tópicos com questão prevista · ` : ''}
           {FONTE[m.fonte]}
-          {m.contadas ? ` (${m.contadas} contadas)` : ''}
+          {m.contadas ? ` (${umaCasa(m.contadas)} contadas)` : ''}
         </span>
       </summary>
       <ol className="mp-topicos">
@@ -66,6 +70,7 @@ function MateriaPrevisao({ m }: { m: MateriaPontos }) {
           <li key={k} className={t.dinheiro ? 'dinheiro' : ''}>
             <span className="mp-texto" style={{ paddingLeft: (t.nivel - 1) * 12 }}>
               {t.texto}
+              {origens?.[chaveItem(t.materia, t.texto)] && <span className="discreto mp-de">{origens[chaveItem(t.materia, t.texto)]}</span>}
             </span>
             <Previstas t={t} />
           </li>
@@ -76,7 +81,7 @@ function MateriaPrevisao({ m }: { m: MateriaPontos }) {
 }
 
 /** Onde estão os pontos da prova e a previsão de questões por tópico. */
-export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; compacto?: boolean }) {
+export function MapaDePontos({ mapa, compacto = false, origens }: { mapa: MapaPontos; compacto?: boolean; origens?: OrigensDosTopicos }) {
   const [todos, setTodos] = useState(false)
   if (!mapa.materias.length) return <p className="discreto">Ainda não há edital com matérias e itens para analisar.</p>
   const maior = mapa.materias[0]?.pontos ?? 0
@@ -112,7 +117,7 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
           <b>{mapa.quadroCompleto ? mapa.totalQuestoes : mapa.totalQuestoes || '—'}</b>
           <span>
             questões na prova
-            {mapa.contadas ? ` · previsão com ${mapa.contadas} questões de provas anteriores` : ''}
+            {mapa.contadas ? ` · previsão com ${umaCasa(mapa.contadas)} questões de provas anteriores` : ''}
           </span>
         </div>
       </div>
@@ -139,6 +144,7 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
                 <span className="mp-texto">
                   {t.texto}
                   <span className="discreto mp-de">{t.materia}</span>
+                  {origens?.[chaveItem(t.materia, t.texto)] && <span className="discreto mp-de">{origens[chaveItem(t.materia, t.texto)]}</span>}
                 </span>
                 <span className="mp-valor">
                   <Previstas t={t} />
@@ -180,7 +186,7 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
           </p>
           <div className="edital">
             {mapa.materias.map((m) => (
-              <MateriaPrevisao key={m.nome} m={m} />
+              <MateriaPrevisao key={m.nome} m={m} origens={origens} />
             ))}
           </div>
         </section>
