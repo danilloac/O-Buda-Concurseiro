@@ -2271,3 +2271,13 @@ a.sessao { text-decoration: none; }
 .ns-cen.abaixo, .ns-cen.eliminado-bloco { border-top-color: var(--perigo); }
 .ns-cen-alerta { color: var(--perigo); }
 @media (max-width: 560px) { .ns-cen-grade { grid-template-columns: 1fr; } .ns-cen { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: var(--e3); } }
+
+/* Saúde da preparação */
+.saude-resumo-geral { display: grid; gap: 4px; margin-bottom: var(--e3); }
+.saude-grade { align-items: start; }
+.saude-card { display: grid; gap: var(--e2); align-content: start; }
+.saude-card.saude-problema { border-left: 4px solid var(--perigo); }
+.saude-card.saude-atencao { border-left: 4px solid var(--acento); }
+.saude-resumo { margin: 0; font-weight: 600; }
+.saude-detalhes { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: var(--t-sm, 13px); }
+.saude-card .botao { justify-self: start; }
