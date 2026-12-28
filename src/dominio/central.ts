@@ -57,6 +57,8 @@ export interface VersaoEdital {
   numero: number
   rotulo: string
   tipo: 'edital' | 'retificacao'
+  /** Concurso do plano a que a retificação se aplicou (ausente = o plano inteiro). */
+  concurso?: string
   /** Data de publicação do documento (AAAA-MM-DD), quando a pessoa informa. */
   publicadoEm: string
   /** ISO de quando entrou no plano. */

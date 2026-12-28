@@ -14,6 +14,8 @@ import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IconeConfig } from '../componentes/Icones'
 import { useAoAbrir } from '../componentes/useAoAbrir'
 import { RegrasPorPrompt } from '../componentes/RegrasPorPrompt'
+import { PorConcurso } from '../componentes/PorConcurso'
+import { concursosDoPlano } from '../dominio/quadroConcurso'
 
 const ddmm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 const COTAS = ['PcD', 'Negros(as)', 'Indígenas', 'Quilombolas']
@@ -126,6 +128,15 @@ export function NotaSimulada() {
               </p>
             </div>
           </section>
+
+          {concursosDoPlano(estado).length > 0 && (
+            <>
+              <p className="discreto ns-nota-rodape">
+                A nota de cima é a do <b>plano todo</b>, com um quadro único de questões e uma regra só. Cada concurso tem a sua nota, com o quadro e a regra dele, logo abaixo.
+              </p>
+              <PorConcurso />
+            </>
+          )}
 
           <div className="ns-barra">
             <div className="campo">

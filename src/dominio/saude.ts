@@ -357,7 +357,7 @@ function dados(e: EstadoApp, assuntos: Assunto[], hoje: string): Indicador {
     const v = pendenciasDoTec(e, hoje)
     const noEscopo = v.totalQuestoes - v.foraDoEscopo
     if (noEscopo > 0 && v.pendentes / noEscopo >= L.semItemAtencao)
-      falhas.push({ nivel: 'atencao', texto: `${pct(v.pendentes / noEscopo)} das questões no escopo do edital estão em tópicos sem item ligado e ficam fora do domínio por assunto (${v.vinculadas} de ${noEscopo} ligadas${v.foraDoEscopo ? `; ${v.foraDoEscopo} fora do escopo não contam` : ''}).`, acao: { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } })
+      falhas.push({ nivel: 'atencao', texto: `${pct(v.pendentes / noEscopo)} das questões no escopo do edital estão em tópicos sem item ligado e ficam fora do domínio por assunto (${v.vinculadas} de ${noEscopo} ligadas, ${v.confirmadas} confirmadas e ${v.sugeridas} só sugeridas${v.foraDoEscopo ? `; ${v.foraDoEscopo} fora do escopo não contam` : ''}).`, acao: { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } })
   }
   if (total < L.minQuestoesLog) falhas.push({ nivel: 'atencao', texto: `${plural(total, 'questão registrada', 'questões registradas')}: abaixo de ${L.minQuestoesLog}, as estimativas ficam provisórias.`, acao: { texto: 'Lançar as questões feitas', rota: '/registrar' } })
   falhas.sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === 'problema' ? -1 : 1))

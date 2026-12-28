@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEquivalencia } from '../componentes/TopicoTec'
-import { adicionarItemExtra, aplicarRespostaIA, definirEquivalencia, removerItemExtra, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
-import { confirmarSugestoesAltas, pendenciasDoTec, textoDoMotivo } from '../dominio/pendenciasTec'
+import { adicionarItemExtra, aplicarRespostaIA, definirEquivalencia, rejeitarSugestao, removerItemExtra, promptEquivalencias, ROTULO_SITUACAO, situacaoDaEquivalencia, topicosDoTec, type ConfiancaSugestao } from '../dominio/equivalencia'
+import { confirmarSugestoes as confirmarEscolhidas, pendenciasDoTec, sugestoesParaConfirmar, textoDoMotivo } from '../dominio/pendenciasTec'
 import { hojeISO } from '../dominio/datas'
 import { aplicarMapa, lerMapa, previaDoMapa } from '../dominio/mapaPlanilha'
 import type { EstadoApp } from '../dominio/tipos'
@@ -50,14 +50,26 @@ export function Equivalencias() {
 
   const resumo = useMemo(() => pendenciasDoTec(estado, hojeISO()), [estado])
   const [lote, setLote] = useState<string | null>(null)
-  const confirmarAltas = () => {
+  const [minimo, setMinimo] = useState<ConfiancaSugestao>('alta')
+  const [previaLote, setPreviaLote] = useState(false)
+  const [fora, setFora] = useState<Set<string>>(new Set())
+  const sugestoes = useMemo(() => (previaLote ? sugestoesParaConfirmar(estado, minimo) : []), [previaLote, estado, minimo])
+  const chaveSug = (x: { materiaId: string; topico: string }) => `${x.materiaId}|${x.topico}`
+  const aConfirmar = sugestoes.filter((x) => !fora.has(chaveSug(x)))
+  const abrirLote = () => {
+    setLote(null)
+    setFora(new Set())
+    setPreviaLote(true)
+  }
+  const confirmarLote = () => {
     let n = 0
     atualizar((e) => {
-      const r = confirmarSugestoesAltas(e)
+      const r = confirmarEscolhidas(e, aConfirmar)
       n = r.ligados
       return r.estado
     })
-    setLote(n ? `${n} sugestões de confiança alta confirmadas.` : 'Nenhuma sugestão de confiança alta para confirmar.')
+    setPreviaLote(false)
+    setLote(n ? `${n} ${n === 1 ? 'sugestão confirmada' : 'sugestões confirmadas'}. As outras continuam como sugeridas.` : 'Nenhuma sugestão confirmada.')
   }
   const itens = estado.editalItens.filter((i) => i.materiaId === materiaId)
   const topicos = todos.filter((t) => t.materiaId === materiaId).sort((a, b) => b.resolvidas - a.resolvidas || a.topico.localeCompare(b.topico))
@@ -70,16 +82,18 @@ export function Equivalencias() {
 
   const usarResposta = () => {
     let n = 0
+    let parciais = 0
     atualizar((e) => {
       const r = aplicarRespostaIA(e, materiaId, topicos, resposta)
       n = r.ligados
+      parciais = r.parciais
       return r.estado
     })
     if (n === 0 && !/T\d+\s*[:=-]\s*\d+/i.test(resposta)) {
       setIa({ erro: 'Não achei linhas como "T1: 42" na resposta. Peça à IA para responder só nesse formato.' })
       return
     }
-    setIa({ ok: `A resposta ligou ${n} de ${topicos.length} tópicos. Confira e ajuste o que precisar.` })
+    setIa({ ok: `A resposta ligou ${n} de ${topicos.length} tópicos${parciais ? `, ${parciais} cobrindo mais de um item` : ''}. Confira e ajuste o que precisar.` })
     setResposta('')
   }
 
@@ -108,7 +122,9 @@ export function Equivalencias() {
           <div className="tec-resumo">
             <span>
               <b>{resumo.pctVinculadas === null ? '—' : `${Math.round(resumo.pctVinculadas * 100)}%`}</b>
-              <small>das questões no escopo ligadas ao edital (fora do escopo não contam)</small>
+              <small>
+                das questões no escopo ligadas ao edital: {resumo.confirmadas} em tópicos confirmados e {resumo.sugeridas} só sugeridos (fora do escopo não contam)
+              </small>
             </span>
             <span>
               <b>{resumo.pendentes}</b>
@@ -124,11 +140,71 @@ export function Equivalencias() {
             as sugestões se refazem a cada abertura e só o que você confirmou fica fixo.
           </p>
           <div className="acoes-form eq-acoes">
-            <button type="button" className="botao secundario" onClick={confirmarAltas}>
-              Confirmar sugestões de confiança alta (todas as matérias)
+            <button type="button" className="botao secundario" onClick={abrirLote}>
+              Conferir e confirmar sugestões em lote (todas as matérias)
             </button>
           </div>
           {lote && <p className="aviso-ok">{lote}</p>}
+          {previaLote && (
+            <div className="eq-lote" role="region" aria-label="Prévia da confirmação em lote">
+              <div className="campo">
+                <span id="eq-min">Confiança mínima</span>
+                <div className="segmentado mini" role="radiogroup" aria-labelledby="eq-min">
+                  {(
+                    [
+                      ['alta', 'Só alta'],
+                      ['media', 'Alta e média'],
+                    ] as const
+                  ).map(([v, t]) => (
+                    <button key={v} role="radio" aria-checked={minimo === v} className={minimo === v ? 'ativo' : ''} onClick={() => setMinimo(v)}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {sugestoes.length === 0 ? (
+                <p className="vazio">Nenhuma sugestão sem confirmação nesta confiança.</p>
+              ) : (
+                <>
+                  <p className="discreto">
+                    Veja a lista antes de confirmar. Desmarque o que estiver errado: continua como sugestão. Cada tópico liga a um item só, então nenhuma questão é contada duas vezes.
+                  </p>
+                  <ul className="eq-lista">
+                    {sugestoes.map((x) => (
+                      <li key={chaveSug(x)}>
+                        <label className="check-simples">
+                          <input
+                            type="checkbox"
+                            checked={!fora.has(chaveSug(x))}
+                            onChange={(ev) =>
+                              setFora((f) => {
+                                const n = new Set(f)
+                                if (ev.target.checked) n.delete(chaveSug(x))
+                                else n.add(chaveSug(x))
+                                return n
+                              })
+                            }
+                          />{' '}
+                          <b>{x.topico}</b> <small className="discreto">{x.materia} · {x.questoes} q</small>
+                        </label>
+                        <small className="discreto">
+                          → {x.item.n} · {x.item.item.length > 70 ? `${x.item.item.slice(0, 70)}…` : x.item.item} ({CONF[x.confianca]})
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <div className="acoes-form">
+                <button type="button" className="botao" disabled={aConfirmar.length === 0} onClick={confirmarLote}>
+                  Confirmar {aConfirmar.length}
+                </button>
+                <button type="button" className="botao secundario" onClick={() => setPreviaLote(false)}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
           {resumo.pendencias.length === 0 ? (
             <p className="vazio">Todas as questões do Log estão ligadas ao edital ou marcadas fora do escopo.</p>
           ) : (
@@ -270,7 +346,7 @@ export function Equivalencias() {
                 {copiado ? 'Prompt copiado' : 'Copiar prompt para a IA'}
               </button>
             </div>
-            <textarea rows={3} value={resposta} onChange={(ev) => setResposta(ev.target.value)} placeholder={'T1: 42\nT2: 0'} aria-label="Resposta da IA" />
+            <textarea rows={3} value={resposta} onChange={(ev) => setResposta(ev.target.value)} placeholder={'T1: 42\nT2: 42, 57\nT3: 0'} aria-label="Resposta da IA" />
             <button type="button" className="botao secundario" disabled={!resposta.trim()} onClick={usarResposta}>
               Usar a resposta
             </button>
@@ -284,8 +360,9 @@ export function Equivalencias() {
           <section className="cartao">
             <ul className="eq-lista">
               {visiveis.map((l) => {
+                const sit = situacaoDaEquivalencia(l.eq)
                 const o = ORIGEM[l.eq.origem]
-                const valor = l.eq.item ? String(l.eq.item.n) : l.eq.origem === 'nenhuma' ? '' : '0'
+                const valor = l.eq.item ? String(l.eq.item.n) : l.eq.origem === 'nenhuma' || sit === 'rejeitada' ? '' : '0'
                 return (
                   <li key={l.topico}>
                     <div className="eq-topo">
@@ -293,8 +370,8 @@ export function Equivalencias() {
                         <b>{l.topico}</b>
                         <small className="discreto"> {l.resolvidas ? `${l.resolvidas} q` : 'caderno de erros'}</small>
                       </span>
-                      <span className={`chip ${l.eq.foraDoEscopo ? '' : o.classe}`}>
-                        {l.eq.foraDoEscopo ? 'fora do escopo' : l.eq.confianca ? `${o.texto} · ${l.eq.confianca}` : o.texto}
+                      <span className={`chip ${sit === 'fora' || sit === 'rejeitada' ? '' : o.classe}`}>
+                        {sit === 'sugerida' && l.eq.confianca ? `${ROTULO_SITUACAO[sit]} · confiança ${l.eq.confianca}` : l.eq.origem === 'ia' && sit !== 'fora' && sit !== 'sem' && sit !== 'rejeitada' ? `${ROTULO_SITUACAO[sit]} (IA)` : ROTULO_SITUACAO[sit]}
                       </span>
                     </div>
                     <div className="eq-escolha">
@@ -308,7 +385,7 @@ export function Equivalencias() {
                           atualizar((e) => definirEquivalencia(e, l.materiaId, l.topico, item))
                         }}
                       >
-                        {l.eq.origem === 'nenhuma' && <option value="">Escolha o item do edital…</option>}
+                        {(l.eq.origem === 'nenhuma' || sit === 'rejeitada') && <option value="">Escolha o item do edital…</option>}
                         <option value="0">Fora do escopo (não está no edital)</option>
                         {l.eq.item && !itens.some((i) => i.n === l.eq.item!.n && i.item === l.eq.item!.item) && (
                           <option value={l.eq.item.n}>
@@ -321,6 +398,11 @@ export function Equivalencias() {
                           </option>
                         ))}
                       </select>
+                      {sit === 'sugerida' && (
+                        <button type="button" className="link-discreto" onClick={() => atualizar((e) => rejeitarSugestao(e, l.materiaId, l.topico))}>
+                          Recusar sugestão
+                        </button>
+                      )}
                       {(l.eq.origem === 'manual' || l.eq.origem === 'ia') && (
                         <button type="button" className="link-discreto" onClick={() => atualizar((e) => definirEquivalencia(e, l.materiaId, l.topico, undefined))}>
                           Voltar à sugestão

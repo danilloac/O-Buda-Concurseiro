@@ -5,6 +5,7 @@ import { assuntosDoEstado, type Assunto, type AssuntosDaMateria } from './domini
 import { type PrioridadeMateria } from './dominioMateria'
 import { raizes, resolvedorDeEquivalencias, sugerirItem } from './equivalencia'
 import { semAcento } from './importacao'
+import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import { todosOsPlanos, type Cofre } from './planos'
 import { chaveTec } from './tecPlanilha'
 import type { ConfigConcursos, EstadoApp, ItemEdital, LigacaoAssunto, LogQuestao, PrioridadeConcurso } from './tipos'
@@ -24,18 +25,7 @@ import type { ConfigConcursos, EstadoApp, ItemEdital, LigacaoAssunto, LogQuestao
  *    é contado uma vez só, porque estudar uma vez serve a todos.
  */
 
-export const FATOR_PRIORIDADE: Record<PrioridadeConcurso, number> = { baixa: 0.6, normal: 1, alta: 1.5 }
-export const NOME_PRIORIDADE: Record<PrioridadeConcurso, string> = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta' }
-
-/** Quanto a proximidade da prova pesa: prova perto vale mais. Sem data = 1; prova que já passou = 0 (concurso encerrado). */
-export function fatorUrgencia(dias: number | null): number {
-  if (dias === null) return 1
-  if (dias < 0) return 0
-  if (dias <= 30) return 1.5
-  if (dias <= 60) return 1.25
-  if (dias <= 120) return 1.1
-  return 1
-}
+export { FATOR_PRIORIDADE, NOME_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 
 /** Nota mínima da parecença para o app sugerir uma ligação que não é pelo texto idêntico. */
 export const CORTE_LIGACAO = 0.6

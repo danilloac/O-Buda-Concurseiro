@@ -6,6 +6,7 @@ import { versaoEmVigor, versoesDoEstado } from '../../dominio/centralEdital'
 import { hojeISO } from '../../dominio/datas'
 import { provasDoEstado } from '../../dominio/importacao'
 import { analiseDaIncidencia } from '../../dominio/incidencia'
+import { pendenciasDoTec } from '../../dominio/pendenciasTec'
 import { motivoDeFora, semDadosDaProva } from '../../dominio/provasAnteriores'
 import { criterioDoPlano } from '../../dominio/incidencia'
 
@@ -27,7 +28,7 @@ export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
   const eventos = centralDe(estado).eventos
   const vigor = versaoEmVigor(estado)
   const { registrada } = versoesDoEstado(estado)
-  const nEquiv = Object.keys(estado.equivalencias ?? {}).length
+  const tec = useMemo(() => pendenciasDoTec(estado, hojeISO()), [estado])
   const regras = estado.notaSimulada
 
   const pendencias: Pendencia[] = []
@@ -89,7 +90,10 @@ export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
           </div>
           <div>
             <b>Equivalências</b>
-            <span>{nEquiv} tópicos do Tec ligados ao edital</span>
+            <span>
+              {tec.totalQuestoes - tec.foraDoEscopo > 0 ? `${tec.vinculadas} de ${tec.totalQuestoes - tec.foraDoEscopo} questões no escopo em tópicos ligados` : 'nenhuma questão do Log em matéria com edital ainda'}
+            </span>
+            <span className="discreto">{tec.confirmadas} em tópicos confirmados, {tec.sugeridas} só sugeridos (mesma conta de Saúde e Tec × edital)</span>
             {vai('/equivalencias', 'Abrir Tec × edital')}
           </div>
         </div>

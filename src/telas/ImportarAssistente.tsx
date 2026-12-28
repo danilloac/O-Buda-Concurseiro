@@ -32,6 +32,7 @@ import {
   trechoAPartirDe,
   zerarContagensDoRascunho,
   type Contagem,
+  type EscopoRetificacao,
   type MateriaRascunho,
   type OpcoesAplicar,
   type Rascunho,
@@ -45,6 +46,7 @@ import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResp
 import { fmtNota } from '../dominio/notaSimulada'
 import { centralDe, impactoDaAtualizacao } from '../dominio/central'
 import { aplicarRetificacao, compararEditais, promptDeRetificacao } from '../dominio/centralEdital'
+import { concursosDoPlano } from '../dominio/quadroConcurso'
 import { ImpactoLista } from '../componentes/central/ImpactoLista'
 import { useCopiar } from '../componentes/central/useCopiar'
 import { mapaDePontos } from '../dominio/mapaPontos'
@@ -95,7 +97,7 @@ export function ImportarAssistente() {
   const retif = params.get('retificacao') === '1' && estado.editalItens.length > 0
   const temEdital = estado.editalItens.length > 0
   const [passo, setPasso] = useState(retif || pedirIA ? 0 : (salvo?.passo ?? 0))
-  const [dadosRetif, setDadosRetif] = useState<DadosRetif>({ rotulo: `Retificação ${centralDe(estado).versoes.length || 1}`, publicadoEm: '', fonte: '', inteiro: false })
+  const [dadosRetif, setDadosRetif] = useState<DadosRetif>({ rotulo: `Retificação ${centralDe(estado).versoes.length || 1}`, publicadoEm: '', fonte: '', escopo: 'pontual', concursoAlvo: undefined, remover: [] })
   const passos: readonly string[] = retif ? PASSOS_RETIF : PASSOS
   const nomePasso = passos[passo]
   const [daIA, setDaIA] = useState<{ resumo: string; avisos: string[] } | null>(null)
@@ -171,11 +173,11 @@ export function ImportarAssistente() {
     setPasso(2)
   }
 
-  const semDiferenca = useMemo(() => retif && nomePasso === 'Diferenças' && compararEditais(estado, r, { inteiro: dadosRetif.inteiro }).semMudanca, [retif, nomePasso, estado, r, dadosRetif.inteiro])
+  const semDiferenca = useMemo(() => retif && nomePasso === 'Diferenças' && compararEditais(estado, r, { escopo: dadosRetif.escopo, concursoAlvo: dadosRetif.concursoAlvo, remover: dadosRetif.remover }).semMudanca, [retif, nomePasso, estado, r, dadosRetif])
 
   const salvar = () => {
     if (retif) {
-      atualizar((e) => aplicarRetificacao(e, r, { rotulo: dadosRetif.rotulo.trim(), fonte: dadosRetif.fonte.trim(), publicadoEm: dadosRetif.publicadoEm, inteiro: dadosRetif.inteiro }).estado)
+      atualizar((e) => aplicarRetificacao(e, r, { rotulo: dadosRetif.rotulo.trim(), fonte: dadosRetif.fonte.trim(), publicadoEm: dadosRetif.publicadoEm, escopo: dadosRetif.escopo, concursoAlvo: dadosRetif.concursoAlvo, remover: dadosRetif.remover }).estado)
       navegar('/central?aba=editais')
       return
     }
@@ -285,12 +287,17 @@ interface DadosRetif {
   rotulo: string
   publicadoEm: string
   fonte: string
-  /** O texto traz o edital inteiro (matéria que ele não cita sai) ou só o que mudou. */
-  inteiro: boolean
+  /** Até onde o texto vale: só os itens citados, as matérias citadas por inteiro ou o edital inteiro. */
+  escopo: EscopoRetificacao
+  /** Concurso do plano a que a retificação se aplica (plano com vários concursos). Ausente = o plano inteiro. */
+  concursoAlvo?: string
+  /** Só no escopo pontual: itens que o texto não cita e a pessoa marcou para sair. */
+  remover: number[]
 }
 
 function PassoRetificacao({ dados, mudar }: { dados: DadosRetif; mudar: (d: DadosRetif) => void }) {
   const { estado } = useEstado()
+  const concursos = useMemo(() => concursosDoPlano(estado), [estado])
   const { estado: copiado, copiar } = useCopiar()
   return (
     <section className="cartao formulario">
@@ -313,26 +320,47 @@ function PassoRetificacao({ dados, mudar }: { dados: DadosRetif; mudar: (d: Dado
           <input value={dados.fonte} onChange={(e) => mudar({ ...dados, fonte: e.target.value })} placeholder="Ex.: PDF da retificação nº 2" />
         </label>
       </div>
+      {concursos.length > 0 && (
+        <label className="campo">
+          <span>Esta retificação é de qual concurso?</span>
+          <select value={dados.concursoAlvo ?? ''} onChange={(ev) => mudar({ ...dados, concursoAlvo: ev.target.value || undefined, remover: [] })}>
+            <option value="">O plano inteiro ({estado.parametros.concurso})</option>
+            {concursos.map((c) => (
+              <option key={c} value={c}>
+                Só o {c}
+              </option>
+            ))}
+          </select>
+          <small className="discreto">
+            Escolhendo um concurso, só os itens dele mudam: o que é comum aos dois continua valendo no outro, os itens novos ficam só dele, e o quadro e a data que o texto trouxer vão para ele.
+          </small>
+        </label>
+      )}
       <h3>O texto da retificação traz…</h3>
       <div className="segmentado" role="radiogroup" aria-label="O que o texto traz">
-        <button role="radio" aria-checked={!dados.inteiro} onClick={() => mudar({ ...dados, inteiro: false })}>
-          Só as matérias que mudaram
-        </button>
-        <button role="radio" aria-checked={dados.inteiro} onClick={() => mudar({ ...dados, inteiro: true })}>
-          O edital inteiro
-        </button>
+        {(
+          [
+            ['pontual', 'Só alguns itens'],
+            ['materia', 'Matérias inteiras'],
+            ['completo', 'O edital inteiro'],
+          ] as const
+        ).map(([v, t]) => (
+          <button key={v} role="radio" aria-checked={dados.escopo === v} onClick={() => mudar({ ...dados, escopo: v, remover: [] })}>
+            {t}
+          </button>
+        ))}
       </div>
       <p className="discreto">
-        {dados.inteiro
-          ? 'Matéria que o texto não citar sai do edital e do ciclo (o histórico fica).'
-          : 'Matérias que o texto não citar ficam como estão. Nas que ele citar, a lista dele vale como a lista completa da matéria: o que faltar nela sai (você vê isso antes de aplicar).'}
+        {dados.escopo === 'completo' && 'Matéria que o texto não citar sai do edital e do ciclo (o histórico fica).'}
+        {dados.escopo === 'materia' && 'Matérias que o texto não citar ficam como estão. Nas que ele citar, a lista dele vale como a lista completa da matéria: o que faltar nela sai (você vê isso antes de aplicar).'}
+        {dados.escopo === 'pontual' && 'Nada sai por falta no texto. Os itens que o texto trouxer são adicionados ou atualizados; os que ele não citar ficam, e você marca no próximo passo só os que quer mesmo retirar.'}
       </p>
       <h3>Prefere deixar uma IA ler o PDF?</h3>
       <p className="discreto">
         O app não chama IA. Copie o prompt, cole numa IA (ChatGPT, Claude, Gemini) com o PDF da retificação e traga a resposta para o próximo passo, na caixa de
         texto.
       </p>
-      <button className="botao secundario pequeno" onClick={() => copiar(promptDeRetificacao(estado))}>
+      <button className="botao secundario pequeno" onClick={() => copiar(promptDeRetificacao(estado, dados.concursoAlvo))}>
         {copiado === 'copiado' ? 'Prompt copiado' : 'Copiar prompt para a IA'}
       </button>
       {copiado === 'falhou' && <p className="erro">Não consegui copiar sozinho. Tente de novo ou use o texto do edital direto.</p>}
@@ -342,9 +370,9 @@ function PassoRetificacao({ dados, mudar }: { dados: DadosRetif; mudar: (d: Dado
 
 function PassoDiferencas({ r, dados, mudar }: { r: Rascunho; dados: DadosRetif; mudar: (d: DadosRetif) => void }) {
   const { estado } = useEstado()
-  const dif = useMemo(() => compararEditais(estado, r, { inteiro: dados.inteiro }), [estado, r, dados.inteiro])
+  const dif = useMemo(() => compararEditais(estado, r, { escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }), [estado, r, dados.escopo, dados.concursoAlvo, dados.remover])
   const impacto = useMemo(() => {
-    const depois = aplicarRetificacao(estado, r, { rotulo: dados.rotulo || 'Retificação', fonte: dados.fonte, inteiro: dados.inteiro }).estado
+    const depois = aplicarRetificacao(estado, r, { rotulo: dados.rotulo || 'Retificação', fonte: dados.fonte, escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }).estado
     return impactoDaAtualizacao(estado, depois)
   }, [estado, r, dados])
   const lista = (titulo: string, itens: string[], max = 12) =>
@@ -364,9 +392,10 @@ function PassoDiferencas({ r, dados, mudar }: { r: Rascunho; dados: DadosRetif; 
   return (
     <section className="cartao formulario">
       <h2>O que muda</h2>
-      <label className="check-simples">
-        <input type="checkbox" checked={dados.inteiro} onChange={(e) => mudar({ ...dados, inteiro: e.target.checked })} /> O texto traz o edital inteiro (matéria que ele não cita sai)
-      </label>
+      <p className="discreto">
+        Escopo: <b>{dados.escopo === 'pontual' ? 'só os itens citados' : dados.escopo === 'materia' ? 'matérias citadas por inteiro' : 'edital inteiro'}</b>
+        {dados.concursoAlvo ? <> · concurso: <b>{dados.concursoAlvo}</b></> : null}. Para mudar, volte ao passo anterior.
+      </p>
       {dif.semMudanca ? (
         <p className="aviso-ok">O texto é igual ao edital que você já tem: nada para aplicar.</p>
       ) : (
@@ -375,6 +404,30 @@ function PassoDiferencas({ r, dados, mudar }: { r: Rascunho; dados: DadosRetif; 
           {lista('Matérias retiradas (saem do edital e do ciclo)', dif.materiasRetiradas)}
           {lista('Assuntos adicionados', dif.adicionados.map((x) => `${x.materia}: ${x.texto}`))}
           {lista('Assuntos removidos (saem das prioridades; o histórico fica)', dif.removidos.map((x) => `${x.materia}: ${x.texto}`))}
+          {dif.naoCitados.length > 0 && (
+            <details open>
+              <summary>
+                <b>Assuntos que o texto não cita</b> ({dif.naoCitados.length}): ficam como estão
+              </summary>
+              <p className="discreto">Um fragmento não é a lista completa da matéria. Marque só os que a retificação realmente retirou.</p>
+              <ul className="diferencas">
+                {dif.naoCitados.map((x) => (
+                  <li key={x.n}>
+                    <label className="check-simples">
+                      <input
+                        type="checkbox"
+                        checked={dados.remover.includes(x.n)}
+                        onChange={(ev) => mudar({ ...dados, remover: ev.target.checked ? [...dados.remover, x.n] : dados.remover.filter((n) => n !== x.n) })}
+                      />{' '}
+                      Retirar: {x.materia}: {x.texto}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {lista(`Continuam valendo para ${dif.ficam[0]?.para ?? 'o outro concurso'} (saem só deste)`, dif.ficam.map((x) => `${x.materia}: ${x.texto}`))}
+          {lista('Passam a valer para os dois concursos', dif.passamAValerNosDois.map((x) => `${x.materia}: ${x.texto}`))}
           {lista('Assuntos alterados', dif.alterados.map((x) => `${x.materia}: “${x.antes}” → “${x.depois}”${x.versao ? ' (mudança de versão)' : ''}`))}
           {lista('Quadro de provas', dif.quadro.map((x) => `${x.materia}, ${x.campo}: ${x.antes} → ${x.depois}`))}
           {dif.dataProva && <p>Data da prova: {dif.dataProva.antes} → <b>{dif.dataProva.depois}</b></p>}

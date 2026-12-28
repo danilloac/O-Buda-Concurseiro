@@ -98,7 +98,7 @@ export function EditaisCentral() {
               </b>{' '}
               {v.id === vigor?.id && <span className="chip primaria">em vigor</span>}
               <div className="discreto">
-                {v.tipo === 'retificacao' ? 'Retificação' : 'Edital'} · {dia(v.aplicadoEm)}
+                {v.tipo === 'retificacao' ? 'Retificação' : 'Edital'}{v.concurso ? ` do ${v.concurso}` : ''} · {dia(v.aplicadoEm)}
                 {v.publicadoEm ? ` · publicada em ${dia(v.publicadoEm)}` : ''}
                 {v.fonte ? ` · ${v.fonte}` : ''}
                 {v.anteriorId ? ` · substitui a versão ${versoes.find((x) => x.id === v.anteriorId)?.numero ?? '?'}` : ''}
