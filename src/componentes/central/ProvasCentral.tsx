@@ -16,7 +16,7 @@ import type { ImpactoDaAtualizacao } from '../../dominio/central'
 import { hojeISO } from '../../dominio/datas'
 import { provasDoEstado } from '../../dominio/importacao'
 import { criterioDoPlano } from '../../dominio/incidencia'
-import { escalaDaProva, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
+import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
 import { AdicionarProva } from './AdicionarProva'
 import { ImpactoLista } from './ImpactoLista'
 
@@ -113,6 +113,7 @@ export function ProvasCentral() {
                     {fora ? <span className="chip acento">fora da conta: {fora}</span> : <span className="chip primaria">conta na incidência</span>}
                     {semDadosDaProva(p) && <span className="chip">sem dados da prova</span>}
                     {confMedia !== null && confMedia < 0.8 && <span className="chip acento">classificação a conferir</span>}
+                    {possivelmenteSemAnuladas(p) && <span className="chip acento" title="A soma das contagens é o total menos as anuladas: a IA parece ter deixado as anuladas de fora.">anuladas talvez fora</span>}
                     {escala < 1 && <span className="chip acento">reduzida a {Math.round(escala * 100)}%</span>}
                   </div>
                 </div>
@@ -226,7 +227,7 @@ function DetalheDaProva({
           Salvar gabarito
         </button>
       </div>
-      <p className="discreto">O app guarda quantas questões foram anuladas, não cada questão: as anuladas saem do total que a prova pode valer. Questão com gabarito alterado continua contando.</p>
+      <p className="discreto">O app guarda quantas questões foram anuladas, não cada questão: é só informação: questão anulada conta na incidência, porque mostra o interesse da banca no assunto.</p>
 
       <h4>Classificação por assunto</h4>
       <p className="discreto">Corrija quantas questões a prova tem em cada assunto. Zere uma linha para tirá-la. O que você muda aqui vira “manual” (confiança máxima).</p>

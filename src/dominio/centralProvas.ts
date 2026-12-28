@@ -15,6 +15,7 @@ import {
   motivoDeFora,
   norm,
   normalizarData,
+  possivelmenteSemAnuladas,
   provaRepetida,
   rotuloDaProva,
   somaDaProva,
@@ -180,8 +181,11 @@ export function previaDaProva(e: EstadoApp, ficha: FichaProva, texto: string, fo
   const soma = somaDaProva({ contagens })
   const sem = ignoradas.filter((l) => l.questoes > 0)
   if (sem.length) avisos.push(`${sem.length} ${sem.length === 1 ? 'linha ficou' : 'linhas ficaram'} sem assunto (${sem.reduce((s, l) => s + l.questoes, 0)} questões): não entram até você escolher o assunto ou ignorar.`)
-  if (ficha.total !== null && soma > ficha.total - ficha.anuladas) {
-    avisos.push(`As contagens somam ${soma} questões e a prova tem ${ficha.total - ficha.anuladas} (sem as anuladas): alguma questão foi ligada a mais de um assunto. A prova entra reduzida na mesma proporção, para valer no máximo o total dela.`)
+  if (ficha.total !== null && soma > ficha.total) {
+    avisos.push(`As contagens somam ${soma} questões e a prova tem ${ficha.total}: alguma questão foi ligada a mais de um assunto. A prova entra reduzida na mesma proporção, para valer no máximo o total dela.`)
+  }
+  if (possivelmenteSemAnuladas({ total: ficha.total, anuladas: ficha.anuladas, contagens: contagens })) {
+    avisos.push(`A prova tem ${ficha.anuladas} anulada(s) e as contagens somam ${soma} de ${ficha.total}: parece que a IA deixou as anuladas de fora. Elas contam na incidência; peça à IA para classificá-las e some as linhas dessas questões.`)
   }
   if (ficha.total === null && soma > 0) avisos.push('Sem o total de questões da prova não dá para conferir se alguma questão foi contada em dois assuntos.')
   if (linhas.some((l) => l.versaoDiferente)) avisos.push('Há assuntos com número de versão diferente do item do edital (por exemplo Java 8 e Java 17): confira antes de aceitar.')
@@ -508,7 +512,7 @@ export function provasDoTexto(texto: string, base: FichaProva): { ficha: FichaPr
 export function promptDeProvas(e: EstadoApp): string {
   const base = promptParaIA(indiceDoEdital(e).rascunho, 'provas', provasBancaDe(e))
   return `${base}
-Observações sobre o arquivo que eu vou anexar (PDF, foto, texto ou link público): se for imagem ou PDF digitalizado, leia o texto das questões antes de classificar. Se o gabarito estiver no arquivo, informe só QUANTAS questões foram anuladas na linha PROVA; não troque a classificação por causa do gabarito. Se houver mais de um caderno da mesma aplicação (A, B, C…), conte só um deles. Não invente questão nem assunto.
+Observações sobre o arquivo que eu vou anexar (PDF, foto, texto ou link público): se for imagem ou PDF digitalizado, leia o texto das questões antes de classificar. Questão anulada CONTA: classifique-a por assunto como as outras. Se o gabarito estiver no arquivo, informe QUANTAS questões foram anuladas na linha PROVA (só informação; elas não saem das contagens). Se houver mais de um caderno da mesma aplicação (A, B, C…), conte só um deles. Não invente questão nem assunto.
 `
 }
 

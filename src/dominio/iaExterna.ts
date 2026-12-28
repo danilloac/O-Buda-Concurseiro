@@ -29,7 +29,7 @@ O QUE FAZER
 3. Ache o quadro de provas: quantas questões e qual o peso de cada matéria (ou de cada bloco) na prova objetiva.
 4. Ache as regras de aprovação da prova objetiva: como a nota é calculada, se uma errada anula uma certa, a nota mínima geral, a mínima de cada bloco e o corte das cotas.
 5. Para cada item, dê uma "relevancia" de 0 a 5: o quanto essa banca costuma cobrar esse assunto nesse tipo de cargo (5 = cai sempre, 0 = quase nunca).
-6. Se eu também anexei provas anteriores, liste cada prova em "provas" (concurso, órgão, cargo, banca, data, total de questões da prova objetiva, questões anuladas e a fonte) e, em cada item, ponha em "questoesPorProva" quantas questões cada prova cobrou nele, na mesma ordem de "provas". Ligue cada questão a UM item só, nunca conte a mesma questão em dois itens, e não conte questão anulada. Dado da prova que você não achar, deixe em branco: não invente. Sem provas anexadas, "provas" fica [] e "questoesPorProva" fica [].
+6. Se eu também anexei provas anteriores, liste cada prova em "provas" (concurso, órgão, cargo, banca, data, total de questões da prova objetiva, questões anuladas e a fonte) e, em cada item, ponha em "questoesPorProva" quantas questões cada prova cobrou nele, na mesma ordem de "provas". Ligue cada questão a UM item só, nunca conte a mesma questão em dois itens, e conte também a questão anulada (a banca a cobrou), uma vez só. Dado da prova que você não achar, deixe em branco: não invente. Sem provas anexadas, "provas" fica [] e "questoesPorProva" fica [].
 
 REGRAS DO JSON
 - "bloco": o grupo da matéria no edital ("Conhecimentos Gerais", "Conhecimentos Específicos", "Discursiva"…). Se o edital não agrupa, use "".

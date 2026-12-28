@@ -158,7 +158,7 @@ export function ProvasDaPrevisao(p: {
         </div>
       )}
       <p className="discreto">
-        Questão anulada não conta. Se uma prova tem mais questões contadas do que o total dela, alguma questão foi ligada a mais de um assunto: a prova vale no
+        Questão anulada conta como as outras (a banca a cobrou). Se uma prova tem mais questões contadas do que o total dela, alguma questão foi ligada a mais de um assunto: a prova vale no
         máximo o total, com todas as contagens reduzidas na mesma proporção. Prova repetida (mesma identificação) é contada uma vez só.
       </p>
 
