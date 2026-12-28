@@ -98,10 +98,18 @@ export interface CriterioProvas {
   /** Prova mais parecida com o concurso-alvo (banca, cargo, órgão) pesa mais. */
   semelhanca: boolean
   alvo: { banca: string; cargo: string; orgao: string }
+  /**
+   * Ajuste de tendência sobre a taxa ponderada (limitado e normalizado por matéria):
+   * 'auto' (padrão) só liga se o backtest temporal mostrar que ele melhora a previsão; 'ligado' força; 'desligado' nunca aplica.
+   */
+  tendencia?: 'auto' | 'ligado' | 'desligado'
+  /** 'usuario' = a pessoa escolheu este critério em "Usar no plano": o app nunca o troca por conta própria. */
+  origem?: 'usuario'
 }
 
 export const SEM_DADOS_ID = 'sem-dados'
-export const MEIA_VIDA_PADRAO = 3
+/** Meia-vida inicial da recência: a prova perde metade do peso a cada 2 anos (ajustável; o backtest sugere outra). */
+export const MEIA_VIDA_PADRAO = 2
 
 export const fichaVazia = (): FichaProva => ({ concurso: '', orgao: '', cargo: '', banca: '', data: '', total: null, anuladas: 0, fonte: '' })
 
@@ -154,7 +162,7 @@ const mesDiaValidos = (mes: string, dia: string, ano?: string) => {
 }
 
 /** A data como número de dias (meio do período quando só tem ano ou mês). */
-function dias(data: string): number | null {
+export function dias(data: string): number | null {
   const d = normalizarData(data)
   if (!d) return null
   const [a, m, dd] = d.split('-').map(Number)
@@ -318,7 +326,8 @@ export function criteriosIguais(a: CriterioProvas, b: CriterioProvas): boolean {
     a.recencia === b.recencia &&
     (!a.recencia || a.meiaVidaAnos === b.meiaVidaAnos) &&
     a.semelhanca === b.semelhanca &&
-    (!a.semelhanca || (norm(a.alvo.banca) === norm(b.alvo.banca) && norm(a.alvo.cargo) === norm(b.alvo.cargo) && norm(a.alvo.orgao) === norm(b.alvo.orgao)))
+    (!a.semelhanca || (norm(a.alvo.banca) === norm(b.alvo.banca) && norm(a.alvo.cargo) === norm(b.alvo.cargo) && norm(a.alvo.orgao) === norm(b.alvo.orgao))) &&
+    (a.tendencia ?? 'auto') === (b.tendencia ?? 'auto')
   )
 }
 
@@ -348,19 +357,26 @@ export function incidenciaDasProvas(provas: ProvaAnterior[], c: CriterioProvas, 
   const porItem = new Map<number, number>()
   const usadas: UsoDaProva[] = []
   const fora: IncidenciaDasProvas['fora'] = []
+  const elegiveis: ProvaAnterior[] = []
   for (const p of provas) {
     const motivo = motivoDeFora(p, c.filtro)
-    if (motivo) {
-      fora.push({ prova: p, motivo })
-      continue
-    }
+    if (motivo) fora.push({ prova: p, motivo })
+    else elegiveis.push(p)
+  }
+  // Com a recência ligada (modo tendência), cada prova entra como taxa por oportunidade (contagem ÷ total da prova),
+  // reescalada para o total médio das provas usadas: provas de tamanhos diferentes ficam comparáveis e, com totais
+  // iguais ou desconhecidos, o número é o mesmo de antes. Sem a recência ligada, é a soma pura das contagens.
+  const totais = elegiveis.map((p) => p.total ?? 0).filter((t) => t > 0)
+  const referencia = totais.length ? totais.reduce((s, t) => s + t, 0) / totais.length : 0
+  for (const p of elegiveis) {
     const peso = pesoDaProva(p, c, hoje)
     const escala = escalaDaProva(p)
+    const norma = c.recencia && referencia > 0 && p.total && p.total > 0 ? referencia / p.total : 1
     let contadas = 0
     for (const [n, q] of Object.entries(p.contagens)) {
       if (!(q > 0)) continue
-      contadas += q * escala
-      porItem.set(Number(n), (porItem.get(Number(n)) ?? 0) + q * escala * peso.peso)
+      contadas += q * escala * norma
+      porItem.set(Number(n), (porItem.get(Number(n)) ?? 0) + q * escala * norma * peso.peso)
     }
     usadas.push({ prova: p, peso, escala, contadas, efetivas: contadas * peso.peso })
   }

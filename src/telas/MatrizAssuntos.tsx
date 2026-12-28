@@ -6,6 +6,7 @@ import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { hojeISO } from '../dominio/datas'
 import { assuntosDoEstado, evolucaoDaMatriz, GRUPOS_MATRIZ, matrizDeAssuntos, type Assunto, type EvolucaoDaMatriz, type GrupoMatriz } from '../dominio/dominioAssunto'
 import { dataCurta } from '../dominio/datas'
+import { ChipTendencia, GraficoTendencia, ResumoDaTendencia } from '../componentes/Tendencia'
 import { acoesDosAssuntos, chaveDoAssunto, type AcaoDoAssunto } from '../dominio/matrizAcao'
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -22,6 +23,8 @@ function LinhaAssunto({ a, materia, veioDe, acao }: { a: Assunto; materia: strin
       <div className="ma-cab">
         <b className="ma-nome">{a.item}</b>
         {a.provisorio && <span className="chip" title="Poucas questões ou incidência desconhecida: a estimativa pode mudar bastante.">provisório</span>}
+        {a.novo && <span className="chip" title="Entrou no edital por retificação: nenhuma prova antiga o cobrava. Previsão provisória e diagnóstico reservado.">assunto novo</span>}
+        <ChipTendencia t={a.tendencia} />
         {veioDe && <span className="chip ma-veio">veio de {nomeDoGrupo(veioDe)}</span>}
       </div>
       <span className="discreto ma-detalhe">
@@ -29,6 +32,18 @@ function LinhaAssunto({ a, materia, veioDe, acao }: { a: Assunto; materia: strin
         {a.incidencia.esperado !== null && !a.incidencia.desconhecida ? ` · cerca de ${num(a.incidencia.esperado, 1)} questões na prova` : ''}
         {a.ganho > 0.0005 ? ` · ${num(a.porHora)} ponto/h` : ''}
       </span>
+      {(a.tendencia?.historica != null || a.fraseTendencia) && (
+        <details className="ma-tendencia">
+          <summary>Tendência nas provas</summary>
+          {a.fraseTendencia && <p className="discreto">{a.fraseTendencia}</p>}
+          {a.tendencia && a.tendencia.historica !== null && !a.novo && !a.tendencia.semOcorrencia && (
+            <>
+              <ResumoDaTendencia t={a.tendencia} />
+              <GraficoTendencia t={a.tendencia} />
+            </>
+          )}
+        </details>
+      )}
       {acao && (
         <span className="discreto ma-detalhe">
           Próxima ação: {acao.acao}{' '}
@@ -142,9 +157,15 @@ export function MatrizAssuntos() {
   const hoje = hojeISO()
   const [materiaId, setMateriaId] = useState('')
   const [dias, setDias] = useState(30)
+  const [tendencia, setTendencia] = useState('')
   const porMateria = useMemo(() => assuntosDoEstado(lido, hoje), [lido, hoje])
   const acoes = useMemo(() => acoesDosAssuntos(lido, porMateria, hoje), [lido, porMateria, hoje])
-  const filtrado = useMemo(() => (materiaId ? new Map([...porMateria].filter(([id]) => id === materiaId)) : porMateria), [porMateria, materiaId])
+  const filtrado = useMemo(() => {
+    const daMateria = materiaId ? new Map([...porMateria].filter(([id]) => id === materiaId)) : porMateria
+    if (!tendencia) return daMateria
+    const passa = (a: Assunto) => (tendencia === 'sem' ? !a.tendencia || a.tendencia.estado === 'inconclusiva' || !!a.novo : a.tendencia?.estado === tendencia && !a.novo)
+    return new Map([...daMateria].map(([id, d]) => [id, { ...d, assuntos: d.assuntos.filter(passa) }] as const))
+  }, [porMateria, materiaId, tendencia])
   const matriz = useMemo(() => matrizDeAssuntos(lido, hoje, filtrado), [lido, hoje, filtrado])
   const evolucao = useMemo(() => evolucaoDaMatriz(lido, hoje, dias, filtrado), [lido, hoje, dias, filtrado])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
@@ -189,6 +210,16 @@ export function MatrizAssuntos() {
                       {m.nome}
                     </option>
                   ))}
+              </select>
+            </label>
+            <label className="campo">
+              <span>Tendência</span>
+              <select value={tendencia} onChange={(e) => setTendencia(e.target.value)}>
+                <option value="">Todas</option>
+                <option value="alta">Em alta</option>
+                <option value="queda">Em queda</option>
+                <option value="estavel">Estável</option>
+                <option value="sem">Inconclusiva, nova ou sem prova</option>
               </select>
             </label>
             <p className="discreto resumo-filtro">

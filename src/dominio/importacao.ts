@@ -5,11 +5,11 @@ import { idDoNome, materiaNova, ordenarProvas } from './config'
 import { materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
 import { hojeISO } from './datas'
+import { criterioEfetivo, incidenciaPrevista } from './tendencia'
+import { itensNovos, materiaDosItens } from './itensNovos'
 import {
   SEM_DADOS_ID,
   chaveItem,
-  criterioPadrao,
-  incidenciaDasProvas,
   provaRepetida,
   type CriterioProvas,
   type FichaProva,
@@ -884,7 +884,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   // delas pelo critério do plano (sem filtro nem peso, dá a soma de sempre).
   // (Retificação: as provas continuam as de antes, guardadas pelo número do item; quem recalcula é o chamador.)
   const provasAnt = o.retificacao ? (e.provasAnteriores ?? []) : provasDoRascunho(r, baseProvas, ligados, numeroDaChave)
-  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, e.criterioProvas ?? criterioPadrao(r.banca.trim() || provasBancaDe(e)))
+  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, criterioEfetivo(e.criterioProvas, provasAnt, r.banca.trim() || provasBancaDe(e), hojeISO()).criterio)
 
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
   return religar({
@@ -983,7 +983,7 @@ function provasDoRascunho(r: Rascunho, base: ProvaAnterior[], ligados: { alvo: I
  */
 function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; incid: number }[], provas: ProvaAnterior[], criterio: CriterioProvas) {
   if (!provas.length) return
-  const inc = incidenciaDasProvas(provas, criterio, hojeISO())
+  const inc = incidenciaPrevista(provas, criterio, hojeISO())
   const valor = (l: { alvo: ItemEdital }) => inc.porItem.get(l.alvo.n) ?? 0
   const antes = ligados.reduce((t, l) => t + l.incid, 0)
   const depois = ligados.reduce((t, l) => t + valor(l), 0)
@@ -1007,7 +1007,7 @@ function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; inci
  */
 export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas): EstadoApp {
   const provas = provasDoEstado(e)
-  const inc = incidenciaDasProvas(provas, criterio, hojeISO())
+  const inc = incidenciaPrevista(provas, criterio, hojeISO(), { novos: itensNovos(e), itensDaMateria: materiaDosItens(e) })
   if (!inc.porItem.size && provas.length) return e
   const soma = new Map<string, number>()
   for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + (inc.porItem.get(i.n) ?? 0))

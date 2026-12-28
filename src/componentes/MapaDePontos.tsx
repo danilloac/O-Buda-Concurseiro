@@ -2,6 +2,12 @@ import { useRef, useState } from 'react'
 import type { MapaPontos, MateriaPontos, TopicoPrevisto } from '../dominio/mapaPontos'
 import { useAoAbrir } from './useAoAbrir'
 import { chaveItem } from '../dominio/provasAnteriores'
+import type { TendenciaDoAssunto } from '../dominio/tendencia'
+import { ChipTendencia } from './Tendencia'
+
+/** Tendência de cada tópico (chave = chaveItem(matéria, tópico)) e o filtro escolhido ('' = todos). */
+export type TendenciasDosTopicos = Record<string, TendenciaDoAssunto>
+const passa = (t: TendenciaDoAssunto | undefined, filtro: string) => !filtro || (filtro === 'sem' ? !t || t.estado === 'inconclusiva' : t?.estado === filtro)
 
 /** De quais provas veio a incidência de cada tópico (chave = chaveItem(matéria, tópico)). */
 export type OrigensDosTopicos = Record<string, string>
@@ -52,7 +58,7 @@ function LinhaMateria({ m, maior }: { m: MateriaPontos; maior: number }) {
   )
 }
 
-function MateriaPrevisao({ m, origens }: { m: MateriaPontos; origens?: OrigensDosTopicos }) {
+function MateriaPrevisao({ m, origens, tendencias, filtro }: { m: MateriaPontos; origens?: OrigensDosTopicos; tendencias?: TendenciasDosTopicos; filtro: string }) {
   const comQuestao = m.topicos.filter((t) => (t.previstas ?? 0) > 0).length
   return (
     <details className="eg mp-prevmateria">
@@ -66,10 +72,11 @@ function MateriaPrevisao({ m, origens }: { m: MateriaPontos; origens?: OrigensDo
         </span>
       </summary>
       <ol className="mp-topicos">
-        {m.topicos.map((t, k) => (
+        {m.topicos.filter((t) => passa(tendencias?.[chaveItem(t.materia, t.texto)], filtro)).map((t, k) => (
           <li key={k} className={t.dinheiro ? 'dinheiro' : ''}>
             <span className="mp-texto" style={{ paddingLeft: (t.nivel - 1) * 12 }}>
               {t.texto}
+              <ChipTendencia t={tendencias?.[chaveItem(t.materia, t.texto)]} curto />
               {origens?.[chaveItem(t.materia, t.texto)] && <span className="discreto mp-de">{origens[chaveItem(t.materia, t.texto)]}</span>}
             </span>
             <Previstas t={t} />
@@ -81,11 +88,12 @@ function MateriaPrevisao({ m, origens }: { m: MateriaPontos; origens?: OrigensDo
 }
 
 /** Onde estão os pontos da prova e a previsão de questões por tópico. */
-export function MapaDePontos({ mapa, compacto = false, origens }: { mapa: MapaPontos; compacto?: boolean; origens?: OrigensDosTopicos }) {
+export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filtroTendencia = '' }: { mapa: MapaPontos; compacto?: boolean; origens?: OrigensDosTopicos; tendencias?: TendenciasDosTopicos; filtroTendencia?: string }) {
   const [todos, setTodos] = useState(false)
   if (!mapa.materias.length) return <p className="discreto">Ainda não há edital com matérias e itens para analisar.</p>
   const maior = mapa.materias[0]?.pontos ?? 0
-  const topicos = todos ? mapa.topicosDinheiro : mapa.topicosDinheiro.slice(0, compacto ? 8 : 12)
+  const filtrados = mapa.topicosDinheiro.filter((t) => passa(tendencias?.[chaveItem(t.materia, t.texto)], filtroTendencia))
+  const topicos = todos ? filtrados : filtrados.slice(0, compacto ? 8 : 12)
   const parteMaterias = mapa.materias.filter((m) => m.dinheiro).reduce((s, m) => s + m.parte, 0)
   const materiasVistas = compacto ? mapa.materias.filter((m) => m.dinheiro) : mapa.materias
 
@@ -145,6 +153,7 @@ export function MapaDePontos({ mapa, compacto = false, origens }: { mapa: MapaPo
                 <span className="mp-pos">{k + 1}</span>
                 <span className="mp-texto">
                   {t.texto}
+                  <ChipTendencia t={tendencias?.[chaveItem(t.materia, t.texto)]} curto />
                   <span className="discreto mp-de">{t.materia}</span>
                   {origens?.[chaveItem(t.materia, t.texto)] && <span className="discreto mp-de">{origens[chaveItem(t.materia, t.texto)]}</span>}
                 </span>
@@ -155,9 +164,9 @@ export function MapaDePontos({ mapa, compacto = false, origens }: { mapa: MapaPo
               </li>
             ))}
           </ol>
-          {mapa.topicosDinheiro.length > topicos.length && (
+          {filtrados.length > topicos.length && (
             <button type="button" className="botao secundario pequeno" onClick={() => setTodos(true)}>
-              Ver os {mapa.topicosDinheiro.length} tópicos
+              Ver os {filtrados.length} tópicos
             </button>
           )}
         </section>
@@ -188,7 +197,7 @@ export function MapaDePontos({ mapa, compacto = false, origens }: { mapa: MapaPo
           </p>
           <div className="edital">
             {mapa.materias.map((m) => (
-              <MateriaPrevisao key={m.nome} m={m} origens={origens} />
+              <MateriaPrevisao key={m.nome} m={m} origens={origens} tendencias={tendencias} filtro={filtroTendencia} />
             ))}
           </div>
         </section>
