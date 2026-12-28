@@ -170,7 +170,7 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: () => void 
 
   const criar = () => {
     const novo = planoNovo(origem, { nome, origemId, copiarMaterias, copiarParametros, historico: temHistorico ? historico : 'nao' }, hojeISO(), estadoInicial().parametros)
-    atualizarCofre((c) => ({ atual: novo, outros: [...c.outros, c.atual] }))
+    atualizarCofre((c) => ({ ...c, atual: novo, outros: [...c.outros, c.atual] }))
     criado()
   }
 

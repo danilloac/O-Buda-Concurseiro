@@ -1,7 +1,7 @@
 import { provasDoPlano } from './cartaoProva'
 import { novoConcurso } from './config'
 import { materiaPeloNome } from './edital'
-import type { BaseHistorica, EstadoApp, LogQuestao, Parametros } from './tipos'
+import type { BaseHistorica, ConfigConcursos, EstadoApp, LogQuestao, Parametros } from './tipos'
 
 // Vários planos de estudo (um por edital). Cada plano é um EstadoApp completo; o app
 // trabalha sempre com o plano ativo e guarda os outros ao lado. Na nuvem e no aparelho
@@ -11,9 +11,11 @@ import type { BaseHistorica, EstadoApp, LogQuestao, Parametros } from './tipos'
 export interface Cofre {
   atual: EstadoApp
   outros: EstadoApp[]
+  /** Estudo para vários concursos: quais planos juntos, prioridade e ligações de assuntos. Ausente = um concurso por vez. */
+  concursos?: ConfigConcursos
 }
 
-export type Armazenado = EstadoApp & { outrosPlanos?: EstadoApp[] }
+export type Armazenado = EstadoApp & { outrosPlanos?: EstadoApp[]; concursos?: ConfigConcursos }
 
 export const novoPlanoId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
@@ -23,12 +25,12 @@ export function comId(e: EstadoApp): EstadoApp {
 }
 
 export function serializar(c: Cofre): Armazenado {
-  return { ...c.atual, outrosPlanos: c.outros }
+  return { ...c.atual, outrosPlanos: c.outros, ...(c.concursos ? { concursos: c.concursos } : {}) }
 }
 
 /** Separa o documento salvo em plano ativo e outros. `migrar` atualiza cada plano. */
 export function desserializar(bruto: unknown, migrar: (x: unknown) => EstadoApp): Cofre {
-  const { outrosPlanos, ...resto } = (bruto ?? {}) as Partial<Armazenado>
+  const { outrosPlanos, concursos, ...resto } = (bruto ?? {}) as Partial<Armazenado>
   const atual = comId(migrar(resto))
   const outros = (Array.isArray(outrosPlanos) ? outrosPlanos : [])
     .map((o, i) => {
@@ -36,7 +38,7 @@ export function desserializar(bruto: unknown, migrar: (x: unknown) => EstadoApp)
       return e.planoId ? e : { ...e, planoId: `antigo-${i}` }
     })
     .filter((o) => o.planoId !== atual.planoId)
-  return { atual, outros }
+  return { atual, outros, ...(concursos ? { concursos } : {}) }
 }
 
 /** Todos os planos, o ativo primeiro e os outros na ordem em que foram criados. */
@@ -46,7 +48,14 @@ export function trocarPlano(c: Cofre, id: string): Cofre {
   if (c.atual.planoId === id) return c
   const alvo = c.outros.find((o) => o.planoId === id)
   if (!alvo) return c
-  return { atual: alvo, outros: [...c.outros.filter((o) => o.planoId !== id), c.atual] }
+  return { ...c, atual: alvo, outros: [...c.outros.filter((o) => o.planoId !== id), c.atual] }
+}
+
+/** Tira de vários concursos tudo o que fala do plano apagado. */
+function semPlano(k: ConfigConcursos | undefined, id: string): ConfigConcursos | undefined {
+  if (!k) return k
+  const { [id]: _fora, ...prioridade } = k.prioridade
+  return { emFoco: k.emFoco.filter((x) => x !== id), prioridade, ligacoes: k.ligacoes.filter((l) => l.a.planoId !== id && l.b.planoId !== id) }
 }
 
 /** Apaga um plano. Apagar o ativo passa para o primeiro dos outros; o último plano não se apaga. */
@@ -54,14 +63,14 @@ export function apagarPlano(c: Cofre, id: string): Cofre {
   if (c.atual.planoId === id) {
     if (!c.outros.length) return c
     const [proximo, ...resto] = c.outros
-    return { atual: proximo, outros: resto }
+    return { ...c, atual: proximo, outros: resto, concursos: semPlano(c.concursos, id) }
   }
-  return { ...c, outros: c.outros.filter((o) => o.planoId !== id) }
+  return { ...c, outros: c.outros.filter((o) => o.planoId !== id), concursos: semPlano(c.concursos, id) }
 }
 
 export function renomearPlano(c: Cofre, id: string, nome: string): Cofre {
   const muda = (e: EstadoApp) => (e.planoId === id ? { ...e, parametros: { ...e.parametros, concurso: nome } } : e)
-  return { atual: muda(c.atual), outros: c.outros.map(muda) }
+  return { ...c, atual: muda(c.atual), outros: c.outros.map(muda) }
 }
 
 /** O que fazer com o histórico de questões do plano de origem ao criar um plano. */

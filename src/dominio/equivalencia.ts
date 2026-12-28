@@ -26,7 +26,7 @@ const PARADAS = new Set(
   'de da do das dos e em a o as os na no nas nos para com por sua seu suas seus ao aos lei art arts sobre entre etc outros outras outro topicos mesclados conceitos conceito gerais geral nocoes basicos basicas fundamentos assuntos assunto temas tipos'.split(' '),
 )
 /** Palavras (raízes de 6 letras) que contam na comparação. */
-function raizes(s: string, fora: Set<string> = new Set()): string[] {
+export function raizes(s: string, fora: Set<string> = new Set()): string[] {
   return [
     ...new Set(
       semAcento(s)

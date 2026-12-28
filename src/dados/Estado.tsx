@@ -367,6 +367,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
       if (r.resumo.ok && !r.resumo.repetido) {
         // Os outros planos recebem só as matérias que já têm (sem criar matérias novas neles).
         atualizarCofre((c) => ({
+          ...c,
           atual: c === visto ? r.estado : aplicarLeituraTec(c.atual, d).estado,
           outros: c.outros.map((o) => aplicarLeituraTec(o, d, false).estado),
         }))

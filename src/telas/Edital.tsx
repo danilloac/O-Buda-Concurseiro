@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
+import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { IntroTela } from '../componentes/Ajuda'
 import { Link } from 'react-router-dom'
 import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRecorte, pctVisto, porMateria, proximoStatus, statusDe, type Contagem, type Recorte } from '../dominio/edital'
@@ -63,6 +64,7 @@ function Trilho({ c, total }: { c: Contagem; total: number }) {
 
 export function Edital() {
   const { estado, atualizar } = useEstado()
+  const { estado: lido } = useVisaoConcursos()
   const [recorte, setRecorte] = useState<Recorte>('todos')
   const EDITAL = estado.editalItens
   const concursos = useMemo(() => concursosDoEdital(EDITAL), [EDITAL])
@@ -75,7 +77,7 @@ export function Edital() {
   const [filtroAprend, setFiltroAprend] = useState<FiltroAprendizado>('todos')
   const [detalhes, setDetalhes] = useState<Set<number>>(new Set())
   const hoje = hojeISO()
-  const linhasEdital = useMemo(() => linhasDoEdital(estado, hoje), [estado, hoje])
+  const linhasEdital = useMemo(() => linhasDoEdital(lido, hoje), [lido, hoje])
   // Último estudo e questões por item, quando o tópico registrado é o texto do item.
   const porItem = useMemo(() => {
     const m = new Map<string, { ultimo: string; resolvidas: number; acertos: number }>()

@@ -408,3 +408,34 @@ export interface Simulado {
   tempoMin: number
   linhas: LinhaSimulado[]
 }
+
+// ---------------------------------------------------------------- vários concursos
+
+export type PrioridadeConcurso = 'baixa' | 'normal' | 'alta'
+
+/** Ponta de uma ligação: um assunto (item do edital) de um plano. O item é guardado pelo texto, que sobrevive a reimportar o edital. */
+export interface PontaLigacao {
+  planoId: string
+  item: string
+}
+
+/**
+ * Decisão da pessoa sobre dois assuntos de editais diferentes. `confirmada` = é o mesmo assunto (vale a ligação
+ * mesmo que o app não a tenha sugerido); `desfeita` = não é o mesmo (a sugestão do app deixa de valer).
+ */
+export interface LigacaoAssunto {
+  chave: string
+  a: PontaLigacao
+  b: PontaLigacao
+  estado: 'confirmada' | 'desfeita'
+  origem: 'sugestao' | 'manual'
+}
+
+/** Escolhas de quem estuda para mais de um concurso. Ausente ou com um concurso só = tudo funciona como antes. */
+export interface ConfigConcursos {
+  /** Planos (ids) estudados juntos. */
+  emFoco: string[]
+  /** Prioridade pessoal de cada concurso (ausente = normal). */
+  prioridade: Record<string, PrioridadeConcurso>
+  ligacoes: LigacaoAssunto[]
+}

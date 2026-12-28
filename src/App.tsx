@@ -22,6 +22,7 @@ import { Saude } from './telas/Saude'
 import { Indicadores } from './telas/Indicadores'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
+import { Concursos } from './telas/Concursos'
 import { TecPlanilha } from './telas/TecPlanilha'
 import { Equivalencias } from './telas/Equivalencias'
 import { SeletorPlano } from './componentes/SeletorPlano'
@@ -85,6 +86,7 @@ const TELAS: Tela[] = [
   { rota: '/matriz-assuntos', nome: 'Matriz de assuntos', descricao: 'Onde investir: incidência × domínio de cada assunto', grupo: 'Acompanhar', icone: <IconeAlvo />, elemento: <MatrizAssuntos /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e ciclos fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias /> },
+  { rota: '/concursos', nome: 'Concursos', descricao: 'Estudar vários concursos juntos: assuntos em comum e onde estudar primeiro', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Concursos /> },
   { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
   { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
   { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização e zerar registros', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },

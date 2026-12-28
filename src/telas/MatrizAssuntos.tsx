@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
+import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { hojeISO } from '../dominio/datas'
 import { assuntosDoEstado, GRUPOS_MATRIZ, matrizDeAssuntos, type Assunto, type GrupoMatriz } from '../dominio/dominioAssunto'
 
@@ -57,13 +58,14 @@ function Grupo({ id, lista, nomes }: { id: GrupoMatriz; lista: Assunto[]; nomes:
 /** Matriz incidência × domínio: onde investir, o que só manter e o que ainda precisa de dado. */
 export function MatrizAssuntos() {
   const { estado } = useEstado()
+  const { estado: lido } = useVisaoConcursos()
   const hoje = hojeISO()
   const [materiaId, setMateriaId] = useState('')
-  const porMateria = useMemo(() => assuntosDoEstado(estado, hoje), [estado, hoje])
+  const porMateria = useMemo(() => assuntosDoEstado(lido, hoje), [lido, hoje])
   const matriz = useMemo(() => {
     const filtrado = materiaId ? new Map([...porMateria].filter(([id]) => id === materiaId)) : porMateria
-    return matrizDeAssuntos(estado, hoje, filtrado)
-  }, [estado, hoje, porMateria, materiaId])
+    return matrizDeAssuntos(lido, hoje, filtrado)
+  }, [lido, hoje, porMateria, materiaId])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const g = matriz.grupos
 
