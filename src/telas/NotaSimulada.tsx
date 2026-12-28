@@ -117,7 +117,7 @@ export function NotaSimulada() {
                     {res.semDados.length > 0 && (
                       <>
                         {' '}
-                        <b>Prova completa:</b> entre {fmtNota(res.notaPior)} (matérias sem dados zeradas) e {fmtNota(res.nota)} (só se as demais renderem como as medidas, uma suposição). Não é previsão.
+                        <b>Prova completa, em cenários (não é um intervalo):</b> sem pontuar no que falta, {fmtNota(res.notaPior)}; se o que falta render como o medido, {fmtNota(res.nota)} (suposição, não previsão){res.notaTeto !== null && <>; acertando tudo o que falta, {fmtNota(res.notaTeto)} (teto teórico)</>}.
                       </>
                     )}
                     {' '}{agregado ? 'Composição estimada do plano, não é uma prova real:' : 'Total de'} {fmtQ(res.questoes)} questões: {fmtQ(estrutura.informadas)} informadas em Matérias

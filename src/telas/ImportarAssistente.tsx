@@ -373,7 +373,7 @@ function PassoDiferencas({ r, dados, mudar }: { r: Rascunho; dados: DadosRetif; 
   const dif = useMemo(() => compararEditais(estado, r, { escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }), [estado, r, dados.escopo, dados.concursoAlvo, dados.remover])
   const impacto = useMemo(() => {
     const depois = aplicarRetificacao(estado, r, { rotulo: dados.rotulo || 'Retificação', fonte: dados.fonte, escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }).estado
-    return impactoDaAtualizacao(estado, depois)
+    return impactoDaAtualizacao(estado, depois, undefined, dados.concursoAlvo)
   }, [estado, r, dados])
   const lista = (titulo: string, itens: string[], max = 12) =>
     itens.length > 0 && (

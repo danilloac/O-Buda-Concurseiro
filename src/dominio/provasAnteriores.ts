@@ -315,8 +315,11 @@ export function pesoDaProva(p: ProvaAnterior, c: CriterioProvas, hoje: string): 
         continue
       }
       possivel += PONTOS_SEMELHANCA[campo]
-      if (campo === 'cargo' ? cargoParecido(alvo, dela) : alvo === dela) obtido += PONTOS_SEMELHANCA[campo]
-      else notas.push(`${nome} diferente do alvo`)
+      // Cargo igual pontua inteiro; cargo só parecido (mesmo cargo, outra área ou especialidade) pontua pela metade.
+      const parte = campo === 'cargo' ? semelhancaDeCargo(alvo, norm(`${p.cargo} ${p.especialidade ?? ''}`)) : alvo === dela ? 1 : 0
+      obtido += PONTOS_SEMELHANCA[campo] * parte
+      if (parte === 0) notas.push(`${nome} diferente do alvo`)
+      else if (parte < 1) notas.push(`${nome} parecido, mas não igual (outra área ou especialidade): vale metade`)
     }
     if (possivel > 0) {
       semelhanca = 0.25 + 0.75 * (obtido / possivel)
@@ -326,15 +329,20 @@ export function pesoDaProva(p: ProvaAnterior, c: CriterioProvas, hoje: string): 
   return { recencia, semelhanca, peso: recencia * semelhanca, notas }
 }
 
-/** Cargos parecidos: um contém o outro, ou dividem a maior parte das palavras. */
-function cargoParecido(a: string, b: string): boolean {
-  if (a === b || a.includes(b) || b.includes(a)) return true
+/**
+ * Semelhança do cargo (0 a 1): igual, ou um contém o outro (ex.: "Analista" no cargo "Analista TI") = 1; só parecido
+ * (dividem a maior parte das palavras, mas cada um tem as suas: outra área ou especialidade) = 0,5; senão 0.
+ * A especialidade da ficha, quando existe, entra no texto do cargo da prova.
+ */
+function semelhancaDeCargo(a: string, b: string): number {
+  if (!b.trim()) return 0
+  if (a === b || a.includes(b.trim()) || b.includes(a)) return 1
   const pa = new Set(a.split(' ').filter((w) => w.length > 2))
   const pb = new Set(b.split(' ').filter((w) => w.length > 2))
-  if (!pa.size || !pb.size) return false
+  if (!pa.size || !pb.size) return 0
   let comum = 0
   for (const w of pa) if (pb.has(w)) comum++
-  return comum / Math.min(pa.size, pb.size) >= 0.6
+  return comum / Math.min(pa.size, pb.size) >= 0.6 ? 0.5 : 0
 }
 
 // ---------------------------------------------------------------- filtro

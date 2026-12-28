@@ -348,6 +348,8 @@ export interface EstadoApp {
   recuperacoes?: RecuperacaoIniciada[]
   /** Planos que a pessoa encerrou à mão: o registro de questões não os recomeça sozinho; só o botão "Seguir este plano" os reabre. */
   recuperacoesEncerradas?: string[]
+  /** Planos que a pessoa adiou: chave → data até a qual o plano some do Hoje (não começa nem é recusado). */
+  recuperacoesAdiadas?: Record<string, string>
   /** Resultado de cada plano de recuperação que chegou ao fim (só cresce: nada é apagado). */
   resultadosRecuperacao?: ResultadoRecuperacao[]
 }

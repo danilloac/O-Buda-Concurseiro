@@ -103,6 +103,11 @@ export const tenhoPouco = (p: PrioridadeMateria): boolean => p.dominio.provisori
 export function frasesDoPlano(p: PlanoRecuperacao): string[] {
   const out = [`Plano de recuperação (${p.prioridade === 'alta' ? 'prioridade alta' : p.prioridade === 'media' ? 'prioridade média' : 'prioridade baixa'}): ${p.causaTexto}`]
   out.push(`Atividade: ${p.atividades[0].titulo}. ${p.atividades[0].como}`)
+  const h = p.minutos / 60
+  if (p.ganho > 0.0005 && h > 0)
+    out.push(
+      `Retorno do plano: ganho potencial de ${p.ganho.toFixed(2).replace('.', ',')} ponto (provável ${p.ganhoProvavel.valor.toFixed(2).replace('.', ',')}) para ${p.minutos} min de plano, já com a reavaliação, cerca de ${p.porHora.toFixed(p.porHora < 0.1 ? 3 : 2).replace('.', ',')} ponto por hora. Estimativa, não garantia.`,
+    )
   if (p.provisorio) out.push('Plano provisório: poucas questões ou poucos erros com causa marcada.')
   return out
 }

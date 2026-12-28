@@ -118,7 +118,7 @@ export function qualidadeDosDados(e: EstadoApp, hoje: string): QualidadeDados {
     id: 'provas',
     nome: 'Provas anteriores analisadas',
     valor: e.editalItens.length ? Math.min(1, ativas.length / provasSolidas) : null,
-    texto: `${plural(ativas.length, 'prova ativa', 'provas ativas')} na Central (a incidência fica sólida a partir de ${provasSolidas}).`,
+    texto: `${plural(ativas.length, 'prova ativa', 'provas ativas')} na Central (a partir de ${provasSolidas} provas ativas o app começa a estimar a incidência por assunto; isso é o mínimo para estimar, não prova de solidez: a cobertura e a representatividade das provas também contam).`,
     acao: { texto: 'Adicionar provas na Central', rota: '/central' },
   })
   const ultima = ultimaAtualizacaoDasFontes(e)

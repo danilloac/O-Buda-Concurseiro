@@ -10,6 +10,7 @@
 import { hojeISO } from './datas'
 import { assuntosDoEstado, type Assunto } from './dominioAssunto'
 import { concursosVivos } from './quadroConcurso'
+import { concursosDoEdital, noRecorte } from './edital'
 import type { EstadoApp } from './tipos'
 
 export const VERSAO_CENTRAL = 1
@@ -138,6 +139,22 @@ function fotoDoQuadroEDasRegras(e: EstadoApp): string {
 }
 
 /**
+ * Contagem do escopo da retificação, além do total do plano: itens do concurso-alvo (os comuns mais os só dele) antes e depois,
+ * e os dos outros concursos, que não devem mudar. Sem concurso-alvo, vazio.
+ */
+function escopoDoConcurso(antes: EstadoApp, depois: EstadoApp, alvo?: string): string {
+  if (!alvo) return ''
+  const q = (e: EstadoApp, c: string) => noRecorte(e.editalItens, c).length
+  const partes = [`No escopo ${alvo}: ${q(antes, alvo)} → ${q(depois, alvo)} itens.`]
+  for (const o of concursosDoEdital([...antes.editalItens, ...depois.editalItens]).filter((c) => c !== alvo)) {
+    const a = q(antes, o)
+    const d = q(depois, o)
+    partes.push(a === d ? `${o}: ${a} itens, sem mudança.` : `${o}: ${a} → ${d} itens (o texto não deveria mexer neste concurso: confira).`)
+  }
+  return `${partes.join(' ')} Total do plano: ${antes.editalItens.length} → ${depois.editalItens.length}. `
+}
+
+/**
  * Compara dois estados do mesmo plano (antes e depois de uma prova, edital ou retificação) pelos mesmos
  * cálculos que o app usa nas telas: parte de cada assunto na matéria, raiz/ramos e ganho potencial de pontos.
  *
@@ -147,7 +164,7 @@ function fotoDoQuadroEDasRegras(e: EstadoApp): string {
  * linha diz isso em vez de falar em "aumento de incidência".
  * "Prioridade" aqui é a parte do ganho potencial de cada matéria.
  */
-export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje = hojeISO()): ImpactoDaAtualizacao {
+export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje = hojeISO(), concursoAlvo?: string): ImpactoDaAtualizacao {
   const a = achatar(antes, hoje)
   const d = achatar(depois, hoje)
   const nomeMateria = (id: string) => depois.materias.find((m) => m.id === id)?.nome ?? antes.materias.find((m) => m.id === id)?.nome ?? id
@@ -172,7 +189,7 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
       titulo: 'População comparada',
       antes: `${a.assuntos.size} assuntos`,
       depois: `${d.assuntos.size} assuntos`,
-      motivo: `${comuns.length} em comum são comparados; ${entrou.length} novo${entrou.length === 1 ? '' : 's'} e ${saiu.length} retirado${saiu.length === 1 ? '' : 's'} aparecem à parte. Quadro de questões e regras da nota: ${mesmoQuadro ? 'iguais antes e depois' : 'mudaram, e isso também mexe no ganho'}.${modoMudou ? ' Atenção: com esta mudança o plano passa a calcular o ganho por concurso (antes era um quadro só para o plano); os pontos de antes e de depois estão em escalas diferentes e não são comparáveis.' : ''}`,
+      motivo: `${escopoDoConcurso(antes, depois, concursoAlvo)}${comuns.length} em comum são comparados; ${entrou.length} novo${entrou.length === 1 ? '' : 's'} e ${saiu.length} retirado${saiu.length === 1 ? '' : 's'} aparecem à parte. Quadro de questões e regras da nota: ${mesmoQuadro ? 'iguais antes e depois' : 'mudaram, e isso também mexe no ganho'}.${modoMudou ? ' Atenção: com esta mudança o plano passa a calcular o ganho por concurso (antes era um quadro só para o plano); os pontos de antes e de depois estão em escalas diferentes e não são comparáveis.' : ''}`,
     })
   }
 
