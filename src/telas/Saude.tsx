@@ -5,6 +5,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { hojeISO } from '../dominio/datas'
 import { qualidadeDosDados } from '../dominio/qualidadeDados'
 import { fmtMin, tempoAteProva, tempoConjunto } from '../dominio/tempoAteProva'
+import { simularCargas } from '../dominio/simulacaoCarga'
 import { saudeDaPreparacao, type Indicador, type SituacaoSaude } from '../dominio/saude'
 
 const SELO: Record<SituacaoSaude, { texto: string; classe: string }> = {
@@ -50,6 +51,7 @@ export function Saude() {
   const [todas, setTodas] = useState(false)
   const qualidade = useMemo(() => qualidadeDosDados(estado, hoje), [estado, hoje])
   const tempo = useMemo(() => tempoAteProva(estado, hoje), [estado, hoje])
+  const cargas = useMemo(() => simularCargas(estado, hoje), [estado, hoje])
   const conjunto = useMemo(() => tempoConjunto(cofre, hoje), [cofre, hoje])
   return (
     <>
@@ -127,6 +129,20 @@ export function Saude() {
             <button type="button" className="botao secundario pequeno" onClick={() => setTodas((v) => !v)}>
               {todas ? 'Mostrar menos' : `Ver as ${tempo.demandas.length} pendências`}
             </button>
+          )}
+          {cargas && (
+            <details>
+              <summary>E se eu estudasse mais por dia?</summary>
+              <ul className="saude-detalhes discreto">
+                {cargas.map((c) => (
+                  <li key={c.minutosPorDia}>
+                    <b>{fmtMin(c.minutosPorDia)} por dia:</b> {fmtMin(c.disponivel)} livres para {fmtMin(c.necessario)} pedidos.{' '}
+                    {c.cabe ? `Cabe${c.incompleto ? ', mas o esforço total ainda é desconhecido' : ''}.` : `Falta ${fmtMin(c.falta)}${c.semTempo.length ? `; sem tempo: ${c.semTempo.slice(0, 2).join('; ')}` : ''}.`}
+                  </li>
+                ))}
+              </ul>
+              <p className="discreto">Simulação: hipótese de quanto estudar nos dias com estudo. Nada disso muda o seu plano.</p>
+            </details>
           )}
           <p className="discreto">Conta feita só com a rotina e os registros reais, sem simular horas que você não tem. Estimativa, não garantia.</p>
         </section>
