@@ -26,6 +26,7 @@ import { SeletorCausa } from '../componentes/CausasErros'
 import { marcarCausa } from '../dominio/causasErros'
 import type { CausaErro } from '../dominio/tipos'
 import { CartaoEtapas } from '../componentes/EtapasCadernos'
+import { useLembrado } from '../componentes/lembrarDaTela'
 
 const DIAS_POR_PAGINA = 3
 
@@ -92,7 +93,7 @@ export function Registrar() {
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
-  const [filtro, setFiltro] = useState('')
+  const [filtro, setFiltro] = useLembrado('registrar:filtro', '')
   const [paginas, setPaginas] = useState(1)
   const { comDesfazer } = useRegistrarSessao()
   const topicoRef = useRef<HTMLInputElement>(null)

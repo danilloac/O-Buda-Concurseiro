@@ -197,7 +197,7 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: () => void 
         {caixa(copiarParametros, () => setCopiarParametros((v) => !v), 'Mesmas horas por dia e divisão do tempo')}
         {caixa(copiarMaterias, () => setCopiarMaterias((v) => !v), `Copiar as ${origem.materias.length} matérias de “${origem.parametros.concurso}”`)}
       </div>
-      {!copiarMaterias && <p className="discreto cfg-nota">Sem copiar, o plano começa sem matérias: importe o edital ou cadastre na aba Matérias.</p>}
+      {!copiarMaterias && <p className="discreto cfg-nota">Sem copiar, o plano começa sem matérias: importe o edital ou cadastre na tela Matérias.</p>}
 
       <div className="campo">
         <span>Seu histórico de resolução de questões</span>

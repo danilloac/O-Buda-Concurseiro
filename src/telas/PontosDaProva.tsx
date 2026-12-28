@@ -151,7 +151,7 @@ export function PontosDaProva() {
             </label>
           )}
           <MapaDePontos mapa={mapa} origens={origens} tendencias={tendencias} filtroTendencia={filtroTendencia} agregado={concursosDoPlano(estado).length >= 2} />
-          <h3>O que cada número quer dizer</h3>
+          <h2 className="h-menor">O que cada número quer dizer</h2>
           <ul className="discreto">
             <li><b>Incidência observada</b>: questões que as provas anteriores cobraram em cada tópico (as provas e filtros acima).</li>
             <li><b>Tendência</b>: se o assunto ganhou ou perdeu espaço nas provas recentes (taxa = questões ÷ total da prova). Falta de prova recente não é queda; sem provas datadas suficientes, fica inconclusiva. O detalhe com o gráfico está em Central de Inteligência, aba Tendências.</li>

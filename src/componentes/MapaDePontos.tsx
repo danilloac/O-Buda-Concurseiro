@@ -145,7 +145,7 @@ export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filt
 
       {mapa.topicosDinheiro.length > 0 && (
         <section className="mp-bloco">
-          <h3>Tópicos da Zona de pontos</h3>
+          <h2>Tópicos da Zona de pontos</h2>
           <p className="discreto">Do que mais vale para o que menos vale: questões previstas × peso da matéria. Juntos, valem pelo menos metade da nota.</p>
           <ol className="mp-topicos mp-ranking">
             {topicos.map((t, k) => (
@@ -173,7 +173,7 @@ export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filt
       )}
 
       <section className="mp-bloco">
-        <h3>{compacto ? 'Matérias da Zona de pontos' : 'Peso de cada matéria na nota'}</h3>
+        <h2>{compacto ? 'Matérias da Zona de pontos' : 'Peso de cada matéria na nota'}</h2>
         <ol className="mp-materias">
           {materiasVistas.map((m) => (
             <LinhaMateria key={m.nome} m={m} maior={maior} />
@@ -190,7 +190,7 @@ export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filt
 
       {!compacto && (
         <section className="mp-bloco">
-          <h3>Previsão de questões por tópico</h3>
+          <h2>Previsão de questões por tópico</h2>
           <p className="discreto">
             As questões de cada matéria repartidas pela incidência dos tópicos nas provas anteriores. É uma estimativa: tópico com “0 a 1” pode aparecer
             ou não.
@@ -234,7 +234,7 @@ export function JanelaPontos({ mapa, origem, fechar }: { mapa: MapaPontos; orige
             Continuar
           </button>
         </div>
-        <p className="discreto">Depois de salvar, esta análise fica em Acompanhar › Pontos da prova.</p>
+        <p className="discreto">Depois de salvar, esta análise fica em Estratégia › Pontos da prova.</p>
       </div>
     </div>
   )

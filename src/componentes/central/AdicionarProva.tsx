@@ -370,7 +370,7 @@ function PreviaDeUma(p: {
           {a}
         </p>
       ))}
-      <div className="tabela-rolagem">
+      <div className="tabela-rolagem longa">
         <table className="tabela previa-linhas">
           <thead>
             <tr>

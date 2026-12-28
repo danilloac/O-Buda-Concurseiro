@@ -332,7 +332,7 @@ export function Equivalencias() {
                 <small>confirmados</small>
               </span>
             </div>
-            {itens.length === 0 && <p className="erro">Esta matéria não tem itens no edital do plano. Importe o edital ou cadastre os tópicos na aba Matérias.</p>}
+            {itens.length === 0 && <p className="erro">Esta matéria não tem itens no edital do plano. Importe o edital ou cadastre os tópicos na tela Matérias.</p>}
             <div className="acoes-form eq-acoes">
               <button type="button" className="botao secundario" disabled={!linhas.some((l) => l.eq.origem === 'auto' && l.eq.item)} onClick={confirmarSugestoes}>
                 Confirmar sugestões

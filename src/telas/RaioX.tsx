@@ -5,6 +5,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { raioX } from '../dominio/raiox'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
+import { useLembrado } from '../componentes/lembrarDaTela'
 
 const MINIMOS = [1, 3, 5, 10, 20]
 
@@ -22,7 +23,7 @@ function Variacao({ v }: { v: number | null }) {
 export function RaioX() {
   const { estado, atualizar } = useEstado()
   const [materiaId, setMateriaId] = useState('')
-  const [minimo, setMinimo] = useState(5)
+  const [minimo, setMinimo] = useLembrado('raiox:minimo', 5)
   const meta = estado.parametros.metaAcerto
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const linhas = useMemo(() => raioX(estado.log, { materiaId, minimo }), [estado.log, materiaId, minimo])
@@ -74,7 +75,7 @@ export function RaioX() {
         {linhas.length === 0 ? (
           <p className="vazio">Nenhum tópico com {minimo} ou mais questões neste filtro.</p>
         ) : (
-          <div className="tabela-rolagem">
+          <div className="tabela-rolagem longa">
             <table className="tabela raiox">
               <thead>
                 <tr>

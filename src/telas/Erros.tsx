@@ -166,7 +166,7 @@ export function Erros() {
             ))}
           </div>
         </div>
-        <div className="tabela-rolagem">
+        <div className="tabela-rolagem longa">
           <table className="tabela">
             <thead>
               <tr>

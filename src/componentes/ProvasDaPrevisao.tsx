@@ -100,7 +100,7 @@ export function ProvasDaPrevisao(p: {
       <h2>Provas usadas na previsão</h2>
       <p className="discreto">
         A incidência é a soma das questões que cada prova anterior cobrou em cada tópico. Filtre por banca, cargo, órgão e período, ou dê mais peso às provas
-        recentes e às parecidas com o seu concurso. <b>Mudar o filtro aqui só muda esta tela</b>: o Próximo, a Matriz de assuntos e a Nota simulada só usam o
+        recentes e às parecidas com o seu concurso. <b>Mudar o filtro aqui só muda esta tela</b>: o Próximo, as Prioridades da Central e a Nota simulada só usam o
         critério quando você tocar em “Usar no plano”.
       </p>
 

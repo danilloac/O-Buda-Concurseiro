@@ -10,6 +10,7 @@ import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 import { alterarRegras, calcularNota, COBERTURA_CONCLUSIVA, estruturaDaProva, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
 import type { RegraBloco, RegrasNota } from '../dominio/tipos'
 import { IntroTela } from '../componentes/Ajuda'
+import { EstadoDominio } from '../componentes/EstadoDominio'
 import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IconeConfig } from '../componentes/Icones'
 import { useAoAbrir } from '../componentes/useAoAbrir'
@@ -235,7 +236,7 @@ function Historico({ giros, corte }: { giros: NotaDoGiro[]; corte: number | null
           referencia={corte !== null ? { valor: corte / 10, rotulo: `corte ${fmtNota(corte)}` } : undefined}
         />
       )}
-      <div className="tabela-rolagem">
+      <div className="tabela-rolagem" tabIndex={0} role="region" aria-label="Histórico de notas por ciclo">
         <table className="tabela ns-tabela-hist">
           <thead>
             <tr>
@@ -498,7 +499,7 @@ function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; r
           </span>
         </label>
 
-        <div className="tabela-rolagem">
+        <div className="tabela-rolagem" tabIndex={0} role="region" aria-label="Regras de pontuação do edital">
           <table className="tabela ns-tabela-regras">
             <thead>
               <tr>
@@ -632,8 +633,6 @@ function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; r
   )
 }
 
-const estadoCurto = (a: Assunto) => (a.dominio.resolvidas === 0 ? 'sem questões, a diagnosticar' : `${a.dominio.estado.toLowerCase()}, ${a.dominio.resolvidas} questões${a.provisorio ? ' (provisório)' : ''}`)
-
 const fmtGanho = (v: number) => (v >= 0.095 ? `+${fmtNota(v, 1)}` : `+${fmtNota(v, 2)}`)
 
 /** "Onde ganho mais pontos": tópicos do Log pelo quanto a nota sobe se chegarem à meta. */
@@ -707,9 +706,9 @@ function GanhoPorTopico({
               <li key={`${a.materiaId}-${a.n}`}>
                 <span>
                   {a.item}
-                  <small className="discreto">
+                  <small className="ns-estado">
                     {' '}
-                    · {estadoCurto(a)}
+                    <EstadoDominio d={{ ...a.dominio, provisorio: a.dominio.provisorio || a.provisorio }} forma="linha" />
                   </small>
                 </span>
                 <b title="Quanto a nota final (0 a 10) sobe se o assunto chegar à meta">{fmtGanho(a.ganho)}</b>

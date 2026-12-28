@@ -30,7 +30,7 @@ const SIMBOLO: Record<Estado, string> = {
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const CONFIANCA: Record<NivelConfianca, string> = { 'sem dados': 'sem dados', baixa: 'confiança baixa', média: 'confiança média', alta: 'confiança alta' }
 
-export type DadosDoDominio = Pick<Dominio, 'estado' | 'estimado' | 'observado' | 'resolvidas' | 'confianca' | 'provisorio'>
+export type DadosDoDominio = Pick<Dominio, 'estado' | 'estimado' | 'resolvidas'> & Partial<Pick<Dominio, 'observado' | 'confianca' | 'provisorio'>>
 
 /** Texto curto do estado, para listas e tabelas (ex.: "Fraco · 54% em 22 questões"). */
 export function textoDoDominio(d: DadosDoDominio): string {
@@ -46,7 +46,7 @@ export function EstadoDominio({ d, forma = 'linha', meta }: { d: DadosDoDominio;
   const tom = TOM_DO_ESTADO[d.estado]
   const temNumero = d.estado !== 'Não diagnosticado' && d.resolvidas > 0
   const amostra = temNumero
-    ? `${pct(d.estimado)} estimado${d.observado !== null ? ` (acerto bruto ${pct(d.observado)})` : ''} em ${d.resolvidas} questões · ${CONFIANCA[d.confianca]}${d.provisorio ? ' · provisório' : ''}`
+    ? `${pct(d.estimado)} estimado${d.observado != null ? ` (acerto bruto ${pct(d.observado)})` : ''} em ${d.resolvidas} questões${d.confianca ? ` · ${CONFIANCA[d.confianca]}` : ''}${d.provisorio ? ' · provisório' : ''}`
     : d.resolvidas > 0
       ? `${d.resolvidas} ${d.resolvidas === 1 ? 'questão' : 'questões'}: ainda pouco para diagnosticar`
       : 'sem questões registradas'
