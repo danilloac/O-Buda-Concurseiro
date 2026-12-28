@@ -1,25 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmtRelogio, minutosEstudados, mostrador, progresso, type ModoFoco, type Relogio } from '../dominio/foco'
+import { fmtRelogio, minutosEstudados, mostrador, pausaTotalMs, progresso, type ModoFoco, type Relogio } from '../dominio/foco'
 import type { SituacaoAviso } from './avisoFoco'
-import { IconeNota, IconeMinimizar, IconePausa, IconePlay, IconeRelogio, IconeZerar } from './Icones'
+import type { AparenciaFoco, PrefsFoco } from './focoPrefs'
+import { IconeAlvo, IconeCheck, IconeLapis, IconeNota, IconePausa, IconePlay } from './Icones'
+import { useAparencia } from './Tema'
 
 export interface TelaFoco {
-  titulo: string
-  detalhe: string
+  titulo: string // matéria ou caderno
+  assunto: string // assunto/tópico ou o que está sendo feito
+  tipo: string // tipo de atividade: questões, revisão, erros...
+  objetivo: string // objetivo mensurável da sessão
   relogio: Relogio
   aviso: string | null // "Fim do foco: hora da pausa" etc.
+  /** Minutos já registrados hoje neste objetivo, antes desta janela (microjanelas somam). */
+  feitoAntes: number
+  /** Há matéria para guardar o "Parei em"? */
+  temMateria: boolean
+  pareiAtual: string
 }
 
 interface Props {
   foco: TelaFoco
-  tocar: () => void // iniciar / pausar
+  prefs: PrefsFoco
+  mudarPrefs: (p: Partial<PrefsFoco>) => void
+  tocar: () => void // iniciar / pausar / retomar
+  concluir: () => void
   zerar: () => void
-  salvar: () => void
   minimizar: () => void
   notas: () => void
   descartar: () => void
   trocarModo: (m: ModoFoco) => void
   ajustar: (campo: 'alvoMin' | 'focoMin' | 'pausaMin', delta: number) => void
+  salvarParei: (texto: string) => void
   telaAcesa: boolean
   avisoSistema: SituacaoAviso
   ativarAviso: () => void
@@ -31,16 +43,37 @@ const MODOS: { id: ModoFoco; nome: string }[] = [
   { id: 'pomodoro', nome: 'Pomodoro' },
 ]
 
-/** Modo foco em tela cheia: relógio grande, um botão principal e salvar no fim. */
-export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, descartar, trocarModo, ajustar, telaAcesa, avisoSistema, ativarAviso }: Props) {
+const APARENCIAS: { id: AparenciaFoco; nome: string }[] = [
+  { id: 'seguir', nome: 'Como o app' },
+  { id: 'claro', nome: 'Claro' },
+  { id: 'escuro', nome: 'Escuro' },
+]
+
+const R = 118 // raio do anel
+const C = 2 * Math.PI * R
+
+/** Minutos a partir de milissegundos, para os contadores de estudo e pausa (mm:ss ou h:mm:ss). */
+const texto = (ms: number) => fmtRelogio(ms)
+
+/** Modo foco em tela cheia, sem menus nem gráficos: matéria, assunto, relógio em anel, objetivo, Pausar e Concluir. */
+export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, minimizar, notas, descartar, trocarModo, ajustar, salvarParei, telaAcesa, avisoSistema, ativarAviso }: Props) {
   const r = foco.relogio
+  const { paleta } = useAparencia()
   const [confirmar, setConfirmar] = useState(false)
+  const [ajustes, setAjustes] = useState(false)
+  const [parei, setParei] = useState<string | null>(null) // null = campo fechado
+  const [anotado, setAnotado] = useState(false)
+  const [agora, setAgora] = useState(() => Date.now())
   const caixa = useRef<HTMLDivElement>(null)
   const m = mostrador(r)
   const min = minutosEstudados(r)
-  const pct = Math.round(progresso(r) * 100)
   const parado = !r.rodando
   const vazio = r.estudoMs < 1000
+  const naPausaDoBloco = r.modo === 'pomodoro' && r.fase === 'pausa'
+  const pausaMs = pausaTotalMs(r, agora)
+  const pct = Math.round(progresso(r) * 100)
+  const somaHoje = foco.feitoAntes + min
+  const metaMin = r.alvoMin
 
   useEffect(() => {
     caixa.current?.focus()
@@ -51,12 +84,18 @@ export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, des
     }
   }, [])
 
+  // O contador de pausa anda mesmo com o relógio parado.
+  useEffect(() => {
+    const t = window.setInterval(() => setAgora(Date.now()), 1000)
+    return () => window.clearInterval(t)
+  }, [])
+
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null
       if (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)) return
       if (e.key === 'Escape') minimizar()
-      else if (e.key === ' ') {
+      else if (e.key === ' ' && !(alvo && alvo.tagName === 'BUTTON')) {
         e.preventDefault()
         tocar()
       }
@@ -68,153 +107,237 @@ export function ModoFocoTela({ foco, tocar, zerar, salvar, minimizar, notas, des
   const situacao = (() => {
     if (foco.aviso) return foco.aviso
     if (r.modo === 'pomodoro') {
-      if (vazio && parado) return 'Pronto para começar'
-      const fase = r.fase === 'foco' ? `Foco · bloco ${r.ciclos + 1}` : 'Pausa: levante, beba água'
-      return parado ? `${fase} · pausado` : fase
+      if (vazio && parado && r.ciclos === 0) return 'Pronto para começar'
+      const fase = naPausaDoBloco ? 'Pausa do bloco: levante, beba água' : `Foco, bloco ${r.ciclos + 1}`
+      return parado ? `${fase} (pausado)` : fase
     }
     if (vazio && parado) return 'Pronto para começar'
-    if (m.extra) return parado ? 'Meta cumprida · pausado' : 'Meta cumprida · tempo extra'
+    if (m.extra) return parado ? 'Meta cumprida (pausado)' : 'Meta cumprida, tempo extra'
     return parado ? 'Pausado' : 'Estudando'
   })()
 
+  const rotuloPlay = parado ? (vazio && r.ciclos === 0 ? 'Iniciar' : 'Retomar') : 'Pausar'
+  const subRelogio =
+    r.modo === 'timer' ? `de ${r.alvoMin} min` : r.modo === 'cronometro' ? `estudados · meta ${r.alvoMin} min` : naPausaDoBloco ? `pausa de ${r.pausaMin} min` : `foco de ${r.focoMin} min`
+  const sobreposto = prefs.aparencia !== 'seguir'
+
   return (
-    <div className={`foco${r.modo === 'pomodoro' && r.fase === 'pausa' ? ' pausa' : ''}`} role="dialog" aria-modal="true" aria-labelledby="foco-titulo" tabIndex={-1} ref={caixa}>
+    <div
+      className={`foco${naPausaDoBloco ? ' pausa' : ''}`}
+      data-paleta={sobreposto ? paleta : undefined}
+      data-theme={sobreposto ? (prefs.aparencia === 'escuro' ? 'dark' : 'light') : undefined}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="foco-titulo"
+      tabIndex={-1}
+      ref={caixa}
+    >
       <div className="foco-topo">
-        <button type="button" className="foco-icone" onClick={minimizar} aria-label="Minimizar e continuar navegando" title="Minimizar (Esc)">
-          <IconeMinimizar />
+        <button type="button" className="foco-icone" onClick={minimizar} aria-label="Voltar ao app: o relógio continua" title="Voltar (Esc)">
+          <span aria-hidden="true">‹</span>
         </button>
-        <div className="segmentado foco-modos" role="radiogroup" aria-label="Modo do relógio">
-          {MODOS.map((x) => (
-            <button key={x.id} type="button" role="radio" aria-checked={r.modo === x.id} onClick={() => trocarModo(x.id)}>
-              {x.nome}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="foco-icone foco-notas" onClick={notas} aria-label="Anotações" title="Anotações">
+        <span className="foco-marca">Modo foco</span>
+        <button type="button" className="foco-icone" onClick={notas} aria-label="Anotações" title="Anotações">
           <IconeNota />
-        </button>
-        <button
-          type="button"
-          className="foco-icone"
-          aria-label="Fechar o modo foco"
-          onClick={() => (vazio ? descartar() : setConfirmar(true))}
-        >
-          ×
         </button>
       </div>
 
       <div className="foco-meio">
-        <div className="foco-sobre">Você está estudando</div>
         <h2 id="foco-titulo" className="foco-titulo">
           {foco.titulo}
         </h2>
-        {foco.detalhe && <div className="foco-detalhe">{foco.detalhe}</div>}
-        <div className="foco-meta">
-          <div className="barra" aria-hidden="true">
-            <span style={{ width: `${Math.min(100, (r.estudoMs / (r.alvoMin * 60000)) * 100)}%` }} />
+        {foco.assunto && <div className="foco-detalhe">{foco.assunto}</div>}
+        <span className="foco-tipo">{foco.tipo}</span>
+
+        <div className="foco-anel">
+          <svg viewBox="0 0 260 260" aria-hidden="true">
+            <circle className="foco-anel-fundo" cx="130" cy="130" r={R} />
+            <circle className="foco-anel-valor" cx="130" cy="130" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 130 130)" />
+          </svg>
+          <div className="foco-anel-centro">
+            <div className={`foco-relogio${m.extra ? ' extra' : ''}`} role="timer" aria-label={`${m.extra ? 'Tempo extra' : 'Tempo'} ${fmtRelogio(m.ms)}`}>
+              {m.extra ? '+' : ''}
+              {fmtRelogio(m.ms)}
+            </div>
+            <div className="foco-sub">{subRelogio}</div>
           </div>
-          <span>
-            {min} de {r.alvoMin} min da sessão
-          </span>
         </div>
 
         <div className={`foco-situacao${foco.aviso ? ' alerta' : ''}`} aria-live="polite">
           {situacao}
         </div>
-        <div className={`foco-relogio${m.extra ? ' extra' : ''}`} role="timer" aria-label={`${m.extra ? 'Tempo extra' : 'Tempo'} ${fmtRelogio(m.ms)}`}>
-          {m.extra ? '+' : ''}
-          {fmtRelogio(m.ms)}
-        </div>
-        <div className="foco-trilho" aria-hidden="true">
-          <span style={{ width: `${pct}%` }} />
+        <div className="foco-contadores" aria-label="Tempo de estudo e de pausa, contados separados">
+          <span>
+            Estudo <b>{texto(r.estudoMs)}</b>
+          </span>
+          <span>
+            Pausa <b>{texto(pausaMs)}</b>
+          </span>
         </div>
 
-        {parado && vazio && r.modo === 'timer' && (
-          <div className="foco-ajuste">
-            <span>Meta da sessão</span>
-            <div className="passo">
-              <button type="button" aria-label="Menos 5 minutos" onClick={() => ajustar('alvoMin', -5)}>
-                −
-              </button>
-              <output>{r.alvoMin} min</output>
-              <button type="button" aria-label="Mais 5 minutos" onClick={() => ajustar('alvoMin', 5)}>
-                +
-              </button>
-            </div>
+        <div className="foco-objetivo">
+          <span className="foco-objetivo-ic">
+            <IconeAlvo />
+          </span>
+          <div>
+            <small>Objetivo da sessão</small>
+            <strong>{foco.objetivo}</strong>
+            {(foco.feitoAntes > 0 || min > 0) && (
+              <small className="foco-soma">
+                {foco.feitoAntes > 0
+                  ? `Hoje neste objetivo: ${foco.feitoAntes} min antes + ${min} agora = ${somaHoje} min`
+                  : `Nesta janela: ${min} de ${metaMin} min`}
+              </small>
+            )}
           </div>
-        )}
-        {parado && vazio && r.modo === 'pomodoro' && (
-          <div className="foco-ajuste">
-            <span>Foco</span>
-            <div className="passo">
-              <button type="button" aria-label="Menos 5 minutos de foco" onClick={() => ajustar('focoMin', -5)}>
-                −
-              </button>
-              <output>{r.focoMin} min</output>
-              <button type="button" aria-label="Mais 5 minutos de foco" onClick={() => ajustar('focoMin', 5)}>
-                +
-              </button>
-            </div>
-            <span>Pausa</span>
-            <div className="passo">
-              <button type="button" aria-label="Menos 1 minuto de pausa" onClick={() => ajustar('pausaMin', -1)}>
-                −
-              </button>
-              <output>{r.pausaMin} min</output>
-              <button type="button" aria-label="Mais 1 minuto de pausa" onClick={() => ajustar('pausaMin', 1)}>
-                +
-              </button>
-            </div>
-          </div>
-        )}
+        </div>
 
         <div className="foco-botoes">
-          <button type="button" className="foco-sec" onClick={zerar} disabled={vazio}>
-            <span className="foco-sec-ic">
-              <IconeZerar />
-            </span>
-            Zerar
+          <button type="button" className="foco-pausar" onClick={tocar}>
+            {parado ? <IconePlay /> : <IconePausa />} {rotuloPlay}
           </button>
-          <button type="button" className="foco-play" onClick={tocar} aria-label={parado ? (vazio ? 'Iniciar' : 'Continuar') : 'Pausar'}>
-            {parado ? <IconePlay /> : <IconePausa />}
-          </button>
-          <button type="button" className="foco-sec" onClick={salvar} disabled={min < 1}>
-            <span className="foco-sec-ic">
-              <IconeRelogio />
-            </span>
-            Salvar
+          <button type="button" className="foco-concluir" onClick={concluir} disabled={min < 1} title={min < 1 ? 'Estude pelo menos 1 minuto para concluir' : 'Salvar e fechar o foco'}>
+            <IconeCheck /> Concluir
           </button>
         </div>
-        <div className="foco-rotulo-play">{parado ? (vazio ? 'Iniciar' : 'Continuar') : 'Pausar'}</div>
+
+        <div className="foco-extras">
+          {foco.temMateria && (
+            <button type="button" className="foco-link" aria-expanded={parei !== null} onClick={() => setParei((v) => (v === null ? foco.pareiAtual : null))}>
+              <IconeLapis /> Anotar onde parei
+            </button>
+          )}
+          <button type="button" className="foco-link" aria-expanded={ajustes} onClick={() => setAjustes((v) => !v)}>
+            {ajustes ? 'Fechar ajustes' : 'Ajustes do foco'}
+          </button>
+        </div>
+
+        {parei !== null && (
+          <form
+            className="foco-parei"
+            onSubmit={(e) => {
+              e.preventDefault()
+              salvarParei(parei)
+              setAnotado(true)
+              window.setTimeout(() => setAnotado(false), 2500)
+            }}
+          >
+            <label>
+              <span>Parei em</span>
+              <input value={parei} maxLength={80} onChange={(e) => setParei(e.target.value)} placeholder="Ex.: cap. 3, art. 54, questão 12" autoComplete="off" />
+            </label>
+            <button type="submit" className="foco-pequeno">
+              Anotar
+            </button>
+            <span className="foco-ok" role="status">
+              {anotado ? 'Anotado' : ''}
+            </span>
+          </form>
+        )}
+
+        {ajustes && (
+          <div className="foco-ajustes">
+            <div className="foco-ajuste-linha">
+              <span>Relógio</span>
+              <div className="segmentado foco-modos" role="radiogroup" aria-label="Modo do relógio">
+                {MODOS.map((x) => (
+                  <button key={x.id} type="button" role="radio" aria-checked={r.modo === x.id} onClick={() => trocarModo(x.id)}>
+                    {x.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {r.modo !== 'pomodoro' && (
+              <div className="foco-ajuste-linha">
+                <span>Meta da sessão</span>
+                <Passo valor={r.alvoMin} rotulo="meta" menos={() => ajustar('alvoMin', -5)} mais={() => ajustar('alvoMin', 5)} passo={5} />
+              </div>
+            )}
+            {r.modo === 'pomodoro' && (
+              <>
+                <div className="foco-ajuste-linha">
+                  <span>Foco de cada bloco</span>
+                  <Passo valor={r.focoMin} rotulo="foco" menos={() => ajustar('focoMin', -5)} mais={() => ajustar('focoMin', 5)} passo={5} />
+                </div>
+                <div className="foco-ajuste-linha">
+                  <span>Pausa entre blocos</span>
+                  <Passo valor={r.pausaMin} rotulo="pausa" menos={() => ajustar('pausaMin', -1)} mais={() => ajustar('pausaMin', 1)} passo={1} />
+                </div>
+              </>
+            )}
+            <div className="foco-ajuste-linha">
+              <span>Aparência do foco</span>
+              <div className="segmentado foco-modos" role="radiogroup" aria-label="Aparência do foco">
+                {APARENCIAS.map((x) => (
+                  <button key={x.id} type="button" role="radio" aria-checked={prefs.aparencia === x.id} onClick={() => mudarPrefs({ aparencia: x.id })}>
+                    {x.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="alternar">
+              <input type="checkbox" checked={prefs.aviso} onChange={(e) => mudarPrefs({ aviso: e.target.checked })} />
+              <span>Avisar quando o tempo chegar ao fim (nunca encerra sozinho)</span>
+            </label>
+            <label className="alternar">
+              <input type="checkbox" checked={prefs.som} disabled={!prefs.aviso} onChange={(e) => mudarPrefs({ som: e.target.checked })} />
+              <span>Tocar um bipe junto do aviso (desligado até você ligar)</span>
+            </label>
+            <div className="foco-ajuste-acoes">
+              <button type="button" className="foco-pequeno" onClick={zerar} disabled={vazio && pausaMs < 1000}>
+                Zerar o relógio
+              </button>
+              <button type="button" className="foco-pequeno" onClick={() => (vazio ? descartar() : setConfirmar(true))}>
+                Encerrar sem salvar
+              </button>
+            </div>
+          </div>
+        )}
 
         {confirmar && (
-          <div className="foco-confirmar" role="alertdialog" aria-label="Descartar o tempo?">
-            <span>Sair sem salvar {min > 0 ? `${min} min` : 'o tempo'}?</span>
-            <button type="button" className="botao secundario pequeno" onClick={() => setConfirmar(false)}>
-              Continuar estudando
-            </button>
-            <button type="button" className="botao perigo pequeno" onClick={descartar}>
-              Descartar
-            </button>
+          <div className="foco-confirmar" role="alertdialog" aria-label="Encerrar sem salvar?">
+            <span>Encerrar sem salvar {min > 0 ? `${min} min de estudo` : 'o tempo'}? Dá para concluir agora e salvar o que fez.</span>
+            <div>
+              <button type="button" className="foco-pequeno" onClick={() => setConfirmar(false)}>
+                Voltar
+              </button>
+              <button type="button" className="foco-pequeno" onClick={descartar}>
+                Encerrar sem salvar
+              </button>
+            </div>
           </div>
         )}
       </div>
 
       <p className="foco-rodape">
-        <span className="so-teclado">Espaço inicia e pausa · Esc minimiza · </span>
-        {telaAcesa ? 'A tela fica acesa enquanto o relógio corre. ' : ''}O tempo continua mesmo se você trocar de aba.
-        {avisoSistema === 'ligado' && ' Ao fim do foco, o aparelho avisa por notificação se o app estiver em segundo plano.'}
-        {avisoSistema === 'pergunta' && (
+        <span className="so-teclado">Espaço pausa e retoma · Esc volta ao app · </span>
+        {telaAcesa ? 'A tela fica acesa enquanto o relógio corre. ' : ''}O tempo continua mesmo se você trocar de aba. A pausa não entra no tempo da matéria.
+        {prefs.aviso && avisoSistema === 'ligado' && ' Ao fim do tempo, o aparelho avisa por notificação se o app estiver em segundo plano.'}
+        {prefs.aviso && avisoSistema === 'pergunta' && (
           <>
             {' '}
-            <button type="button" className="link-discreto" onClick={ativarAviso}>
+            <button type="button" className="foco-link-pequeno" onClick={ativarAviso}>
               Ativar aviso por notificação
             </button>
           </>
         )}
-        {avisoSistema === 'bloqueado' && ' As notificações estão bloqueadas neste navegador: libere nas configurações do site para ser avisado com a tela apagada.'}
-        {avisoSistema === 'indisponivel' && ' Este navegador não mostra notificações: deixe o app aberto e a tela acesa para ouvir o aviso.'}
+        {prefs.aviso && avisoSistema === 'bloqueado' && ' As notificações estão bloqueadas neste navegador: libere nas configurações do site para ser avisado com a tela apagada.'}
+        {prefs.aviso && avisoSistema === 'indisponivel' && ' Este navegador não mostra notificações: deixe o app aberto e a tela acesa para ver o aviso.'}
       </p>
+    </div>
+  )
+}
+
+function Passo({ valor, rotulo, menos, mais, passo }: { valor: number; rotulo: string; menos: () => void; mais: () => void; passo: number }) {
+  return (
+    <div className="passo">
+      <button type="button" aria-label={`Menos ${passo} min de ${rotulo}`} onClick={menos}>
+        −
+      </button>
+      <output>{valor} min</output>
+      <button type="button" aria-label={`Mais ${passo} min de ${rotulo}`} onClick={mais}>
+        +
+      </button>
     </div>
   )
 }

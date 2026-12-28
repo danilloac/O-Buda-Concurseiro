@@ -9,9 +9,12 @@ import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
 import { agendarAutomatico, agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
 import * as Rel from '../dominio/foco'
+import { feitoNaFrente, frenteDoFoco, mudouParaAsOutras, novoFocoId, recuperarFoco, type FocoSalvo } from '../dominio/focoSessao'
 import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
+import { ConclusaoFoco } from './ConclusaoFoco'
 import { ModoFocoTela, PilulaFoco, type TelaFoco } from './Foco'
+import { gravarPrefsFoco, lerPrefsFoco, type PrefsFoco } from './focoPrefs'
 import { IconePlay } from './Icones'
 import { PainelNotas } from './Notas'
 import { mostrarAviso, pedirAviso, situacaoDoAviso, type SituacaoAviso } from './avisoFoco'
@@ -23,7 +26,6 @@ export interface Preset {
   alvo?: string // id da matéria, 'erros' ou 'revisao'
   parte?: Parte
   minutos?: number
-  origem?: 'foco'
   /** Texto do card "Próximo estudo" (tópico de revisão etc.), mostrado no modo foco. */
   detalhe?: string
   /** Tópico já preenchido (revisão vinda da fila do dia). */
@@ -48,12 +50,14 @@ export const useRegistrarSessao = () => useContext(SessaoCtx)
 const CHIPS = [15, 25, 30, 45, 60, 90]
 const CHAVE_FOCO = 'buda:foco:v1'
 const CHAVE_POMODORO = 'buda:pomodoro:v1'
+/** O tique do relógio só vai para o armazenamento neste intervalo; o resto (começo, pausa, fim) vai na hora. */
+const GRAVAR_A_CADA_MS = 15000
 
-interface Foco {
-  preset: Preset
-  relogio: Rel.Relogio
+/** A sessão de foco na tela: o que fica guardado no aparelho mais o estado da folha (minimizado, concluindo). */
+interface Foco extends FocoSalvo<Preset> {
   minimizado: boolean
-  salvando: boolean // folha aberta para salvar o tempo
+  salvando: boolean // folha de conclusão aberta
+  concluidoEm: number // quando tocou em Concluir (a pausa para de contar aí)
 }
 
 function lerJSON<T>(chave: string): T | null {
@@ -73,16 +77,58 @@ function gravarJSON(chave: string, v: unknown) {
   }
 }
 
+const paraSalvo = (f: Foco | null): FocoSalvo<Preset> | null => (f ? { id: f.id, preset: f.preset, relogio: f.relogio, feitoAntes: f.feitoAntes } : null)
+const daTela = (s: FocoSalvo<Preset>, antes?: Foco | null): Foco => ({ ...s, minimizado: antes?.minimizado ?? true, salvando: false, concluidoEm: 0 })
+
+/** O armazenamento do navegador funciona? (Modo privado de alguns navegadores recusa gravar.) */
+function armazemFunciona(): boolean {
+  try {
+    localStorage.setItem('buda:teste', '1')
+    localStorage.removeItem('buda:teste')
+    return true
+  } catch {
+    return false
+  }
+}
+
+function rotuloDaParte(estado: EstadoApp, p: Preset): string {
+  if (p.alvo === 'erros') return 'Caderno de erros'
+  const m = estado.materias.find((x) => x.id === p.alvo)
+  if (!m) return 'Revisão de teoria'
+  return p.parte === 'revisao' ? 'Revisão de teoria' : p.parte === 'aula' ? 'Aula/Áudio' : m.temCauda ? (p.parte === 'cauda' ? 'Questões dos ramos' : 'Questões da raiz') : 'Questões inéditas'
+}
+
 /** Nome e detalhe do que está sendo estudado, para o modo foco. */
 export function descrever(estado: EstadoApp, p: Preset): { titulo: string; detalhe: string } {
   if (p.alvo === 'erros') return { titulo: 'Caderno de erros', detalhe: p.detalhe ?? 'Todas as matérias' }
   const m = estado.materias.find((x) => x.id === p.alvo)
   if (!m) return { titulo: 'Revisão de teoria', detalhe: p.detalhe ?? '' }
-  const parte = p.parte === 'revisao' ? 'Revisão de teoria' : p.parte === 'aula' ? 'Aula/Áudio' : m.temCauda ? (p.parte === 'cauda' ? 'Questões dos ramos' : 'Questões da raiz') : 'Questões inéditas'
+  const parte = rotuloDaParte(estado, p)
   return { titulo: m.nome, detalhe: p.detalhe ? `${parte} · ${p.detalhe}` : parte }
 }
 
-/** Bipe curto pelo Web Audio (sem arquivo de som). */
+/** O que a tela do foco mostra: matéria, assunto, tipo de atividade e objetivo da sessão (tudo vem do que o Próximo já escolheu). */
+function descreverFoco(estado: EstadoApp, p: Preset): Pick<TelaFoco, 'titulo' | 'assunto' | 'tipo' | 'objetivo' | 'temMateria' | 'pareiAtual'> {
+  const titulo = descrever(estado, p).titulo
+  const tipo = rotuloDaParte(estado, p)
+  const m = estado.materias.find((x) => x.id === p.alvo)
+  const frente = frenteDoFoco(p.alvo, p.parte)
+  const objetivo =
+    frente === 'erros'
+      ? 'Refazer os erros do caderno'
+      : frente === 'revisao'
+        ? 'Revisar a teoria e fechar o que ficou aberto'
+        : frente === 'aula'
+          ? 'Assistir à aula ou ouvir o áudio'
+          : tipo === 'Questões dos ramos'
+            ? 'Resolver questões dos ramos'
+            : tipo === 'Questões da raiz'
+              ? 'Resolver questões da raiz'
+              : 'Resolver questões inéditas'
+  return { titulo, assunto: p.topico || p.detalhe || '', tipo, objetivo, temMateria: !!m, pareiAtual: m ? (pareiEmDe(estado, m.id)?.texto ?? '') : '' }
+}
+
+/** Bipe curto pelo Web Audio (sem arquivo de som). Só toca se a pessoa ligou o som nos ajustes do foco. */
 function bipar(vezes = 2) {
   try {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -115,7 +161,7 @@ const TITULO_AVISO: Record<Rel.EventoFoco, string> = {
 }
 
 const AVISOS: Record<Rel.EventoFoco, string> = {
-  'fim-timer': 'Meta da sessão cumprida! Salve ou continue no tempo extra.',
+  'fim-timer': 'Meta da sessão cumprida! Conclua ou continue no tempo extra.',
   'fim-foco': 'Fim do bloco de foco: hora da pausa.',
   'fim-pausa': 'Fim da pausa: de volta ao foco.',
 }
@@ -124,13 +170,16 @@ const AVISOS: Record<Rel.EventoFoco, string> = {
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [preset, setPreset] = useState<Preset | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; desfazer: (e: EstadoApp) => EstadoApp } | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
+  // Sessão salva por qualquer versão (inclusive a antiga, sem id nem pausa contada): continua de onde estava.
   const [foco, setFoco] = useState<Foco | null>(() => {
-    const f = lerJSON<Foco>(CHAVE_FOCO)
-    return f ? { ...f, minimizado: true, salvando: false } : null
+    const salvo = recuperarFoco<Preset>(lerJSON<unknown>(CHAVE_FOCO))
+    return salvo ? { ...daTela(salvo), minimizado: true } : null
   })
   const [alerta, setAlerta] = useState<string | null>(null)
   const [telaAcesa, setTelaAcesa] = useState(false)
   const [avisoSistema, setAvisoSistema] = useState<SituacaoAviso>(situacaoDoAviso)
+  const [prefs, setPrefs] = useState<PrefsFoco>(() => lerPrefsFoco(typeof localStorage === 'undefined' ? null : localStorage))
   const { estado, atualizar, lerEstado } = useEstado()
   const abrir = useCallback((p: Preset = {}) => setPreset(p), [])
   const comDesfazer = useCallback(
@@ -143,15 +192,90 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   )
   const [notas, setNotas] = useState<string | null>(null)
   const abrirNotas = useCallback((m?: string) => setNotas(m ?? 'geral'), [])
+  const focoRef = useRef(foco)
+  focoRef.current = foco
+  const prefsRef = useRef(prefs)
+  prefsRef.current = prefs
+  const mudarPrefs = useCallback((p: Partial<PrefsFoco>) => {
+    const n = { ...prefsRef.current, ...p }
+    prefsRef.current = n
+    setPrefs(n)
+    gravarPrefsFoco(typeof localStorage === 'undefined' ? null : localStorage, n)
+  }, [])
 
-  // Persistência do relógio: recarregar a página não perde o tempo.
-  useEffect(() => gravarJSON(CHAVE_FOCO, foco), [foco])
+  // Persistência do relógio: recarregar a página não perde o tempo. O tempo corre por marcas de hora, então o tique
+  // não precisa ir ao armazenamento a cada meio segundo: grava nas mudanças (começo, pausa, retomada, modo, meta, fim)
+  // e a cada 15 s, e de novo quando a página vai para segundo plano.
+  const gravado = useRef<{ v: FocoSalvo<Preset> | null; t: number }>({ v: paraSalvo(foco), t: Date.now() })
+  // Sessão do formato antigo (sem id) ganha o id agora e já o deixa gravado, para que outra aba aberta depois siga o mesmo id.
+  useEffect(() => {
+    const bruto = lerJSON<{ id?: unknown }>(CHAVE_FOCO)
+    const atual = paraSalvo(focoRef.current)
+    if (atual && bruto && typeof bruto.id !== 'string') {
+      gravado.current = { v: atual, t: Date.now() }
+      gravarJSON(CHAVE_FOCO, atual)
+    }
+  }, [])
+  useEffect(() => {
+    const novo = paraSalvo(foco)
+    const agora = Date.now()
+    if (mudouParaAsOutras(gravado.current.v, novo) || agora - gravado.current.t >= GRAVAR_A_CADA_MS) {
+      gravado.current = { v: novo, t: agora }
+      gravarJSON(CHAVE_FOCO, novo)
+    }
+  }, [foco])
+  useEffect(() => {
+    const gravarAgora = () => {
+      const novo = paraSalvo(focoRef.current)
+      if (!novo) return
+      gravado.current = { v: novo, t: Date.now() }
+      gravarJSON(CHAVE_FOCO, novo)
+    }
+    const aoEsconder = () => {
+      if (document.visibilityState === 'hidden') gravarAgora()
+    }
+    document.addEventListener('visibilitychange', aoEsconder)
+    window.addEventListener('pagehide', gravarAgora)
+    return () => {
+      document.removeEventListener('visibilitychange', aoEsconder)
+      window.removeEventListener('pagehide', gravarAgora)
+    }
+  }, [])
+
+  // Outra aba ou janela deste navegador mexeu no foco: acompanha, para não haver dois relógios nem duas conclusões.
+  useEffect(() => {
+    const aoMudar = (ev: StorageEvent) => {
+      if (ev.key !== CHAVE_FOCO && ev.key !== null) return
+      let bruto: unknown = null
+      try {
+        bruto = ev.newValue ? JSON.parse(ev.newValue) : null
+      } catch {
+        return
+      }
+      const novo = recuperarFoco<Preset>(bruto)
+      const atual = focoRef.current
+      // Folha de conclusão aberta aqui: o tempo já está fechado, o que a outra aba fizer com o relógio não muda o que vai ser salvo.
+      if (atual?.salvando && novo && novo.id === atual.id) return
+      if (!mudouParaAsOutras(paraSalvo(atual), novo)) return
+      gravado.current = { v: novo, t: Date.now() }
+      if (!novo && atual) setInfo('Esta sessão foi concluída ou encerrada em outra aba.')
+      setFoco(novo ? daTela(novo, atual) : null)
+    }
+    window.addEventListener('storage', aoMudar)
+    return () => window.removeEventListener('storage', aoMudar)
+  }, [])
 
   useEffect(() => {
     if (!aviso) return
     const t = window.setTimeout(() => setAviso(null), 10000)
     return () => window.clearTimeout(t)
   }, [aviso])
+
+  useEffect(() => {
+    if (!info) return
+    const t = window.setTimeout(() => setInfo(null), 6000)
+    return () => window.clearTimeout(t)
+  }, [info])
 
   useEffect(() => {
     if (!alerta) return
@@ -164,17 +288,28 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       setPreset(null)
       setFoco((atual) => {
         if (atual) return { ...atual, minimizado: false } // já tem um relógio: volta para ele
+        // Outra aba pode ter aberto um relógio que esta ainda não viu: segue o dela, sem criar um segundo.
+        const deOutra = recuperarFoco<Preset>(lerJSON<unknown>(CHAVE_FOCO))
+        if (deOutra) return { ...daTela(deOutra), minimizado: false }
         const pomo = lerJSON<{ focoMin: number; pausaMin: number }>(CHAVE_POMODORO)
         const alvo = p.minutos && p.minutos > 0 ? p.minutos : 30
-        return { preset: p, relogio: Rel.novoRelogio(alvo, pomo?.focoMin ?? 25, pomo?.pausaMin ?? 5), minimizado: false, salvando: false }
+        // Microjanelas: o que já foi registrado hoje neste mesmo objetivo soma com esta janela.
+        const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeISO(), p.alvo === 'erros' ? null : (p.alvo ?? null), frenteDoFoco(p.alvo, p.parte))
+        return {
+          id: novoFocoId(),
+          preset: p,
+          relogio: Rel.novoRelogio(alvo, pomo?.focoMin ?? 25, pomo?.pausaMin ?? 5),
+          feitoAntes,
+          minimizado: false,
+          salvando: false,
+          concluidoEm: 0,
+        }
       })
     },
-    [],
+    [lerEstado],
   )
 
   const rodando = !!foco?.relogio.rodando
-  const focoRef = useRef(foco)
-  focoRef.current = foco
 
   // O relógio anda a cada meio segundo enquanto roda (a conta é por marca de tempo).
   useEffect(() => {
@@ -184,12 +319,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if (!f?.relogio.rodando) return
       const a = Rel.avancar(f.relogio, Date.now())
       // Só o relógio muda aqui; o resto do estado do foco fica como está.
-      setFoco((x) => (x && x.relogio.rodando && x.relogio.ultimoTick === f.relogio.ultimoTick ? { ...x, relogio: a.relogio } : x))
+      setFoco((x) => (x && x.id === f.id && x.relogio.rodando && x.relogio.ultimoTick === f.relogio.ultimoTick ? { ...x, relogio: a.relogio } : x))
       focoRef.current = { ...f, relogio: a.relogio }
-      if (a.eventos.length) {
+      if (a.eventos.length && prefsRef.current.aviso) {
         const ultimo = a.eventos[a.eventos.length - 1]
         setAlerta(AVISOS[ultimo])
-        bipar(ultimo === 'fim-pausa' ? 1 : 2)
+        // Som só se a pessoa ligou; nunca sozinho.
+        if (prefsRef.current.som) bipar(ultimo === 'fim-pausa' ? 1 : 2)
         // Com a tela apagada ou em outro app, só a notificação chega até a pessoa.
         if (document.visibilityState !== 'visible') void mostrarAviso(TITULO_AVISO[ultimo], AVISOS[ultimo])
       }
@@ -255,12 +391,32 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const tocar = useCallback(() => {
     setAlerta(null)
     // Primeira vez que o relógio dispara: pede a permissão do aviso (precisa de um toque).
-    if (situacaoDoAviso() === 'pergunta') void pedirAviso().then(setAvisoSistema)
+    if (prefsRef.current.aviso && situacaoDoAviso() === 'pergunta') void pedirAviso().then(setAvisoSistema)
     mudar((r) => (r.rodando ? Rel.pausar(r, Date.now()) : Rel.iniciar(r, Date.now())))
   }, [mudar])
   const minimizar = useCallback(() => setFoco((x) => (x ? { ...x, minimizado: true } : x)), [])
+  // Concluir: o relógio para (o que vier depois é pausa) e abre a folha de conclusão.
+  const concluir = useCallback(() => {
+    setAlerta(null)
+    setFoco((x) => {
+      if (!x || x.salvando) return x
+      const agora = Date.now()
+      return { ...x, relogio: Rel.pausar(x.relogio, agora), salvando: true, concluidoEm: agora }
+    })
+  }, [])
+  // Quem conclui "toma" a sessão no armazenamento: outra aba que tente concluir a mesma depois não encontra mais nada.
+  const tomarSessao = useCallback((id: string) => {
+    if (!armazemFunciona()) return true
+    const guardado = recuperarFoco<Preset>(lerJSON<unknown>(CHAVE_FOCO))
+    if (!guardado || guardado.id !== id) return false
+    gravado.current = { v: null, t: Date.now() }
+    gravarJSON(CHAVE_FOCO, null)
+    return true
+  }, [])
 
-  const tela: TelaFoco | null = foco ? { ...descrever(estado, foco.preset), relogio: foco.relogio, aviso: alerta } : null
+  const tela: TelaFoco | null = foco
+    ? { ...descreverFoco(estado, foco.preset), relogio: foco.relogio, aviso: alerta, feitoAntes: foco.feitoAntes }
+    : null
 
   const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas, comDesfazer }), [abrir, iniciar, foco, abrirNotas, comDesfazer])
 
@@ -270,11 +426,14 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       {foco && tela && !foco.minimizado && !foco.salvando && (
         <ModoFocoTela
           foco={tela}
+          prefs={prefs}
+          mudarPrefs={mudarPrefs}
           telaAcesa={telaAcesa}
           avisoSistema={avisoSistema}
           ativarAviso={() => void pedirAviso().then(setAvisoSistema)}
           tocar={tocar}
           minimizar={minimizar}
+          concluir={concluir}
           zerar={() => {
             setAlerta(null)
             mudar(Rel.zerar)
@@ -288,36 +447,60 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
               return n
             })
           }
+          salvarParei={(texto) => {
+            const m = estado.materias.find((x) => x.id === foco.preset.alvo)
+            if (m) atualizar((e) => definirPareiEm(e, m.id, texto, hojeISO()))
+          }}
           descartar={() => {
             setAlerta(null)
+            tomarSessao(foco.id)
             setFoco(null)
-          }}
-          salvar={() => {
-            setAlerta(null)
-            setFoco((x) => (x ? { ...x, relogio: Rel.pausar(x.relogio, Date.now()), salvando: true } : x))
-            setPreset({ ...foco.preset, minutos: Rel.minutosEstudados(Rel.pausar(foco.relogio, Date.now())), origem: 'foco' })
           }}
         />
       )}
-      {foco && tela && foco.minimizado && !preset && <PilulaFoco foco={tela} abrir={() => setFoco((x) => (x ? { ...x, minimizado: false } : x))} />}
+      {foco && tela && foco.minimizado && !preset && !foco.salvando && <PilulaFoco foco={tela} abrir={() => setFoco((x) => (x ? { ...x, minimizado: false } : x))} />}
+      {foco && tela && foco.salvando && (
+        <ConclusaoFoco
+          key={foco.id}
+          dados={{
+            focoId: foco.id,
+            alvo: foco.preset.alvo,
+            parte: foco.preset.parte,
+            topico: foco.preset.topico,
+            titulo: tela.titulo,
+            tipo: tela.tipo,
+            objetivo: tela.objetivo,
+            estudoMin: Rel.minutosEstudados(foco.relogio),
+            pausaMin: Math.round(Rel.pausaTotalMs(foco.relogio, foco.concluidoEm || Date.now()) / 60000),
+            metaMin: foco.relogio.alvoMin,
+            feitoAntes: foco.feitoAntes,
+          }}
+          voltar={() => setFoco((x) => (x ? { ...x, salvando: false } : x))}
+          aindaAberta={() => tomarSessao(foco.id)}
+          salvo={(texto, desf) => {
+            setFoco(null)
+            setAviso({ texto, desfazer: desf })
+          }}
+        />
+      )}
       {preset && (
         <Folha
           preset={preset}
           iniciar={iniciar}
-          temFoco={!!foco && preset.origem !== 'foco'}
-          fechar={() => {
-            if (preset.origem === 'foco') setFoco((x) => (x ? { ...x, salvando: false } : x)) // volta para o relógio
-            setPreset(null)
-          }}
+          temFoco={!!foco}
+          fechar={() => setPreset(null)}
           salvo={(texto, desfazer, continuar) => {
-            if (preset.origem === 'foco') setFoco(null)
             if (!continuar) setPreset(null)
-            else if (preset.origem === 'foco') setPreset({ ...preset, origem: undefined, minutos: 30 })
             setAviso({ texto, desfazer })
           }}
         />
       )}
       {notas && <PainelNotas key={notas} inicial={notas} fechar={() => setNotas(null)} />}
+      {info && (
+        <div className="toast" role="status">
+          <span>{info}</span>
+        </div>
+      )}
       {aviso && (
         <div className="toast" role="status">
           <span>✓ {aviso.texto}</span>
@@ -363,18 +546,15 @@ function Folha({
   const primeiraNaFila = linhas.find((l) => l.naFilaDeRevisao) ?? linhas[0]
   const alvoInicial =
     preset.alvo === 'revisao' ? (primeiraNaFila?.materia.id ?? 'erros') : (preset.alvo ?? linhas.find((l) => l.status === 'a-fazer' || l.status === 'andamento')?.materia.id ?? 'erros')
-  const doFoco = preset.origem === 'foco'
   const hoje = hojeISO()
   const ontem = ontemISO()
   const [alvo, setAlvo] = useState(alvoInicial)
   const [parte, setParte] = useState<Parte>(preset.alvo === 'revisao' ? 'revisao' : (preset.parte ?? 'nucleo'))
-  const [minutos, setMinutos] = useState(preset.minutos && preset.minutos > 0 ? preset.minutos : doFoco ? 0 : 30)
+  const [minutos, setMinutos] = useState(preset.minutos && preset.minutos > 0 ? preset.minutos : 30)
   const [quando, setQuando] = useState<Quando>('hoje')
   const [outroDia, setOutroDia] = useState(ontem)
   const [comQuestoes, setComQuestoes] = useState(false)
   const [detalhes, setDetalhes] = useState(false)
-  // Vindo do relógio: só confere e salva; "Mudar algo" abre o formulário inteiro.
-  const [completo, setCompleto] = useState(!doFoco)
   const [topico, setTopico] = useState(preset.topico ?? '')
   const [obs, setObs] = useState('')
   const [parei, setParei] = useState<string | null>(null) // null = não mexeu (mostra o que já está anotado)
@@ -465,7 +645,7 @@ function Folha({
           minutos,
           topico,
           obs,
-          origem: doFoco ? 'foco' : 'registro',
+          origem: 'registro',
         })
       if (r) n = registrar(n, r)
       if (!ehErros && linha && parei !== null && parei.trim()) n = definirPareiEm(n, linha.materia.id, parei, hoje)
@@ -510,23 +690,12 @@ function Folha({
       <div className="folha" role="dialog" aria-modal="true" aria-labelledby="folha-titulo" tabIndex={-1} ref={painel} onClick={(e) => e.stopPropagation()}>
         <div className="folha-alca" aria-hidden="true" />
         <div className="folha-cabeca">
-          <h2 id="folha-titulo">{doFoco ? 'Salvar sessão' : 'Registrar estudo'}</h2>
-          <button type="button" className="fechar" aria-label={doFoco ? 'Voltar ao relógio' : 'Fechar'} onClick={fechar}>
+          <h2 id="folha-titulo">Registrar estudo</h2>
+          <button type="button" className="fechar" aria-label="Fechar" onClick={fechar}>
             ×
           </button>
         </div>
 
-        {!completo && (
-          <div className="folha-resumo">
-            <strong>{descrever(estado, { alvo, parte: ehErros ? undefined : parteValida }).titulo}</strong>
-            <span>{descrever(estado, { alvo, parte: ehErros ? undefined : parteValida }).detalhe}</span>
-            <span className="folha-resumo-min">
-              {minutos} min · hoje
-            </span>
-          </div>
-        )}
-
-        {completo && (
         <>
         <div className="segmentado quando" role="radiogroup" aria-label="Quando você estudou">
           {(['hoje', 'ontem', 'outro'] as Quando[]).map((q) => (
@@ -579,9 +748,8 @@ function Folha({
           </div>
         )}
         </>
-        )}
         {situacao && <p className={`discreto folha-situacao${foraDoGiro ? ' fora' : ''}`}>{situacao}</p>}
-        {completo && faixaSituacao && (
+        {faixaSituacao && (
           <TresTempos
             className="folha-tempos"
             rotulo={`Semana${ehErros ? ' (caderno de erros)' : parteValida === 'revisao' ? ' (revisão, todas as matérias)' : parteValida === 'aula' ? ' (matéria)' : temCauda ? (parteValida === 'cauda' ? ' (ramos)' : ' (raiz)') : ''}`}
@@ -590,9 +758,9 @@ function Folha({
           />
         )}
 
-        {completo && (<>
+        <>
         <div className="campo">
-          <span>{doFoco ? 'Tempo no relógio' : 'Quanto tempo?'}</span>
+          <span>Quanto tempo?</span>
           <div className="folha-minutos">
             <div className="passo">
               <button type="button" aria-label="Menos 5 minutos" onClick={() => setMinutos((m) => Math.max(0, m - 5))}>
@@ -606,25 +774,21 @@ function Folha({
                 +
               </button>
             </div>
-            {!doFoco && (
-              <div className="atalhos">
+            <div className="atalhos">
                 {CHIPS.map((c) => (
                   <button type="button" key={c} className={c === minutos ? 'ativo' : ''} onClick={() => setMinutos(c)}>
                     {c}
                   </button>
                 ))}
-              </div>
-            )}
+            </div>
           </div>
-          {!doFoco && (
-            <button
-              type="button"
-              className="link-discreto folha-cronometro"
-              onClick={() => iniciar({ alvo, parte: ehErros ? undefined : parteValida, minutos: minutos || 30 })}
-            >
-              <IconePlay /> {temFoco ? 'Voltar ao relógio aberto' : 'Ainda vai estudar? Use o cronômetro'}
-            </button>
-          )}
+          <button
+            type="button"
+            className="link-discreto folha-cronometro"
+            onClick={() => iniciar({ alvo, parte: ehErros ? undefined : parteValida, minutos: minutos || 30 })}
+          >
+            <IconePlay /> {temFoco ? 'Voltar ao relógio aberto' : 'Ainda vai estudar? Use o cronômetro'}
+          </button>
         </div>
 
         {!ehErros && linha && parteValida !== 'revisao' && (
@@ -725,7 +889,7 @@ function Folha({
           )}
         </div>
 
-        </>)}
+        </>
 
         {erro && (
           <p className="erro" role="alert">
@@ -735,16 +899,10 @@ function Folha({
         <button type="button" className="botao largo grande-botao" onClick={salvar}>
           {minutos > 0 ? `Salvar ${minutos} min` : 'Lançar questões'}
         </button>
-        {completo ? (
-          <label className="alternar folha-continuar">
-            <input type="checkbox" checked={continuar} onChange={(e) => setContinuar(e.target.checked)} />
-            <span>Salvar e registrar outro</span>
-          </label>
-        ) : (
-          <button type="button" className="link-discreto folha-mudar" onClick={() => setCompleto(true)}>
-            Mudar algo (matéria, tipo, dia, tópico, questões)
-          </button>
-        )}
+        <label className="alternar folha-continuar">
+          <input type="checkbox" checked={continuar} onChange={(e) => setContinuar(e.target.checked)} />
+          <span>Salvar e registrar outro</span>
+        </label>
       </div>
     </div>
   )
