@@ -9,6 +9,8 @@ import { analiseDaIncidencia } from '../../dominio/incidencia'
 import { pendenciasDoTec } from '../../dominio/pendenciasTec'
 import { motivoDeFora, semDadosDaProva } from '../../dominio/provasAnteriores'
 import { criterioDoPlano } from '../../dominio/incidencia'
+import { VERSAO_PRIORIDADE } from '../../dominio/prioridade'
+import { VERSAO_TENDENCIA } from '../../dominio/tendencia'
 
 const pc = (v: number) => `${Math.round(v * 100)}%`
 
@@ -75,6 +77,17 @@ export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
             <b>Incidência</b>
             <span>{analise.temProvas ? `${pc(analise.cobertura)} dos assuntos medidos` : 'provisória'}</span>
             <span className="discreto">{analise.rastro.bancas.length ? analise.rastro.bancas.join(', ') : 'sem banca informada'}</span>
+            {vai('incidencia', 'Ver o rastro')}
+          </div>
+          <div>
+            <b>Cálculo em vigor</b>
+            <span>
+              {VERSAO_PRIORIDADE} · {VERSAO_TENDENCIA}
+            </span>
+            <span className="discreto">
+              {criterio.recencia ? `recência: meia-vida de ${String(criterio.meiaVidaAnos).replace('.', ',')} anos` : 'sem recência'}
+              {criterio.semelhanca ? ', com semelhança' : ''}; tendência {criterio.tendencia === 'ligado' ? 'ligada' : criterio.tendencia === 'desligado' ? 'desligada' : 'automática (só com backtest que valide)'}; {ativas.length} de {provas.length} provas ativas
+            </span>
             {vai('incidencia', 'Ver o rastro')}
           </div>
           <div>

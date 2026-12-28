@@ -350,6 +350,58 @@ export function sugestoesDeCausa(e: EstadoApp): SugestaoDeCausa[] {
   return out.sort((a, b) => b.erros - a.erros || a.topico.localeCompare(b.topico))
 }
 
+export interface ErrosSemCausa {
+  materiaId: string
+  topico: string
+  erros: number
+}
+
+/** Erros do Log (por matéria e tópico) que ainda não têm causa marcada, do tópico com mais erros para o com menos. */
+export function errosSemCausaPorTopico(e: EstadoApp): ErrosSemCausa[] {
+  const norm = (t: string) => semAcento(t.trim()).toLowerCase()
+  const grupos = new Map<string, ErrosSemCausa>()
+  for (const l of e.log) {
+    if (!l.topico.trim() || l.resolvidas <= 0) continue
+    const k = `${l.materiaId}|${norm(l.topico)}`
+    const g = grupos.get(k) ?? { materiaId: l.materiaId, topico: l.topico.trim(), erros: 0 }
+    g.erros += Math.max(0, l.resolvidas - l.acertos)
+    grupos.set(k, g)
+  }
+  for (const c of marcasEfetivas(e)) {
+    const g = grupos.get(`${c.materiaId}|${norm(c.topico)}`)
+    if (g) g.erros -= c.qtd
+  }
+  return [...grupos.values()].filter((g) => g.erros >= 1).sort((a, b) => b.erros - a.erros || a.topico.localeCompare(b.topico))
+}
+
+/**
+ * Marca a mesma causa, de uma vez, nos erros ainda sem causa dos tópicos escolhidos (sem prévia nova: quem chama já mostrou a lista).
+ * Só marca o que está sem causa, então repetir a operação não conta duas vezes; tópico que não tem mais erro sem causa é ignorado.
+ */
+export function marcarCausaEmLote(e: EstadoApp, alvos: { materiaId: string; topico: string }[], causa: CausaErro, hoje: string): EstadoApp {
+  const norm = (t: string) => semAcento(t.trim()).toLowerCase()
+  const livres = new Map(errosSemCausaPorTopico(e).map((g) => [`${g.materiaId}|${norm(g.topico)}`, g]))
+  let n = e
+  const feitos = new Set<string>()
+  for (const a of alvos) {
+    const k = `${a.materiaId}|${norm(a.topico)}`
+    const g = livres.get(k)
+    if (!g || feitos.has(k)) continue
+    feitos.add(k)
+    n = marcarCausa(n, { data: hoje, materiaId: g.materiaId, topico: g.topico, causa, qtd: g.erros })
+  }
+  return n
+}
+
+/** Confirma várias sugestões de uma vez (as que a pessoa deixou marcadas na prévia). */
+export function confirmarSugestoesEmLote(e: EstadoApp, sugestoes: SugestaoDeCausa[], hoje: string): EstadoApp {
+  const atuais = new Map(sugestoesDeCausa(e).map((s) => [`${s.materiaId}|${s.topico}`, s]))
+  return sugestoes.reduce((n, s) => {
+    const vivo = atuais.get(`${s.materiaId}|${s.topico}`)
+    return vivo && vivo.causa === s.causa ? confirmarSugestaoDeCausa(n, vivo, hoje) : n
+  }, e)
+}
+
 /** Aceita a sugestão: marca a causa nos erros do tópico que ainda estavam sem causa. */
 export function confirmarSugestaoDeCausa(e: EstadoApp, s: SugestaoDeCausa, hoje: string): EstadoApp {
   return marcarCausa(e, { data: hoje, materiaId: s.materiaId, topico: s.topico, causa: s.causa, qtd: s.erros })
