@@ -15,8 +15,10 @@ import type { EstadoApp, ItemEdital } from './tipos'
 
 const HOJE = '2026-12-28'
 
+// O que falta para o total, se a fixture não disser, é "fora do edital" (conta no denominador); só "ignoradas" não conta.
 const prova = (id: string, data: string, total: number, contagens: Record<number, number>, o: Partial<ProvaAnterior> = {}): ProvaAnterior => ({
   ...fichaVazia(),
+  semClassificacao: { ignoradas: 0, foraEscopo: Math.max(0, total - Object.values(contagens).reduce((s, v) => s + v, 0)), ambiguas: 0 },
   id,
   concurso: `Concurso ${id}`,
   cargo: 'Analista TI',
@@ -104,7 +106,7 @@ describe('teste 5: tendências opostas com a mesma incidência histórica', () =
 })
 
 describe('teste 6: normalização, corpus parcial e uma prova só', () => {
-  const sp = (id: string, data: string, total: number, a: number): ProvaDaSerie => ({ id, rotulo: id, data, datada: true, ano: data.slice(0, 4), banca: 'FCC', total, contagens: { 1: a }, semelhanca: 1 })
+  const sp = (id: string, data: string, total: number, a: number): ProvaDaSerie => ({ id, rotulo: id, data, datada: true, ano: data.slice(0, 4), banca: 'FCC', total, cobertura: 1, contagens: { 1: a }, semelhanca: 1 })
   const opc = { ref: HOJE, meiaVidaAnos: 2, recencia: true, ajuste: false }
 
   it('10/100 antigamente e 1/10 recentemente são 10% nas duas janelas: nada de queda por contagem', () => {
@@ -377,5 +379,36 @@ describe('teste 20: da prova nova à recomendação do Hoje, sem reconectar nada
     // as provas e o histórico de questões continuam todos lá
     expect(estudado.provasAnteriores!.length).toBe(6)
     expect(estudado.log.length).toBe(e.log.length + 1)
+  })
+})
+
+describe('cobertura parcial não vira queda', () => {
+  // antigas completas (60 de 60 classificadas); recentes com 30 de 60 classificadas, mesma proporção entre os assuntos
+  const completa = (id: string, data: string) => prova(id, data, 60, { 1: 12, 2: 6, 3: 42 })
+  const parcial = (id: string, data: string) => prova(id, data, 60, { 1: 6, 2: 3, 3: 21 }, { semClassificacao: { ignoradas: 30, foraEscopo: 0, ambiguas: 0 } })
+  const provas = [completa('o1', '2022-03-01'), completa('o2', '2022-09-01'), parcial('r1', '2026-03-01'), parcial('r2', '2026-09-01')]
+
+  it('nenhum assunto aparece em queda ou alta; a confiança cai pela cobertura', () => {
+    const { e } = plano(provas)
+    const t = tendenciaDoPlano(e, HOJE)
+    for (const n of [1, 2, 3]) expect(t.porItem.get(n)!.estado).toBe('estavel')
+    expect(t.porItem.get(1)!.recente!).toBeCloseTo(t.porItem.get(1)!.anterior!, 6)
+    expect(t.porItem.get(1)!.confianca).toBe('baixa')
+  })
+
+  it('a previsão e o backtest usam o mesmo denominador (sem a prova parcial puxar a taxa para baixo)', () => {
+    const { e } = plano(provas)
+    const t = tendenciaDoPlano(e, HOJE)
+    expect(t.porItem.get(1)!.ponderada!).toBeCloseTo(0.2, 6)
+    const com = aplicarCriterioDasProvas(e, criterioComTendencia())
+    const inc = new Map(com.editalItens.map((i) => [i.n, i.incid ?? 0]))
+    expect(inc.get(1)! / inc.get(3)!).toBeCloseTo(12 / 42, 3)
+    expect(incidenciaPrevista(provas, criterioComTendencia(), HOJE).ajustes.size).toBe(0)
+  })
+
+  it('questão fora do edital conta no denominador; sem classificação não conta', () => {
+    const fora = prova('f', '2026-03-01', 60, { 1: 6, 2: 3, 3: 21 }, { semClassificacao: { ignoradas: 0, foraEscopo: 30, ambiguas: 0 } })
+    const { e } = plano([completa('o1', '2022-03-01'), completa('o2', '2022-09-01'), fora, { ...fora, id: 'g', data: '2026-09-01' }])
+    expect(tendenciaDoPlano(e, HOJE).porItem.get(1)!.estado).toBe('queda')
   })
 })

@@ -215,6 +215,19 @@ export function possivelmenteSemAnuladas(p: { total: number | null; anuladas: nu
   return soma > 0 && soma <= p.total - p.anuladas + 0.5
 }
 
+/**
+ * Oportunidades da prova para a taxa: questões com destino conhecido (classificadas em algum assunto, já com a escala,
+ * mais as marcadas fora do edital). Questão sem classificação é desconhecida, não zero: não entra no denominador, senão
+ * uma prova só em parte classificada faria todos os assuntos parecerem em queda. Cobertura = oportunidades ÷ total.
+ */
+export function oportunidadesDaProva(p: { total: number | null; contagens: Record<string | number, number>; semClassificacao?: { foraEscopo: number } }): { oportunidades: number; cobertura: number } {
+  if (!p.total || p.total <= 0) return { oportunidades: 0, cobertura: 0 }
+  const soma = Object.values(p.contagens).reduce((s, v) => s + (v > 0 ? v : 0), 0)
+  const escala = soma > p.total ? p.total / soma : 1
+  const o = Math.min(p.total, soma * escala + (p.semClassificacao?.foraEscopo ?? 0))
+  return { oportunidades: o, cobertura: o / p.total }
+}
+
 export const somaDaProva = (p: { contagens: Record<string | number, number> }) => Object.values(p.contagens).reduce((s, v) => s + v, 0)
 
 // ---------------------------------------------------------------- peso de cada prova
@@ -366,12 +379,13 @@ export function incidenciaDasProvas(provas: ProvaAnterior[], c: CriterioProvas, 
   // Com a recência ligada (modo tendência), cada prova entra como taxa por oportunidade (contagem ÷ total da prova),
   // reescalada para o total médio das provas usadas: provas de tamanhos diferentes ficam comparáveis e, com totais
   // iguais ou desconhecidos, o número é o mesmo de antes. Sem a recência ligada, é a soma pura das contagens.
-  const totais = elegiveis.map((p) => p.total ?? 0).filter((t) => t > 0)
+  const totais = elegiveis.map((p) => oportunidadesDaProva(p).oportunidades).filter((t) => t > 0)
   const referencia = totais.length ? totais.reduce((s, t) => s + t, 0) / totais.length : 0
   for (const p of elegiveis) {
     const peso = pesoDaProva(p, c, hoje)
     const escala = escalaDaProva(p)
-    const norma = c.recencia && referencia > 0 && p.total && p.total > 0 ? referencia / p.total : 1
+    const op = oportunidadesDaProva(p).oportunidades
+    const norma = c.recencia && referencia > 0 && op > 0 ? referencia / op : 1
     let contadas = 0
     for (const [n, q] of Object.entries(p.contagens)) {
       if (!(q > 0)) continue

@@ -20,6 +20,7 @@ import {
   idadeEmAnos,
   incidenciaDasProvas,
   motivoDeFora,
+  oportunidadesDaProva,
   pesoDaProva,
   rotuloDaProva,
   semDadosDaProva,
@@ -69,7 +70,10 @@ export interface ProvaDaSerie {
   datada: boolean
   ano: string
   banca: string
+  /** Oportunidades: questões com destino conhecido (sem as não classificadas). É o denominador da taxa. */
   total: number
+  /** Oportunidades ÷ total da prova (1 = tudo classificado). */
+  cobertura: number
   /** Contagens já com a escala (questão ligada a mais de um assunto) aplicada. */
   contagens: Record<number, number>
   /** Peso de semelhança do critério (1 quando desligada); a recência é calculada por referência. */
@@ -92,7 +96,8 @@ export function serieDasProvas(provas: ProvaAnterior[], criterio: CriterioProvas
       fora++
       continue
     }
-    if (!p.total || p.total <= 0) {
+    const { oportunidades, cobertura } = oportunidadesDaProva(p)
+    if (!p.total || p.total <= 0 || oportunidades <= 0) {
       semTotal++
       continue
     }
@@ -107,7 +112,8 @@ export function serieDasProvas(provas: ProvaAnterior[], criterio: CriterioProvas
       datada,
       ano: datada ? p.data.slice(0, 4) : '',
       banca: p.banca.trim(),
-      total: p.total,
+      total: oportunidades,
+      cobertura,
       contagens,
       semelhanca: pesoDaProva(p, { ...criterio, recencia: false }, hoje).semelhanca,
     })
@@ -239,7 +245,11 @@ export function calcularTendencias(serie: ProvaDaSerie[], itens: number[], o: Op
   const nAnt = anteriores.filter(Boolean).length
   const nDatadas = nRec + nAnt
   const anosDistintos = new Set(serie.filter((p) => p.datada).map((p) => p.ano)).size
-  const confianca: ConfiancaDaTendencia = nRec >= 3 && nAnt >= 3 && anosDistintos >= 3 ? 'alta' : nRec >= 2 && nAnt >= 2 ? 'media' : 'baixa'
+  const datadasSerie = serie.filter((p) => p.datada)
+  const coberturaMedia = datadasSerie.length ? datadasSerie.reduce((s, p) => s + p.cobertura, 0) / datadasSerie.length : 1
+  let confianca: ConfiancaDaTendencia = nRec >= 3 && nAnt >= 3 && anosDistintos >= 3 ? 'alta' : nRec >= 2 && nAnt >= 2 ? 'media' : 'baixa'
+  // Provas só em parte classificadas: a taxa é a parte entre as classificadas, então a confiança cai um nível.
+  if (coberturaMedia < 0.8) confianca = confianca === 'alta' ? 'media' : 'baixa'
   let motivoGeral = ''
   if (nDatadas < P.provasMinimas) motivoGeral = `só ${nDatadas} prova(s) com data e total; são necessárias ${P.provasMinimas}`
   else if (nRec === 0) motivoGeral = `nenhuma prova dos últimos ${P.janelaRecenteAnos} anos: falta de prova não é queda`
