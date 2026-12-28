@@ -19,6 +19,7 @@ import { provasDoEstado } from '../../dominio/importacao'
 import { criterioDoPlano } from '../../dominio/incidencia'
 import { provasQuePrecisamDeCorrecao, situacaoDaClassificacao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
 import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
+import { AjudaProvas } from '../AjudaProvas'
 import { AdicionarProva } from './AdicionarProva'
 import { ImpactoLista } from './ImpactoLista'
 import { useCopiar } from './useCopiar'
@@ -64,6 +65,8 @@ export function ProvasCentral() {
         </p>
         {provas.length === 0 && <p className="vazio-texto">Nenhuma prova cadastrada. Sem provas, as recomendações por incidência ficam provisórias e nada é estimado por conta própria.</p>}
       </section>
+
+      <AjudaProvas provas={provas} />
 
       {adicionando && <AdicionarProva
           aoTerminar={(resumo, impacto) => {
