@@ -21,19 +21,21 @@ Arquivo de origem: `buda-auditoria-regressao-28-12-2026.md` (auditor sem acesso 
 
 **Correção** (`custoIntervencao.ts`, versão do cálculo `prioridade-v3`):
 - Custo da intervenção do assunto = uma sessão de teoria (`minPorRevisao`) + as inéditas da reavaliação (10, ou 15 se crítico, × `minPorInedita`). Independe do Ciclo.
-- Custo da matéria = soma do custo dos assuntos que ainda têm ganho (mesma conta do assunto). Matéria sem edital: custo de um assunto.
+- Custo do assunto = a intervenção inteira × min(1, parte do assunto na matéria × 5), piso de 15 min. Assim a matéria custa no máximo 5 intervenções e o mesmo conteúdo fatiado em 5 ou em 14 itens rende o mesmo por hora (testado). Custo da matéria = soma dos assuntos que ainda têm ganho. Sem edital: uma intervenção.
 - A cota do Ciclo continua existindo (`cotaDoCiclo`, `horas` do assunto, usada para dimensionar sessões na Matriz), mas não entra mais no retorno por hora.
 - Sem divisão por zero: ganho ou custo nulos dão 0.
 - Texto "Está sem estudo registrado: voltar a ela evita esquecer" trocado, quando não há estudo, por "Ainda não há estudo registrado nesta matéria: o primeiro contato é o diagnóstico do que você já domina."
 
-**Efeito no Hoje (dados de teste: 7 matérias, 5 vagas, 8 h, mesmo ganho em pares com editais de tamanhos diferentes).**
+**Efeito no Hoje (dados de teste: 7 matérias, 5 vagas, 8 h).**
 
 | | ordem do dia |
 |---|---|
 | antes (ganho ÷ cota do Ciclo) | M1, M2, M7, M3, M4 |
-| depois (ganho ÷ horas até reavaliar) | M6, M1, M3, M5, M7 |
+| depois (ganho ÷ custo da intervenção) | M6, M1, M3, M7, M2 |
 
-M2 e M7 (12 e 10 assuntos) e M4 (14) saem do dia em favor de M6, M5 (1 e 4 assuntos). Efeito colateral a observar: matérias de edital grande caem no ranking e só entram quando as menores batem a meta da fase. Os valores absolutos de ponto/h ficam bem menores (o divisor agora é o custo de cobrir a matéria), então só a ordem e as comparações valem.
+A ordem agora segue sobretudo a distância da meta (o ganho) e só pesa o tamanho do edital até 5 intervenções. Os valores absolutos de ponto/h ficam menores; só a ordem e as comparações valem.
+
+**Quadro vazio já gravado.** Quadro que só guarda a versão do edital (deixado por retificações antigas) não conta como preenchido (`quadroPreenchido`) e não liga o cálculo por concurso; nada é apagado. Questões, regras, importância ou conclusão voltam a valer.
 
 **Não feito nesta etapa.** "Ganho provável nesta sessão" calibrado por dados observados (hoje só há ganho potencial e faixa por confiança), e urgência/cobertura como fatores separados no ranking. O custo é estimativa provisória, igual por assunto do mesmo estado.
 
