@@ -6,6 +6,7 @@ import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { hojeISO } from '../dominio/datas'
 import { assuntosDoEstado, evolucaoDaMatriz, GRUPOS_MATRIZ, matrizDeAssuntos, type Assunto, type EvolucaoDaMatriz, type GrupoMatriz } from '../dominio/dominioAssunto'
 import { dataCurta } from '../dominio/datas'
+import { acoesDosAssuntos, chaveDoAssunto, type AcaoDoAssunto } from '../dominio/matrizAcao'
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const num = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
@@ -14,7 +15,7 @@ const MOSTRAR = 8
 const nomeDoGrupo = (id: GrupoMatriz) => GRUPOS_MATRIZ.find((g) => g.id === id)?.nome ?? id
 const PERIODOS = [14, 30, 60, 90] as const
 
-function LinhaAssunto({ a, materia, veioDe }: { a: Assunto; materia: string; veioDe?: GrupoMatriz }) {
+function LinhaAssunto({ a, materia, veioDe, acao }: { a: Assunto; materia: string; veioDe?: GrupoMatriz; acao?: AcaoDoAssunto }) {
   const d = a.dominio
   return (
     <li className="ma-linha">
@@ -28,11 +29,29 @@ function LinhaAssunto({ a, materia, veioDe }: { a: Assunto; materia: string; vei
         {a.incidencia.esperado !== null && !a.incidencia.desconhecida ? ` · cerca de ${num(a.incidencia.esperado, 1)} questões na prova` : ''}
         {a.ganho > 0.0005 ? ` · ${num(a.porHora)} ponto/h` : ''}
       </span>
+      {acao && (
+        <span className="discreto ma-detalhe">
+          Próxima ação: {acao.acao}{' '}
+          {acao.minutos !== null ? (
+            <span title={`Tempo estimado a partir de: ${acao.fonteTempo}.`}>Cerca de {acao.minutos} min.</span>
+          ) : (
+            <span>Sem estimativa de tempo ({acao.fonteTempo}).</span>
+          )}
+          {acao.naTrilha && (
+            <>
+              {' '}
+              <Link to="/hoje" title="Este é o assunto que o Próximo sugere para a matéria">
+                Está na trilha de hoje
+              </Link>
+            </>
+          )}
+        </span>
+      )}
     </li>
   )
 }
 
-function Grupo({ id, lista, nomes, antes }: { id: GrupoMatriz; lista: Assunto[]; nomes: Map<string, string>; antes?: Map<string, GrupoMatriz> }) {
+function Grupo({ id, lista, nomes, antes, acoes }: { id: GrupoMatriz; lista: Assunto[]; nomes: Map<string, string>; antes?: Map<string, GrupoMatriz>; acoes?: Map<string, AcaoDoAssunto> }) {
   const info = GRUPOS_MATRIZ.find((g) => g.id === id)!
   const [tudo, setTudo] = useState(false)
   const visiveis = tudo ? lista : lista.slice(0, MOSTRAR)
@@ -47,7 +66,7 @@ function Grupo({ id, lista, nomes, antes }: { id: GrupoMatriz; lista: Assunto[];
       ) : (
         <ol className="ma-lista">
           {visiveis.map((a) => (
-            <LinhaAssunto key={`${a.materiaId}-${a.n}`} a={a} materia={nomes.get(a.materiaId) ?? a.materiaId} veioDe={antes && antes.get(`${a.materiaId}-${a.n}`) !== id ? antes.get(`${a.materiaId}-${a.n}`) : undefined} />
+            <LinhaAssunto key={`${a.materiaId}-${a.n}`} acao={acoes?.get(chaveDoAssunto(a))} a={a} materia={nomes.get(a.materiaId) ?? a.materiaId} veioDe={antes && antes.get(`${a.materiaId}-${a.n}`) !== id ? antes.get(`${a.materiaId}-${a.n}`) : undefined} />
           ))}
         </ol>
       )}
@@ -124,6 +143,7 @@ export function MatrizAssuntos() {
   const [materiaId, setMateriaId] = useState('')
   const [dias, setDias] = useState(30)
   const porMateria = useMemo(() => assuntosDoEstado(lido, hoje), [lido, hoje])
+  const acoes = useMemo(() => acoesDosAssuntos(lido, porMateria, hoje), [lido, porMateria, hoje])
   const filtrado = useMemo(() => (materiaId ? new Map([...porMateria].filter(([id]) => id === materiaId)) : porMateria), [porMateria, materiaId])
   const matriz = useMemo(() => matrizDeAssuntos(lido, hoje, filtrado), [lido, hoje, filtrado])
   const evolucao = useMemo(() => evolucaoDaMatriz(lido, hoje, dias, filtrado), [lido, hoje, dias, filtrado])
@@ -179,14 +199,14 @@ export function MatrizAssuntos() {
           </section>
 
           <div className="grade ma-matriz" style={{ marginTop: 14 }}>
-            <Grupo id="desenvolver" lista={g.desenvolver} nomes={nomes} antes={antes} />
-            <Grupo id="manter" lista={g.manter} nomes={nomes} antes={antes} />
-            <Grupo id="condicionada" lista={g.condicionada} nomes={nomes} antes={antes} />
-            <Grupo id="reduzida" lista={g.reduzida} nomes={nomes} antes={antes} />
+            <Grupo id="desenvolver" lista={g.desenvolver} nomes={nomes} antes={antes} acoes={acoes} />
+            <Grupo id="manter" lista={g.manter} nomes={nomes} antes={antes} acoes={acoes} />
+            <Grupo id="condicionada" lista={g.condicionada} nomes={nomes} antes={antes} acoes={acoes} />
+            <Grupo id="reduzida" lista={g.reduzida} nomes={nomes} antes={antes} acoes={acoes} />
           </div>
           <div className="grade ma-matriz" style={{ marginTop: 14 }}>
-            <Grupo id="diagnosticar" lista={g.diagnosticar} nomes={nomes} antes={antes} />
-            <Grupo id="sem-incidencia" lista={g['sem-incidencia']} nomes={nomes} antes={antes} />
+            <Grupo id="diagnosticar" lista={g.diagnosticar} nomes={nomes} antes={antes} acoes={acoes} />
+            <Grupo id="sem-incidencia" lista={g['sem-incidencia']} nomes={nomes} antes={antes} acoes={acoes} />
           </div>
           <div style={{ marginTop: 14 }}>
             <Evolucao ev={evolucao} nomes={nomes} dias={dias} mudarDias={setDias} />

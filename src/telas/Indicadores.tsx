@@ -254,6 +254,28 @@ export function Indicadores() {
 
 
         <Cartao
+          titulo="Acerto por banca (Log)"
+          vazio={ind.bancasLog.bancas.length === 0 ? 'Nenhuma questão do Log com banca informada. Ao lançar questões, abra “Inéditas, chutes e banca” e informe a banca. Os registros antigos não dizem a banca, e o app não vai supor.' : undefined}
+          nota={`Compara o período atual com o anterior só dentro de cada banca.${ind.bancasLog.semBanca ? ` ${ind.bancasLog.semBanca} questões do Log estão sem banca e ficam de fora.` : ''} A dificuldade das provas varia entre bancas: compare uma banca com ela mesma.`}
+        >
+          <ul className="ind-lista">
+            {ind.bancasLog.bancas.map((b) => (
+              <li key={b.banca}>
+                <b>{b.banca}</b>{' '}
+                <span>
+                  {b.comparacao.atual.valor === null ? 'sem questões no período' : pct(b.comparacao.atual.valor)}
+                  <span className="discreto">
+                    {' '}
+                    ({b.comparacao.atual.n} q) · antes {b.comparacao.anterior.valor === null ? 'sem dados' : `${pct(b.comparacao.anterior.valor)} (${b.comparacao.anterior.n} q)`}
+                  </span>
+                </span>{' '}
+                {b.comparacao.variacao !== null && b.comparacao.aviso === null ? <Variacao v={b.comparacao.variacao} texto={pp(b.comparacao.variacao)} /> : <span className="discreto">{b.comparacao.aviso}</span>}
+              </li>
+            ))}
+          </ul>
+        </Cartao>
+
+        <Cartao
           titulo="Retorno real por hora"
           vazio={retorno.linhas.length === 0 ? 'Sem estudo nem questões nestes períodos.' : undefined}
           nota="Observado: diferença de acerto entre os dois períodos, convertida em pontos de nota pelo peso da matéria e dividida pelas horas estudadas (sessões). Estimado: o que o motor espera por hora de estudo. Mostra associação, não prova que o estudo causou a mudança: a prova pode ter ficado mais fácil, o acerto pode variar por acaso."
@@ -321,7 +343,7 @@ export function Indicadores() {
 
         <Cartao
           titulo="Evolução por banca"
-          vazio={ind.bancas.length === 0 ? 'Sem simulados com banca informada. O Log não guarda a banca de cada questão, então só os simulados entram aqui.' : undefined}
+          vazio={ind.bancas.length === 0 ? 'Sem simulados com banca informada. As questões do Log com banca têm o cartão ao lado.' : undefined}
         >
           <ul className="ind-lista">
             {ind.bancas.map((b) => (

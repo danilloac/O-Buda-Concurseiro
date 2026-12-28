@@ -7,7 +7,7 @@ import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRe
 import { fmtPct } from '../dominio/log'
 import type { ItemEdital, StatusEdital } from '../dominio/tipos'
 import { CORTE_NUCLEO } from '../dominio/importacao'
-import { linhasDoEdital, ordenarItens, passaNoFiltro, resumoDoEdital, ROTULO_PRIORIDADE, type FiltroAprendizado, type LinhaEdital, type OrdemEdital } from '../dominio/editalInteligente'
+import { ETAPAS, linhasDoEdital, ordenarItens, passaNoFiltro, resumoDoEdital, ROTULO_PRIORIDADE, type FiltroAprendizado, type LinhaEdital, type OrdemEdital } from '../dominio/editalInteligente'
 import { fmtMin } from '../dominio/evolucao'
 import { hojeISO } from '../dominio/datas'
 import { versaoEmVigor } from '../dominio/centralEdital'
@@ -38,6 +38,7 @@ function DetalheItem({ l }: { l: LinhaEdital }) {
     ['Prioridade', `${ROTULO_PRIORIDADE[l.prioridade]}${l.posicao ? `, nº ${l.posicao} em pontos por hora` : ''}`],
     ['Pontos possíveis', a.ganho > 0.0005 ? `até ${num(a.ganho)} na nota se chegar à meta, cerca de ${num(a.porHora)} por hora${a.provisorio ? ' (provisório)' : ''}` : i.esperado === null ? 'Matéria fora da prova objetiva da Nota simulada' : 'Já na meta ou sem ganho calculado'],
     ['Tempo investido', l.minutos ? `${fmtMin(l.minutos)} em sessões com este tópico` : 'Sem sessões com tópico registrado neste item'],
+    ['Etapa', `${ETAPAS.find((x) => x.id === l.etapa)?.nome}. Marcos: ${ETAPAS.filter((x) => x.id !== 'nao-estudado' && l.marcos[x.id as keyof typeof l.marcos]).map((x) => `${x.nome.toLowerCase()} (${l.marcos[x.id as keyof typeof l.marcos] === 'manual' ? 'à mão' : 'pelos registros'})`).join(', ') || 'nenhum'}`],
     ['Revisões', l.revisoes ? `${l.revisoes} pendente${l.revisoes > 1 ? 's' : ''}${l.revisoesAtrasadas ? `, ${l.revisoesAtrasadas} atrasada${l.revisoesAtrasadas > 1 ? 's' : ''}` : ''}` : 'Nenhuma pendente'],
     ['Último contato', l.diasSemEstudar === null ? 'Nunca estudado nem com questões' : l.diasSemEstudar === 0 ? 'Hoje' : `há ${l.diasSemEstudar} dias`],
   ]
@@ -302,7 +303,13 @@ export function Edital() {
                               {i.pct ? ` ${fmtPct(i.pct)}` : ''}
                             </span>
                           )}
-                          {l && l.aprendizado === 'aprendido' && <span className="chip primaria eg-so">aprendido</span>}
+                          {l && l.etapa !== 'nao-estudado' && (
+                            <span className={`chip eg-so${l.etapa === 'aprendido' || l.etapa === 'dominado' ? ' primaria' : ''}`} title={ETAPAS.find((x) => x.id === l.etapa)?.como}>
+                              {ETAPAS.find((x) => x.id === l.etapa)?.nome.toLowerCase()}
+                              {l.soManual ? ' (à mão)' : ''}
+                            </span>
+                          )}
+                          {l?.aviso && <small className="eg-uso" role="note">{l.aviso}</small>}
                           {l && l.prioridade === 'alta' && <span className="chip acento eg-so">prioridade alta</span>}
                           {l && l.revisoes > 0 && <span className="chip perigo-suave">{l.revisoesAtrasadas ? `${l.revisoesAtrasadas} revisão atrasada` : `${l.revisoes} revisão`}</span>}
                           {u && (u.ultimo || u.resolvidas > 0) && (
