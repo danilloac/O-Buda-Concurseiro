@@ -236,3 +236,6 @@ export function matrizDeAssuntos(e: EstadoApp, hoje: string, porMateria = assunt
 
 /** Dias desde o último estudo do assunto (null se nunca). */
 export const diasSemEstudar = (a: Assunto, hoje: string): number | null => (a.dominio.ultimo ? diasEntre(a.dominio.ultimo, hoje) : null)
+
+/** Aprendido: domínio confiável (não provisório) na meta de acerto. Estudado é só o status marcado no edital. */
+export const ehAprendido = (a: Assunto, meta: number): boolean => !a.dominio.provisorio && a.dominio.estimado >= meta

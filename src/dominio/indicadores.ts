@@ -1,5 +1,5 @@
 import { diasEntre } from './datas'
-import { assuntosDoEstado } from './dominioAssunto'
+import { assuntosDoEstado, ehAprendido } from './dominioAssunto'
 import { somarDias } from './evolucao'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { semAcento } from './importacao'
@@ -578,7 +578,7 @@ export function coberturaDoEdital(e: EstadoApp, hoje: string, dias: number): Cob
     totalItens: e.editalItens.length,
     comQuestoesAntes: [...primeira.values()].filter((d) => d <= corte).length,
     comQuestoesAgora: primeira.size,
-    aprendidos: assuntos.filter((a) => !a.dominio.provisorio && a.dominio.estimado >= meta).length,
+    aprendidos: assuntos.filter((a) => ehAprendido(a, meta)).length,
     questoesSemItem: semItem,
   }
 }
