@@ -22,6 +22,7 @@ import { impactoDaAtualizacao } from '../../dominio/central'
 import { fichaVazia, normalizarData, type FichaProva } from '../../dominio/provasAnteriores'
 import { provasDoEstado } from '../../dominio/importacao'
 import type { EstadoApp } from '../../dominio/tipos'
+import { promptsDeComplemento } from '../../dominio/promptComplemento'
 import { useCopiar } from './useCopiar'
 
 type Entrada = 'colar' | 'planilha' | 'ia'
@@ -313,6 +314,7 @@ function PreviaDeUma(p: {
   const { contagens } = contagensDasLinhas(previa.linhas, p.escolhas)
   const soma = Math.round(Object.values(contagens).reduce((s, v) => s + v, 0))
   const { estado } = useEstado()
+  const { estado: copiadoCompl, copiar: copiarCompl } = useCopiar()
   const existente = previa.repetida && previa.repetida.motivo !== 'lote' ? provasDoEstado(estado).find((x) => x.id === previa.repetida!.id) : undefined
   const diferente = !!existente && (previa.repetida!.motivo === 'identificacao' || previa.repetida!.motivo === 'questoes') && assinaturaDeContagens(existente.contagens) !== assinaturaDeContagens(contagens)
   return (
@@ -336,6 +338,13 @@ function PreviaDeUma(p: {
               <li key={k}>{x}</li>
             ))}
           </ul>
+          <button
+            type="button"
+            className="botao secundario pequeno"
+            onClick={() => copiarCompl(promptsDeComplemento({ tipo: 'provas', escopo: titulo, contrato: 'prova-v1' }, previa.erros.map((x, k) => ({ ref: `problema ${k + 1}`, motivo: x }))).join('\n\n---\n\n'))}
+          >
+            {copiadoCompl === 'copiado' ? 'Prompt copiado' : 'Copiar prompt só destes pontos'}
+          </button>
         </div>
       )}
       {previa.repetida && (

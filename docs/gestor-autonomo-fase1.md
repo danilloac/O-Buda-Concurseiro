@@ -57,9 +57,16 @@ Legenda: **teste** = coberto por teste automático nesta fase; **existe** = func
 4. Testes com os IDs T01 a T05, T10 a T19, T22, T25 a T37, T42 a T48; teste de tarefa de 15 minutos com contagem de campos manuais.
 5. Fila de solicitações de dados com status e adiamento (seção 4.1): conferir o que a Central já cobre.
 
-## Fase 2 (parcial, mesmo PR)
-- `filaDeDados.ts` (v1) e Central > Resumo: fila de solicitações em ordem de impacto (3 níveis, alcance como desempate), com por que, fonte, adiar 7 dias, "Não tenho" e reabrir. Estado novo opcional `solicitacoes`, sem migração. Cobre T01 e T02.
-- `promptComplemento.ts` (v1): prompt só dos registros pendentes, em lotes de 40, com o documento tratado como dado (T04). **Falta ligar** ao botão da prévia de importação.
-- `posProva.ts` (v1): previsto × real por matéria (T42); não cria incidência. **Falta tela** para colar/importar o resultado.
-- Recuperação e diagnóstico na trilha (13.3, T29/T30): já existem no Hoje (`ProximoEstudo` mostra os planos e diagnósticos ligados à matéria) e o plano começa sozinho ao registrar questões do assunto (PR #128). Reavaliação com inéditas e manutenção: no `recuperacao.ts`. Falta teste com esses IDs.
-- Ainda ausentes: ligação de memorização/estagnação, pré-requisitos e baixa energia às telas; testes T10 a T19, T22, T25 a T37, T43 a T48.
+## Fase 2 (mesmo PR)
+Ligado ao fluxo do app:
+- **Fila de dados** (`filaDeDados.ts`): Central > Resumo, "O que o Buda precisa saber", em 3 níveis de impacto, com adiar 7 dias, "Não tenho" e reabrir. Campo opcional `solicitacoes` no estado. T01, T02.
+- **Complemento** (`promptComplemento.ts`): botão "Copiar prompt só destes pontos" na prévia de cada prova com erro, em Central > Provas > Adicionar. T04.
+- **Baixa energia** (`baixaEnergia.ts`): botão "Baixa energia hoje" no painel "Tempo disponível agora" do Próximo estudo; vale só no dia e neste aparelho; o Ciclo não muda. T41.
+- **Memorização e estagnação** e **pré-requisitos** (com prompt, leitura da resposta e recusa de ciclo): tela Recuperação, bloco "Sinais de aprendizagem". Campo opcional `prerequisitos`. T21, T38, T39.
+- **Previsto × resultado** (`posProva.ts`): tela Simulados, para o simulado mais recente. T42.
+- **Recuperação e diagnóstico na trilha** (13.3, T29, T30): já existiam no Hoje (PR #128); o plano começa sozinho ao registrar questões do assunto.
+
+Testes: `matrizT.test.ts` liga cada ID a um teste que o cobre (e quebra se o teste sumir), checa que nenhum código chama IA (T47) e testa a leitura de pré-requisitos. Total: 902 testes.
+
+## Ainda sem teste com o ID do prompt
+T11, T16, T18, T19, T22, T25, T28, T30, T34, T36, T37, T43, T44, T48 (existem em parte nos testes por tema, mas sem asserção específica do caso). Não conto como concluídos. O teste de tarefa de 15 minutos com contagem de campos manuais também não foi feito.
