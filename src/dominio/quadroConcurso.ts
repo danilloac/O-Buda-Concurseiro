@@ -283,7 +283,6 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
     }
     const somaInformada = soma([...informadas.values()].map((x) => x.questoes))
     const restantes = ms.filter((m) => !informadas.has(m.id))
-    const itensRestantes = soma(restantes.map((m) => itensPorMateria.get(m.id) ?? 0))
     let conflito: string | null = null
     const resolvidas: MateriaDoQuadro[] = ms.map((m) => ({ materia: m, itens: itensPorMateria.get(m.id) ?? 0, questoes: 0, origem: 'itens' }))
     for (const r of resolvidas) {
@@ -299,16 +298,30 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         conflito = `As matérias informadas somam ${fmt(somaInformada)} e passam do total de ${fmt(total)} do bloco ${nome}.`
         sobra = 0
       }
-      // Base da divisão: a incidência das provas anteriores (já filtrada e ponderada pelo critério do plano), só se TODAS as
-      // matérias que faltam têm contagem; senão, os itens do edital. O total do bloco nunca muda e o resultado é inteiro.
+      // Base da divisão: a previsão pelas provas anteriores (mesma banca, cargo e órgão pesam mais), matéria a matéria;
+      // sem provas, os itens do edital. O total do bloco nunca muda e o resultado é inteiro.
       const faltam = resolvidas.filter((r) => !informadas.has(r.materia.id))
       previsao ??= previsaoPorMateria(e, concurso, hoje) ?? new Map<string, number>()
       const incid = faltam.map((r) => previsao!.get(r.materia.id) ?? 0)
-      const dasProvas = incid.every((x) => x > 0)
-      const partes = repartirInteiro(sobra, dasProvas ? incid : faltam.map((r) => r.itens))
-      faltam.forEach((r, k) => {
-        r.questoes = itensRestantes || dasProvas ? partes[k] : 0
-        r.origem = dasProvas ? 'provas' : 'restante'
+      const comDados = faltam.filter((_, k) => incid[k] > 0)
+      const semDados = faltam.filter((_, k) => !(incid[k] > 0))
+      // A previsão vale para as matérias que as provas cobriram. A que nenhuma prova cobriu (ausência não é zero) fica com
+      // uma parte provisória pelos itens do edital, marcada na tela; o resto do bloco é previsto. A soma fecha no total.
+      let reserva = 0
+      if (comDados.length && semDados.length) {
+        const itensSem = soma(semDados.map((r) => r.itens))
+        const itensTodas = soma(faltam.map((r) => r.itens))
+        reserva = Math.min(sobra, Math.max(semDados.length, Math.round((sobra * itensSem) / (itensTodas || 1))))
+      } else if (!comDados.length) reserva = sobra
+      const parteSem = repartirInteiro(reserva, semDados.map((r) => r.itens))
+      semDados.forEach((r, k) => {
+        r.questoes = parteSem[k]
+        r.origem = 'restante'
+      })
+      const parteCom = repartirInteiro(sobra - reserva, comDados.map((r) => previsao!.get(r.materia.id) ?? 0))
+      comDados.forEach((r, k) => {
+        r.questoes = parteCom[k]
+        r.origem = 'provas'
       })
     } else {
       for (const r of resolvidas) if (!informadas.has(r.materia.id)) r.questoes = r.itens
@@ -464,3 +477,49 @@ export function itensDeConcursosEncerrados(e: Pick<EstadoApp, 'editalItens' | 'p
   return fora
 }
 
+
+/**
+ * Leva para o concurso o que o plano já tem do edital importado (totais, peso e mínimo dos blocos, regras e questões por
+ * matéria), sem sobrescrever o que o quadro do concurso já tem. Entra como hipótese: a pessoa escolhe o concurso e confirma.
+ * Devolve o estado e o que foi trazido (para a tela dizer). Nada é apagado do plano.
+ */
+export function trazerDoPlano(e: EstadoApp, concurso: string, agora = agoraISO()): { estado: EstadoApp; trouxe: string[] } {
+  const plano = regrasDe(e)
+  const q = e.quadros?.[concurso]
+  const trouxe: string[] = []
+  const blocos: Record<string, Partial<RegraBloco>> = {}
+  for (const [nome, b] of Object.entries(plano.blocos)) {
+    const proprio = q?.regras?.blocos?.[nome]
+    const novo: Partial<RegraBloco> = {}
+    if (b.questoes && !proprio?.questoes) novo.questoes = b.questoes
+    if (b.peso && !proprio?.peso) novo.peso = b.peso
+    if (b.minimo !== null && b.minimo !== undefined && proprio?.minimo == null) novo.minimo = b.minimo
+    if (Object.keys(novo).length) {
+      blocos[nome] = novo
+      trouxe.push(`bloco ${nome}`)
+    }
+  }
+  const regras: RegrasDoConcurso = {}
+  if (!q?.regras?.formula) regras.formula = plano.formula
+  if (q?.regras?.anulaErrada === undefined) regras.anulaErrada = plano.anulaErrada
+  if (q?.regras?.notaMinima === undefined && plano.notaMinima !== null) regras.notaMinima = plano.notaMinima
+  if (!q?.regras?.cota && plano.cota) regras.cota = plano.cota
+  if (Object.keys(blocos).length) regras.blocos = blocos
+  const temRegras = Object.keys(blocos).length > 0 || regras.notaMinima !== undefined || regras.cota !== undefined
+  let x = e
+  if (temRegras) {
+    const atual = q?.regras ?? {}
+    const mesclados = { ...(atual.blocos ?? {}) }
+    for (const [nome, b] of Object.entries(blocos)) mesclados[nome] = { ...mesclados[nome], ...b }
+    x = salvarQuadro(x, concurso, { regras: { ...atual, ...regras, blocos: mesclados }, regrasConfirmadas: q?.regrasConfirmadas ?? false }, 'Regras trazidas do edital importado no plano (hipótese, a conferir)', agora)
+    if (regras.notaMinima !== undefined) trouxe.push('nota mínima')
+  }
+  const recorte = new Set(noRecorte(e.editalItens, concurso).map((i) => i.materiaId))
+  for (const m of e.materias) {
+    if (m.questoesProva !== null && recorte.has(m.id) && !x.quadros?.[concurso]?.materias[m.id]) {
+      x = definirQuestoesDaMateria(x, concurso, m.id, m.questoesProva, 'estimado', agora)
+      trouxe.push(`questões de ${m.nome}`)
+    }
+  }
+  return { estado: x, trouxe }
+}

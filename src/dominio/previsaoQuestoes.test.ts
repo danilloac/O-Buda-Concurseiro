@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AGORA, HOJE, plano } from './concursos.test.helpers'
-import { definirQuestoesDaMateria, definirRegrasDoConcurso, notaDoConcurso, previsaoPorMateria, quadroResolvido, repartirInteiro } from './quadroConcurso'
+import { definirQuestoesDaMateria, definirRegrasDoConcurso, notaDoConcurso, previsaoPorMateria, quadroResolvido, repartirInteiro, trazerDoPlano } from './quadroConcurso'
 import { regrasDe } from './notaSimulada'
 import { lerRegrasPorPrompt, promptRegrasDoEdital } from './regrasPorPrompt'
 import type { ProvaAnterior } from './provasAnteriores'
@@ -102,5 +102,33 @@ describe('prompt das regras: questões por matéria são opcionais', () => {
     )
     expect(r.ok && r.leitura.materias).toEqual([{ nome: 'Português', questoes: 10, trecho: 'item 9.1: 10 questões' }])
     expect(r.ok && r.leitura.avisos.join(' ')).toContain('Direito')
+  })
+})
+
+describe('matéria que nenhuma prova cobriu e edital já importado', () => {
+  it('a previsão vale para as outras e só a matéria sem dados fica provisória, somando o total', () => {
+    // provas só cobrem Direito (7); TI (10 a 15) fica sem dados
+    const e = soTotais({ ...plano(), provasAnteriores: [prova('f', 'FCC', { 7: 10 })] }, 'TRT 4')
+    const esp = quadroResolvido(e, 'TRT 4', HOJE).blocos.find((b) => b.nome.includes('Específicos'))!
+    const dir = esp.materias.find((m) => m.materia.id === 'dir')!
+    const ti = esp.materias.find((m) => m.materia.id === 'ti')!
+    expect(dir.origem).toBe('provas')
+    expect(ti.origem).toBe('restante')
+    expect(ti.questoes).toBeGreaterThan(0)
+    expect(dir.questoes + ti.questoes).toBe(40)
+    expect(esp.conflito).toBeNull()
+  })
+
+  it('traz para o concurso as regras do plano sem sobrescrever o que ele já tem', () => {
+    const base = plano()
+    const e0 = { ...base, notaSimulada: { ...base.notaSimulada!, notaMinima: 6, blocos: BLOCOS } }
+    const { estado, trouxe } = trazerDoPlano(e0, 'TRT 4', AGORA)
+    expect(trouxe.length).toBeGreaterThan(0)
+    expect(estado.quadros!['TRT 4'].regras!.blocos!['Conhecimentos Específicos'].questoes).toBe(40)
+    expect(estado.quadros!['TRT 4'].regrasConfirmadas).toBeFalsy()
+    // o que o concurso já tem fica; rodar de novo não traz nada
+    expect(trazerDoPlano(estado, 'TRT 4', AGORA).trouxe).toEqual([])
+    const proprio = definirRegrasDoConcurso(e0, 'TRT 4', { blocos: { 'Conhecimentos Específicos': { questoes: 50, peso: null, minimo: null } } }, true, 'x', AGORA)
+    expect(trazerDoPlano(proprio, 'TRT 4', AGORA).estado.quadros!['TRT 4'].regras!.blocos!['Conhecimentos Específicos'].questoes).toBe(50)
   })
 })

@@ -12,6 +12,7 @@ import {
   estadoDoConcurso,
   notaDoConcurso,
   salvarQuadro,
+  trazerDoPlano,
   type NotaDoConcurso,
   type OrigemQuestoes,
 } from '../dominio/quadroConcurso'
@@ -26,7 +27,7 @@ const ROTULO_ORIGEM: Record<OrigemQuestoes, string> = {
   estimado: 'estimado por você',
   plano: 'do plano, não confirmado',
   provas: 'previsão pelas provas anteriores',
-  restante: 'divisão provisória (sem provas): pelos itens do edital',
+  restante: 'divisão provisória pelos itens do edital (nenhuma prova importada cobriu esta matéria)',
   itens: 'provisório: sem total do bloco, vale a soma dos itens',
 }
 
@@ -196,6 +197,8 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
   const caixa = useRef<HTMLDivElement>(null)
   useAoAbrir(caixa, fechar)
   const [porPrompt, setPorPrompt] = useState(false)
+  const [trouxe, setTrouxe] = useState<string[] | null>(null)
+  const temDoPlano = useMemo(() => trazerDoPlano(estado, concurso).trouxe.length > 0, [estado, concurso])
   const n = useMemo(() => notaDoConcurso(estado, concurso, hoje), [estado, concurso, hoje])
   const q = n.quadro
   const quadro = q.quadro
@@ -241,9 +244,23 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
           </div>
         </div>
 
+        {(temDoPlano || trouxe) && (
+          <div className="acoes-form">
+            {temDoPlano && (
+              <button
+                type="button"
+                className="botao secundario pequeno"
+                onClick={() => atualizar((e) => { const r = trazerDoPlano(e, concurso); setTrouxe(r.trouxe); return r.estado })}
+              >
+                Usar o que o edital importado já trouxe para o {concurso}
+              </button>
+            )}
+            {trouxe && <span className="discreto">Trazido como hipótese (confira e marque “Conferi estas regras no edital”): {trouxe.join('; ')}.</span>}
+          </div>
+        )}
         <h3>Questões da prova</h3>
         <p className="discreto">
-          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Sem provas, usa uma divisão provisória pelos itens do edital. Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
+          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Matéria que nenhuma prova cobriu, ou sem provas, fica com uma divisão provisória pelos itens do edital, indicada ao lado. Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
         </p>
         {q.blocos.map((b) => (
           <fieldset key={b.nome} className="pc-bloco">
