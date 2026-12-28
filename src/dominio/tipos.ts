@@ -193,6 +193,10 @@ export interface LogQuestao {
   parte?: ParteCaderno
   /** Nome da matéria no plano de onde a linha veio (histórico trazido para um plano novo). */
   materiaNome?: string
+  /** Quantas das questões já tinham sido resolvidas antes (refeitas). Ausente = não informado: o app não supõe nada. */
+  refeitas?: number
+  /** Acertos entre as refeitas (só com `refeitas`). */
+  acertosRefeitas?: number
 }
 
 /** Acerto acumulado de uma matéria em outro plano, só para balancear (Facilidade × Dificuldade). */

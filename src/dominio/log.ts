@@ -47,6 +47,10 @@ export interface Rascunho {
   obs: string
   /** Caderno da matéria (raiz ou ramos). Só vale em matéria com ramos. */
   parte?: ParteCaderno
+  /** Quantas eram refeitas (opcional). Ausente = não informado. */
+  refeitas?: number
+  /** Acertos entre as refeitas (só com `refeitas`). */
+  acertosRefeitas?: number
 }
 
 /** Mensagem de erro para o formulário, ou null se está tudo certo. */
@@ -56,6 +60,15 @@ export function validar(r: Rascunho): string | null {
   if (!Number.isInteger(r.resolvidas) || r.resolvidas < 1) return 'Resolvidas precisa ser 1 ou mais.'
   if (!Number.isInteger(r.acertos) || r.acertos < 0) return 'Acertos não pode ser negativo.'
   if (r.acertos > r.resolvidas) return 'Acertos não pode passar de resolvidas.'
+  if (r.refeitas !== undefined) {
+    if (!Number.isInteger(r.refeitas) || r.refeitas < 0) return 'Refeitas precisa ser 0 ou mais.'
+    if (r.refeitas > r.resolvidas) return 'Refeitas não pode passar de resolvidas.'
+    const ar = r.acertosRefeitas ?? 0
+    if (!Number.isInteger(ar) || ar < 0) return 'Acertos nas refeitas não pode ser negativo.'
+    if (ar > r.refeitas) return 'Acertos nas refeitas não pode passar de refeitas.'
+    if (ar > r.acertos) return 'Acertos nas refeitas não pode passar do total de acertos.'
+    if (r.acertos - ar > r.resolvidas - r.refeitas) return 'Os acertos das inéditas passam do número de inéditas: confira os números.'
+  }
   return null
 }
 

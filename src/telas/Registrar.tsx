@@ -37,14 +37,23 @@ interface Campos {
   acertos: string
   obs: string
   parte: 'nucleo' | 'cauda'
+  /** Opcionais: vazio = não informado. */
+  refeitas: string
+  acertosRef: string
 }
 
-const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => ({
-  ...c,
-  parte: temCauda ? c.parte : undefined,
-  resolvidas: c.resolvidas === '' ? NaN : Number(c.resolvidas),
-  acertos: c.acertos === '' ? NaN : Number(c.acertos),
-})
+const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => {
+  const { refeitas, acertosRef, ...resto } = c
+  const informou = refeitas.trim() !== ''
+  return {
+    ...resto,
+    parte: temCauda ? c.parte : undefined,
+    resolvidas: c.resolvidas === '' ? NaN : Number(c.resolvidas),
+    acertos: c.acertos === '' ? NaN : Number(c.acertos),
+    refeitas: informou ? Number(refeitas) : undefined,
+    acertosRefeitas: informou ? (Number(refeitas) > 0 ? Number(acertosRef === '' ? 0 : acertosRef) : 0) : undefined,
+  }
+}
 
 export function Registrar() {
   const { estado, atualizar } = useEstado()
@@ -68,6 +77,8 @@ export function Registrar() {
     acertos: '',
     obs: '',
     parte: 'nucleo',
+    refeitas: '',
+    acertosRef: '',
   })
 
   const [campos, setCampos] = useState<Campos>(() => vazio())
@@ -124,7 +135,7 @@ export function Registrar() {
       setCausa('')
       setAviso(`${r.resolvidas} ${r.resolvidas === 1 ? 'questão registrada' : 'questões registradas'}`)
       // Mantém data e matéria para lançar o próximo tópico em seguida.
-      setCampos((c) => ({ ...c, topico: '', resolvidas: '', acertos: '', obs: '' }))
+      setCampos((c) => ({ ...c, topico: '', resolvidas: '', acertos: '', obs: '', refeitas: '', acertosRef: '' }))
       topicoRef.current?.focus()
     }
   }
@@ -142,6 +153,8 @@ export function Registrar() {
       acertos: String(l.acertos),
       obs: l.obs,
       parte: l.parte ?? 'nucleo',
+      refeitas: l.refeitas === undefined ? '' : String(l.refeitas),
+      acertosRef: l.refeitas ? String(l.acertosRefeitas ?? 0) : '',
     })
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -289,6 +302,26 @@ export function Registrar() {
           {Number.isFinite(rascunho.resolvidas) && Number.isFinite(rascunho.acertos) && rascunho.resolvidas > rascunho.acertos && !editandoId && (
             <SeletorCausa valor={causa} escolher={setCausa} rotulo={`Causa dos ${rascunho.resolvidas - rascunho.acertos} erros (opcional)`} />
           )}
+
+          <details className="refeitas-opcional" open={campos.refeitas !== ''}>
+            <summary>Inéditas ou refeitas? (opcional)</summary>
+            <div className="linha-campos numeros">
+              <label className="campo">
+                <span>Refeitas</span>
+                <input id="log-refeitas" type="number" inputMode="numeric" min={0} value={campos.refeitas} onChange={muda('refeitas')} placeholder="vazio = não informar" />
+              </label>
+              {Number(campos.refeitas) > 0 && (
+                <label className="campo">
+                  <span>Acertos nas refeitas</span>
+                  <input id="log-acertos-refeitas" type="number" inputMode="numeric" min={0} value={campos.acertosRef} onChange={muda('acertosRef')} />
+                </label>
+              )}
+              <button type="button" className="botao secundario" onClick={() => setCampos((c) => ({ ...c, refeitas: '0', acertosRef: '' }))}>
+                Todas inéditas
+              </button>
+            </div>
+            <p className="discreto">Serve para separar o acerto em questões novas do acerto em questões refeitas. Sem preencher, o app não supõe nada.</p>
+          </details>
 
           <label className="campo">
             <span>Observações</span>
