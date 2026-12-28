@@ -1225,6 +1225,8 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .proximo-min { font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0.9; }
 .proximo-titulo { margin: var(--e2) 0 2px; font-size: 24px; line-height: 1.2; color: #fff; }
 .proximo-detalhe { margin: 0 0 var(--e4); color: rgb(255 255 255 / 82%); font-size: var(--t-md); }
+.proximo-assunto { margin: 0 0 var(--e3); color: rgb(255 255 255 / 90%); font-size: var(--t-md); }
+.proximo-assunto .provisorio { opacity: 0.75; font-size: var(--t-sm, 13px); }
 .proximo-acoes { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; }
 .proximo .botao { min-height: 44px; }
 .proximo-iniciar { background: #fff; color: var(--marca-escura, #2d2463); font-weight: 700; padding-inline: var(--e5); }
@@ -2234,3 +2236,14 @@ a.sessao { text-decoration: none; }
 .proximo .etapa-barra i, .proximo .marcos-trilho i { background: #fff; }
 .proximo .marcos-pino b { background: #26396b; border-color: rgba(255, 255, 255, 0.5); color: #fff; }
 .proximo .marcos-pino.feito b { background: var(--acento); border-color: var(--acento); color: #3a2705; }
+
+/* Matriz de assuntos */
+.ma-matriz { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .ma-matriz { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ma-grupo h2 { display: flex; align-items: center; gap: var(--e2); margin: 0 0 4px; font-size: var(--t-lg, 18px); }
+.ma-lista { list-style: none; margin: var(--e3) 0; padding: 0; display: grid; gap: var(--e3); }
+.ma-linha { display: grid; gap: 2px; }
+.ma-cab { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.ma-detalhe { font-size: var(--t-sm, 13px); }
+.ma-desenvolver { border-left: 4px solid var(--perigo); }
+.ma-manter { border-left: 4px solid var(--primaria); }

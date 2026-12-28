@@ -16,6 +16,7 @@ import { ImportarAssistente } from './telas/ImportarAssistente'
 import { Simulados } from './telas/Simulados'
 import { NotaSimulada } from './telas/NotaSimulada'
 import { PontosDaProva } from './telas/PontosDaProva'
+import { MatrizAssuntos } from './telas/MatrizAssuntos'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { TecPlanilha } from './telas/TecPlanilha'
@@ -75,6 +76,7 @@ const TELAS: Tela[] = [
   { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
   { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova e o que mais a faria subir', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
   { rota: '/pontos-da-prova', nome: 'Pontos da prova', descricao: 'Quantas questões cada tópico deve ter na prova', grupo: 'Acompanhar', icone: <IconeAlvo />, elemento: <PontosDaProva /> },
+  { rota: '/matriz-assuntos', nome: 'Matriz de assuntos', descricao: 'Onde investir: incidência × domínio de cada assunto', grupo: 'Acompanhar', icone: <IconeAlvo />, elemento: <MatrizAssuntos /> },
   { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e ciclos fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
   { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias /> },
   { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },

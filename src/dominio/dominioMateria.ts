@@ -52,30 +52,24 @@ export interface Dominio {
 const nivelDaConfianca = (n: number): NivelConfianca =>
   n <= 0 ? 'sem dados' : n < QUESTOES_CONFIANCA_MEDIA ? 'baixa' : n < QUESTOES_CONFIANCA_ALTA ? 'média' : 'alta'
 
-/** Domínio de uma matéria pelo Log (e pelo histórico de outro plano). */
-export function dominioDaMateria(
-  e: Pick<EstadoApp, 'log' | 'historicoBase' | 'parametros'>,
-  m: Materia,
-  hoje: string,
-): Dominio {
-  const { resolvidas, acertos } = acertoDaMateria(m, e.log, e.historicoBase)
-  let ultimo: string | null = null
+/** Contagem de questões de uma matéria ou de um assunto, a base do domínio. */
+export interface ContagemQuestoes {
+  resolvidas: number
+  acertos: number
+  /** Questões e acertos dos últimos RECENTE_DIAS dias (já contidos nos totais). */
+  rec: number
+  acRec: number
+  ultimo: string | null
+}
+
+/** Domínio a partir das contagens: a mesma conta para a matéria e para o assunto. */
+export function dominioDeContagens(c: ContagemQuestoes, meta: number, hoje: string): Dominio {
+  const { resolvidas, acertos, ultimo } = c
   // Os últimos dias contam em dobro: o desempenho recente pesa mais que o de meses atrás.
-  let rec = 0
-  let acRec = 0
-  for (const l of e.log) {
-    if (l.materiaId !== m.id || l.resolvidas <= 0) continue
-    if (!ultimo || l.data > ultimo) ultimo = l.data
-    if (diasEntre(l.data, hoje) <= RECENTE_DIAS) {
-      rec += l.resolvidas
-      acRec += l.acertos
-    }
-  }
-  const r = resolvidas + (PESO_RECENTE - 1) * rec
-  const a = acertos + (PESO_RECENTE - 1) * acRec
+  const r = resolvidas + (PESO_RECENTE - 1) * c.rec
+  const a = acertos + (PESO_RECENTE - 1) * c.acRec
   const estimado = (a + PRIOR_ACERTO * PRIOR_PESO) / (r + PRIOR_PESO)
   const observado = resolvidas > 0 ? acertos / resolvidas : null
-  const meta = e.parametros.metaAcerto
   let estado: EstadoDominio
   if (resolvidas < MIN_DIAGNOSTICO) estado = 'Não diagnosticado'
   else if (estimado < LIMITE_CRITICO) estado = 'Crítico'
@@ -93,6 +87,46 @@ export function dominioDaMateria(
     ultimo,
     provisorio: resolvidas < QUESTOES_CONFIANCA_MEDIA,
   }
+}
+
+/** Soma uma linha do Log na contagem (ignora linhas sem questões). */
+export function somarNaContagem(c: ContagemQuestoes, l: { data: string; resolvidas: number; acertos: number }, hoje: string): void {
+  if (l.resolvidas <= 0) return
+  c.resolvidas += l.resolvidas
+  c.acertos += l.acertos
+  if (!c.ultimo || l.data > c.ultimo) c.ultimo = l.data
+  if (diasEntre(l.data, hoje) <= RECENTE_DIAS) {
+    c.rec += l.resolvidas
+    c.acRec += l.acertos
+  }
+}
+
+/** Domínio de uma matéria pelo Log (e pelo histórico de outro plano). */
+export function dominioDaMateria(
+  e: Pick<EstadoApp, 'log' | 'historicoBase' | 'parametros'>,
+  m: Materia,
+  hoje: string,
+): Dominio {
+  const { resolvidas, acertos } = acertoDaMateria(m, e.log, e.historicoBase)
+  const c: ContagemQuestoes = { resolvidas, acertos, rec: 0, acRec: 0, ultimo: null }
+  for (const l of e.log) {
+    if (l.materiaId !== m.id || l.resolvidas <= 0) continue
+    if (!c.ultimo || l.data > c.ultimo) c.ultimo = l.data
+    if (diasEntre(l.data, hoje) <= RECENTE_DIAS) {
+      c.rec += l.resolvidas
+      c.acRec += l.acertos
+    }
+  }
+  return dominioDeContagens(c, e.parametros.metaAcerto, hoje)
+}
+
+/** Questões de cada matéria na prova objetiva e quanto vale cada uma na nota final (Nota simulada). */
+export function pesosNaProva(e: EstadoApp, hoje: string): Map<string, { questoes: number; valorQ: number }> {
+  const res = calcularNota(e, hoje)
+  const fator = regrasDe(e).anulaErrada ? 2 : 1
+  const out = new Map<string, { questoes: number; valorQ: number }>()
+  for (const b of res.blocos) for (const l of b.linhas) out.set(l.materia.id, { questoes: l.questoes, valorQ: b.valorQuestao * fator })
+  return out
 }
 
 export interface PrioridadeMateria {
@@ -115,17 +149,14 @@ export interface PrioridadeMateria {
  * matéria da Nota simulada (questões na prova × valor de cada questão na nota final).
  */
 export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Map<string, PrioridadeMateria> {
-  const res = calcularNota(e, hoje)
-  const fator = regrasDe(e).anulaErrada ? 2 : 1
-  const naProva = new Map<string, { questoes: number; valorQ: number }>()
-  for (const b of res.blocos) for (const l of b.linhas) naProva.set(l.materia.id, { questoes: l.questoes, valorQ: b.valorQuestao })
+  const naProva = pesosNaProva(e, hoje)
   const meta = e.parametros.metaAcerto
   const out = new Map<string, PrioridadeMateria>()
   for (const l of linhas) {
     const dominio = dominioDaMateria(e, l.materia, hoje)
     const p = naProva.get(l.materia.id)
     const horas = Math.max(ESFORCO_MINIMO_MIN, l.metas.ideal) / 60
-    const ganho = p ? p.questoes * Math.max(0, meta - dominio.estimado) * fator * p.valorQ : 0
+    const ganho = p ? p.questoes * Math.max(0, meta - dominio.estimado) * p.valorQ : 0
     out.set(l.materia.id, {
       materiaId: l.materia.id,
       dominio,

@@ -1,0 +1,238 @@
+import { diasEntre } from './datas'
+import {
+  dominioDeContagens,
+  ESFORCO_MINIMO_MIN,
+  pesosNaProva,
+  somarNaContagem,
+  type ContagemQuestoes,
+  type Dominio,
+} from './dominioMateria'
+import { resolvedorDeEquivalencias } from './equivalencia'
+import { linhasDoGiro } from './giro'
+import { faixaDoItem, pctDosItens, rascunhoDoEstado, type Faixa } from './importacao'
+import { mapaDePontos, type FonteTopicos } from './mapaPontos'
+import type { EstadoApp } from './tipos'
+
+/**
+ * Domínio, confiança e ganho de pontos por hora por assunto (item do edital).
+ *
+ * Reaproveita o que já existe, sem conta paralela:
+ *  - o domínio é a mesma conta da matéria (dominioDeContagens), só que sobre as questões do assunto;
+ *  - as questões do Log chegam ao item do edital pela equivalência Tec × edital;
+ *  - a incidência de cada item (parte da matéria) vem do edital importado (questões contadas nas provas
+ *    anteriores ou relevância), e a Zona de pontos é a de Pontos da prova;
+ *  - o valor da questão na nota é o da Nota simulada.
+ *
+ * Ganho do assunto = questões esperadas dele na prova × quanto falta para a meta de acerto × valor da questão.
+ * Esforço do assunto = tempo ideal da matéria no ciclo ÷ nº de assuntos com incidência (mínimo de ESFORCO_MINIMO_MIN).
+ * É estimativa: com poucas questões o domínio é provisório, e sem incidência o ganho só leva em conta o domínio.
+ */
+
+export interface IncidenciaAssunto {
+  fonte: FonteTopicos
+  /** Parte do assunto dentro da matéria (0 a 1). Sem dado de incidência, a divisão é por igual. */
+  parte: number
+  /** Questões contadas nas provas anteriores (0 sem contagem). */
+  contadas: number
+  /** Questões esperadas do assunto na prova (null se a matéria não está na prova objetiva). */
+  esperado: number | null
+  /** Sem contagem nem relevância: a incidência não é conhecida. */
+  desconhecida: boolean
+}
+
+export interface Assunto {
+  materiaId: string
+  n: number
+  item: string
+  nivel: number
+  incidencia: IncidenciaAssunto
+  faixa: Faixa
+  dominio: Dominio
+  /** Quanto a nota final sobe se o assunto chegar à meta de acerto. */
+  ganho: number
+  /** Esforço de referência, em horas. */
+  horas: number
+  /** Pontos de nota por hora (ganho ÷ horas). Estimativa, não garantia. */
+  porHora: number
+  /** Está na Zona de pontos (os tópicos que juntos valem metade da prova). */
+  zona: boolean
+  /** Recomendação provisória: poucas questões ou incidência desconhecida. */
+  provisorio: boolean
+  /** Tópicos do Tec ligados a este item e usados na conta. */
+  topicosTec: string[]
+}
+
+export interface AssuntosDaMateria {
+  materiaId: string
+  assuntos: Assunto[]
+  /** Questões do Log em tópicos do Tec sem item no edital: ficam de fora da conta por assunto. */
+  semItem: number
+  /** Tópicos do Tec sem item no edital. */
+  topicosSemItem: string[]
+}
+
+const chave = (materia: string, texto: string) => `${materia}|${texto}`
+
+/** Assuntos de todas as matérias com edital, na ordem do edital. */
+export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
+  const resolver = resolvedorDeEquivalencias(e)
+  const meta = e.parametros.metaAcerto
+  const naProva = pesosNaProva(e, hoje)
+  const linhas = linhasDoGiro(e)
+  const mapa = mapaDePontos(rascunhoDoEstado(e).materias)
+  const zona = new Map<string, boolean>()
+  for (const m of mapa.materias) for (const t of m.topicos) zona.set(chave(m.nome, t.texto), t.dinheiro)
+
+  const out = new Map<string, AssuntosDaMateria>()
+  for (const m of e.materias) {
+    const itens = e.editalItens.filter((i) => i.materiaId === m.id)
+    if (!itens.length) continue
+    // Questões do Log por item do edital (pelo Tec × edital).
+    const contagens = new Map<number, { c: ContagemQuestoes; topicos: Set<string> }>()
+    const soltos = new Set<string>()
+    let semItem = 0
+    for (const l of e.log) {
+      if (l.materiaId !== m.id || l.resolvidas <= 0) continue
+      const eq = resolver(m.id, l.topico)
+      if (!eq.item) {
+        semItem += l.resolvidas
+        if (l.topico.trim()) soltos.add(l.topico.trim())
+        continue
+      }
+      const x = contagens.get(eq.item.n) ?? { c: { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, topicos: new Set<string>() }
+      somarNaContagem(x.c, l, hoje)
+      x.topicos.add(l.topico.trim())
+      contagens.set(eq.item.n, x)
+    }
+
+    const pct = pctDosItens({ itens: itens.map((i) => ({ incid: i.incid ?? 0, relev: i.relev ?? null })) })
+    const contadas = itens.reduce((s, i) => s + (i.incid ?? 0), 0)
+    const temRelev = itens.some((i) => (i.relev ?? 0) > 0)
+    const fonte: FonteTopicos = contadas > 0 ? 'incidencia' : temRelev ? 'relevancia' : 'igual'
+    const partes = fonte === 'igual' ? itens.map(() => 1 / itens.length) : pct
+    const comParte = partes.filter((p) => p > 0).length || itens.length
+    const l = linhas.find((y) => y.materia.id === m.id)
+    const horas = Math.max(ESFORCO_MINIMO_MIN, (l?.metas.ideal ?? 0) / comParte) / 60
+    const peso = naProva.get(m.id)
+    const porIncid = fonte === 'incidencia'
+
+    const assuntos: Assunto[] = itens.map((i, k) => {
+      const x = contagens.get(i.n)
+      const dominio = dominioDeContagens(x?.c ?? { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, meta, hoje)
+      const parte = partes[k]
+      const esperado = peso ? parte * peso.questoes : null
+      const ganho = peso && esperado !== null ? esperado * Math.max(0, meta - dominio.estimado) * peso.valorQ : 0
+      return {
+        materiaId: m.id,
+        n: i.n,
+        item: i.item,
+        nivel: i.nivel ?? 1,
+        incidencia: { fonte, parte, contadas: i.incid ?? 0, esperado, desconhecida: fonte === 'igual' },
+        faixa: faixaDoItem(parte, fonte !== 'igual', i.relev ?? null, i.incid ?? 0, porIncid),
+        dominio,
+        ganho,
+        horas,
+        porHora: ganho / horas,
+        zona: zona.get(chave(m.nome, i.item)) ?? false,
+        provisorio: dominio.provisorio || fonte === 'igual',
+        topicosTec: x ? [...x.topicos] : [],
+      }
+    })
+    out.set(m.id, { materiaId: m.id, assuntos, semItem, topicosSemItem: [...soltos] })
+  }
+  return out
+}
+
+/**
+ * O assunto da matéria que mais vale estudar agora: maior ganho por hora. Na frente Raiz só entram os assuntos
+ * da raiz (que mais caem) e nos Ramos só os dos ramos; sem nenhum na parte pedida, vale a matéria toda.
+ */
+export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucleo' | 'cauda'): Assunto | null {
+  if (!d) return null
+  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => b.porHora - a.porHora || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
+  const daParte = parte ? d.assuntos.filter((a) => (parte === 'nucleo' ? a.faixa !== 'cauda' : a.faixa === 'cauda')) : d.assuntos
+  return candidatos(daParte)[0] ?? candidatos(d.assuntos)[0] ?? null
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const num = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
+
+/** Frases do "Por que esta?" sobre o assunto sugerido, com os números e a fonte. */
+export function rotuloDoAssunto(a: Assunto): string[] {
+  const d = a.dominio
+  const out: string[] = []
+  if (d.resolvidas === 0) out.push(`Assunto sugerido: ${a.item}. Ainda sem questões nele, então vale um diagnóstico.`)
+  else
+    out.push(
+      `Assunto sugerido: ${a.item}. Domínio ${d.estado.toLowerCase()}: ${pct(d.observado ?? 0)} de acerto em ${d.resolvidas} questões (estimado ${pct(d.estimado)}, confiança ${d.confianca}).`,
+    )
+  const i = a.incidencia
+  if (i.desconhecida) out.push('O edital não tem incidência nem relevância para esta matéria: o assunto foi escolhido só pelo domínio.')
+  else if (i.esperado !== null)
+    out.push(
+      `Incidência: ${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores, ` : 'pela relevância, '}${pct(i.parte)} da matéria, cerca de ${num(i.esperado, 1)} questões na prova${a.zona ? ', dentro da Zona de pontos' : ''}.`,
+    )
+  if (a.ganho > 0.0005) out.push(`Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora.`)
+  if (a.provisorio && !i.desconhecida) out.push('Assunto provisório: poucas questões registradas nele.')
+  return out
+}
+
+// ---------------------------------------------------------------- matriz incidência × domínio
+
+export type GrupoMatriz = 'desenvolver' | 'manter' | 'condicionada' | 'reduzida' | 'diagnosticar' | 'sem-incidencia'
+
+export interface InfoGrupo {
+  id: GrupoMatriz
+  nome: string
+  acao: string
+}
+
+export const GRUPOS_MATRIZ: InfoGrupo[] = [
+  { id: 'desenvolver', nome: 'Desenvolver', acao: 'Alta incidência e baixo domínio: prioridade de desenvolvimento.' },
+  { id: 'manter', nome: 'Manter', acao: 'Alta incidência e alto domínio: manutenção estratégica, só revisão.' },
+  { id: 'condicionada', nome: 'Se sobrar tempo', acao: 'Baixa incidência e baixo domínio: entra conforme o tempo disponível.' },
+  { id: 'reduzida', nome: 'Manutenção leve', acao: 'Baixa incidência e alto domínio: manutenção reduzida.' },
+  { id: 'diagnosticar', nome: 'Falta diagnóstico', acao: 'Tem incidência, mas ainda não há questões suficientes para saber o domínio.' },
+  { id: 'sem-incidencia', nome: 'Sem incidência', acao: 'O edital não informa quanto cai: classificado só quando houver incidência ou relevância.' },
+]
+
+const DOMINIO_ALTO = new Set(['Bom', 'Dominado', 'Em manutenção'])
+
+/** Em qual grupo da matriz o assunto cai. Incidência alta = dentro da Zona de pontos de Pontos da prova. */
+export function grupoDoAssunto(a: Assunto): GrupoMatriz {
+  if (a.incidencia.desconhecida) return 'sem-incidencia'
+  if (a.dominio.estado === 'Não diagnosticado') return 'diagnosticar'
+  const alto = DOMINIO_ALTO.has(a.dominio.estado)
+  if (a.zona) return alto ? 'manter' : 'desenvolver'
+  return alto ? 'reduzida' : 'condicionada'
+}
+
+export interface MatrizAssuntos {
+  grupos: Record<GrupoMatriz, Assunto[]>
+  total: number
+  /** Questões do Log em tópicos sem item no edital (fora da matriz). */
+  semItem: number
+  /** Assuntos de matérias fora da prova objetiva da Nota simulada (sem ganho calculado). */
+  semProva: number
+}
+
+export function matrizDeAssuntos(e: EstadoApp, hoje: string, porMateria = assuntosDoEstado(e, hoje)): MatrizAssuntos {
+  const grupos: Record<GrupoMatriz, Assunto[]> = { desenvolver: [], manter: [], condicionada: [], reduzida: [], diagnosticar: [], 'sem-incidencia': [] }
+  let total = 0
+  let semItem = 0
+  let semProva = 0
+  for (const d of porMateria.values()) {
+    semItem += d.semItem
+    for (const a of d.assuntos) {
+      total++
+      if (a.incidencia.esperado === null) semProva++
+      grupos[grupoDoAssunto(a)].push(a)
+    }
+  }
+  const ordem = (a: Assunto, b: Assunto) => b.ganho - a.ganho || (b.incidencia.esperado ?? 0) - (a.incidencia.esperado ?? 0) || a.dominio.estimado - b.dominio.estimado
+  for (const g of Object.values(grupos)) g.sort(ordem)
+  return { grupos, total, semItem, semProva }
+}
+
+/** Dias desde o último estudo do assunto (null se nunca). */
+export const diasSemEstudar = (a: Assunto, hoje: string): number | null => (a.dominio.ultimo ? diasEntre(a.dominio.ultimo, hoje) : null)
