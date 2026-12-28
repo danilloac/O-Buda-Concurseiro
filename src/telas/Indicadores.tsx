@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
+import { retornoReal } from '../dominio/retornoReal'
 import { indicadoresDeEvolucao, LIMITES_INDICADORES, PERIODOS, type Comparacao, type Medida } from '../dominio/indicadores'
 
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`)
@@ -61,6 +62,7 @@ export function Indicadores() {
   const hoje = hojeISO()
   const [dias, setDias] = useState<number>(30)
   const ind = useMemo(() => indicadoresDeEvolucao(estado, hoje, dias), [estado, hoje, dias])
+  const retorno = useMemo(() => retornoReal(estado, hoje, dias), [estado, hoje, dias])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const maxSem = Math.max(1, ...ind.acerto.semanas.map((s) => s.resolvidas))
   const cob = ind.cobertura
@@ -123,7 +125,7 @@ export function Indicadores() {
         {ind.inRef.semInformacao ? (
           <Cartao
             titulo="Inéditas e refeitas"
-            vazio="Ainda sem dados: ao lançar questões, abra “Inéditas ou refeitas?” e informe quantas eram refeitas. Os registros antigos não dizem isso, e o app não vai supor."
+            vazio="Ainda sem dados: ao lançar questões, abra “Inéditas, chutes e banca” e informe quantas eram refeitas. Os registros antigos não dizem isso, e o app não vai supor."
           />
         ) : (
           <>
@@ -248,6 +250,42 @@ export function Indicadores() {
           <Link to="/nota-simulada" className="botao secundario">
             Abrir a Nota simulada →
           </Link>
+        </Cartao>
+
+
+        <Cartao
+          titulo="Retorno real por hora"
+          vazio={retorno.linhas.length === 0 ? 'Sem estudo nem questões nestes períodos.' : undefined}
+          nota="Observado: diferença de acerto entre os dois períodos, convertida em pontos de nota pelo peso da matéria e dividida pelas horas estudadas (sessões). Estimado: o que o motor espera por hora de estudo. Mostra associação, não prova que o estudo causou a mudança: a prova pode ter ficado mais fácil, o acerto pode variar por acaso."
+        >
+          <p className="discreto">
+            {retorno.totalPorHora === null ? 'Ainda sem matéria com dados suficientes para medir.' : `Somando as matérias com número: ${retorno.totalPorHora >= 0 ? '+' : '−'}${num(Math.abs(retorno.totalPorHora), 2)} ponto por hora de estudo.`}
+          </p>
+          <ul className="ind-lista">
+            {retorno.linhas.slice(0, 8).map((l) => (
+              <li key={l.materiaId}>
+                <b>{l.nome}</b>{' '}
+                {l.porHora === null ? (
+                  <span className="discreto">sem dados: {l.semDados ?? 'amostra pequena.'}</span>
+                ) : (
+                  <span>
+                    {l.porHora >= 0 ? '+' : '−'}
+                    {num(Math.abs(l.porHora), 2)} ponto/h observado
+                    {l.estimado !== null && <span className="discreto"> · estimado {num(l.estimado, 2)}/h</span>}
+                    <span className="discreto">
+                      {' '}
+                      · acerto {pct(l.antes.acerto)} → {pct(l.depois.acerto)} ({l.antes.resolvidas} e {l.depois.resolvidas} questões) · {l.minutos} min · confiança {l.confianca}
+                    </span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {retorno.metodos.length > 0 && (
+            <p className="discreto">
+              Nas matérias que subiram, o tempo foi: {retorno.metodos.map((m) => `${m.nome.toLowerCase()} ${Math.round(m.parte * 100)}%`).join(', ')}. É só a distribuição do tempo, não o efeito de cada método.
+            </p>
+          )}
         </Cartao>
 
         <Cartao

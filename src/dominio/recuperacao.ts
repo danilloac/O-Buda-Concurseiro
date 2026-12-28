@@ -1,5 +1,5 @@
 import { somarDias as addDias } from './evolucao'
-import { assuntosDoEstado, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
+import { assuntosDoEstado, pontuacao, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { infoDaCausa, resumoDasCausas } from './causasErros'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
@@ -129,8 +129,8 @@ function progressoDe(e: EstadoApp, a: Assunto, ini: { desde: string; prazo: stri
 export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<string, AssuntosDaMateria> = assuntosDoEstado(e, hoje)): PlanoRecuperacao[] {
   const fracos: Assunto[] = []
   for (const d of porMateria.values()) for (const a of d.assuntos) if (temPlano(a)) fracos.push(a)
-  fracos.sort((a, b) => b.porHora - a.porHora || a.dominio.estimado - b.dominio.estimado)
-  const topo = fracos[0]?.porHora ?? 0
+  fracos.sort((a, b) => pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado)
+  const topo = fracos[0] ? pontuacao(fracos[0]) : 0
   const proximaProva = e.provas.map((p) => p.data).filter((d) => d && d > hoje).sort()[0]
   const prazoPadrao = addDias(hoje, PRAZO_DIAS)
   const iniciados = new Map((e.recuperacoes ?? []).map((r) => [r.chave, r]))
@@ -138,7 +138,7 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
     const chave = chavePlano(a.materiaId, a.n)
     const r = resumoDasCausas(e, { materiaId: a.materiaId, itemN: a.n })
     const atividades = atividadesDaCausa(e, r.predominante)
-    const rel = topo > 0 ? a.porHora / topo : 0
+    const rel = topo > 0 ? pontuacao(a) / topo : 0
     const prazoSugerido = proximaProva && proximaProva <= prazoPadrao ? addDias(proximaProva, -1) : prazoPadrao
     const ini = iniciados.get(chave)
     let causaTexto: string
@@ -213,15 +213,15 @@ export function planosDeDiagnostico(e: EstadoApp, porMateria: Map<string, Assunt
   for (const d of porMateria.values()) {
     const melhores = d.assuntos
       .filter((a) => a.dominio.estado === 'Não diagnosticado' && a.ganho > 0 && a.faixa !== 'fora' && !a.incidencia.desconhecida)
-      .sort((a, b) => b.porHora - a.porHora || a.n - b.n)
+      .sort((a, b) => pontuacao(b) - pontuacao(a) || a.n - b.n)
     if (melhores[0]) candidatos.push(melhores[0])
   }
-  candidatos.sort((a, b) => b.porHora - a.porHora || a.materiaId.localeCompare(b.materiaId))
-  const topo = candidatos[0]?.porHora ?? 0
+  candidatos.sort((a, b) => pontuacao(b) - pontuacao(a) || a.materiaId.localeCompare(b.materiaId))
+  const topo = candidatos[0] ? pontuacao(candidatos[0]) : 0
   return candidatos.slice(0, MAX_MATERIAS_POR_DIA).map((a) => {
     const questoes = Math.max(MIN_DIAGNOSTICO - a.dominio.resolvidas, QUESTOES_CONFIANCA_MEDIA - a.dominio.resolvidas)
     const minutos = Math.min(MAX_PASSADA_MIN, Math.max(MIN_PASSADA_MIN, Math.round((questoes * e.parametros.minPorInedita) / 5) * 5))
-    const rel = topo > 0 ? a.porHora / topo : 0
+    const rel = topo > 0 ? pontuacao(a) / topo : 0
     const i = a.incidencia
     return {
       chave: chavePlano(a.materiaId, a.n),

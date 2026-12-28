@@ -66,6 +66,10 @@ export interface Parametros {
   retaFinal?: boolean
   /** Quantos dias antes da prova a reta final começa (ausente = 21). */
   diasRetaFinal?: number
+  /** Quanto cada critério ajusta a prioridade dos assuntos, de 0 a 1 (ausente = 0: o plano segue só o ganho de pontos por hora). */
+  criteriosPrioridade?: Partial<Record<'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit', number>>
+  /** Quanto vale, no domínio estimado, um acerto de chute (padrão 0,5) e um acerto em questão refeita (padrão 1: igual às inéditas). */
+  pesosDiagnostico?: { chute?: number; refeita?: number }
 }
 
 /** Três tempos da semana, em minutos. */
@@ -205,6 +209,10 @@ export interface LogQuestao {
   refeitas?: number
   /** Acertos entre as refeitas (só com `refeitas`). */
   acertosRefeitas?: number
+  /** Quantos dos acertos foram chute (opcional). Ausente = não informado: o app não supõe nada. */
+  chutes?: number
+  /** Banca das questões (opcional). Ausente = não informada. */
+  banca?: string
 }
 
 /** Acerto acumulado de uma matéria em outro plano, só para balancear (Facilidade × Dificuldade). */

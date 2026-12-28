@@ -51,6 +51,10 @@ export interface Rascunho {
   refeitas?: number
   /** Acertos entre as refeitas (só com `refeitas`). */
   acertosRefeitas?: number
+  /** Quantos dos acertos foram chute (opcional). */
+  chutes?: number
+  /** Banca das questões (opcional). */
+  banca?: string
 }
 
 /** Mensagem de erro para o formulário, ou null se está tudo certo. */
@@ -69,20 +73,24 @@ export function validar(r: Rascunho): string | null {
     if (ar > r.acertos) return 'Acertos nas refeitas não pode passar do total de acertos.'
     if (r.acertos - ar > r.resolvidas - r.refeitas) return 'Os acertos das inéditas passam do número de inéditas: confira os números.'
   }
+  if (r.chutes !== undefined) {
+    if (!Number.isInteger(r.chutes) || r.chutes < 0) return 'Acertos de chute precisa ser 0 ou mais.'
+    if (r.chutes > r.acertos) return 'Acertos de chute não pode passar do total de acertos.'
+  }
   return null
 }
 
 const novoId = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 export function registrar(e: EstadoApp, r: Rascunho): EstadoApp {
-  const linha: LogQuestao = { id: novoId(), ...r, topico: r.topico.trim(), obs: r.obs.trim() }
+  const linha: LogQuestao = { id: novoId(), ...r, topico: r.topico.trim(), obs: r.obs.trim(), banca: r.banca?.trim() || undefined }
   return { ...e, log: [...e.log, linha] }
 }
 
 export function editar(e: EstadoApp, id: string, r: Rascunho): EstadoApp {
   return {
     ...e,
-    log: e.log.map((l) => (l.id === id ? { ...l, ...r, topico: r.topico.trim(), obs: r.obs.trim() } : l)),
+    log: e.log.map((l) => (l.id === id ? { ...l, ...r, topico: r.topico.trim(), obs: r.obs.trim(), banca: r.banca?.trim() || undefined } : l)),
   }
 }
 

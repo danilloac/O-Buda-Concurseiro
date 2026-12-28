@@ -9,6 +9,7 @@ import { faixaAutomatica, faixaDeErros, faixaDeRevisao, ritmoEstimado, tempoDoGi
 import { TresTempos } from '../componentes/TresTempos'
 import type { FaixaMeta, NivelExperiencia, Parametros } from '../dominio/tipos'
 import { provasDoPlano } from '../dominio/cartaoProva'
+import { CriteriosPrioridade } from '../componentes/CriteriosPrioridade'
 
 const NIVEIS: NivelExperiencia[] = ['Iniciante', 'Intermediário', 'Avançado']
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
@@ -206,6 +207,8 @@ export function Configuracao() {
           <Numero rotulo="Começa quantos dias antes da prova" valor={p.diasRetaFinal ?? 21} passo={1} min={7} max={60} onValor={(v) => par({ diasRetaFinal: v })} sufixo="dias" />
         )}
       </section>
+
+      <CriteriosPrioridade p={p} par={par} />
 
       <div className="grade duas" style={{ marginTop: 14 }}>
         <section className="cartao">

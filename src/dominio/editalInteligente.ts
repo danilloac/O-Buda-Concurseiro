@@ -1,5 +1,5 @@
 import { diasEntre } from './datas'
-import { assuntosDoEstado, ehAprendido, grupoDoAssunto, type Assunto, type GrupoMatriz } from './dominioAssunto'
+import { assuntosDoEstado, ehAprendido, grupoDoAssunto, pontuacao, type Assunto, type GrupoMatriz } from './dominioAssunto'
 import { statusDe } from './edital'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import type { EstadoApp } from './tipos'
@@ -66,7 +66,7 @@ export function linhasDoEdital(e: EstadoApp, hoje: string): Map<number, LinhaEdi
   const posicao = new Map<number, number>()
   todos
     .filter((a) => a.ganho > 0)
-    .sort((a, b) => b.porHora - a.porHora || a.n - b.n)
+    .sort((a, b) => pontuacao(b) - pontuacao(a) || a.n - b.n)
     .forEach((a, k) => posicao.set(a.n, k + 1))
 
   const minutos = new Map<number, number>()
@@ -120,8 +120,8 @@ export function ordenarItens<T extends { n: number }>(itens: T[], ordem: OrdemEd
     const x = v(a)
     const y = v(b)
     if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1) || a.n - b.n
-    if (ordem === 'pontos') return y.assunto.ganho - x.assunto.ganho || y.assunto.porHora - x.assunto.porHora || a.n - b.n
-    return PESO_PRIORIDADE[x.prioridade] - PESO_PRIORIDADE[y.prioridade] || y.assunto.porHora - x.assunto.porHora || a.n - b.n
+    if (ordem === 'pontos') return y.assunto.ganho - x.assunto.ganho || pontuacao(y.assunto) - pontuacao(x.assunto) || a.n - b.n
+    return PESO_PRIORIDADE[x.prioridade] - PESO_PRIORIDADE[y.prioridade] || pontuacao(y.assunto) - pontuacao(x.assunto) || a.n - b.n
   })
 }
 

@@ -40,10 +40,12 @@ interface Campos {
   /** Opcionais: vazio = não informado. */
   refeitas: string
   acertosRef: string
+  chutes: string
+  banca: string
 }
 
 const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => {
-  const { refeitas, acertosRef, ...resto } = c
+  const { refeitas, acertosRef, chutes, banca, ...resto } = c
   const informou = refeitas.trim() !== ''
   return {
     ...resto,
@@ -52,6 +54,8 @@ const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => {
     acertos: c.acertos === '' ? NaN : Number(c.acertos),
     refeitas: informou ? Number(refeitas) : undefined,
     acertosRefeitas: informou ? (Number(refeitas) > 0 ? Number(acertosRef === '' ? 0 : acertosRef) : 0) : undefined,
+    chutes: chutes.trim() === '' ? undefined : Number(chutes),
+    banca: banca.trim() || undefined,
   }
 }
 
@@ -78,6 +82,8 @@ export function Registrar() {
     obs: '',
     parte: 'nucleo',
     refeitas: '',
+    chutes: '',
+    banca: '',
     acertosRef: '',
   })
 
@@ -135,7 +141,7 @@ export function Registrar() {
       setCausa('')
       setAviso(`${r.resolvidas} ${r.resolvidas === 1 ? 'questão registrada' : 'questões registradas'}`)
       // Mantém data e matéria para lançar o próximo tópico em seguida.
-      setCampos((c) => ({ ...c, topico: '', resolvidas: '', acertos: '', obs: '', refeitas: '', acertosRef: '' }))
+      setCampos((c) => ({ ...c, topico: '', resolvidas: '', acertos: '', obs: '', refeitas: '', acertosRef: '', chutes: '' }))
       topicoRef.current?.focus()
     }
   }
@@ -155,6 +161,8 @@ export function Registrar() {
       parte: l.parte ?? 'nucleo',
       refeitas: l.refeitas === undefined ? '' : String(l.refeitas),
       acertosRef: l.refeitas ? String(l.acertosRefeitas ?? 0) : '',
+      chutes: l.chutes === undefined ? '' : String(l.chutes),
+      banca: l.banca ?? '',
     })
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -303,8 +311,8 @@ export function Registrar() {
             <SeletorCausa valor={causa} escolher={setCausa} rotulo={`Causa dos ${rascunho.resolvidas - rascunho.acertos} erros (opcional)`} />
           )}
 
-          <details className="refeitas-opcional" open={campos.refeitas !== ''}>
-            <summary>Inéditas ou refeitas? (opcional)</summary>
+          <details className="refeitas-opcional" open={campos.refeitas !== '' || campos.chutes !== '' || campos.banca !== ''}>
+            <summary>Inéditas, chutes e banca (opcional)</summary>
             <div className="linha-campos numeros">
               <label className="campo">
                 <span>Refeitas</span>
@@ -320,7 +328,22 @@ export function Registrar() {
                 Todas inéditas
               </button>
             </div>
-            <p className="discreto">Serve para separar o acerto em questões novas do acerto em questões refeitas. Sem preencher, o app não supõe nada.</p>
+            <div className="linha-campos numeros">
+              <label className="campo">
+                <span>Acertos que foram chute</span>
+                <input id="log-chutes" type="number" inputMode="numeric" min={0} value={campos.chutes} onChange={muda('chutes')} placeholder="vazio = não informar" />
+              </label>
+              <label className="campo">
+                <span>Banca</span>
+                <input id="log-banca" value={campos.banca} onChange={muda('banca')} placeholder="Ex.: FCC, Cebraspe" list="bancas-do-log" />
+              </label>
+              <datalist id="bancas-do-log">
+                {[...new Set([...estado.provas.map((p) => p.banca), ...estado.log.map((l) => l.banca ?? '')].map((b) => b.trim()).filter(Boolean))].map((b) => (
+                  <option key={b} value={b} />
+                ))}
+              </datalist>
+            </div>
+            <p className="discreto">Serve para separar o acerto em questões novas do acerto em refeitas, descontar o que foi chute do domínio e comparar a evolução por banca. Sem preencher, o app não supõe nada.</p>
           </details>
 
           <label className="campo">
