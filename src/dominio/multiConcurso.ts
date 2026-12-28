@@ -1,4 +1,5 @@
 import { diasEntre } from './datas'
+import { resumoDoGiro } from './giro'
 import { provasDoPlano } from './cartaoProva'
 import { assuntosDoEstado, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { type PrioridadeMateria } from './dominioMateria'
@@ -484,4 +485,25 @@ export function rankingDosConcursos(v: VisaoConcursos, hoje: string): LinhaRanki
       }
   }
   return out.filter((x) => x.ganho > 0.0005).sort((a, b) => b.porHora - a.porHora)
+}
+
+export interface TempoDoConcurso {
+  id: string
+  nome: string
+  /** Minutos registrados no Ciclo deste plano. */
+  noCiclo: number
+  /** Soma dos ideais do Ciclo deste plano. */
+  idealDoCiclo: number
+}
+
+/**
+ * Onde o tempo de cada concurso fica. O tempo estudado pertence ao plano onde foi registrado e nunca é copiado
+ * para os outros: o outro plano só lê o domínio (visaoDoPlano). Por isso um assunto em comum não conta duas vezes
+ * no Ciclo nem na soma de horas, e zerar/excluir num plano vale para todos.
+ */
+export function tempoDosConcursos(planos: PlanoEmFoco[]): TempoDoConcurso[] {
+  return planos.map((p) => {
+    const r = resumoDoGiro(p.estado)
+    return { id: p.id, nome: p.nome, noCiclo: r.minutos, idealDoCiclo: r.meta }
+  })
 }

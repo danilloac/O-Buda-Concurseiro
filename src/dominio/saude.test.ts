@@ -13,9 +13,9 @@ const ind = (s: Saude, id: IdIndicador) => s.indicadores.find((i) => i.id === id
 const linha = (_e: EstadoApp, id: string, data: string, resolvidas: number, acertos: number, n = 0): LogQuestao => ({ id: `${id}-${data}-${n}`, data, materiaId: id, topico: 'T', resolvidas, acertos, obs: '' })
 
 describe('saúde da preparação', () => {
-  it('sem dados nenhum indicador aponta problema de desempenho e os 9 aparecem', () => {
+  it('sem dados nenhum indicador aponta problema de desempenho e os 10 aparecem', () => {
     const s = saudeDaPreparacao(limpo(), HOJE)
-    expect(s.indicadores).toHaveLength(9)
+    expect(s.indicadores).toHaveLength(10)
     for (const id of ['dominio', 'evolucao', 'erros', 'projecao'] as const) expect(ind(s, id).situacao).toBe('sem-dados')
     expect(ind(s, 'cobertura').situacao).toBe('sem-dados')
     expect(ind(s, 'dados').situacao).toBe('problema') // sem edital
@@ -35,7 +35,7 @@ describe('saúde da preparação', () => {
     const peso = { problema: 0, atencao: 1, 'sem-dados': 2, ok: 3 }
     const pesos = s.indicadores.map((i) => peso[i.situacao])
     expect(pesos).toEqual([...pesos].sort((a, b) => a - b))
-    expect(Object.values(s.contagem).reduce((a, b) => a + b, 0)).toBe(9)
+    expect(Object.values(s.contagem).reduce((a, b) => a + b, 0)).toBe(10)
   })
 
   it('evolução: amostra pequena é "sem dados"; queda grande com amostra suficiente é problema', () => {

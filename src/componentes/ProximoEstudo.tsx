@@ -5,7 +5,8 @@ import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import {
   faixaDaParte,
-  horasDoDia,
+  horasDeDiaComum,
+  horasDoDiaReal,
   linhasDoGiro,
   metaEmDestaque,
   oQueFazerAgora,
@@ -90,7 +91,7 @@ export function useFilaDoDia() {
   const hoje = hojeISO()
   const [pulados, setPulados] = useListaDoDia(chavePulados(hoje))
   const [adiados, setAdiados] = useListaDoDia(chaveAdiados(hoje))
-  const horas = estado.horasHoje?.data === hoje ? estado.horasHoje.horas : horasDoDia(estado.parametros, hoje)
+  const horas = horasDoDiaReal(estado, hoje, hoje)
   const linhas = linhasDoGiro(estado)
   // O que já foi de inéditas hoje sai da fila; erros e revisão vêm fatiados (a parte de hoje).
   const feito = feitoHoje(estado.sessoes, hoje)
@@ -104,8 +105,7 @@ export function useFilaDoDia() {
   const nomeRevisao = plano.topicos[0]?.materia
   const revisaoId = nomeRevisao ? estado.materias.find((m) => m.nome === nomeRevisao)?.id : linhas.find((l) => l.naFilaDeRevisao)?.materia.id
   // Dia sem horas na rotina: erros e revisão em partes do tamanho de um dia comum.
-  const diasComHoras = estado.parametros.horasSemana.filter((h) => h > 0)
-  const horasComuns = diasComHoras.length ? diasComHoras.reduce((a, b) => a + b, 0) / diasComHoras.length : 0
+  const horasComuns = horasDeDiaComum(estado.parametros)
   const tamanho = plano.minutosTotais > 0 ? plano : planoDoDia(estado, horasComuns, linhas, 0, feito, hoje, pontosPorHora(prioridades))
   // Dia "sem disponibilidade": nenhuma atividade obrigatória. Adiado: sai da fila de hoje sem tirar tempo do Ciclo.
   const semDisp = diaSemDisponibilidade(estado, hoje)

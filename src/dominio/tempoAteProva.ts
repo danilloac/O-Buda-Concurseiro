@@ -1,0 +1,133 @@
+import { somarDias } from './evolucao'
+import { horasDoDiaReal, linhasDoGiro, resumoDoGiro, temRevisaoPendente } from './giro'
+import { prioridadesDasMaterias, pontosPorHora } from './dominioMateria'
+import { planosDeRecuperacao } from './recuperacao'
+import { DIAS_SEM_SIMULADO, materiasEmRisco, proximaProva } from './retaFinal'
+import { minutosNoDia } from './sessoes'
+import type { EstadoApp, Prova } from './tipos'
+
+/**
+ * Planejamento pelo tempo até a prova (seção 23 da auditoria de 28/12).
+ *
+ * Compara duas coisas, ambas tiradas só de dados reais do plano:
+ *  - tempo que a rotina realmente deixa até a véspera da prova (horas de cada dia da semana, ou as horas ajustadas hoje,
+ *    menos pausas e o que já foi registrado hoje);
+ *  - tempo que as pendências pedem hoje: mínimos que faltam no Ciclo, caderno de erros e revisão do Ciclo, planos de
+ *    recuperação e simulados (só com a duração média dos simulados que a pessoa já registrou).
+ * Nada é inventado: sem dados para estimar um item (simulado sem histórico), ele aparece sem minutos e é dito isso.
+ * Quando não cabe, as demandas entram por ordem de importância até o tempo acabar; o que sobra fica "em risco".
+ */
+
+export type TipoDemanda = 'risco' | 'minimo' | 'erros-revisao' | 'recuperacao' | 'simulado'
+
+export interface Demanda {
+  tipo: TipoDemanda
+  titulo: string
+  /** null = não há dado para estimar (simulado sem histórico). */
+  minutos: number | null
+  /** Quanto entra no tempo disponível (preenchido por ordem de importância). */
+  cabe: number
+  /** Ordem da importância (1 = primeiro). */
+  ordem: number
+}
+
+export interface TempoAteProva {
+  prova: Prova
+  /** Dias até a prova (a conta usa os dias de hoje até a véspera). */
+  dias: number
+  disponivel: number
+  diasComTempo: number
+  necessario: number
+  demandas: Demanda[]
+  /** Há pendências sem estimativa (simulados sem histórico): o total é um mínimo, não o todo. */
+  incompleto: boolean
+  /** O tempo cobre tudo o que foi estimado. */
+  cabe: boolean
+  /** Quantos Ciclos no ritmo ideal cabem no tempo (null sem Ciclo definido). */
+  ciclosQueCabem: number | null
+  minutosDoCiclo: number
+  /** Matérias de blocos abaixo da nota mínima (risco eliminatório). */
+  emRisco: string[]
+  frases: string[]
+}
+
+export const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`)
+const dm = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
+
+/** Minutos livres de hoje até a véspera, só com a rotina e os registros reais. */
+export function tempoLivreAte(e: EstadoApp, hoje: string, ultimoDia: string): { minutos: number; dias: number } {
+  const folgas = new Set(e.folgas ?? [])
+  let minutos = 0
+  let dias = 0
+  for (let d = hoje; d <= ultimoDia; d = somarDias(d, 1)) {
+    if (folgas.has(d)) continue
+    const horas = horasDoDiaReal(e, d, hoje)
+    const min = Math.max(0, Math.round(horas * 60) - (d === hoje ? minutosNoDia(e.sessoes ?? [], hoje) : 0))
+    if (min > 0) dias++
+    minutos += min
+  }
+  return { minutos, dias }
+}
+
+export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null {
+  const p = proximaProva(e, hoje)
+  if (!p || p.dias < 1) return null
+  const { minutos: disponivel, dias: diasComTempo } = tempoLivreAte(e, hoje, somarDias(p.prova.data, -1))
+
+  const linhas = linhasDoGiro(e)
+  const resumo = resumoDoGiro(e, linhas)
+  const pph = pontosPorHora(prioridadesDasMaterias(e, linhas, hoje))
+  const risco = materiasEmRisco(e, hoje)
+  const falta = (l: (typeof linhas)[number]) => Math.max(0, l.metas.minimo - l.minutos)
+
+  const lista: Omit<Demanda, 'cabe' | 'ordem'>[] = []
+  // 1. Mínimo das matérias em blocos abaixo da nota mínima (eliminatório).
+  const emRisco = linhas.filter((l) => risco[l.materia.id] && falta(l) > 0)
+  for (const l of emRisco) lista.push({ tipo: 'risco', titulo: `${l.materia.nome}: mínimo do Ciclo (bloco abaixo da nota mínima)`, minutos: falta(l) })
+  // 2. Demais mínimos, das que mais rendem pontos por hora.
+  const outras = linhas.filter((l) => !risco[l.materia.id] && falta(l) > 0).sort((a, b) => (pph.get(b.materia.id) ?? 0) - (pph.get(a.materia.id) ?? 0))
+  for (const l of outras) lista.push({ tipo: 'minimo', titulo: `${l.materia.nome}: mínimo do Ciclo`, minutos: falta(l) })
+  // 3. Caderno de erros e revisão do Ciclo.
+  const errosFalta = Math.max(0, resumo.errosFaixa.minimo - resumo.errosMin)
+  if (errosFalta > 0) lista.push({ tipo: 'erros-revisao', titulo: 'Caderno de erros: mínimo do Ciclo', minutos: errosFalta })
+  const revFalta = temRevisaoPendente(e) ? Math.max(0, resumo.revisaoFaixa.minimo - resumo.revisaoMin) : 0
+  if (revFalta > 0) lista.push({ tipo: 'erros-revisao', titulo: 'Revisão: mínimo do Ciclo', minutos: revFalta })
+  // 4. Recuperação dos pontos fracos, dos que mais rendem; planos já em andamento só contam o que falta.
+  const planos = planosDeRecuperacao(e, hoje)
+    .filter((x) => x.ganho > 0)
+    .sort((a, b) => b.porHora - a.porHora)
+  for (const x of planos.slice(0, 8)) lista.push({ tipo: 'recuperacao', titulo: `Recuperar ${x.item}`, minutos: x.minutos })
+  // 5. Simulados: um a cada 7 dias até a prova, com a duração média dos que a pessoa já fez.
+  const duracoes = e.simulados.map((s) => s.tempoMin).filter((m) => m > 0)
+  const quantos = Math.floor(p.dias / DIAS_SEM_SIMULADO)
+  if (quantos > 0) {
+    const media = duracoes.length ? Math.round(duracoes.reduce((s, m) => s + m, 0) / duracoes.length) : null
+    lista.push({ tipo: 'simulado', titulo: `${quantos} ${quantos === 1 ? 'simulado' : 'simulados'} (um a cada ${DIAS_SEM_SIMULADO} dias)`, minutos: media === null ? null : media * quantos })
+  }
+
+  let restante = disponivel
+  const demandas: Demanda[] = lista.map((d, i) => {
+    const cabe = d.minutos === null ? 0 : Math.min(d.minutos, restante)
+    restante -= cabe
+    return { ...d, cabe, ordem: i + 1 }
+  })
+  const necessario = demandas.reduce((s, d) => s + (d.minutos ?? 0), 0)
+  const incompleto = demandas.some((d) => d.minutos === null)
+  const cabe = necessario <= disponivel
+  const minutosDoCiclo = resumo.meta + resumo.errosMeta + resumo.revisaoMeta
+  const ciclosQueCabem = minutosDoCiclo > 0 ? Math.floor((disponivel / minutosDoCiclo) * 10) / 10 : null
+
+  const frases: string[] = []
+  if (cabe) {
+    frases.push(`O tempo da rotina cobre o que está pendente: ${fmtMin(necessario)} pedidos para ${fmtMin(disponivel)} livres até ${dm(somarDias(p.prova.data, -1))}.`)
+    if (incompleto) frases.push('Há itens sem estimativa de tempo (veja abaixo), então o total pedido é um mínimo.')
+  } else {
+    const fora = demandas.filter((d) => d.minutos !== null && d.cabe < d.minutos)
+    const dentro = demandas.filter((d) => d.minutos !== null && d.cabe >= d.minutos)
+    frases.push(`As pendências pedem ${fmtMin(necessario)} e a rotina deixa ${fmtMin(disponivel)} até ${dm(somarDias(p.prova.data, -1))}. Falta ${fmtMin(necessario - disponivel)}.`)
+    if (dentro.length) frases.push(`Priorize, nesta ordem: ${dentro.slice(0, 3).map((d) => d.titulo).join('; ')}${dentro.length > 3 ? ` e mais ${dentro.length - 3}` : ''}.`)
+    if (fora.length) frases.push(`Ficam sem tempo: ${fora.slice(0, 3).map((d) => d.titulo).join('; ')}${fora.length > 3 ? ` e mais ${fora.length - 3}` : ''}.`)
+    if (diasComTempo > 0) frases.push(`Somar cerca de ${fmtMin(Math.ceil((necessario - disponivel) / diasComTempo / 5) * 5)} por dia nos ${diasComTempo} ${diasComTempo === 1 ? 'dia' : 'dias'} com tempo fecha a conta.`)
+  }
+  return { prova: p.prova, dias: p.dias, disponivel, diasComTempo, necessario, demandas, incompleto, cabe, ciclosQueCabem, minutosDoCiclo, emRisco: Object.values(risco).filter((v, i, a) => a.indexOf(v) === i), frases }
+}

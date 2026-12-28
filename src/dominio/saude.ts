@@ -8,6 +8,7 @@ import { linhasDoGiro } from './giro'
 import { planosDeRecuperacao } from './recuperacao'
 import { proximaProva } from './retaFinal'
 import { fracaoDoGiro, materiasEmAtencao, ritmoDasMaterias, textoParada } from './ritmoMaterias'
+import { fmtMin, tempoAteProva } from './tempoAteProva'
 import type { EstadoApp } from './tipos'
 
 /**
@@ -20,7 +21,7 @@ import type { EstadoApp } from './tipos'
  */
 
 export type SituacaoSaude = 'problema' | 'atencao' | 'sem-dados' | 'ok'
-export type IdIndicador = 'cobertura' | 'dominio' | 'evolucao' | 'negligencia' | 'revisoes' | 'erros' | 'projecao' | 'ciclo' | 'dados'
+export type IdIndicador = 'cobertura' | 'dominio' | 'evolucao' | 'negligencia' | 'revisoes' | 'erros' | 'projecao' | 'ciclo' | 'dados' | 'tempo'
 
 export interface AcaoSaude {
   texto: string
@@ -350,7 +351,7 @@ function dados(e: EstadoApp, assuntos: Assunto[], semItem: number): Indicador {
   else {
     const semIncid = assuntos.filter((a) => a.incidencia.desconhecida).length
     if (assuntos.length && semIncid / assuntos.length >= L.semIncidenciaAtencao)
-      falhas.push({ nivel: 'atencao', texto: `${semIncid} de ${assuntos.length} assuntos sem incidência nem relevância: a prioridade usa só o domínio.`, acao: { texto: 'Importar as provas anteriores', rota: ROTA.importar } })
+      falhas.push({ nivel: 'atencao', texto: `${semIncid} de ${assuntos.length} assuntos sem incidência nem relevância: a prioridade usa só o domínio.`, acao: { texto: 'Importar as provas anteriores', rota: '/central' } })
     const ligadas = total - semItem
     if (total > 0 && semItem / total >= L.semItemAtencao)
       falhas.push({ nivel: 'atencao', texto: `${pct(semItem / total)} das questões estão em tópicos sem item do edital e ficam fora do domínio por assunto (${ligadas} ligadas).`, acao: { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } })
@@ -361,6 +362,25 @@ function dados(e: EstadoApp, assuntos: Assunto[], semItem: number): Indicador {
   const base = assuntos.length ? [`${diag} de ${assuntos.length} assuntos já diagnosticados; ${plural(total, 'questão', 'questões')} no Log.`] : [`${plural(total, 'questão', 'questões')} no Log.`]
   if (!falhas.length) return { id: 'dados', nome, situacao: 'ok', resumo: 'Há dados suficientes para as estimativas do app.', detalhes: base, acao: null }
   return { id: 'dados', nome, situacao: falhas[0].nivel, resumo: falhas[0].texto, detalhes: [...falhas.slice(1).map((f) => f.texto), ...base], acao: falhas[0].acao }
+}
+
+function tempo(e: EstadoApp, hoje: string): Indicador {
+  const nome = 'Tempo até a prova'
+  const t = tempoAteProva(e, hoje)
+  if (!t) return { id: 'tempo', nome, situacao: 'sem-dados', resumo: 'Sem prova com data neste plano: não há como comparar o tempo livre com o que falta.', detalhes: [], acao: { texto: 'Marcar a data da prova', rota: '/configuracao' } }
+  const detalhes = [
+    `Tempo livre da rotina até a véspera: ${fmtMin(t.disponivel)} em ${t.diasComTempo} ${t.diasComTempo === 1 ? 'dia' : 'dias'} (horas de cada dia, pausas e o que já foi registrado hoje).`,
+    ...(t.ciclosQueCabem !== null ? [`Daria para fechar cerca de ${String(t.ciclosQueCabem).replace('.', ',')} Ciclos no ritmo ideal (${fmtMin(t.minutosDoCiclo)} cada).`] : []),
+    ...t.frases,
+  ]
+  return {
+    id: 'tempo',
+    nome,
+    situacao: t.cabe ? 'ok' : 'atencao',
+    resumo: t.cabe ? `O tempo cobre as pendências: ${fmtMin(t.necessario)} para ${fmtMin(t.disponivel)} livres.` : `Faltam ${fmtMin(t.necessario - t.disponivel)} para o que está pendente. Dá para priorizar, veja abaixo.`,
+    detalhes,
+    acao: t.cabe ? null : { texto: 'Ajustar as horas da rotina', rota: '/configuracao' },
+  }
 }
 
 const PESO: Record<SituacaoSaude, number> = { problema: 0, atencao: 1, 'sem-dados': 2, ok: 3 }
@@ -378,6 +398,7 @@ export function saudeDaPreparacao(e: EstadoApp, hoje: string): Saude {
     erros(e, hoje),
     projecao(e, hoje),
     ciclo(e, hoje),
+    tempo(e, hoje),
     dados(e, assuntos, semItem),
   ]
   const indicadores = lista.map((i, n) => ({ i, n })).sort((a, b) => PESO[a.i.situacao] - PESO[b.i.situacao] || a.n - b.n).map((x) => x.i)
