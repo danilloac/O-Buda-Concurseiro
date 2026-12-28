@@ -69,7 +69,7 @@ Ligado ao fluxo do app:
 Testes: `matrizT.test.ts` liga cada ID a um teste que o cobre (e quebra se o teste sumir), checa que nenhum código chama IA (T47) e testa a leitura de pré-requisitos. Total: 902 testes.
 
 ## Fase 3: testes restantes
-`aceiteGestor.test.ts` cobre T11, T16, T18, T19, T22, T25, T28, T30, T34, T36, T43, T44 e T48 e a tarefa de 15 minutos; T37 aponta para o "teste 8" de `aceitacao.test.ts`. `matrizT.test.ts` liga os IDs. Total: 920 testes.
+`aceiteGestor.test.ts` cobre T11, T16, T18, T19, T22, T25, T28, T30, T34, T36, T43, T44 e T48 e a tarefa de 15 minutos; T37 aponta para o "teste 8" de `aceitacao.test.ts`. `matrizT.test.ts` liga os IDs. Total: 934 testes.
 - **Regra corrigida por um teste (T28):** o tempo por questão usava dias com cronômetro esquecido ligado (630 s por questão em vez de 60). `tempoPorQuestao` agora ignora dias com ritmo fora de 10 a 900 s por questão.
 - **Tarefa de 15 minutos:** com edital e lote de provas, o registro exige só questões e acertos; matéria, tópico, tipo, duração e data vêm da sessão; ficha da prova (concurso, banca, data, total) vem da resposta colada e é só confirmada.
 
