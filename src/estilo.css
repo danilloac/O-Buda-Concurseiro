@@ -2247,3 +2247,19 @@ a.sessao { text-decoration: none; }
 .ma-detalhe { font-size: var(--t-sm, 13px); }
 .ma-desenvolver { border-left: 4px solid var(--perigo); }
 .ma-manter { border-left: 4px solid var(--primaria); }
+
+/* Causa dos erros e planos de recuperação */
+.proximo-assunto a { color: inherit; text-decoration: underline; }
+.causas-lista { list-style: none; margin: 0 0 var(--e3); padding: 0; display: grid; gap: var(--e2); }
+.causas-lista li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) auto; gap: var(--e2); align-items: center; }
+.causas-erros .marcar-causa { margin-top: var(--e3); }
+.causas-erros .marcar-causa summary { cursor: pointer; font-weight: 600; margin-bottom: var(--e3); }
+.causas-recentes { list-style: none; margin: var(--e3) 0 0; padding: 0; display: grid; gap: var(--e2); }
+.causas-recentes li { display: flex; justify-content: space-between; align-items: center; gap: var(--e2); }
+.plano-rec { display: grid; gap: var(--e2); align-content: start; }
+.plano-dados { display: grid; gap: 4px var(--e3); margin: 0; }
+.plano-dados dt { font-weight: 700; margin-top: var(--e2); }
+.plano-dados dd { margin: 0; }
+.plano-ativ { margin: 0; padding-left: 20px; display: grid; gap: var(--e2); }
+.plano-progresso { margin: 0; padding: var(--e2) var(--e3); border-radius: 8px; background: var(--fundo-suave, rgb(127 127 127 / 12%)); }
+.atalhos-selos { display: inline-flex; gap: var(--e2); flex-wrap: wrap; align-items: center; }

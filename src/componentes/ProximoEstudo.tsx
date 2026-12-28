@@ -1,5 +1,6 @@
 import { emojiDoTitulo } from '../dominio/materias'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import {
@@ -24,6 +25,7 @@ import { linkDoItem, rotuloDoLink } from '../dominio/cadernos'
 import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
 import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria'
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
+import { chavePlano, planosDeRecuperacao } from '../dominio/recuperacao'
 import { porQueDoItem, sessaoNoTempo, TEMPOS_AGORA, totalDaSessao } from '../dominio/tenhoMinutos'
 
 const chavePulados = (dia: string) => `buda:pulados:${dia}`
@@ -73,7 +75,8 @@ export function useFilaDoDia() {
   }
   const ritmos = ritmoDasMaterias(estado, linhas, hoje)
   const assuntos = assuntosDoEstado(estado, hoje)
-  return { fila, pular, linhas, fase, ritmos, prioridades, assuntos }
+  const planos = new Map(planosDeRecuperacao(estado, hoje, assuntos).map((p) => [p.chave, p]))
+  return { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos }
 }
 
 /** Mínimo, ideal e máximo da semana de um item de inéditas da fila (núcleo ou cauda da matéria). */
@@ -97,7 +100,7 @@ export const TEXTO_FASE = {
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { estado } = useEstado()
-  const { fila, pular, linhas, fase, ritmos, prioridades, assuntos } = useFilaDoDia()
+  const { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
@@ -131,6 +134,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const parteDoItem = x.frente === 'nucleo' || x.frente === 'cauda' ? x.frente : undefined
   const temCauda = linhas.find((l) => l.materia.id === x.materiaId)?.materia.temCauda
   const assuntoDoItem = parteDoItem ? assuntoSugerido(assuntos.get(x.materiaId ?? ''), temCauda ? parteDoItem : undefined) : null
+  const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   return (
     <section className="proximo" aria-label="Próximo estudo">
       <div className="proximo-principal">
@@ -161,9 +165,16 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             {assuntoDoItem.provisorio && <span className="provisorio"> · provisório</span>}
           </p>
         )}
+        {planoDoItem && (
+          <p className="proximo-assunto" title={planoDoItem.causaTexto}>
+            Plano de recuperação: <b>{planoDoItem.atividades[0].titulo}</b>
+            {planoDoItem.causa === null && <span className="provisorio"> · causa não informada</span>}{' '}
+            <Link to="/recuperacao">ver plano</Link>
+          </p>
+        )}
         {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
-        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos)} />
+        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos)} />
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
             <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}

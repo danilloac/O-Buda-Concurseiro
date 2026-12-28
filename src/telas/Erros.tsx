@@ -7,6 +7,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { LIMITES_ERROS, errosPorMateria, errosPorTopico, type LeituraPeso, type Situacao } from '../dominio/erros'
 import { fmtPct } from '../dominio/log'
+import { CartaoCausas } from '../componentes/CausasErros'
 import { ImportarTec } from '../componentes/ImportarTec'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 
@@ -148,6 +149,8 @@ export function Erros() {
           {String(LIMITES_ERROS.erraMuito).replace('.', ',')}× é prioridade; abaixo de {String(LIMITES_ERROS.erraPouco).replace('.', ',')}× erra pouco.
         </p>
       </section>
+
+      <CartaoCausas />
 
       <section className="cartao" style={{ marginTop: 14 }}>
         <div className="secao-titulo">

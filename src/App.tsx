@@ -17,6 +17,7 @@ import { Simulados } from './telas/Simulados'
 import { NotaSimulada } from './telas/NotaSimulada'
 import { PontosDaProva } from './telas/PontosDaProva'
 import { MatrizAssuntos } from './telas/MatrizAssuntos'
+import { Recuperacao } from './telas/Recuperacao'
 import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { TecPlanilha } from './telas/TecPlanilha'
@@ -70,6 +71,7 @@ const TELAS: Tela[] = [
   { rota: '/registrar', nome: 'Questões', descricao: 'Log de questões resolvidas', grupo: 'Estudar', icone: <IconeRegistrar />, elemento: <Registrar /> },
   { rota: '/revisao', nome: 'Revisão', descricao: 'Fila de teoria para revisar', grupo: 'Estudar', icone: <IconeRevisao />, elemento: <Revisao /> },
   { rota: '/erros', nome: 'Erros', descricao: 'Caderno de erros do Tec', grupo: 'Estudar', icone: <IconeErros />, elemento: <Erros /> },
+  { rota: '/recuperacao', nome: 'Recuperação', descricao: 'Plano para cada ponto fraco, a partir da causa dos erros', grupo: 'Estudar', icone: <IconeErros />, elemento: <Recuperacao /> },
   { rota: '/painel', nome: 'Painel', descricao: 'Gráficos de questões e acerto', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Painel />, naBarra: true },
   { rota: '/raio-x', nome: 'Raio-X', descricao: 'Seu acerto em cada tópico, do pior ao melhor', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
   { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },

@@ -1,4 +1,5 @@
 import { rotuloDeGanho, type PrioridadeMateria } from './dominioMateria'
+import { chavePlano, type PlanoRecuperacao } from './recuperacao'
 import { assuntoSugerido, rotuloDoAssunto, type AssuntosDaMateria } from './dominioAssunto'
 import { faixaDaParte, metaEmDestaque, ROTULO_META, type FaseDoGiro, type LinhaGiro } from './giro'
 import type { RitmoMateria } from './ritmoMaterias'
@@ -31,7 +32,7 @@ export const totalDaSessao = (itens: ItemFila[]) => itens.reduce((s, x) => s + x
 /**
  * Por que o Próximo escolheu este item: os motivos, em frases curtas, na ordem do que mais pesou.
  */
-export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = [], prioridades?: Map<string, PrioridadeMateria>, assuntos?: Map<string, AssuntosDaMateria>): string[] {
+export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = [], prioridades?: Map<string, PrioridadeMateria>, assuntos?: Map<string, AssuntosDaMateria>, planos?: Map<string, PlanoRecuperacao>): string[] {
   const motivos: string[] = []
   if (x.frente === 'erros') {
     motivos.push('É a parte de hoje do caderno de erros, dividida pelos dias da semana para não acumular no fim.')
@@ -57,6 +58,8 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   const parte = x.frente === 'cauda' || x.frente === 'nucleo' ? x.frente : undefined
   const sugerido = parte ? assuntoSugerido(assuntos?.get(x.materiaId ?? ''), l.materia.temCauda ? parte : undefined) : null
   if (sugerido) motivos.push(...rotuloDoAssunto(sugerido))
+  const plano = sugerido ? planos?.get(chavePlano(sugerido.materiaId, sugerido.n)) : undefined
+  if (plano) motivos.push(...frasesDoPlano(plano))
   const f = faixaDaParte(l, l.materia.temCauda ? parte : undefined)
   const alvo = metaEmDestaque(f.feito, f)
   const falta = Math.max(0, f[alvo] - f.feito)
@@ -80,3 +83,11 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
 
 /** A recomendação de uma matéria é provisória quando há poucas questões registradas. */
 export const tenhoPouco = (p: PrioridadeMateria): boolean => p.dominio.provisorio
+
+/** Frases do "Por que esta?" quando o assunto sugerido tem plano de recuperação. */
+export function frasesDoPlano(p: PlanoRecuperacao): string[] {
+  const out = [`Plano de recuperação (${p.prioridade === 'alta' ? 'prioridade alta' : p.prioridade === 'media' ? 'prioridade média' : 'prioridade baixa'}): ${p.causaTexto}`]
+  out.push(`Atividade: ${p.atividades[0].titulo}. ${p.atividades[0].como}`)
+  if (p.provisorio) out.push('Plano provisório: poucas questões ou poucos erros com causa marcada.')
+  return out
+}

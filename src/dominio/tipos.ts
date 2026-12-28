@@ -303,6 +303,31 @@ export interface EstadoApp {
   pareiEm?: Record<string, ParouEm>
   /** Desafios do ciclo, do mais antigo ao mais novo; o último é o atual. Ausente = nenhum ainda. */
   desafios?: DesafioCiclo[]
+  /** Causa dos erros marcada à mão (opcional). Ausente = nenhuma marcada. */
+  causasErros?: RegistroCausa[]
+  /** Planos de recuperação que a pessoa iniciou (os demais são só sugeridos). Ausente = nenhum. */
+  recuperacoes?: RecuperacaoIniciada[]
+}
+
+export type CausaErro = 'teoria' | 'esquecimento' | 'interpretacao' | 'desatencao' | 'confusao' | 'calculo' | 'pratica' | 'chute' | 'tempo'
+
+/** Causa de alguns erros de um tópico do Log. `qtd` erros receberam essa causa. */
+export interface RegistroCausa {
+  id: string
+  data: string // AAAA-MM-DD
+  materiaId: string
+  topico: string // nome do filtro do Tec (o item do edital sai da equivalência)
+  causa: CausaErro
+  qtd: number
+  /** Linha do Log de onde veio (some junto com ela). Ausente = marcada depois, na tela Erros. */
+  logId?: string
+}
+
+/** Plano de recuperação de um assunto que a pessoa começou a seguir. */
+export interface RecuperacaoIniciada {
+  chave: string // materiaId|nº do item do edital
+  desde: string // AAAA-MM-DD: só contam as questões desta data em diante
+  prazo: string // AAAA-MM-DD
 }
 
 /** Uma meta por ciclo, criada a partir do ponto mais fraco. */

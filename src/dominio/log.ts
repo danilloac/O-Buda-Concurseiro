@@ -1,4 +1,5 @@
 import type { EstadoApp, LogQuestao, ParteCaderno } from './tipos'
+import { limparCausasSemLog } from './causasErros'
 
 export interface Totais {
   resolvidas: number
@@ -73,7 +74,7 @@ export function editar(e: EstadoApp, id: string, r: Rascunho): EstadoApp {
 }
 
 export function remover(e: EstadoApp, id: string): EstadoApp {
-  return { ...e, log: e.log.filter((l) => l.id !== id) }
+  return limparCausasSemLog({ ...e, log: e.log.filter((l) => l.id !== id) })
 }
 
 export interface Dia {

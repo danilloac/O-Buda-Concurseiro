@@ -1,4 +1,5 @@
 import type { EstadoApp } from './tipos'
+import { limparCausasSemLog } from './causasErros'
 
 // Zerar os registros do plano ativo, mantendo a estrutura (matérias, edital, horas,
 // provas, lembretes e anotações). Cada parte pode ser zerada à parte.
@@ -41,7 +42,7 @@ export function zerarRegistros(e: EstadoApp, partes: ParteZerar[], hoje: string)
     n = { ...n, sessoes: [], agendadas: [], horasHoje: null, giro: { ...n.giro, marcacoes: {}, errosMin: 0 } }
   }
   if (z.has('questoes')) {
-    n = { ...n, log: [], historicoBase: undefined, importacoes: [], tecBase: undefined, tecPlanilhaEm: undefined, errosTec: { leitura: '', materias: [], topicos: [] } }
+    n = { ...n, log: [], causasErros: undefined, historicoBase: undefined, importacoes: [], tecBase: undefined, tecPlanilhaEm: undefined, errosTec: { leitura: '', materias: [], topicos: [] } }
   }
   if (z.has('simulados')) n = { ...n, simulados: [] }
   if (z.has('giros')) {
@@ -83,7 +84,8 @@ export function zerarQuestoes(e: EstadoApp, op: OpcoesZerarQuestoes = {}): Estad
   const historicoBase = materiaId
     ? e.historicoBase?.filter((h) => !nomeDa || semAcento(h.materia) !== semAcento(nomeDa))
     : undefined
-  let n: EstadoApp = { ...e, log, historicoBase: historicoBase?.length ? historicoBase : undefined }
+  let n: EstadoApp = limparCausasSemLog({ ...e, log, historicoBase: historicoBase?.length ? historicoBase : undefined })
+  if (n.causasErros?.length && (materiaId || !log.length)) n = { ...n, causasErros: materiaId ? n.causasErros.filter((c) => c.materiaId !== materiaId) : undefined }
   if (tecBase && e.tecBase) {
     const base = materiaId ? Object.fromEntries(Object.entries(e.tecBase).filter(([k]) => !k.startsWith(materiaId + '|'))) : {}
     n = { ...n, tecBase: Object.keys(base).length ? base : undefined, tecPlanilhaEm: Object.keys(base).length ? n.tecPlanilhaEm : undefined }
