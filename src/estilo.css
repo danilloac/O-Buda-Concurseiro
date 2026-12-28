@@ -2803,3 +2803,13 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
   .casca summary { display: flex; }
   .apagar, .mover button, .ag-ic, .icone-btn, .fechar, .aviso-edital .fechar, .remover-bloco, .pd-play, .pd-abrir, .alca { width: 44px !important; height: 44px !important; min-width: 44px; }
 }
+
+/* Ajuda "quais provas importar e quantas" (Central e assistente de importar) */
+.ajuda-provas { border: 1px solid var(--borda); border-left: 3px solid var(--primaria); border-radius: var(--r-sm); background: var(--superficie); padding: var(--e4); display: grid; gap: var(--e2); }
+.cartao + .ajuda-provas, .ajuda-provas + .cartao { margin-top: var(--e4); }
+.ajuda-provas h3 { margin: 0; font-size: var(--t-md); }
+.ajuda-provas h4 { margin: var(--e3) 0 var(--e1); font-size: var(--t-sm); }
+.ajuda-provas p { margin: 0; }
+.ajuda-provas summary { cursor: pointer; color: var(--primaria); font-weight: 600; padding: var(--e1) 0; }
+.ajuda-provas ul, .ajuda-provas ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; font-size: var(--t-sm); }
+.ajuda-provas details > p { margin-top: var(--e2); font-size: var(--t-sm); }

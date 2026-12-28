@@ -40,6 +40,7 @@ import {
   vinculos,
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
+import { AjudaProvas } from '../componentes/AjudaProvas'
 import { FichaDaProva } from '../componentes/FichaDaProva'
 import { dividirProvas, fichaVazia, type FichaProva, type ProvaAnterior } from '../dominio/provasAnteriores'
 import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResposta, type RespostaEdital } from '../dominio/iaExterna'
@@ -903,6 +904,8 @@ function PassoIncidencia({
         {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
         {erro && <p className="erro">{erro}</p>}
       </section>
+
+      <AjudaProvas provas={[...noPlano.filter((p) => !(r.provas ?? []).some((q) => q.id === p.id)), ...(r.provas ?? [])]} />
 
       <div className="grade-fontes">
         <section className="cartao formulario">
