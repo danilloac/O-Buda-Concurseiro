@@ -23,6 +23,8 @@ export const regrasDe = (e: Pick<EstadoApp, 'notaSimulada'>): RegrasNota => {
 export const GERAIS = 'Conhecimentos Gerais'
 export const ESPECIFICOS = 'Conhecimentos Específicos'
 
+export const semAcentoNome = (s: string) => semAcento(s)
+
 const semAcento = (s: string) =>
   s
     .normalize('NFD')

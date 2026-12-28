@@ -95,21 +95,21 @@ export interface RespostaEdital {
 
 export type LeituraEdital = { ok: true; resposta: RespostaEdital } | { ok: false; erros: string[] }
 
-type Obj = Record<string, unknown>
-const ehObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+export type Obj = Record<string, unknown>
+export const ehObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const chave = (k: string) => semAcento(k).replace(/[^a-z0-9]/g, '')
 
 /** Campo de um objeto, sem ligar para acento, maiúsculas ou "_" ("matérias", "Materias", "data_prova"). */
-function campo(o: Obj, ...nomes: string[]): unknown {
+export function campo(o: Obj, ...nomes: string[]): unknown {
   const alvo = new Set(nomes.map(chave))
   for (const [k, v] of Object.entries(o)) if (alvo.has(chave(k))) return v
   return undefined
 }
 
-const texto = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : typeof v === 'number' ? String(v) : '')
+export const texto = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : typeof v === 'number' ? String(v) : '')
 
 /** Número a partir de 6, "6", "6,5" ou "60%"; undefined = não veio; NaN = veio inválido. */
-function numero(v: unknown): number | undefined {
+export function numero(v: unknown): number | undefined {
   if (v === undefined || v === null || v === '') return undefined
   if (typeof v === 'number') return Number.isFinite(v) ? v : NaN
   if (typeof v === 'string') {
@@ -344,7 +344,7 @@ function lerProvas(v: unknown, avisos: string[]): ProvaRascunho[] {
 }
 
 /** Nota de 0 a 10 (aceita "60%"); null = sem. */
-function nota(v: unknown, onde: string, avisos: string[]): number | null {
+export function nota(v: unknown, onde: string, avisos: string[]): number | null {
   const n = numero(v)
   if (n === undefined) return null
   if (Number.isNaN(n) || n < 0) {
