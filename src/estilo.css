@@ -2299,3 +2299,12 @@ a.sessao { text-decoration: none; }
 .ind-semanas li { display: grid; gap: 2px; justify-items: center; grid-template-rows: 64px auto auto auto; align-items: end; }
 .ind-barra { width: 70%; min-height: 3px; background: var(--primaria); border-radius: 3px 3px 0 0; opacity: .75; }
 .ind-assuntos { margin-top: var(--e3); }
+/* Edital inteligente */
+@media (min-width: 720px) { .kpis.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.eg-select { display: flex; align-items: center; gap: var(--e2); }
+.eg-select select { min-height: 36px; border: 1px solid var(--borda); border-radius: var(--r-sm); background: var(--superficie); color: var(--texto); padding: 0 var(--e2); font: inherit; font-size: var(--t-sm); }
+.eg-mais { display: block; margin-top: 2px; padding: 4px 0; border: 0; background: transparent; font-size: var(--t-xs); }
+.eg-detalhe { margin: var(--e2) 0 0; display: grid; gap: 6px; padding: var(--e3); border-radius: var(--r-md); background: var(--superficie-2); }
+.eg-detalhe div { display: grid; gap: 1px; }
+.eg-detalhe dt { font-size: var(--t-xs); color: var(--texto-3); }
+.eg-detalhe dd { margin: 0; font-size: var(--t-sm); }

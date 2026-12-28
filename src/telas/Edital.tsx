@@ -6,6 +6,9 @@ import { comparacao, concursoDoItem, concursosDoEdital, contar, marcarItem, noRe
 import { fmtPct } from '../dominio/log'
 import type { ItemEdital, StatusEdital } from '../dominio/tipos'
 import { CORTE_NUCLEO } from '../dominio/importacao'
+import { linhasDoEdital, ordenarItens, passaNoFiltro, resumoDoEdital, ROTULO_PRIORIDADE, type FiltroAprendizado, type LinhaEdital, type OrdemEdital } from '../dominio/editalInteligente'
+import { fmtMin } from '../dominio/evolucao'
+import { hojeISO } from '../dominio/datas'
 
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
@@ -19,6 +22,34 @@ function faixaDoItemEdital(i: ItemEdital): string | null {
 }
 
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+const num = (v: number) => v.toFixed(2).replace('.', ',')
+
+/** Os números por trás do item, ao tocar. Tudo estimativa: poucas questões deixam o domínio provisório. */
+function DetalheItem({ l }: { l: LinhaEdital }) {
+  const a = l.assunto
+  const d = a.dominio
+  const i = a.incidencia
+  const linhas: [string, string][] = [
+    ['Domínio', d.resolvidas ? `${d.estado}, ${fmtPct(d.observado ?? 0)} de acerto em ${d.resolvidas} questões (estimado ${fmtPct(d.estimado)}, confiança ${d.confianca})${d.provisorio ? ', provisório' : ''}` : 'Sem questões ainda: precisa de diagnóstico'],
+    ['Incidência', i.desconhecida ? 'Sem dados de incidência no edital' : `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'Pela relevância'}, ${fmtPct(i.parte)} da matéria${i.esperado !== null ? `, cerca de ${num(i.esperado)} questões na prova` : ''}${a.zona ? ', na Zona de pontos' : ''}`],
+    ['Prioridade', `${ROTULO_PRIORIDADE[l.prioridade]}${l.posicao ? `, nº ${l.posicao} em pontos por hora` : ''}`],
+    ['Pontos possíveis', a.ganho > 0.0005 ? `até ${num(a.ganho)} na nota se chegar à meta, cerca de ${num(a.porHora)} por hora${a.provisorio ? ' (provisório)' : ''}` : i.esperado === null ? 'Matéria fora da prova objetiva da Nota simulada' : 'Já na meta ou sem ganho calculado'],
+    ['Tempo investido', l.minutos ? `${fmtMin(l.minutos)} em sessões com este tópico` : 'Sem sessões com tópico registrado neste item'],
+    ['Revisões', l.revisoes ? `${l.revisoes} pendente${l.revisoes > 1 ? 's' : ''}${l.revisoesAtrasadas ? `, ${l.revisoesAtrasadas} atrasada${l.revisoesAtrasadas > 1 ? 's' : ''}` : ''}` : 'Nenhuma pendente'],
+    ['Último contato', l.diasSemEstudar === null ? 'Nunca estudado nem com questões' : l.diasSemEstudar === 0 ? 'Hoje' : `há ${l.diasSemEstudar} dias`],
+  ]
+  return (
+    <dl className="eg-detalhe">
+      {linhas.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
 
 function Trilho({ c, total }: { c: Contagem; total: number }) {
   return (
@@ -40,6 +71,11 @@ export function Edital() {
   const [busca, setBusca] = useState('')
   const [mostrar, setMostrar] = useState<'todos' | 'nao' | 'vistos'>('todos')
   const [abertas, setAbertas] = useState<Set<string>>(new Set())
+  const [ordem, setOrdem] = useState<OrdemEdital>('edital')
+  const [filtroAprend, setFiltroAprend] = useState<FiltroAprendizado>('todos')
+  const [detalhes, setDetalhes] = useState<Set<number>>(new Set())
+  const hoje = hojeISO()
+  const linhasEdital = useMemo(() => linhasDoEdital(estado, hoje), [estado, hoje])
   // Último estudo e questões por item, quando o tópico registrado é o texto do item.
   const porItem = useMemo(() => {
     const m = new Map<string, { ultimo: string; resolvidas: number; acertos: number }>()
@@ -66,8 +102,13 @@ export function Edital() {
   const porBusca = termo ? itens.filter((i) => sem(`${i.item} ${nomes.get(i.materiaId) ?? ''}`).includes(termo)) : itens
   const filtrados =
     mostrar === 'todos' ? porBusca : porBusca.filter((i) => (statusDe(estado.edital, i.n) === 'Não visto') === (mostrar === 'nao'))
-  const filtrando = !!termo || mostrar !== 'todos'
-  const grupos = useMemo(() => porMateria(filtrados, estado.edital, estado.log), [filtrados, estado.edital, estado.log])
+  const filtradosFinal = filtroAprend === 'todos' ? filtrados : filtrados.filter((i) => passaNoFiltro(linhasEdital.get(i.n), filtroAprend))
+  const filtrando = !!termo || mostrar !== 'todos' || filtroAprend !== 'todos'
+  const grupos = useMemo(
+    () => porMateria(filtradosFinal, estado.edital, estado.log).map((g) => ({ ...g, itens: ordenarItens(g.itens, ordem, linhasEdital) })),
+    [filtradosFinal, estado.edital, estado.log, ordem, linhasEdital],
+  )
+  const resumo = resumoDoEdital(itens, linhasEdital)
 
   return (
     <>
@@ -120,7 +161,7 @@ export function Edital() {
       </div>
       )}
 
-      <section className="kpis" aria-label="Resumo do edital">
+      <section className="kpis quatro" aria-label="Resumo do edital">
         <div className="kpi">
           <span className="kpi-rotulo">Visto</span>
           <b>{fmtPct(pctVisto(geral))}</b>
@@ -132,6 +173,11 @@ export function Edital() {
           <span className="kpi-rotulo">Revisados</span>
           <b>{geral.Revisado}</b>
           <span className="discreto">{geral.Questões} com questões</span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-rotulo">Aprendidos</span>
+          <b>{resumo.aprendidos}</b>
+          <span className="discreto">{resumo.soEstudados} só estudados · {resumo.comRevisaoPendente} com revisão</span>
         </div>
         {concursos.length > 0 ? (
           <div className="kpi">
@@ -172,6 +218,26 @@ export function Edital() {
           >
             {abertas.size >= grupos.length && grupos.length > 0 ? 'Recolher todas' : 'Expandir todas'}
           </button>
+        </div>
+        <div className="edital-barra">
+          <label className="eg-select">
+            <span className="discreto">Filtrar</span>
+            <select value={filtroAprend} onChange={(ev) => setFiltroAprend(ev.target.value as FiltroAprendizado)}>
+              <option value="todos">Todos os itens</option>
+              <option value="aprendidos">Aprendidos</option>
+              <option value="so-estudados">Só estudados</option>
+              <option value="revisao">Com revisão pendente</option>
+              <option value="prioridade">Prioridade alta</option>
+            </select>
+          </label>
+          <label className="eg-select">
+            <span className="discreto">Ordem</span>
+            <select value={ordem} onChange={(ev) => setOrdem(ev.target.value as OrdemEdital)}>
+              <option value="edital">Do edital</option>
+              <option value="prioridade">Por prioridade</option>
+              <option value="pontos">Por pontos possíveis</option>
+            </select>
+          </label>
         </div>
         <p className="discreto legenda eg-legenda">
           {AVANCO.map((s) => (
@@ -215,6 +281,8 @@ export function Edital() {
                   {g.itens.map((i) => {
                     const s = statusDe(estado.edital, i.n)
                     const u = porItem.get(`${i.materiaId}|${sem(i.item)}`)
+                    const l = linhasEdital.get(i.n)
+                    const aberto = detalhes.has(i.n)
                     return (
                       <li key={i.n}>
                         <span className="eg-n">{i.n}</span>
@@ -227,12 +295,33 @@ export function Edital() {
                               {i.pct ? ` ${fmtPct(i.pct)}` : ''}
                             </span>
                           )}
+                          {l && l.aprendizado === 'aprendido' && <span className="chip primaria eg-so">aprendido</span>}
+                          {l && l.prioridade === 'alta' && <span className="chip acento eg-so">prioridade alta</span>}
+                          {l && l.revisoes > 0 && <span className="chip perigo-suave">{l.revisoesAtrasadas ? `${l.revisoesAtrasadas} revisão atrasada` : `${l.revisoes} revisão`}</span>}
                           {u && (u.ultimo || u.resolvidas > 0) && (
                             <small className="eg-uso">
                               {u.ultimo ? `último estudo ${u.ultimo.slice(8, 10)}/${u.ultimo.slice(5, 7)}` : ''}
                               {u.resolvidas ? ` · ${u.resolvidas} questões · ${fmtPct(u.acertos / u.resolvidas)}` : ''}
                             </small>
                           )}
+                          {l && (
+                            <button
+                              type="button"
+                              className="link-discreto eg-mais"
+                              aria-expanded={aberto}
+                              onClick={() =>
+                                setDetalhes((x) => {
+                                  const n = new Set(x)
+                                  if (aberto) n.delete(i.n)
+                                  else n.add(i.n)
+                                  return n
+                                })
+                              }
+                            >
+                              {aberto ? 'Esconder números' : 'Ver números'}
+                            </button>
+                          )}
+                          {l && aberto && <DetalheItem l={l} />}
                         </span>
                         <button
                           className={`eg-status ${CLASSE[s]}`}
@@ -250,7 +339,7 @@ export function Edital() {
           })}
         </div>
         <p className="discreto legenda-meta">
-          O acerto vem do Log da matéria inteira. Raiz e ramos vêm da incidência (Importar ou revisar edital → Incidência).
+          O acerto vem do Log da matéria inteira. Raiz e ramos vêm da incidência (Importar ou revisar edital → Incidência). Estudado é o status que você marca; aprendido exige domínio confiável na meta de acerto. Os pontos possíveis são estimativas.
         </p>
       </section>
         </>
