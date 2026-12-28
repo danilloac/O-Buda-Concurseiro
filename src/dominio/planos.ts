@@ -44,10 +44,22 @@ export function desserializar(bruto: unknown, migrar: (x: unknown) => EstadoApp)
 /** Todos os planos, o ativo primeiro e os outros na ordem em que foram criados. */
 export const todosOsPlanos = (c: Cofre): EstadoApp[] => [c.atual, ...c.outros]
 
+export const estaEmEspera = (e: EstadoApp): boolean => e.emEspera === true
+
+/** Os planos que não estão em espera (o ativo primeiro). */
+export const planosSemEspera = (c: Cofre): EstadoApp[] => todosOsPlanos(c).filter((e) => !estaEmEspera(e))
+
+/** Os planos em espera, na ordem em que estão guardados. */
+export const planosEmEspera = (c: Cofre): EstadoApp[] => c.outros.filter(estaEmEspera)
+
+/** Plano que pode ser ativo no lugar do atual: o primeiro dos outros que não está em espera. */
+export const candidatoAAtivo = (c: Cofre): EstadoApp | undefined => c.outros.find((o) => !estaEmEspera(o))
+
 export function trocarPlano(c: Cofre, id: string): Cofre {
   if (c.atual.planoId === id) return c
   const alvo = c.outros.find((o) => o.planoId === id)
-  if (!alvo) return c
+  // Plano em espera não vira ativo: antes é preciso retomá-lo.
+  if (!alvo || estaEmEspera(alvo)) return c
   return { ...c, atual: alvo, outros: [...c.outros.filter((o) => o.planoId !== id), c.atual] }
 }
 
@@ -61,11 +73,43 @@ function semPlano(k: ConfigConcursos | undefined, id: string): ConfigConcursos |
 /** Apaga um plano. Apagar o ativo passa para o primeiro dos outros; o último plano não se apaga. */
 export function apagarPlano(c: Cofre, id: string): Cofre {
   if (c.atual.planoId === id) {
-    if (!c.outros.length) return c
-    const [proximo, ...resto] = c.outros
-    return { ...c, atual: proximo, outros: resto, concursos: semPlano(c.concursos, id) }
+    // O próximo ativo é o primeiro que não está em espera; sem ele, o plano ativo não se apaga.
+    const proximo = candidatoAAtivo(c)
+    if (!proximo) return c
+    return { ...c, atual: proximo, outros: c.outros.filter((o) => o !== proximo), concursos: semPlano(c.concursos, id) }
   }
   return { ...c, outros: c.outros.filter((o) => o.planoId !== id), concursos: semPlano(c.concursos, id) }
+}
+
+/** Tira o plano do grupo de concursos em foco (ele continua guardado, com prioridade e ligações). */
+function foraDoFoco(k: ConfigConcursos | undefined, id: string): ConfigConcursos | undefined {
+  if (!k || !k.emFoco.includes(id)) return k
+  return { ...k, emFoco: k.emFoco.filter((x) => x !== id) }
+}
+
+/**
+ * Deixa o plano em espera: nada é apagado, ele só sai do foco e deixa de poder ser o ativo.
+ * Pôr o plano ativo em espera exige outro plano (que não esteja em espera) para ficar no lugar:
+ * `novoAtivoId`, ou o primeiro disponível. Sem outro, nada muda: sempre sobra um ativo.
+ */
+export function colocarEmEspera(c: Cofre, id: string, novoAtivoId?: string): Cofre {
+  const marca = (e: EstadoApp): EstadoApp => ({ ...e, emEspera: true })
+  if (c.atual.planoId === id) {
+    const proximo = (novoAtivoId ? c.outros.find((o) => o.planoId === novoAtivoId && !estaEmEspera(o)) : undefined) ?? candidatoAAtivo(c)
+    if (!proximo) return c
+    return { ...c, atual: proximo, outros: [...c.outros.filter((o) => o !== proximo), marca(c.atual)], concursos: foraDoFoco(c.concursos, id) }
+  }
+  const alvo = c.outros.find((o) => o.planoId === id)
+  if (!alvo || estaEmEspera(alvo)) return c
+  return { ...c, outros: c.outros.map((o) => (o === alvo ? marca(o) : o)), concursos: foraDoFoco(c.concursos, id) }
+}
+
+/** Tira o plano da espera. Ele volta como era; continua fora do foco até a pessoa marcá-lo de novo. */
+export function retomarPlano(c: Cofre, id: string): Cofre {
+  const alvo = c.outros.find((o) => o.planoId === id)
+  if (!alvo || !estaEmEspera(alvo)) return c
+  const { emEspera: _fora, ...livre } = alvo
+  return { ...c, outros: c.outros.map((o) => (o === alvo ? livre : o)) }
 }
 
 export function renomearPlano(c: Cofre, id: string, nome: string): Cofre {
@@ -156,6 +200,7 @@ export interface ResumoPlano {
   itensEdital: number
   giro: number
   proximaProva: { nome: string; data: string } | null
+  emEspera: boolean
   criadoEm?: string
 }
 
@@ -173,5 +218,6 @@ export function resumoDoPlano(e: EstadoApp, ativo: boolean, hoje: string): Resum
     giro: e.giro.numero,
     proximaProva: prova ? { nome: prova.nome, data: prova.data } : null,
     criadoEm: e.criadoEm,
+    emEspera: estaEmEspera(e),
   }
 }

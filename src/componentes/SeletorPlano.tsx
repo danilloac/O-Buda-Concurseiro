@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { todosOsPlanos, trocarPlano } from '../dominio/planos'
+import { planosSemEspera, todosOsPlanos, trocarPlano } from '../dominio/planos'
 
 /** Duas letras do nome do plano (ou o início dele), para o botão compacto. */
 export function siglaDoPlano(nome: string): string {
@@ -14,8 +14,9 @@ export function siglaDoPlano(nome: string): string {
 export function SeletorPlano() {
   const { cofre, atualizarCofre } = useEstado()
   const ir = useNavigate()
-  const planos = todosOsPlanos(cofre)
-  if (planos.length < 2) return null
+  // Planos em espera não aparecem na lista (não podem ser o ativo), mas o seletor continua levando à tela Planos.
+  const planos = planosSemEspera(cofre)
+  if (todosOsPlanos(cofre).length < 2) return null
   const nomeAtual = cofre.atual.parametros.concurso || 'Sem nome'
   return (
     <label className="seletor-plano" title={`Plano de estudo: ${nomeAtual}`}>

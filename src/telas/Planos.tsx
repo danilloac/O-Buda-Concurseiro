@@ -5,7 +5,18 @@ import { estadoInicial } from '../dados/inicial'
 import { IntroTela } from '../componentes/Ajuda'
 import { contagemRegressiva, hojeISO } from '../dominio/datas'
 import { CORTE_FACILIDADE } from '../dominio/giro'
-import { apagarPlano, baseHistorica, planoNovo, renomearPlano, resumoDoPlano, todosOsPlanos, trocarPlano, type UsoHistorico } from '../dominio/planos'
+import {
+  apagarPlano,
+  baseHistorica,
+  colocarEmEspera,
+  planoNovo,
+  renomearPlano,
+  resumoDoPlano,
+  retomarPlano,
+  todosOsPlanos,
+  trocarPlano,
+  type UsoHistorico,
+} from '../dominio/planos'
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
@@ -13,10 +24,14 @@ const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 export function Planos() {
   const { cofre, atualizarCofre } = useEstado()
   const hoje = hojeISO()
-  const planos = todosOsPlanos(cofre).map((e, i) => resumoDoPlano(e, i === 0, hoje))
+  const todos = todosOsPlanos(cofre).map((e, i) => resumoDoPlano(e, i === 0, hoje))
+  const planos = [...todos.filter((p) => !p.emEspera), ...todos.filter((p) => p.emEspera)]
+  // Para pôr o plano ativo em espera é preciso outro plano que não esteja em espera para ficar no lugar.
+  const substitutos = todos.filter((p) => !p.ativo && !p.emEspera)
   const [criando, setCriando] = useState(false)
   const [apagar, setApagar] = useState<string | null>(null)
   const [renomear, setRenomear] = useState<{ id: string; nome: string } | null>(null)
+  const [pausar, setPausar] = useState<{ id: string; novoAtivo: string } | null>(null)
   const ir = useNavigate()
 
   return (
@@ -37,13 +52,17 @@ export function Planos() {
           Cada plano tem as próprias matérias, ciclo, edital, histórico e metas. O app mostra sempre o plano ativo; troque aqui ou no seletor do menu. As
           leituras do Tec entram no plano ativo e também nos outros, nas matérias que eles já têm.
         </p>
+        <p>
+          <b>Em espera</b> guarda um plano sem misturar: ele não aparece no Hoje, não conta no foco de vários concursos e não pode ser o ativo. Nada é apagado, e ao retomar ele volta como estava. Para
+          editar um plano em espera, retome-o primeiro.
+        </p>
       </IntroTela>
 
-      {criando && <NovoPlano fechar={() => setCriando(false)} criado={() => (setCriando(false), ir('/materias'))} />}
+      {criando && <NovoPlano fechar={() => setCriando(false)} criado={(emEspera) => (setCriando(false), emEspera ? undefined : ir('/materias'))} />}
 
       <div className="planos-lista">
         {planos.map((p) => (
-          <section key={p.id} className={`cartao plano-cartao${p.ativo ? ' ativo' : ''}`}>
+          <section key={p.id} className={`cartao plano-cartao${p.ativo ? ' ativo' : ''}${p.emEspera ? ' em-espera' : ''}`}>
             <div className="mc-topo">
               {renomear?.id === p.id ? (
                 <form
@@ -62,6 +81,7 @@ export function Planos() {
                 <b>{p.nome}</b>
               )}
               {p.ativo && <span className="chip primaria">ativo</span>}
+              {p.emEspera && <span className="chip">Em espera</span>}
             </div>
             <span className="discreto">
               Ciclo {p.giro}
@@ -85,7 +105,34 @@ export function Planos() {
                 <small>sessões</small>
               </span>
             </span>
-            {apagar === p.id ? (
+            {p.emEspera && <span className="discreto">Guardado sem mexer nos outros planos. As leituras do Tec continuam entrando nas matérias dele para não se perderem.</span>}
+            {pausar?.id === p.id ? (
+              <div className="plano-acoes">
+                <label className="eg-select">
+                  <span>Qual plano fica ativo no lugar de “{p.nome}”?</span>
+                  <select value={pausar.novoAtivo} onChange={(ev) => setPausar({ id: p.id, novoAtivo: ev.target.value })} aria-label="Plano que fica ativo">
+                    {substitutos.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="botao secundario pequeno" onClick={() => setPausar(null)}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="botao pequeno"
+                  onClick={() => {
+                    atualizarCofre((c) => colocarEmEspera(c, p.id, pausar.novoAtivo))
+                    setPausar(null)
+                  }}
+                >
+                  Pôr em espera
+                </button>
+              </div>
+            ) : apagar === p.id ? (
               <div className="plano-acoes">
                 <span>Apagar “{p.nome}” com tudo que tem? Não dá para desfazer.</span>
                 <button type="button" className="botao secundario pequeno" onClick={() => setApagar(null)}>
@@ -104,21 +151,46 @@ export function Planos() {
               </div>
             ) : (
               <div className="plano-acoes">
-                {!p.ativo && (
+                {!p.ativo && !p.emEspera && (
                   <button type="button" className="botao pequeno" onClick={() => (atualizarCofre((c) => trocarPlano(c, p.id)), ir('/'))}>
                     Usar este plano
+                  </button>
+                )}
+                {p.emEspera && (
+                  <>
+                    <button type="button" className="botao pequeno" onClick={() => atualizarCofre((c) => retomarPlano(c, p.id))}>
+                      Retomar
+                    </button>
+                    <button
+                      type="button"
+                      className="botao secundario pequeno"
+                      onClick={() => (atualizarCofre((c) => trocarPlano(retomarPlano(c, p.id), p.id)), ir('/'))}
+                    >
+                      Retomar e usar
+                    </button>
+                  </>
+                )}
+                {!p.emEspera && (
+                  <button
+                    type="button"
+                    className="botao secundario pequeno"
+                    disabled={p.ativo && substitutos.length === 0}
+                    title={p.ativo && substitutos.length === 0 ? 'Precisa haver outro plano, fora da espera, para ficar ativo' : 'Guardar sem misturar com os outros'}
+                    onClick={() => (p.ativo ? setPausar({ id: p.id, novoAtivo: substitutos[0]?.id ?? '' }) : atualizarCofre((c) => colocarEmEspera(c, p.id)))}
+                  >
+                    Pôr em espera
                   </button>
                 )}
                 <button type="button" className="botao secundario pequeno" onClick={() => setRenomear({ id: p.id, nome: p.nome })}>
                   Renomear
                 </button>
-                {planos.length > 1 ? (
+                {planos.length > 1 && !(p.ativo && substitutos.length === 0) ? (
                   <button type="button" className="link-discreto perigo-link" onClick={() => setApagar(p.id)}>
                     Apagar
                   </button>
                 ) : (
                   <span className="discreto" style={{ fontSize: 12 }}>
-                    Único plano: crie outro antes de apagar este.
+                    {planos.length > 1 ? 'Plano ativo: deixe outro ativo antes de apagar este.' : 'Único plano: crie outro antes de apagar este.'}
                   </span>
                 )}
               </div>
@@ -148,13 +220,14 @@ const OPCOES_HISTORICO: { valor: UsoHistorico; titulo: string; texto: string }[]
   },
 ]
 
-function NovoPlano({ fechar, criado }: { fechar: () => void; criado: () => void }) {
+function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: boolean) => void }) {
   const { cofre, atualizarCofre } = useEstado()
   const planos = todosOsPlanos(cofre)
   const [nome, setNome] = useState('')
   const [origemId, setOrigemId] = useState(cofre.atual.planoId ?? '')
   const [copiarMaterias, setCopiarMaterias] = useState(false)
   const [copiarParametros, setCopiarParametros] = useState(true)
+  const [deixarEmEspera, setDeixarEmEspera] = useState(false)
   const origem = planos.find((p) => p.planoId === origemId) ?? cofre.atual
   const base = baseHistorica(origem)
   const temHistorico = base.length > 0
@@ -170,8 +243,14 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: () => void 
 
   const criar = () => {
     const novo = planoNovo(origem, { nome, origemId, copiarMaterias, copiarParametros, historico: temHistorico ? historico : 'nao' }, hojeISO(), estadoInicial().parametros)
-    atualizarCofre((c) => ({ ...c, atual: novo, outros: [...c.outros, c.atual] }))
-    criado()
+    if (deixarEmEspera) {
+      // Entra guardado: o plano ativo continua o mesmo e o novo não se mistura com nada.
+      atualizarCofre((c) => ({ ...c, outros: [...c.outros, { ...novo, emEspera: true }] }))
+      criado(true)
+    } else {
+      atualizarCofre((c) => ({ ...c, atual: novo, outros: [...c.outros, c.atual] }))
+      criado(false)
+    }
   }
 
   return (
@@ -224,12 +303,17 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: () => void 
         )}
       </div>
 
+      <div className="checks">
+        {caixa(deixarEmEspera, () => setDeixarEmEspera((v) => !v), 'Deixar em espera (não vira o plano ativo)')}
+      </div>
+      {deixarEmEspera && <p className="discreto cfg-nota">O plano fica guardado e o ativo continua o mesmo. Para montar o edital e as matérias dele, retome-o quando for a hora.</p>}
+
       <div className="acoes-form">
         <button type="button" className="botao secundario" onClick={fechar}>
           Cancelar
         </button>
         <button type="button" className="botao" disabled={!nome.trim()} onClick={criar}>
-          Criar e abrir
+          {deixarEmEspera ? 'Criar em espera' : 'Criar e abrir'}
         </button>
       </div>
     </section>

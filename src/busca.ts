@@ -89,7 +89,7 @@ export function buscar(termo: string, planos: EstadoApp[], limite = 5): Resultad
     const nome = p.parametros.concurso
     if (nome && !vistos.has(nome)) {
       vistos.add(nome)
-      achar('concurso', nome, p === estado ? 'Plano em uso' : 'Outro plano', '/planos')
+      achar('concurso', nome, p === estado ? 'Plano em uso' : p.emEspera ? 'Plano em espera' : 'Outro plano', '/planos')
     }
   }
   for (const p of estado.provas ?? []) achar('concurso', p.nome, `Prova${p.banca ? ` · ${p.banca}` : ''}${p.data ? ` · ${p.data.split('-').reverse().join('/')}` : ' · sem data ainda'}`, '/configuracao', p.banca)

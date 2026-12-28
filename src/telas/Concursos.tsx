@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { IntroTela } from '../componentes/Ajuda'
@@ -18,7 +18,7 @@ import {
   type LigacaoDoPar,
   type PontaResolvida,
 } from '../dominio/multiConcurso'
-import { todosOsPlanos, trocarPlano } from '../dominio/planos'
+import { planosEmEspera, planosSemEspera, trocarPlano } from '../dominio/planos'
 import { EstadoDominio, type DadosDoDominio } from '../componentes/EstadoDominio'
 import type { ConfigConcursos, EstadoApp, PrioridadeConcurso } from '../dominio/tipos'
 
@@ -33,7 +33,8 @@ export function Concursos() {
   const hoje = hojeISO()
   const ir = useNavigate()
   const k = cofre.concursos
-  const planos = todosOsPlanos(cofre)
+  const planos = planosSemEspera(cofre)
+  const emEspera = planosEmEspera(cofre)
   const ativoId = cofre.atual.planoId ?? 'principal'
   const emFoco = new Set(k?.emFoco ?? [])
   const mudar = (f: (c: ConfigConcursos) => ConfigConcursos) => atualizarCofre((c) => ({ ...c, concursos: f(c.concursos ?? configVazia()) }))
@@ -177,6 +178,12 @@ export function Concursos() {
             )
           })}
         </ul>
+        {emEspera.length > 0 && (
+          <p className="discreto">
+            Em espera, fora desta conta: {emEspera.map((e) => e.parametros.concurso || 'Sem nome').join(', ')}. Retome na tela{' '}
+            <Link to="/planos">Planos</Link> para marcar.
+          </p>
+        )}
         <p className="discreto">
           {visao.multi
             ? `Estudando ${visao.planos.length} concursos juntos. O Hoje continua sendo do plano ativo, com o ganho dos outros somado nos assuntos em comum.`

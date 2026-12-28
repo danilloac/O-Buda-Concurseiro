@@ -7,7 +7,7 @@ import { raizes, resolvedorDeEquivalencias, sugerirItem } from './equivalencia'
 import { retornoPorHora } from './custoIntervencao'
 import { semAcento } from './importacao'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
-import { todosOsPlanos, type Cofre } from './planos'
+import { estaEmEspera, todosOsPlanos, type Cofre } from './planos'
 import { chaveTec } from './tecPlanilha'
 import type { ConfigConcursos, EstadoApp, ItemEdital, LigacaoAssunto, LogQuestao, PrioridadeConcurso } from './tipos'
 
@@ -75,7 +75,7 @@ export function planosEmFoco(c: Cofre, hoje: string): PlanoEmFoco[] {
   const todos = todosOsPlanos(c)
   const ativo = idDe(c.atual)
   if (!k.emFoco.includes(ativo)) return []
-  const lista = todos.filter((e) => k.emFoco.includes(idDe(e))).map((e) => descreverPlano(e, k, hoje))
+  const lista = todos.filter((e) => k.emFoco.includes(idDe(e)) && !estaEmEspera(e)).map((e) => descreverPlano(e, k, hoje))
   const vivos = lista.filter((p) => !p.encerrado)
   return vivos.length >= 2 && vivos.some((p) => p.id === ativo) ? vivos : []
 }
