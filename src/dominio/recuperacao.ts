@@ -2,6 +2,8 @@ import { somarDias as addDias } from './evolucao'
 import { assuntosDoEstado, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { infoDaCausa, resumoDasCausas } from './causasErros'
 import { resolvedorDeEquivalencias } from './equivalencia'
+import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
+import { MAX_MATERIAS_POR_DIA, MAX_PASSADA_MIN, MIN_PASSADA_MIN } from './giro'
 import type { CausaErro, EstadoApp } from './tipos'
 
 /**
@@ -176,4 +178,64 @@ export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chav
 export function encerrarRecuperacao(e: EstadoApp, chave: string): EstadoApp {
   const ficam = (e.recuperacoes ?? []).filter((r) => r.chave !== chave)
   return { ...e, recuperacoes: ficam.length ? ficam : undefined }
+}
+
+// ---------------------------------------------------------------- diagnóstico de assuntos sem dado
+
+export interface PlanoDiagnostico {
+  chave: string
+  materiaId: string
+  n: number
+  item: string
+  prioridade: Prioridade
+  /** Questões inéditas que ainda faltam para o assunto ter um diagnóstico com confiança média. */
+  questoes: number
+  /** Questões já registradas no assunto. */
+  resolvidas: number
+  /** Tempo estimado, dentro da passada de 15 a 60 min que o dia reserva a uma matéria. */
+  minutos: number
+  criterio: string
+  ganho: number
+  porHora: number
+  /** Incidência vinda do edital (provas anteriores ou relevância). */
+  incidencia: string
+}
+
+/**
+ * Plano curto para assuntos "Não diagnosticado" que têm incidência conhecida e ainda rendem pontos: resolver questões
+ * inéditas para descobrir o nível. Respeita os limites do dia: um assunto por matéria, no máximo 5 matérias, e cada
+ * sessão entre 15 e 60 min (o tempo sai do minutos-por-questão do plano de estudo). Assuntos sem incidência no edital
+ * ficam de fora: sem ela não há como saber se o diagnóstico vale o tempo. Não cria tempo extra: o assunto entra na
+ * passada que o Próximo já reserva à matéria.
+ */
+export function planosDeDiagnostico(e: EstadoApp, porMateria: Map<string, AssuntosDaMateria>): PlanoDiagnostico[] {
+  const candidatos: Assunto[] = []
+  for (const d of porMateria.values()) {
+    const melhores = d.assuntos
+      .filter((a) => a.dominio.estado === 'Não diagnosticado' && a.ganho > 0 && a.faixa !== 'fora' && !a.incidencia.desconhecida)
+      .sort((a, b) => b.porHora - a.porHora || a.n - b.n)
+    if (melhores[0]) candidatos.push(melhores[0])
+  }
+  candidatos.sort((a, b) => b.porHora - a.porHora || a.materiaId.localeCompare(b.materiaId))
+  const topo = candidatos[0]?.porHora ?? 0
+  return candidatos.slice(0, MAX_MATERIAS_POR_DIA).map((a) => {
+    const questoes = Math.max(MIN_DIAGNOSTICO - a.dominio.resolvidas, QUESTOES_CONFIANCA_MEDIA - a.dominio.resolvidas)
+    const minutos = Math.min(MAX_PASSADA_MIN, Math.max(MIN_PASSADA_MIN, Math.round((questoes * e.parametros.minPorInedita) / 5) * 5))
+    const rel = topo > 0 ? a.porHora / topo : 0
+    const i = a.incidencia
+    return {
+      chave: chavePlano(a.materiaId, a.n),
+      materiaId: a.materiaId,
+      n: a.n,
+      item: a.item,
+      prioridade: rel >= 0.6 ? 'alta' : rel >= 0.25 ? 'media' : 'baixa',
+      questoes,
+      resolvidas: a.dominio.resolvidas,
+      minutos,
+      criterio: `Com ${MIN_DIAGNOSTICO} questões registradas o app já calcula o domínio (provisório); com ${QUESTOES_CONFIANCA_MEDIA}, a confiança passa a média. Se o acerto ficar abaixo de ${pct(e.parametros.metaAcerto)}, o assunto ganha um plano de recuperação.`,
+      ganho: a.ganho,
+      porHora: a.porHora,
+      incidencia: `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'relevância do edital'}, cerca de ${(i.esperado ?? 0).toFixed(1).replace('.', ',')} questões na prova`,
+    }
+  })
 }

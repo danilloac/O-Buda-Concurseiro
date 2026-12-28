@@ -2348,3 +2348,36 @@ a.sessao { text-decoration: none; }
 .ficha-prova { display: flex; flex-direction: column; gap: var(--e3); border: 1px solid var(--borda); border-radius: var(--r-sm); padding: var(--e3); }
 .ficha-prova-cab { display: flex; gap: var(--e3); align-items: center; flex-wrap: wrap; justify-content: space-between; }
 @media (max-width: 719px) { .ficha-prova .grade-campos, .provas-previsao .grade-campos { grid-template-columns: 1fr; } }
+
+/* ---------- Ajustes do Próximo: objetivo, outra opção, adiar, outro tempo, aviso de tempo ---------- */
+.proximo-objetivo { margin: var(--e1) 0 0; display: grid; gap: 2px; font-size: var(--t-sm); color: rgb(255 255 255 / 90%); }
+.proximo-objetivo dt { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; margin-top: 6px; }
+.proximo-objetivo dd { margin: 0; }
+.proximo-ajustes { display: flex; flex-wrap: wrap; gap: var(--e3); margin-top: var(--e2); }
+.proximo-ajustes .proximo-pular { margin: 0; }
+.proximo-troca { margin: 0 0 var(--e3); padding: 10px 12px; border-radius: var(--r-md); background: rgb(255 255 255 / 12%); font-size: var(--t-sm); display: grid; gap: 4px; }
+.proximo-troca p { margin: 0; }
+.proximo-troca .link-discreto { justify-self: start; color: #fff; padding: 0; background: transparent; border: 0; text-decoration: underline; cursor: pointer; font-size: var(--t-sm); }
+.tenho-outro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.tenho-outro label { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-sm); }
+.tenho-outro input { width: 72px; min-height: 36px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid rgb(255 255 255 / 40%); background: rgb(255 255 255 / 10%); color: #fff; }
+.tenho-outro input::placeholder { color: rgb(255 255 255 / 60%); }
+.tenho-outro button { min-height: 36px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid rgb(255 255 255 / 40%); background: transparent; color: #fff; font-weight: 600; cursor: pointer; }
+.tenho-outro button.ativo { background: #fff; color: var(--marca-escura, #2d2463); }
+.tenho-outro small { flex-basis: 100%; color: #ffd9d9; }
+.aviso-tempo { margin-top: var(--e3); padding: 10px 12px; border-radius: var(--r-md); background: rgb(255 255 255 / 12%); border-left: 3px solid #f0b84a; font-size: var(--t-sm); }
+.aviso-tempo p { margin: 0 0 4px; }
+
+/* Tipos de dia (Trilha de hoje) */
+.tipos-dia { margin-top: var(--e2); }
+.tipos-dia .horas { flex-wrap: wrap; }
+.tipos-dia-editar { display: flex; flex-wrap: wrap; gap: var(--e3); align-items: flex-end; margin-top: var(--e2); }
+.tipos-dia-editar .campo { min-width: 140px; }
+.tipos-dia-editar .discreto { flex-basis: 100%; margin: 0; }
+
+/* Recuperação: diagnóstico, e Matriz: evolução */
+.plano-sec { margin: 0 0 var(--e2); font-size: var(--t-lg); }
+.ma-veio { background: var(--superficie-2); color: var(--texto-2); }
+.ma-evolucao .ma-periodo { min-width: 160px; margin: 0; }
+.ma-sentido.melhorou { background: color-mix(in srgb, var(--ideal-tx) 14%, transparent); color: var(--ideal-tx); }
+.ma-sentido.piorou { background: color-mix(in srgb, var(--perigo) 14%, transparent); color: var(--perigo-tx); }

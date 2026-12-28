@@ -1,5 +1,5 @@
 import { emojiDoTitulo } from '../dominio/materias'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
@@ -27,18 +27,52 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { chavePlano, planosDeRecuperacao } from '../dominio/recuperacao'
+import { chavePlano, planosDeDiagnostico, planosDeRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
-import { porQueDoItem, sessaoNoTempo, TEMPOS_AGORA, totalDaSessao } from '../dominio/tenhoMinutos'
+import {
+  comAlternativa,
+  explicarAlternativa,
+  lerTempoDigitado,
+  motivoSemSessao,
+  objetivoDaSessao,
+  porQueDoItem,
+  sessaoNoTempo,
+  TEMPOS_AGORA,
+  totalDaSessao,
+  type ObjetivoDaSessao,
+} from '../dominio/tenhoMinutos'
+import { avisoDeTempo, diaSemDisponibilidade, textoDoAviso, type AvisoDeTempo } from '../dominio/tiposDeDia'
 
 const chavePulados = (dia: string) => `buda:pulados:${dia}`
+const chaveAdiados = (dia: string) => `buda:adiados:${dia}`
+const AVISO_LISTA = 'buda:lista-do-dia'
 
-function lerPulados(dia: string): string[] {
+function lerLista(chave: string): string[] {
   try {
-    return JSON.parse(localStorage.getItem(chavePulados(dia)) ?? '[]') as string[]
+    return JSON.parse(localStorage.getItem(chave) ?? '[]') as string[]
   } catch {
     return []
   }
+}
+
+/** Lista de chaves do dia guardada no aparelho (pulados, adiados), igual em todos os cartões da tela. */
+function useListaDoDia(chave: string): [string[], (nova: string[]) => void] {
+  const [lista, setLista] = useState(() => lerLista(chave))
+  useEffect(() => {
+    const ler = () => setLista(lerLista(chave))
+    window.addEventListener(AVISO_LISTA, ler)
+    return () => window.removeEventListener(AVISO_LISTA, ler)
+  }, [chave])
+  const gravar = (nova: string[]) => {
+    setLista(nova)
+    try {
+      localStorage.setItem(chave, JSON.stringify(nova))
+    } catch {
+      /* ignora */
+    }
+    window.dispatchEvent(new Event(AVISO_LISTA))
+  }
+  return [lista, gravar]
 }
 
 export function presetDaFila(x: ItemFila): Preset {
@@ -51,7 +85,8 @@ export function presetDaFila(x: ItemFila): Preset {
 export function useFilaDoDia() {
   const { estado } = useEstado()
   const hoje = hojeISO()
-  const [pulados, setPulados] = useState(() => lerPulados(hoje))
+  const [pulados, setPulados] = useListaDoDia(chavePulados(hoje))
+  const [adiados, setAdiados] = useListaDoDia(chaveAdiados(hoje))
   const horas = estado.horasHoje?.data === hoje ? estado.horasHoje.horas : horasDoDia(estado.parametros, hoje)
   const linhas = linhasDoGiro(estado)
   // O que já foi de inéditas hoje sai da fila; erros e revisão vêm fatiados (a parte de hoje).
@@ -69,20 +104,20 @@ export function useFilaDoDia() {
   const diasComHoras = estado.parametros.horasSemana.filter((h) => h > 0)
   const horasComuns = diasComHoras.length ? diasComHoras.reduce((a, b) => a + b, 0) / diasComHoras.length : 0
   const tamanho = plano.minutosTotais > 0 ? plano : planoDoDia(estado, horasComuns, linhas, 0, feito, hoje, pontosPorHora(prioridades))
-  const fila = filaDoDia(plano, urgencias, revisaoId, pulados, blocosDaFila(estado, tamanho, hoje))
-  const pular = (chave: string) => {
-    const novo = [...pulados.filter((c) => c !== chave), chave]
-    setPulados(novo)
-    try {
-      localStorage.setItem(chavePulados(hoje), JSON.stringify(novo))
-    } catch {
-      /* ignora */
-    }
-  }
+  // Dia "sem disponibilidade": nenhuma atividade obrigatória. Adiado: sai da fila de hoje sem tirar tempo do Ciclo.
+  const semDisp = diaSemDisponibilidade(estado, hoje)
+  const filaCompleta = semDisp ? [] : filaDoDia(plano, urgencias, revisaoId, pulados, blocosDaFila(estado, tamanho, hoje))
+  const fila = filaCompleta.filter((x) => !adiados.includes(x.chave))
+  const adiadas = filaCompleta.length - fila.length
+  const pular = (chave: string) => setPulados([...pulados.filter((c) => c !== chave), chave])
+  const adiar = (chave: string) => setAdiados([...adiados.filter((c) => c !== chave), chave])
+  const desfazerAdiar = () => setAdiados([])
   const ritmos = ritmoDasMaterias(estado, linhas, hoje)
   const assuntos = comum.assuntos
   const planos = new Map(planosDeRecuperacao(visao.estado, hoje, assuntos).map((p) => [p.chave, p]))
-  return { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos, reta: retaFinalDe(estado, hoje) }
+  const diagnosticos = new Map(planosDeDiagnostico(visao.estado, assuntos).map((p) => [p.chave, p]))
+  const aviso = avisoDeTempo(estado, hoje, pontosPorHora(prioridades))
+  return { fila, pular, adiar, desfazerAdiar, adiadas, semDisp, linhas, fase, ritmos, prioridades, assuntos, planos, diagnosticos, aviso, reta: retaFinalDe(estado, hoje) }
 }
 
 /** Mínimo, ideal e máximo da semana de um item de inéditas da fila (núcleo ou cauda da matéria). */
@@ -106,15 +141,83 @@ export const TEXTO_FASE = {
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { estado } = useEstado()
-  const { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos, reta } = useFilaDoDia()
+  const { fila, pular, adiar, desfazerAdiar, adiadas, semDisp, linhas, fase, ritmos, prioridades, assuntos, planos, diagnosticos, aviso, reta } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
+  const { atualizar } = useEstado()
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
+  const [objetivoAberto, setObjetivoAberto] = useState(false)
   const [tenhoAberto, setTenhoAberto] = useState(false)
-  // "Tenho X min": a fila do dia cortada no tempo que a pessoa tem agora.
-  const sessao = tenho ? sessaoNoTempo(fila, tenho) : fila
+  const [trocas, setTrocas] = useState(0)
+  // "Outra opção" troca o item da frente; "Tenho X min" corta a fila no tempo que a pessoa tem agora.
+  const ordenada = comAlternativa(fila, trocas)
+  const sessao = tenho !== null ? sessaoNoTempo(ordenada, tenho) : ordenada
   const [x, ...resto] = sessao
   const mostrarDepois = tenho ? resto.length : depois
+  const painelTenho = (
+    <TenhoAgora
+      aberto={tenhoAberto || tenho !== null}
+      alternar={() => {
+        if (tenhoAberto || tenho !== null) setTenho(null)
+        setTenhoAberto((v) => !(v || tenho !== null))
+      }}
+      tenho={tenho}
+      escolher={setTenho}
+      total={tenho ? totalDaSessao(sessao) : 0}
+    />
+  )
+  if (semDisp)
+    return (
+      <section className="proximo descanso" aria-label="Próximo estudo">
+        <div className="proximo-principal">
+          <div className="proximo-cabeca">
+            <span className="proximo-selo">Sem disponibilidade</span>
+          </div>
+          <h2 className="proximo-titulo">Hoje não há atividade obrigatória</h2>
+          <p className="proximo-detalhe">Você marcou o dia como sem tempo para estudar. Nada fica atrasado por causa disso: o Ciclo continua de onde parou, e a rotina da semana não mudou.</p>
+          <div className="proximo-acoes">
+            <button type="button" className="botao secundario" onClick={() => atualizar((e) => ({ ...e, horasHoje: null }))}>
+              Voltar à rotina de hoje
+            </button>
+            <button type="button" className="botao secundario" onClick={() => abrir()}>
+              <IconeSomar /> Registrar mesmo assim
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  if (!x && tenho !== null)
+    return (
+      <section className="proximo" aria-label="Próximo estudo">
+        <div className="proximo-principal">
+          <div className="proximo-cabeca">
+            <span className="proximo-selo">Próximo</span>
+          </div>
+          <h2 className="proximo-titulo">Nada cabe em {tenho} min</h2>
+          <p className="proximo-detalhe" role="status">
+            {motivoSemSessao(ordenada, tenho)}
+          </p>
+          {painelTenho}
+        </div>
+      </section>
+    )
+  if (!x && adiadas > 0)
+    return (
+      <section className="proximo descanso" aria-label="Próximo estudo">
+        <div className="proximo-principal">
+          <div className="proximo-cabeca">
+            <span className="proximo-selo">Adiado</span>
+          </div>
+          <h2 className="proximo-titulo">Você adiou o que sobrava de hoje</h2>
+          <p className="proximo-detalhe">Nenhum tempo foi tirado do Ciclo: o que ficou para trás volta na fila de amanhã.</p>
+          <div className="proximo-acoes">
+            <button type="button" className="botao secundario" onClick={desfazerAdiar}>
+              Trazer de volta
+            </button>
+          </div>
+        </div>
+      </section>
+    )
   if (fase === 'descanso')
     return (
       <section className="proximo descanso" aria-label="Próximo estudo">
@@ -141,6 +244,10 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const temCauda = linhas.find((l) => l.materia.id === x.materiaId)?.materia.temCauda
   const assuntoDoItem = parteDoItem ? assuntoSugerido(assuntos.get(x.materiaId ?? ''), temCauda ? parteDoItem : undefined) : null
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
+  const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
+  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem)
+  const sugerida = fila[0]
+  const trocada = sugerida && sugerida.chave !== x.chave ? explicarAlternativa(sugerida, x, pontosPorHora(prioridades)) : null
   return (
     <section className="proximo" aria-label="Próximo estudo">
       <div className="proximo-principal">
@@ -179,9 +286,25 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             <Link to="/recuperacao">ver plano</Link>
           </p>
         )}
+        {diagnosticoDoItem && !planoDoItem && (
+          <p className="proximo-assunto">
+            Plano de diagnóstico: questões inéditas para descobrir seu nível neste assunto <Link to="/recuperacao">ver plano</Link>
+          </p>
+        )}
+        {trocada && (
+          <div className="proximo-troca" role="status">
+            {trocada.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+            <button type="button" className="link-discreto" onClick={() => setTrocas(0)}>
+              Voltar à sugerida
+            </button>
+          </div>
+        )}
         {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} />
+        <ObjetivoDaSessaoCaixa aberto={objetivoAberto} alternar={() => setObjetivoAberto((v) => !v)} o={objetivo} />
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
             <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
@@ -194,22 +317,32 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
               <IconeAbrir /> {rotuloDoLink(estado, x)}
             </a>
           )}
+        </div>
+        <div className="proximo-ajustes">
           {resto.length > 0 && !tenho && (
             <button type="button" className="proximo-pular" onClick={() => pular(x.chave)} title="Manda para o fim da fila de hoje">
               <IconePular /> Pular
             </button>
           )}
+          {fila.length > 1 && !tenho && (
+            <button type="button" className="proximo-pular" onClick={() => setTrocas((v) => v + 1)} title="Troca por outra atividade boa da fila de hoje e explica a diferença">
+              Outra opção
+            </button>
+          )}
+          <button
+            type="button"
+            className="proximo-pular"
+            onClick={() => {
+              setTrocas(0)
+              adiar(x.chave)
+            }}
+            title="Tira esta atividade de hoje sem tirar tempo do Ciclo"
+          >
+            Adiar
+          </button>
         </div>
-        <TenhoAgora
-          aberto={tenhoAberto || tenho !== null}
-          alternar={() => {
-            if (tenhoAberto || tenho !== null) setTenho(null)
-            setTenhoAberto((v) => !(v || tenho !== null))
-          }}
-          tenho={tenho}
-          escolher={setTenho}
-          total={tenho ? totalDaSessao(sessao) : 0}
-        />
+        {painelTenho}
+        {aviso && <AvisoDoTempo aviso={aviso} />}
       </div>
       {resto.length > 0 && mostrarDepois > 0 && (
         <div className="proximo-depois">
@@ -291,26 +424,96 @@ function TenhoAgora({
   escolher: (v: number | null) => void
   total: number
 }) {
+  const [texto, setTexto] = useState('')
+  const [erro, setErro] = useState(false)
+  const personalizado = tenho !== null && !(TEMPOS_AGORA as readonly number[]).includes(tenho)
+  const usar = (e: React.FormEvent) => {
+    e.preventDefault()
+    const v = lerTempoDigitado(texto)
+    setErro(v === null)
+    if (v !== null) escolher(v)
+  }
   return (
     <div className={`tenho-agora${aberto ? ' aberto' : ''}`}>
       <button type="button" className="proximo-porque-botao" id="tenho-rotulo" aria-expanded={aberto} onClick={alternar}>
         Tenho pouco tempo agora {aberto ? '▴' : '▾'}
       </button>
       {aberto && (
-        <div className="atalhos" role="group" aria-labelledby="tenho-rotulo">
-          {TEMPOS_AGORA.map((v) => (
-            <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
-              {v} min
+        <>
+          <div className="atalhos" role="group" aria-labelledby="tenho-rotulo">
+            {TEMPOS_AGORA.map((v) => (
+              <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
+                {v} min
+              </button>
+            ))}
+            {tenho !== null && (
+              <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
+                Dia todo
+              </button>
+            )}
+          </div>
+          <form className="tenho-outro" onSubmit={usar}>
+            <label>
+              <span>Outro tempo</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder={personalizado ? String(tenho) : 'min'}
+                value={texto}
+                aria-invalid={erro}
+                onChange={(e) => {
+                  setTexto(e.target.value)
+                  setErro(false)
+                }}
+              />
+            </label>
+            <button type="submit" className={personalizado ? 'ativo' : ''}>
+              Usar
             </button>
-          ))}
-          {tenho !== null && (
-            <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
-              Dia todo
-            </button>
-          )}
-        </div>
+            {erro && <small role="alert">Digite os minutos, de 1 a 600.</small>}
+          </form>
+        </>
       )}
-      {tenho !== null && total < tenho && <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>}
+      {tenho !== null && total > 0 && total < tenho && <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>}
+    </div>
+  )
+}
+
+/** Objetivo da sessão e como avaliar o resultado, recolhidos até o toque. */
+function ObjetivoDaSessaoCaixa({ aberto, alternar, o }: { aberto: boolean; alternar: () => void; o: ObjetivoDaSessao }) {
+  return (
+    <div className="proximo-porque">
+      <button type="button" className="link-discreto proximo-porque-botao" aria-expanded={aberto} onClick={alternar}>
+        Objetivo e como avaliar {aberto ? '▴' : '▾'}
+      </button>
+      {aberto && (
+        <dl className="proximo-objetivo">
+          <dt>Objetivo</dt>
+          <dd>{o.objetivo}</dd>
+          <dt>Como avaliar</dt>
+          <dd>{o.criterio}</dd>
+        </dl>
+      )}
+    </div>
+  )
+}
+
+/** Aviso de que os mínimos do Ciclo não cabem no tempo que resta, com o que fazer. Só dados reais. */
+function AvisoDoTempo({ aviso }: { aviso: AvisoDeTempo }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <div className="aviso-tempo" role="status">
+      <p>{textoDoAviso(aviso)}</p>
+      <button type="button" className="link-discreto proximo-porque-botao" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
+        O que fazer {aberto ? '▴' : '▾'}
+      </button>
+      {aberto && (
+        <ul className="proximo-porque-lista">
+          {aviso.recomendacoes.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

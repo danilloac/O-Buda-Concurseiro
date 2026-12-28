@@ -11,6 +11,7 @@ import { Dica } from './Ajuda'
 import { ParouEm } from './ParouEm'
 import { useRegistrarSessao } from './RegistrarSessao'
 import { presetDaFila, useFilaDoDia } from './ProximoEstudo'
+import { TiposDeDia } from './TiposDeDia'
 import { AvisoAtencao } from './AtencaoMaterias'
 import { NumeroDeHoje, SemanaEmDias } from './Ritmo'
 import { IconePlay } from './Icones'
@@ -86,7 +87,7 @@ const fmtHoras = (h: number) => (Number.isInteger(h) ? `${h}h` : `${String(h).re
 function TrilhaDeHoje({ horas, daRotina, ajustado, diaSemana }: { horas: number; daRotina: number; ajustado: boolean; diaSemana: string }) {
   const { atualizar } = useEstado()
   const { iniciar } = useRegistrarSessao()
-  const { fila, fase } = useFilaDoDia()
+  const { fila, fase, semDisp, adiadas, desfazerAdiar } = useFilaDoDia()
   const hoje = hojeISO()
   const definirHoras = (h: number) => atualizar((e) => ({ ...e, horasHoje: { data: hoje, horas: Math.min(16, Math.max(0, h)) } }))
   const total = fila.reduce((a, x) => a + x.minutos, 0)
@@ -115,6 +116,7 @@ function TrilhaDeHoje({ horas, daRotina, ajustado, diaSemana }: { horas: number;
           ))}
         </div>
       </div>
+      <TiposDeDia />
       <p className="discreto" style={{ margin: '8px 0 var(--e3)' }}>
         {ajustado ? `Só para hoje. Sua rotina de ${diaSemana} é ${fmtHoras(daRotina)}.` : `Da sua rotina de ${diaSemana}. Mudar aqui vale só para hoje.`}
       </p>
@@ -138,7 +140,23 @@ function TrilhaDeHoje({ horas, daRotina, ajustado, diaSemana }: { horas: number;
           ))}
         </ol>
       ) : (
-        <p className="discreto">{fase === 'descanso' ? 'Tudo no máximo da semana. Hora de descansar.' : 'Sem tempo para estudar hoje: some horas acima para montar a trilha.'}</p>
+        <p className="discreto">
+          {semDisp
+            ? 'Dia sem disponibilidade: nenhuma atividade obrigatória hoje.'
+            : adiadas > 0
+              ? 'Você adiou o que sobrava de hoje. Nenhum tempo saiu do Ciclo.'
+              : fase === 'descanso'
+                ? 'Tudo no máximo da semana. Hora de descansar.'
+                : 'Sem tempo para estudar hoje: some horas acima para montar a trilha.'}
+          {adiadas > 0 && (
+            <>
+              {' '}
+              <button type="button" className="link-discreto" onClick={desfazerAdiar}>
+                Trazer de volta
+              </button>
+            </>
+          )}
+        </p>
       )}
     </section>
   )

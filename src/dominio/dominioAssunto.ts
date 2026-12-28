@@ -249,3 +249,56 @@ export const diasSemEstudar = (a: Assunto, hoje: string): number | null => (a.do
 
 /** Aprendido: domínio confiável (não provisório) na meta de acerto. Estudado é só o status marcado no edital. */
 export const ehAprendido = (a: Assunto, meta: number): boolean => !a.dominio.provisorio && a.dominio.estimado >= meta
+
+// ---------------------------------------------------------------- evolução entre os grupos da matriz
+
+export interface MovimentoDeGrupo {
+  assunto: Assunto
+  de: GrupoMatriz
+  para: GrupoMatriz
+  sentido: 'melhorou' | 'piorou' | 'mudou'
+}
+
+export interface EvolucaoDaMatriz {
+  /** Dia usado como ponto de partida. */
+  desde: string
+  dias: number
+  /** Não há nenhuma questão registrada até o ponto de partida: nada a comparar (o app não supõe o que não tem dado). */
+  semHistorico: boolean
+  movimentos: MovimentoDeGrupo[]
+  /** Grupo de cada assunto no ponto de partida, por `${materiaId}-${n}`. */
+  antes: Map<string, GrupoMatriz>
+}
+
+const ABAIXO = new Set<GrupoMatriz>(['desenvolver', 'condicionada'])
+const ACIMA = new Set<GrupoMatriz>(['manter', 'reduzida'])
+
+function sentidoDoMovimento(de: GrupoMatriz, para: GrupoMatriz): MovimentoDeGrupo['sentido'] {
+  if (de === 'diagnosticar' && para !== 'sem-incidencia') return 'melhorou'
+  if (ABAIXO.has(de) && ACIMA.has(para)) return 'melhorou'
+  if (ACIMA.has(de) && ABAIXO.has(para)) return 'piorou'
+  return 'mudou'
+}
+
+/**
+ * Como os assuntos se moveram entre os grupos da matriz: refaz a matriz com só o que estava registrado no Log até
+ * `dias` atrás e compara com a de hoje. Usa o histórico já guardado; sem registro antes do ponto de partida, avisa
+ * em vez de supor. A incidência vem do edital atual (não há histórico dela), então só o domínio muda a posição.
+ */
+export function evolucaoDaMatriz(e: EstadoApp, hoje: string, dias: number, atuais = assuntosDoEstado(e, hoje)): EvolucaoDaMatriz {
+  const desde = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10)) - dias * 86_400_000).toISOString().slice(0, 10)
+  const logAntes = e.log.filter((l) => l.data <= desde)
+  const antes = new Map<string, GrupoMatriz>()
+  const movimentos: MovimentoDeGrupo[] = []
+  if (!logAntes.some((l) => l.resolvidas > 0)) return { desde, dias, semHistorico: true, movimentos, antes }
+  const passado = assuntosDoEstado({ ...e, log: logAntes }, desde)
+  for (const d of passado.values()) for (const a of d.assuntos) antes.set(`${a.materiaId}-${a.n}`, grupoDoAssunto(a))
+  for (const d of atuais.values())
+    for (const a of d.assuntos) {
+      const de = antes.get(`${a.materiaId}-${a.n}`)
+      const para = grupoDoAssunto(a)
+      if (de && de !== para) movimentos.push({ assunto: a, de, para, sentido: sentidoDoMovimento(de, para) })
+    }
+  movimentos.sort((a, b) => b.assunto.ganho - a.assunto.ganho || a.assunto.n - b.assunto.n)
+  return { desde, dias, semHistorico: false, movimentos, antes }
+}

@@ -1,7 +1,7 @@
 import { MIN_DIAGNOSTICO, rotuloDeGanho, type PrioridadeMateria } from './dominioMateria'
 import type { RetaFinal } from './retaFinal'
 import { chavePlano, type PlanoRecuperacao } from './recuperacao'
-import { assuntoSugerido, rotuloDoAssunto, type AssuntosDaMateria } from './dominioAssunto'
+import { assuntoSugerido, rotuloDoAssunto, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { faixaDaParte, metaEmDestaque, ROTULO_META, type FaseDoGiro, type LinhaGiro } from './giro'
 import type { RitmoMateria } from './ritmoMaterias'
 import { textoParada } from './ritmoMaterias'
@@ -120,3 +120,106 @@ export function frasesDaReta(reta: RetaFinal, materiaId: string, prioridades?: M
   }
   return out
 }
+
+// ---------------------------------------------------------------- tempo livre personalizado
+
+/** Menor passada que vale abrir: abaixo disso nenhuma atividade da fila compensa. */
+export const MINIMO_SESSAO_MIN = 5
+/** Maior tempo digitado em "Outro tempo". */
+export const MAXIMO_TEMPO_MIN = 600
+
+/** Lê o "Outro tempo" digitado: inteiro entre 1 e 600 minutos, ou null se não for número válido. */
+export function lerTempoDigitado(texto: string): number | null {
+  const v = Number(texto.trim().replace(',', '.'))
+  if (!Number.isFinite(v) || v < 1) return null
+  return Math.min(MAXIMO_TEMPO_MIN, Math.round(v))
+}
+
+/**
+ * Por que nenhuma atividade foi recomendada para o tempo informado (null = há sessão ou o motivo não é de tempo).
+ * Nunca se recomenda uma atividade que não cabe: com menos de 5 min o app explica em vez de sugerir.
+ */
+export function motivoSemSessao(fila: ItemFila[], tenho: number | null): string | null {
+  if (tenho === null) return null
+  if (tenho < MINIMO_SESSAO_MIN)
+    return `Com ${tenho} min não cabe uma sessão útil: a menor atividade do app é de ${MINIMO_SESSAO_MIN} min. Volte quando tiver ${MINIMO_SESSAO_MIN} min ou mais.`
+  if (!fila.length) return 'A fila de hoje está vazia: não há nada a encaixar neste tempo.'
+  if (sessaoNoTempo(fila, tenho).length === 0) return `Nenhuma atividade de hoje cabe em ${tenho} min.`
+  return null
+}
+
+// ---------------------------------------------------------------- objetivo e critério da sessão
+
+export interface ObjetivoDaSessao {
+  objetivo: string
+  criterio: string
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`
+
+/**
+ * O que a sessão busca e como saber se deu certo. Usa só dados do app: o assunto sugerido e o domínio dele,
+ * a meta de acerto do plano e o mínimo de questões para diagnosticar. Sem estimativa de quantas questões cabem.
+ */
+export function objetivoDaSessao(x: ItemFila, meta: number, assunto?: Assunto | null): ObjetivoDaSessao {
+  if (x.frente === 'erros')
+    return {
+      objetivo: `Refazer ${x.minutos} min de questões que você errou, olhando o comentário de cada uma.`,
+      criterio: 'Acertar na nova tentativa o que errou antes. O que errar de novo continua no caderno de erros.',
+    }
+  if (x.frente === 'revisao') {
+    const quem = x.topico || x.detalhe
+    return {
+      objetivo: `Rever ${quem} e fixar o que está sendo esquecido.`,
+      criterio: `Fechar a sessão acertando ${pct(meta)} ou mais nas questões do tópico; abaixo disso a revisão volta mais cedo.`,
+    }
+  }
+  if (assunto && assunto.dominio.resolvidas < MIN_DIAGNOSTICO)
+    return {
+      objetivo: `Descobrir seu nível em ${assunto.item}, ainda sem diagnóstico.`,
+      criterio: `Registrar pelo menos ${MIN_DIAGNOSTICO} questões inéditas do assunto: com elas o app calcula o domínio (ainda provisório).`,
+    }
+  if (assunto) {
+    const d = assunto.dominio
+    return {
+      objetivo: `Subir o acerto em ${assunto.item}, hoje em ${pct(d.estimado)} (estimado), rumo a ${pct(meta)}.`,
+      criterio: `Acertar ${pct(meta)} ou mais nas questões inéditas da sessão. Abaixo disso o assunto segue na fila.`,
+    }
+  }
+  return {
+    objetivo: `Resolver questões inéditas de ${x.titulo} por ${x.minutos} min.`,
+    criterio: `Acerto de ${pct(meta)} ou mais nas questões da sessão, registrado no fim.`,
+  }
+}
+
+// ---------------------------------------------------------------- outra opção
+
+/**
+ * Troca o item da frente da fila por outro: devolve a fila reordenada com o escolhido no topo.
+ * A volta completa (trocas = tamanho da fila) devolve a sugestão original. O tempo registrado conta no Ciclo igual.
+ */
+export function comAlternativa(fila: ItemFila[], trocas: number): ItemFila[] {
+  if (fila.length < 2 || trocas <= 0) return fila
+  const i = trocas % fila.length
+  return [fila[i], ...fila.filter((_, k) => k !== i)]
+}
+
+/** Em que a opção trocada difere da sugerida, com os números que existem. */
+export function explicarAlternativa(original: ItemFila, escolhida: ItemFila, porHora?: Map<string, number>): string[] {
+  const out: string[] = [`Em vez de ${original.titulo} (${original.minutos} min), a fila oferece ${escolhida.titulo} (${escolhida.minutos} min).`]
+  const a = original.materiaId ? porHora?.get(original.materiaId) : undefined
+  const b = escolhida.materiaId ? porHora?.get(escolhida.materiaId) : undefined
+  const fmt = (v: number) => v.toFixed(2).replace('.', ',')
+  const inedita = (x: ItemFila) => x.frente === 'nucleo' || x.frente === 'cauda'
+  if (inedita(original) && inedita(escolhida) && a !== undefined && b !== undefined)
+    out.push(
+      b >= a
+        ? `${escolhida.titulo} rende cerca de ${fmt(b)} ponto por hora, mais que os ${fmt(a)} de ${original.titulo} (estimativa).`
+        : `${escolhida.titulo} rende cerca de ${fmt(b)} ponto por hora, menos que os ${fmt(a)} de ${original.titulo} (estimativa): a troca custa pontos, mas é válida.`,
+    )
+  else if (inedita(original) !== inedita(escolhida)) out.push(`Muda o tipo de estudo: de ${descricaoDoTipo(original)} para ${descricaoDoTipo(escolhida)}.`)
+  out.push('O tempo estudado conta no Ciclo do mesmo jeito, e a sugerida volta quando você quiser.')
+  return out
+}
+
+const descricaoDoTipo = (x: ItemFila) => (x.frente === 'erros' ? 'caderno de erros' : x.frente === 'revisao' ? 'revisão' : 'questões inéditas')

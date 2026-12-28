@@ -4,19 +4,24 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { hojeISO } from '../dominio/datas'
-import { assuntosDoEstado, GRUPOS_MATRIZ, matrizDeAssuntos, type Assunto, type GrupoMatriz } from '../dominio/dominioAssunto'
+import { assuntosDoEstado, evolucaoDaMatriz, GRUPOS_MATRIZ, matrizDeAssuntos, type Assunto, type EvolucaoDaMatriz, type GrupoMatriz } from '../dominio/dominioAssunto'
+import { dataCurta } from '../dominio/datas'
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const num = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
 const MOSTRAR = 8
 
-function LinhaAssunto({ a, materia }: { a: Assunto; materia: string }) {
+const nomeDoGrupo = (id: GrupoMatriz) => GRUPOS_MATRIZ.find((g) => g.id === id)?.nome ?? id
+const PERIODOS = [14, 30, 60, 90] as const
+
+function LinhaAssunto({ a, materia, veioDe }: { a: Assunto; materia: string; veioDe?: GrupoMatriz }) {
   const d = a.dominio
   return (
     <li className="ma-linha">
       <div className="ma-cab">
         <b className="ma-nome">{a.item}</b>
         {a.provisorio && <span className="chip" title="Poucas questões ou incidência desconhecida: a estimativa pode mudar bastante.">provisório</span>}
+        {veioDe && <span className="chip ma-veio">veio de {nomeDoGrupo(veioDe)}</span>}
       </div>
       <span className="discreto ma-detalhe">
         {materia} · {d.resolvidas ? `${pct(d.observado ?? 0)} em ${d.resolvidas} questões (estimado ${pct(d.estimado)}, confiança ${d.confianca})` : 'sem questões'}
@@ -27,7 +32,7 @@ function LinhaAssunto({ a, materia }: { a: Assunto; materia: string }) {
   )
 }
 
-function Grupo({ id, lista, nomes }: { id: GrupoMatriz; lista: Assunto[]; nomes: Map<string, string> }) {
+function Grupo({ id, lista, nomes, antes }: { id: GrupoMatriz; lista: Assunto[]; nomes: Map<string, string>; antes?: Map<string, GrupoMatriz> }) {
   const info = GRUPOS_MATRIZ.find((g) => g.id === id)!
   const [tudo, setTudo] = useState(false)
   const visiveis = tudo ? lista : lista.slice(0, MOSTRAR)
@@ -42,7 +47,7 @@ function Grupo({ id, lista, nomes }: { id: GrupoMatriz; lista: Assunto[]; nomes:
       ) : (
         <ol className="ma-lista">
           {visiveis.map((a) => (
-            <LinhaAssunto key={`${a.materiaId}-${a.n}`} a={a} materia={nomes.get(a.materiaId) ?? a.materiaId} />
+            <LinhaAssunto key={`${a.materiaId}-${a.n}`} a={a} materia={nomes.get(a.materiaId) ?? a.materiaId} veioDe={antes && antes.get(`${a.materiaId}-${a.n}`) !== id ? antes.get(`${a.materiaId}-${a.n}`) : undefined} />
           ))}
         </ol>
       )}
@@ -55,19 +60,76 @@ function Grupo({ id, lista, nomes }: { id: GrupoMatriz; lista: Assunto[]; nomes:
   )
 }
 
+const SENTIDO = { melhorou: 'Melhorou', piorou: 'Piorou', mudou: 'Mudou' } as const
+
+/** Quem mudou de grupo no período escolhido, a partir do que já estava registrado no Log. */
+function Evolucao({ ev, nomes, dias, mudarDias }: { ev: EvolucaoDaMatriz; nomes: Map<string, string>; dias: number; mudarDias: (d: number) => void }) {
+  const [tudo, setTudo] = useState(false)
+  const lista = tudo ? ev.movimentos : ev.movimentos.slice(0, MOSTRAR)
+  return (
+    <section className="cartao ma-evolucao" aria-label="Evolução entre os grupos">
+      <div className="secao-titulo">
+        <h2>Evolução entre os grupos</h2>
+        <label className="campo ma-periodo">
+          <span>Comparar com</span>
+          <select value={dias} onChange={(e) => mudarDias(Number(e.target.value))}>
+            {PERIODOS.map((d) => (
+              <option key={d} value={d}>
+                {d} dias atrás
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {ev.semHistorico ? (
+        <p className="discreto">
+          Não há questões registradas até {dataCurta(ev.desde)}, então não dá para comparar. A evolução aparece quando houver registros desse período.
+        </p>
+      ) : ev.movimentos.length === 0 ? (
+        <p className="discreto">Nenhum assunto mudou de grupo desde {dataCurta(ev.desde)}.</p>
+      ) : (
+        <>
+          <p className="discreto">
+            {ev.movimentos.length} {ev.movimentos.length === 1 ? 'assunto mudou' : 'assuntos mudaram'} de grupo desde {dataCurta(ev.desde)}, pelo histórico do Log. A incidência vem do edital de hoje.
+          </p>
+          <ol className="ma-lista">
+            {lista.map((m) => (
+              <li key={`${m.assunto.materiaId}-${m.assunto.n}`} className={`ma-linha ma-mov ${m.sentido}`}>
+                <div className="ma-cab">
+                  <b className="ma-nome">{m.assunto.item}</b>
+                  <span className={`chip ma-sentido ${m.sentido}`}>{SENTIDO[m.sentido]}</span>
+                </div>
+                <span className="discreto ma-detalhe">
+                  {nomes.get(m.assunto.materiaId) ?? m.assunto.materiaId} · {nomeDoGrupo(m.de)} → {nomeDoGrupo(m.para)}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {ev.movimentos.length > MOSTRAR && (
+            <button type="button" className="botao secundario pequeno" onClick={() => setTudo((v) => !v)}>
+              {tudo ? 'Mostrar menos' : `Ver todos os ${ev.movimentos.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 /** Matriz incidência × domínio: onde investir, o que só manter e o que ainda precisa de dado. */
 export function MatrizAssuntos() {
   const { estado } = useEstado()
   const { estado: lido } = useVisaoConcursos()
   const hoje = hojeISO()
   const [materiaId, setMateriaId] = useState('')
+  const [dias, setDias] = useState(30)
   const porMateria = useMemo(() => assuntosDoEstado(lido, hoje), [lido, hoje])
-  const matriz = useMemo(() => {
-    const filtrado = materiaId ? new Map([...porMateria].filter(([id]) => id === materiaId)) : porMateria
-    return matrizDeAssuntos(lido, hoje, filtrado)
-  }, [lido, hoje, porMateria, materiaId])
+  const filtrado = useMemo(() => (materiaId ? new Map([...porMateria].filter(([id]) => id === materiaId)) : porMateria), [porMateria, materiaId])
+  const matriz = useMemo(() => matrizDeAssuntos(lido, hoje, filtrado), [lido, hoje, filtrado])
+  const evolucao = useMemo(() => evolucaoDaMatriz(lido, hoje, dias, filtrado), [lido, hoje, dias, filtrado])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const g = matriz.grupos
+  const antes = evolucao.semHistorico ? undefined : evolucao.antes
 
   return (
     <>
@@ -117,14 +179,17 @@ export function MatrizAssuntos() {
           </section>
 
           <div className="grade ma-matriz" style={{ marginTop: 14 }}>
-            <Grupo id="desenvolver" lista={g.desenvolver} nomes={nomes} />
-            <Grupo id="manter" lista={g.manter} nomes={nomes} />
-            <Grupo id="condicionada" lista={g.condicionada} nomes={nomes} />
-            <Grupo id="reduzida" lista={g.reduzida} nomes={nomes} />
+            <Grupo id="desenvolver" lista={g.desenvolver} nomes={nomes} antes={antes} />
+            <Grupo id="manter" lista={g.manter} nomes={nomes} antes={antes} />
+            <Grupo id="condicionada" lista={g.condicionada} nomes={nomes} antes={antes} />
+            <Grupo id="reduzida" lista={g.reduzida} nomes={nomes} antes={antes} />
           </div>
           <div className="grade ma-matriz" style={{ marginTop: 14 }}>
-            <Grupo id="diagnosticar" lista={g.diagnosticar} nomes={nomes} />
-            <Grupo id="sem-incidencia" lista={g['sem-incidencia']} nomes={nomes} />
+            <Grupo id="diagnosticar" lista={g.diagnosticar} nomes={nomes} antes={antes} />
+            <Grupo id="sem-incidencia" lista={g['sem-incidencia']} nomes={nomes} antes={antes} />
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <Evolucao ev={evolucao} nomes={nomes} dias={dias} mudarDias={setDias} />
           </div>
         </>
       )}
