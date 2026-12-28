@@ -91,14 +91,16 @@ describe('prioridade por ganho de pontos', () => {
     expect(p.ganho).toBe(0)
   })
 
-  it('a ordem do dia segue os pontos por hora, dentro dos limites de matérias e minutos', () => {
+  it('o ganho escolhe as matérias do dia e ordena dentro de cada nível, mantendo os limites', () => {
     const e = base()
     const linhas = linhasDoGiro(e)
     const pph = pontosPorHora(prioridadesDasMaterias(e, linhas, HOJE))
     const alvo = [...pph].sort((a, b) => a[1] - b[1])[0][0] // a de menor ganho
     const forcado = new Map(pph).set(alvo, 999)
     const p = planoDoDia(e, 4, linhas, 0, { erros: 0, revisao: 0 }, '2026-11-20', forcado)
-    expect(p.materias[0].materia.id).toBe(alvo)
+    const nivel = linhas.find((l) => l.materia.id === alvo)!.nivel
+    const mesmoNivel = p.materias.filter((m) => linhas.find((l) => l.materia.id === m.materia.id)!.nivel === nivel)
+    expect(mesmoNivel[0].materia.id).toBe(alvo)
     expect(p.materias.length).toBeLessThanOrEqual(5)
     for (const m of p.materias) {
       expect(m.minutos).toBeLessThanOrEqual(60)

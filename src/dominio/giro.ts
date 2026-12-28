@@ -540,17 +540,15 @@ export function planoDoDia(
     .map((x) => x.l)
   const escolhidas = [...continuam, ...novas]
   const nivelDe = new Map(escolhidas.map((l) => [l.materia.id, l.nivel]))
-  // Com os pontos por hora, o dia segue essa ordem (a primeira é a de maior ganho); sem eles,
-  // alterna fáceis e difíceis como antes.
-  const ordemDoDia = pontosPorHora && !reta
+  // Com os pontos por hora, quem tem mais ganho vem primeiro dentro de cada nível (fácil e difícil);
+  // depois o dia alterna fáceis e difíceis, como na regra de 21/12.
+  const porGanho = pontosPorHora
     ? escolhidas
         .map((l, i) => ({ id: l.materia.id, i, p: pontosPorHora.get(l.materia.id) ?? 0 }))
         .sort((a, b) => b.p - a.p || a.i - b.i)
         .map((x) => x.id)
-    : intercalarPorNivel(
-        escolhidas.map((l) => l.materia.id),
-        (id) => ehLeve(nivelDe.get(id)!),
-      )
+    : escolhidas.map((l) => l.materia.id)
+  const ordemDoDia = intercalarPorNivel(porGanho, (id) => ehLeve(nivelDe.get(id)!))
   const ordenadas = ordemDoDia.map((id) => escolhidas.find((l) => l.materia.id === id)!)
   const dado = new Map<string, number>()
   let resta = fase === 'descanso' ? 0 : ineditas
