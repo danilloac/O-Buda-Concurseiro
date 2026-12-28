@@ -108,7 +108,7 @@ export function Equivalencias() {
                   <span className="caixa">{comDuvidosas ? '✓' : ''}</span> Incluir as duvidosas que têm item
                 </button>
                 <ul className="eq-lista">
-                  {duvidosas.slice(0, 15).map((l) => (
+                  {duvidosas.map((l) => (
                     <li key={l.materiaId + l.topico}>
                       <b>{l.topico}</b>
                       <small className="discreto">
@@ -118,7 +118,6 @@ export function Equivalencias() {
                     </li>
                   ))}
                 </ul>
-                {duvidosas.length > 15 && <p className="discreto">E mais {duvidosas.length - 15} duvidosas.</p>}
               </>
             )}
             <button type="button" className="botao" onClick={aplicarDoMapa}>
@@ -224,6 +223,11 @@ export function Equivalencias() {
                       >
                         {l.eq.origem === 'nenhuma' && <option value="">Escolha o item do edital…</option>}
                         <option value="0">Sem item no edital</option>
+                        {l.eq.item && !itens.some((i) => i.n === l.eq.item!.n && i.item === l.eq.item!.item) && (
+                          <option value={l.eq.item.n}>
+                            {l.eq.item.n} · {l.eq.item.item.length > 90 ? `${l.eq.item.item.slice(0, 90)}…` : l.eq.item.item} (outra matéria)
+                          </option>
+                        )}
                         {itens.map((i) => (
                           <option key={i.n} value={i.n}>
                             {i.n} · {i.item.length > 90 ? `${i.item.slice(0, 90)}…` : i.item}

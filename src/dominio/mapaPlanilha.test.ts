@@ -42,3 +42,12 @@ describe('Mapa da planilha', () => {
     expect(Object.keys(r.equivalencias!).length).toBe(2) // SQL (mantida) + Tuning (sem item)
   })
 })
+
+describe('Mapa: item em outra matéria', () => {
+  it('liga pelo texto quando o item único está em outra matéria', () => {
+    const e = e0()
+    e.editalItens = [...itens, { n: 40, bloco: '', materiaId: 'redes', item: 'Docker e Kubernetes', edital: '' }]
+    const p = previaDoMapa(e, lerMapa('Banco de Dados\tTriggers\t145\t145 · Docker e Kubernetes\tAmbos'))
+    expect(p.ligacoes[0]).toMatchObject({ situacao: 'certa', item: { n: 40 } })
+  })
+})
