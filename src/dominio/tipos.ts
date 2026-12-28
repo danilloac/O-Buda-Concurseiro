@@ -286,6 +286,8 @@ export interface EstadoApp {
   /** Identifica o plano de estudo (um por edital). Ausente nos estados antigos: o app gera ao abrir. */
   planoId?: string
   criadoEm?: string // AAAA-MM-DD
+  /** Plano guardado em espera: fica de fora do foco, nunca é o plano ativo e nada dele mexe nos outros. Ausente = normal. */
+  emEspera?: boolean
   /** Acerto trazido de outro plano só para balancear as matérias (sem copiar o Log). */
   historicoBase?: BaseHistorica[]
   /**

@@ -1686,6 +1686,8 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .planos-lista { display: grid; gap: var(--e3); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .plano-cartao { display: flex; flex-direction: column; gap: var(--e2); }
 .plano-cartao.ativo { border-color: var(--primaria); box-shadow: 0 0 0 1px var(--primaria), var(--sombra); }
+.plano-cartao.em-espera { border-style: dashed; background: transparent; }
+.plano-cartao.em-espera .mc-numeros { opacity: 0.7; }
 .plano-cartao .mc-numeros { margin: var(--e2) 0; }
 .plano-acoes { display: flex; gap: var(--e2); flex-wrap: wrap; align-items: center; margin-top: auto; }
 .opcoes-historico { display: flex; flex-direction: column; gap: var(--e2); }
