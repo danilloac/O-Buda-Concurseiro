@@ -9,6 +9,9 @@
 //  - peso do edital: questões × peso do quadro de provas;
 //  - questões que você praticou: o Log (dominioAssunto).
 
+/** Convenção do prompt de provas: anulada conta no assunto dela, uma vez só. */
+export const VERSAO_PROMPT_PROVAS = 'prompt-provas-v2-anulada-conta'
+
 export interface FichaProva {
   concurso: string
   orgao: string
@@ -20,6 +23,13 @@ export interface FichaProva {
   total: number | null
   /** Questões anuladas: só informação, elas contam na incidência como as outras. */
   anuladas: number
+  /**
+   * As contagens por assunto incluem as questões anuladas? 'sim' / 'nao' = a pessoa (ou o contrato detalhado) conferiu;
+   * ausente ou 'nao-sei' = não se sabe. Total publicado, anuladas e classificadas são números independentes.
+   */
+  anuladasNasContagens?: 'sim' | 'nao' | 'nao-sei'
+  /** Versão do prompt/contrato que gerou as contagens (para saber com que convenção a prova entrou). */
+  versaoPrompt?: string
   /** De onde vieram as contagens (IA, Tec, à mão…). */
   fonte: string
   /** Versão ou tipo do caderno (A, B, branco…). Cadernos da mesma aplicação repetem as questões. */
@@ -208,11 +218,16 @@ export function escalaDaProva(p: { total: number | null; anuladas: number; conta
   return soma > limite ? limite / soma : 1
 }
 
-/** A prova tem anuladas e as contagens só somam o resto: a IA provavelmente deixou as anuladas de fora. */
-export function possivelmenteSemAnuladas(p: { total: number | null; anuladas: number; contagens: Record<string | number, number> }): boolean {
+/**
+ * A soma das contagens é EXATAMENTE o total menos as anuladas. É só uma coincidência a conferir, nunca prova de que as
+ * anuladas ficaram de fora (podem ser questões fora do edital ou não listadas). Some nada sozinho. Some do aviso quando a
+ * pessoa já disse se as contagens incluem as anuladas.
+ */
+export function possivelmenteSemAnuladas(p: { total: number | null; anuladas: number; anuladasNasContagens?: 'sim' | 'nao' | 'nao-sei'; contagens: Record<string | number, number> }): boolean {
   if (p.total === null || p.anuladas <= 0) return false
+  if (p.anuladasNasContagens === 'sim' || p.anuladasNasContagens === 'nao') return false
   const soma = Object.values(p.contagens).reduce((s, v) => s + v, 0)
-  return soma > 0 && soma <= p.total - p.anuladas + 0.5
+  return soma > 0 && Math.abs(soma - (p.total - p.anuladas)) < 0.5
 }
 
 /**

@@ -10,6 +10,7 @@ import { saudeDaPreparacao, type Indicador, type SituacaoSaude } from '../domini
 const SELO: Record<SituacaoSaude, { texto: string; classe: string }> = {
   problema: { texto: 'Problema', classe: 'alerta' },
   atencao: { texto: 'Atenção', classe: 'atencao' },
+  parcial: { texto: 'Parcial', classe: 'neutro' },
   'sem-dados': { texto: 'Sem dados', classe: 'neutro' },
   ok: { texto: 'Em dia', classe: 'bem' },
 }
@@ -68,7 +69,7 @@ export function Saude() {
       <section className="cartao saude-resumo-geral" aria-live="polite">
         <b>{pedem === 0 ? 'Nenhum ponto pedindo ação agora.' : `${pedem} ${pedem === 1 ? 'ponto pede' : 'pontos pedem'} ação.`}</b>
         <span className="discreto">
-          {c.problema} {c.problema === 1 ? 'problema' : 'problemas'} · {c.atencao} {c.atencao === 1 ? 'atenção' : 'atenções'} · {c['sem-dados']} sem dados · {c.ok} em dia
+          {c.problema} {c.problema === 1 ? 'problema' : 'problemas'} · {c.atencao} {c.atencao === 1 ? 'atenção' : 'atenções'} · {c.parcial} {c.parcial === 1 ? 'parcial' : 'parciais'} · {c['sem-dados']} sem dados · {c.ok} em dia
           {saude.diasProva !== null && ` · prova em ${saude.diasProva} ${saude.diasProva === 1 ? 'dia' : 'dias'}`}
         </span>
       </section>
@@ -134,7 +135,7 @@ export function Saude() {
       <section className="cartao" id="qualidade">
         <div className="secao-titulo">
           <h2>Qualidade dos dados</h2>
-          <span className="chip">Confiança geral: {qualidade.confianca}{qualidade.indice !== null ? ` (${Math.round(qualidade.indice * 100)}%)` : ''}</span>
+          <span className="chip" title="Mede quanto da base de dados existe. Não é a chance de aprovação.">Completude dos dados: {qualidade.confianca}{qualidade.indice !== null ? ` (${Math.round(qualidade.indice * 100)}%)` : ''}</span>
         </div>
         <ul className="saude-detalhes discreto">
           {qualidade.medidas.map((m) => (

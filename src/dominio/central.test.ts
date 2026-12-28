@@ -324,7 +324,12 @@ describe('anuladas contam na incidência', () => {
   it('avisa quando as contagens são só o total menos as anuladas', () => {
     const { e } = plano()
     const previa = previaDaProva(e, ficha({ total: 10, anuladas: 2 }), 'Alfa (5)\nBeta (3)', 'x')
-    expect(previa.avisos.join(' ')).toMatch(/deixou as anuladas de fora/)
+    const texto = previa.avisos.join(' ')
+    // coincidência a conferir, não acusação: o app não afirma que a IA omitiu nada nem manda somar linhas
+    expect(texto).toMatch(/Pode ser coincidência/)
+    expect(texto).not.toMatch(/deixou as anuladas de fora|some as linhas/)
+    // dita a convenção, o aviso some
+    expect(previaDaProva(e, ficha({ total: 10, anuladas: 2, anuladasNasContagens: 'sim' }), 'Alfa (5)\nBeta (3)', 'x').avisos.join(' ')).not.toMatch(/coincidência/)
     expect(possivelmenteSemAnuladas({ total: 10, anuladas: 2, contagens: { 1: 5, 2: 3 } })).toBe(true)
     expect(possivelmenteSemAnuladas({ total: 10, anuladas: 2, contagens: { 1: 6, 2: 4 } })).toBe(false)
   })

@@ -32,7 +32,7 @@ describe('saúde da preparação', () => {
 
   it('ordena do que mais pede ação para o que está em dia e a contagem fecha', () => {
     const s = saudeDaPreparacao(limpo(), HOJE)
-    const peso = { problema: 0, atencao: 1, 'sem-dados': 2, ok: 3 }
+    const peso = { problema: 0, atencao: 1, parcial: 2, 'sem-dados': 3, ok: 4 }
     const pesos = s.indicadores.map((i) => peso[i.situacao])
     expect(pesos).toEqual([...pesos].sort((a, b) => a - b))
     expect(Object.values(s.contagem).reduce((a, b) => a + b, 0)).toBe(10)

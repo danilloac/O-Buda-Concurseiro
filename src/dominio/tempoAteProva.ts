@@ -48,7 +48,7 @@ export interface TempoAteProva {
   /** O tempo cobre tudo o que foi estimado. */
   cabe: boolean
   /** Pendências com e sem tempo estimado: a conta só vale para as estimadas (cobertura parcial das estimativas). */
-  cobertura: { estimadas: number; semEstimativa: number; assuntosSemDiagnostico: number }
+  cobertura: { estimadas: number; semEstimativa: number; assuntosSemDiagnostico: number; assuntosDesconhecidos: number }
   /** Faixa do tempo pedido: o mínimo é o estimado; o máximo soma um palpite de 30 min por pendência sem estimativa (hipótese, não dado). */
   faixaNecessario: { min: number; max: number }
   /** Quantos Ciclos no ritmo ideal cabem no tempo (null sem Ciclo definido). */
@@ -133,14 +133,14 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
   const MIN_PALPITE_SEM_ESTIMATIVA = 30
   const faixaNecessario = { min: necessario, max: necessario + semEstimativa * MIN_PALPITE_SEM_ESTIMATIVA }
   const assuntosSemDiagnostico = [...assuntosDoEstado(e, hoje).values()].reduce((s, d) => s + d.assuntos.filter((a) => a.dominio.estado === 'Não diagnosticado' && a.faixa !== 'fora').length, 0)
-  const cobertura = { estimadas: demandas.length - semEstimativa, semEstimativa, assuntosSemDiagnostico }
+  const cobertura = { estimadas: demandas.length - semEstimativa, semEstimativa, assuntosSemDiagnostico, assuntosDesconhecidos: Math.max(0, assuntosSemDiagnostico - diagnosticos.length) }
   const minutosDoCiclo = resumo.meta + resumo.errosMeta + resumo.revisaoMeta
   const ciclosQueCabem = minutosDoCiclo > 0 ? Math.floor((disponivel / minutosDoCiclo) * 10) / 10 : null
 
   const frases: string[] = []
   if (cabe) {
     frases.push(`O tempo da rotina cobre o que está pendente: ${fmtMin(necessario)} pedidos para ${fmtMin(disponivel)} livres até ${dm(somarDias(p.prova.data, -1))}.`)
-    if (incompleto) frases.push(`Há itens sem estimativa de tempo (veja abaixo), então o total pedido é um mínimo: de ${fmtMin(faixaNecessario.min)} a ${fmtMin(faixaNecessario.max)} se cada item sem estimativa pedir até 30 min (palpite, não dado).`)
+    if (incompleto) frases.push(`Há itens sem estimativa de tempo (veja abaixo), então o total pedido é um mínimo: de ${fmtMin(faixaNecessario.min)} a ${fmtMin(faixaNecessario.max)} só contando os ${semEstimativa} ${semEstimativa === 1 ? 'item sem estimativa' : 'itens sem estimativa'}, com palpite de até 30 min cada (palpite, não dado). A faixa não inclui os assuntos sem diagnóstico.`)
     if (assuntosSemDiagnostico > diagnosticos.length) frases.push(`Cobertura parcial das estimativas: ${assuntosSemDiagnostico} assuntos ainda sem diagnóstico, só ${diagnosticos.length} com tempo estimado aqui. Dizer que tudo cabe seria palpite: o que falta saber pode pedir mais tempo.`)
   } else {
     const fora = demandas.filter((d) => d.minutos !== null && d.cabe < d.minutos)

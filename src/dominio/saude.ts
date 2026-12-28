@@ -7,6 +7,7 @@ import { gruposAgendadas } from './agendadas'
 import { linhasDoGiro } from './giro'
 import { pendenciasDoTec } from './pendenciasTec'
 import { planosDeRecuperacao } from './recuperacao'
+import { notaDoConcurso, concursosDoPlano } from './quadroConcurso'
 import { proximaProva } from './retaFinal'
 import { fracaoDoGiro, materiasEmAtencao, ritmoDasMaterias, textoParada } from './ritmoMaterias'
 import { fmtMin, tempoAteProva } from './tempoAteProva'
@@ -21,7 +22,11 @@ import type { EstadoApp } from './tipos'
  * e todo indicador que não está em dia traz uma ação recomendada com a tela que resolve.
  */
 
-export type SituacaoSaude = 'problema' | 'atencao' | 'sem-dados' | 'ok'
+/**
+ * 'parcial' = nada aponta problema, mas a leitura está incompleta (dados que faltam, regras não conferidas): não é "em dia".
+ * 'sem-dados' = não há base nenhuma para avaliar.
+ */
+export type SituacaoSaude = 'problema' | 'atencao' | 'parcial' | 'sem-dados' | 'ok'
 export type IdIndicador = 'cobertura' | 'dominio' | 'evolucao' | 'negligencia' | 'revisoes' | 'erros' | 'projecao' | 'ciclo' | 'dados' | 'tempo'
 
 export interface AcaoSaude {
@@ -47,6 +52,9 @@ export interface Saude {
   /** Dias até a prova do plano (null sem data). */
   diasProva: number | null
 }
+
+/** Cobertura da prova com desempenho medido a partir da qual a projeção deixa de ser parcial (a mesma da Nota simulada). */
+const COBERTURA_PROJECAO = 0.8
 
 /** Limites usados nas regras, juntos para a documentação e os testes. */
 export const LIMITES_SAUDE = {
@@ -217,6 +225,22 @@ function revisoes(e: EstadoApp, hoje: string): Indicador {
   const nome = 'Pendências de revisão'
   const g = gruposAgendadas(e, hoje)
   const atrasadas = g.atrasadas
+  if (!atrasadas.length && !g.hoje.length && !g.proximas.length) {
+    // Nada atrasado porque nada está agendado: isso é falta de agenda, não revisões em dia.
+    const temEstudo = e.log.some((l) => l.resolvidas > 0)
+    return {
+      id: 'revisoes',
+      nome,
+      situacao: temEstudo ? 'sem-dados' : 'ok',
+      resumo: temEstudo
+        ? g.feitas.length
+          ? 'Nenhuma revisão atrasada, mas também nenhuma agendada: sem agenda não dá para saber se o que foi estudado está sendo revisto.'
+          : 'Sem agenda de revisões: nada está atrasado porque nada foi agendado.'
+        : 'Nenhuma revisão atrasada.',
+      detalhes: temEstudo ? ['Agende as revisões dos assuntos estudados (1, 3, 7, 15, 30, 60 e 120 dias) ou use a fila de revisão do Próximo.'] : [],
+      acao: temEstudo ? { texto: 'Agendar revisões', rota: '/revisao?aba=agendadas' } : null,
+    }
+  }
   if (!atrasadas.length)
     return {
       id: 'revisoes',
@@ -306,16 +330,28 @@ function projecao(e: EstadoApp, hoje: string): Indicador {
     resumo = `Só o cenário conservador fica abaixo do corte (${faixa}).`
   }
   const topo = assuntosQueMaisElevam(e, hoje, 3)
+  // Sem cobertura suficiente ou com regras/quadro por conferir, a projeção é parcial: nunca "em dia".
+  const motivosParcial: string[] = []
+  if (p.cobertura < COBERTURA_PROJECAO) motivosParcial.push(`só ${pct(p.cobertura)} das questões da prova têm desempenho medido (a leitura conclusiva pede ${pct(COBERTURA_PROJECAO)})`)
+  for (const c of concursosDoPlano(e)) {
+    const n = notaDoConcurso(e, c, hoje)
+    if (n.leitura === 'parcial') for (const m of n.motivoParcial.filter((x) => !/Só \d+%/.test(x))) if (!motivosParcial.includes(`${c}: ${m}`)) motivosParcial.push(`${c}: ${m}`)
+  }
+  if (situacao === 'ok' && motivosParcial.length) {
+    situacao = 'parcial'
+    resumo = `Projeção parcial: ${nota(inter.nota ?? 0)} no cenário intermediário (${faixa}), mas ${motivosParcial[0]}. Não dá para dizer que a nota está em dia.`
+  }
   return {
     id: 'projecao',
     nome,
     situacao,
     resumo,
     detalhes: [
-      `Confiança ${p.confianca}: ${p.resolvidas} questões, ${pct(p.cobertura)} da prova medida. Cenários estimados, não previsão de aprovação.`,
+      `Completude dos dados (${p.confianca}): ${p.resolvidas} questões, ${pct(p.cobertura)} da prova medida. É quanto da base existe, não uma probabilidade de aprovação; os cenários são estimativas.`,
+      ...motivosParcial.slice(situacao === 'parcial' ? 1 : 0).map((m) => `Também: ${m}.`),
       ...(topo.length ? [`Maior ganho possível: ${topo.map((a) => a.item).join('; ')}.`] : []),
     ],
-    acao: situacao === 'ok' ? null : { texto: 'Ver o que mais eleva a nota', rota: '/nota-simulada' },
+    acao: situacao === 'ok' ? null : situacao === 'parcial' ? { texto: 'Completar a Nota simulada', rota: '/nota-simulada' } : { texto: 'Ver o que mais eleva a nota', rota: '/nota-simulada' },
   }
 }
 
@@ -376,17 +412,30 @@ function tempo(e: EstadoApp, hoje: string): Indicador {
     ...(t.ciclosQueCabem !== null ? [`Daria para fechar cerca de ${String(t.ciclosQueCabem).replace('.', ',')} Ciclos no ritmo ideal (${fmtMin(t.minutosDoCiclo)} cada).`] : []),
     ...t.frases,
   ]
+  const desconhecidos = t.cobertura.assuntosDesconhecidos
+  const parcial = t.cabe && (desconhecidos > 0 || t.incompleto)
+  const estimado = fmtMin(t.necessario)
+  const partes: string[] = []
+  if (t.cobertura.semEstimativa > 0) partes.push(`${plural(t.cobertura.semEstimativa, 'item sem duração estimada', 'itens sem duração estimada')} (faixa de ${fmtMin(t.faixaNecessario.min)} a ${fmtMin(t.faixaNecessario.max)} só para eles, com palpite de 30 min cada)`)
+  if (desconhecidos > 0) partes.push(`${plural(desconhecidos, 'assunto sem diagnóstico', 'assuntos sem diagnóstico')} sem estimativa nenhuma, fora de qualquer faixa`)
   return {
     id: 'tempo',
     nome,
-    situacao: t.cabe ? 'ok' : 'atencao',
-    resumo: t.cabe ? `O tempo cobre as pendências: ${fmtMin(t.necessario)} para ${fmtMin(t.disponivel)} livres.` : `Faltam ${fmtMin(t.necessario - t.disponivel)} para o que está pendente. Dá para priorizar, veja abaixo.`,
-    detalhes,
-    acao: t.cabe ? null : { texto: 'Ajustar as horas da rotina', rota: '/configuracao' },
+    situacao: !t.cabe ? 'atencao' : parcial ? 'parcial' : 'ok',
+    resumo: !t.cabe
+      ? `Faltam ${fmtMin(t.necessario - t.disponivel)} para o que está pendente. Dá para priorizar, veja abaixo.`
+      : parcial
+        ? `Tempo parcial: as pendências já estimadas (${estimado}) cabem em ${fmtMin(t.disponivel)} livres, mas ${partes.join(' e ')}. Ainda não dá para dizer que tudo cabe.`
+        : `O tempo cobre as pendências: ${estimado} para ${fmtMin(t.disponivel)} livres.`,
+    detalhes: [
+      `Pendências estimadas: ${estimado}. ${parcial ? `Desconhecidas: ${desconhecidos > 0 ? plural(desconhecidos, 'assunto', 'assuntos') + ' sem diagnóstico' : 'nenhuma por diagnóstico'}${t.cobertura.semEstimativa > 0 ? `; ${plural(t.cobertura.semEstimativa, 'item', 'itens')} sem duração` : ''}.` : ''}`.trim(),
+      ...detalhes,
+    ],
+    acao: !t.cabe ? { texto: 'Ajustar as horas da rotina', rota: '/configuracao' } : parcial && desconhecidos > 0 ? { texto: 'Fazer o diagnóstico dos assuntos', rota: ROTA.matriz } : parcial ? { texto: 'Registrar um simulado', rota: '/simulados' } : null,
   }
 }
 
-const PESO: Record<SituacaoSaude, number> = { problema: 0, atencao: 1, 'sem-dados': 2, ok: 3 }
+const PESO: Record<SituacaoSaude, number> = { problema: 0, atencao: 1, parcial: 2, 'sem-dados': 3, ok: 4 }
 
 /** Todos os indicadores, dos que mais pedem ação para os que estão em dia. */
 export function saudeDaPreparacao(e: EstadoApp, hoje: string): Saude {
@@ -405,7 +454,7 @@ export function saudeDaPreparacao(e: EstadoApp, hoje: string): Saude {
     dados(e, assuntos, hoje),
   ]
   const indicadores = lista.map((i, n) => ({ i, n })).sort((a, b) => PESO[a.i.situacao] - PESO[b.i.situacao] || a.n - b.n).map((x) => x.i)
-  const contagem: Record<SituacaoSaude, number> = { problema: 0, atencao: 0, 'sem-dados': 0, ok: 0 }
+  const contagem: Record<SituacaoSaude, number> = { problema: 0, atencao: 0, parcial: 0, 'sem-dados': 0, ok: 0 }
   for (const i of indicadores) contagem[i.situacao]++
   return { indicadores, contagem, diasProva: prova?.dias ?? null }
 }

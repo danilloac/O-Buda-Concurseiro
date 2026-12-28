@@ -140,7 +140,7 @@ export function ProvasCentral() {
                     {fora ? <span className="chip acento">fora da conta: {fora}</span> : <span className="chip primaria">conta na incidência</span>}
                     {semDadosDaProva(p) && <span className="chip">sem dados da prova</span>}
                     {confMedia !== null && confMedia < 0.8 && <span className="chip acento">classificação a conferir</span>}
-                    {possivelmenteSemAnuladas(p) && <span className="chip acento" title="A soma das contagens é o total menos as anuladas: a IA parece ter deixado as anuladas de fora.">anuladas talvez fora</span>}
+                    {possivelmenteSemAnuladas(p) && <span className="chip acento" title="A soma das contagens é igual ao total menos as anuladas. Pode ser coincidência: confira se as anuladas entraram nas contagens e marque abaixo, em Gabarito.">conferir anuladas</span>}
                     {situacao.precisaCorrecao && <span className="chip acento" title={situacao.erros.join(' ')}>precisa de correção</span>}
                     {escala < 1 && <span className="chip acento">reduzida a {Math.round(escala * 100)}%</span>}
                     {p.contrato === 'detalhado-v1' && <span className="chip">contrato detalhado</span>}
@@ -256,7 +256,18 @@ function DetalheDaProva({
           Salvar gabarito
         </button>
       </div>
-      <p className="discreto">O app guarda quantas questões foram anuladas, não cada questão: é só informação: questão anulada conta na incidência, porque mostra o interesse da banca no assunto.</p>
+      <label className="campo campo-min">
+        <span>As contagens por assunto incluem as anuladas?</span>
+        <select
+          value={prova.anuladasNasContagens ?? 'nao-sei'}
+          onChange={(ev) => aplicar('Ficha corrigida', (e) => corrigirFicha(e, prova.id, { anuladasNasContagens: ev.target.value as 'sim' | 'nao' | 'nao-sei' }, hoje))}
+        >
+          <option value="nao-sei">Não sei</option>
+          <option value="sim">Sim, estão incluídas</option>
+          <option value="nao">Não, ficaram de fora</option>
+        </select>
+      </label>
+      <p className="discreto">O app guarda quantas questões foram anuladas, não cada questão: é só informação: questão anulada conta na incidência, porque mostra o interesse da banca no assunto. Total publicado, anuladas e classificadas são números independentes: o app não soma nada sozinho.{prova.versaoPrompt ? ` Convenção do prompt: ${prova.versaoPrompt}.` : ''}</p>
 
       <h4>Classificação por assunto</h4>
       <p className="discreto">Corrija quantas questões a prova tem em cada assunto. Zere uma linha para tirá-la. O que você muda aqui vira “manual” (confiança máxima).</p>

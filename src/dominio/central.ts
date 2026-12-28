@@ -27,7 +27,7 @@ export type TipoDeEvento =
   | 'criterio'
 
 export interface LinhaImpacto {
-  tipo: 'materia' | 'assunto' | 'faixa' | 'ganho' | 'saiu' | 'entrou'
+  tipo: 'escopo' | 'materia' | 'assunto' | 'faixa' | 'ganho' | 'saiu' | 'entrou'
   titulo: string
   antes: string
   depois: string
@@ -125,18 +125,25 @@ function achatar(e: EstadoApp, hoje: string) {
   const m = assuntosDoEstado(e, hoje)
   const assuntos = new Map<string, Assunto>()
   for (const d of m.values()) for (const a of d.assuntos) assuntos.set(chaveDoAssunto(a), a)
-  const ganhoPorMateria = new Map<string, number>()
-  let ganho = 0
-  for (const a of assuntos.values()) {
-    ganhoPorMateria.set(a.materiaId, (ganhoPorMateria.get(a.materiaId) ?? 0) + a.ganho)
-    ganho += a.ganho
-  }
-  return { assuntos, ganhoPorMateria, ganho }
+  return { assuntos }
+}
+
+/** Quadro e regras que mexem no ganho: questões por matéria e peso de cada concurso, regras da nota. A versão do edital e o histórico ficam de fora. */
+function fotoDoQuadroEDasRegras(e: EstadoApp): string {
+  const quadros = Object.entries(e.quadros ?? {})
+    .sort(([x], [y]) => x.localeCompare(y))
+    .map(([nome, q]) => [nome, q.materias, q.regras, q.regrasConfirmadas, q.prioridade])
+  return JSON.stringify([quadros, e.notaSimulada, e.materias.map((x) => [x.id, x.questoesProva, x.pesoBloco])])
 }
 
 /**
  * Compara dois estados do mesmo plano (antes e depois de uma prova, edital ou retificação) pelos mesmos
  * cálculos que o app usa nas telas: parte de cada assunto na matéria, raiz/ramos e ganho potencial de pontos.
+ *
+ * A comparação usa a MESMA população: as partes e o ganho só comparam os assuntos que existem antes e depois. O que
+ * entrou ou saiu aparece à parte, com o ganho próprio, para a mudança de escopo não se passar por mudança de incidência.
+ * Sem prova contada a divisão entre os itens é provisória (igual para todos): uma mudança nela não é evidência, e a
+ * linha diz isso em vez de falar em "aumento de incidência".
  * "Prioridade" aqui é a parte do ganho potencial de cada matéria.
  */
 export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje = hojeISO()): ImpactoDaAtualizacao {
@@ -145,23 +152,55 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
   const nomeMateria = (id: string) => depois.materias.find((m) => m.id === id)?.nome ?? antes.materias.find((m) => m.id === id)?.nome ?? id
   const linhas: LinhaImpacto[] = []
 
-  // 1. prioridade (parte do ganho potencial) de cada matéria
-  const materias = new Set([...a.ganhoPorMateria.keys(), ...d.ganhoPorMateria.keys()])
+  const saiu = [...a.assuntos].filter(([k]) => !d.assuntos.has(k)).map(([, v]) => v)
+  const entrou = [...d.assuntos].filter(([k]) => !a.assuntos.has(k)).map(([, v]) => v)
+  const comuns = [...d.assuntos.keys()].filter((k) => a.assuntos.has(k))
+  const medida = (x: Assunto) => x.incidencia.fonte === 'incidencia'
+  const provisoriaDa = (materiaId: string) => [...d.assuntos.values()].some((x) => x.materiaId === materiaId && !medida(x))
+  const SO_DIVISAO = 'só a divisão provisória entre os itens mudou (a matéria ainda não tem prova contada): não é evidência de que o assunto cai mais ou menos'
+
+  // 0. a população comparada e o que é igual dos dois lados
+  const mesmoQuadro = fotoDoQuadroEDasRegras(antes) === fotoDoQuadroEDasRegras(depois)
+  if (saiu.length || entrou.length || !mesmoQuadro) {
+    linhas.push({
+      tipo: 'escopo',
+      titulo: 'População comparada',
+      antes: `${a.assuntos.size} assuntos`,
+      depois: `${d.assuntos.size} assuntos`,
+      motivo: `${comuns.length} em comum são comparados; ${entrou.length} novo${entrou.length === 1 ? '' : 's'} e ${saiu.length} retirado${saiu.length === 1 ? '' : 's'} aparecem à parte. Quadro de questões e regras da nota: ${mesmoQuadro ? 'iguais antes e depois' : 'mudaram, e isso também mexe no ganho'}.`,
+    })
+  }
+
+  // 1. prioridade (parte do ganho potencial) de cada matéria, só dos assuntos que existem dos dois lados
+  const ganhoPorMateria = (e: { assuntos: Map<string, Assunto> }) => {
+    const m = new Map<string, number>()
+    let total = 0
+    for (const k of comuns) {
+      const x = e.assuntos.get(k)!
+      m.set(x.materiaId, (m.get(x.materiaId) ?? 0) + x.ganho)
+      total += x.ganho
+    }
+    return { m, total }
+  }
+  const ga = ganhoPorMateria(a)
+  const gd = ganhoPorMateria(d)
+  const materias = new Set([...ga.m.keys(), ...gd.m.keys()])
   const parte = (g: Map<string, number>, total: number, id: string) => (total > 0 ? (g.get(id) ?? 0) / total : 0)
   const motivoDaMateria = (id: string, subiu: boolean): string | undefined => {
     const mudancas: { texto: string; delta: number }[] = []
-    for (const [k, x] of d.assuntos) {
+    for (const k of comuns) {
+      const x = d.assuntos.get(k)!
       if (x.materiaId !== id) continue
-      const y = a.assuntos.get(k)
-      const delta = x.incidencia.parte - (y?.incidencia.parte ?? 0)
+      const delta = x.incidencia.parte - a.assuntos.get(k)!.incidencia.parte
       if (Math.abs(delta) >= 0.02) mudancas.push({ texto: x.item, delta })
     }
+    if (provisoriaDa(id)) return mudancas.length ? `${SO_DIVISAO}.` : 'o ganho dos assuntos mudou, mas não a incidência (divisão provisória): foi o domínio ou o quadro'
     const alvo = mudancas.filter((m) => (subiu ? m.delta > 0 : m.delta < 0)).sort((p, q) => Math.abs(q.delta) - Math.abs(p.delta)).slice(0, 2)
     if (!alvo.length) return undefined
     return `${subiu ? 'aumento' : 'queda'} da incidência de ${alvo.map((m) => m.texto).join(' e ')}`
   }
   const porMateria = [...materias]
-    .map((id) => ({ id, antes: parte(a.ganhoPorMateria, a.ganho, id), depois: parte(d.ganhoPorMateria, d.ganho, id) }))
+    .map((id) => ({ id, antes: parte(ga.m, ga.total, id), depois: parte(gd.m, gd.total, id) }))
     .filter((x) => Math.abs(x.depois - x.antes) >= 0.01)
     .sort((p, q) => Math.abs(q.depois - q.antes) - Math.abs(p.depois - p.antes))
     .slice(0, 6)
@@ -169,11 +208,12 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
     linhas.push({ tipo: 'materia', titulo: nomeMateria(x.id), antes: pct(x.antes), depois: pct(x.depois), motivo: motivoDaMateria(x.id, x.depois > x.antes) })
   }
 
-  // 2. parte de cada assunto na matéria
-  const assuntos: { chave: string; x: Assunto; y: Assunto | undefined; delta: number }[] = []
-  for (const [k, x] of d.assuntos) {
-    const y = a.assuntos.get(k)
-    if (y) assuntos.push({ chave: k, x, y, delta: x.incidencia.parte - y.incidencia.parte })
+  // 2. parte de cada assunto na matéria (só os que existem antes e depois)
+  const assuntos: { chave: string; x: Assunto; y: Assunto; delta: number }[] = []
+  for (const k of comuns) {
+    const x = d.assuntos.get(k)!
+    const y = a.assuntos.get(k)!
+    assuntos.push({ chave: k, x, y, delta: x.incidencia.parte - y.incidencia.parte })
   }
   assuntos
     .filter((s) => Math.abs(s.delta) >= 0.02)
@@ -183,42 +223,69 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
       linhas.push({
         tipo: 'assunto',
         titulo: `${nomeMateria(s.x.materiaId)} · ${s.x.item}`,
-        antes: `${pct(s.y!.incidencia.parte)} da matéria`,
+        antes: `${pct(s.y.incidencia.parte)} da matéria`,
         depois: `${pct(s.x.incidencia.parte)} da matéria`,
-        motivo:
-          s.x.incidencia.fonte !== 'incidencia'
-            ? 'a matéria ainda não tem prova contada: divisão provisória'
-            : s.x.incidencia.contadas === 0
-              ? 'não apareceu nas provas contadas'
-              : `incidência contada: ${s.y!.incidencia.contadas.toFixed(1).replace('.', ',')} → ${s.x.incidencia.contadas.toFixed(1).replace('.', ',')} questões`,
+        motivo: !medida(s.x)
+          ? `${SO_DIVISAO[0].toUpperCase()}${SO_DIVISAO.slice(1)}`
+          : s.x.incidencia.contadas === 0
+            ? 'não apareceu nas provas contadas'
+            : `incidência contada: ${s.y.incidencia.contadas.toFixed(1).replace('.', ',')} → ${s.x.incidencia.contadas.toFixed(1).replace('.', ',')} questões`,
       }),
     )
 
   // 3. raiz e ramos
-  for (const [k, x] of d.assuntos) {
-    const y = a.assuntos.get(k)
-    if (y && x.faixa !== y.faixa && x.faixa && y.faixa) {
+  for (const k of comuns) {
+    const x = d.assuntos.get(k)!
+    const y = a.assuntos.get(k)!
+    if (x.faixa !== y.faixa && x.faixa && y.faixa) {
       const nome = (f: string) => (f === 'núcleo' ? 'raiz' : f === 'cauda' ? 'ramos' : 'fora do edital cobrado')
       linhas.push({ tipo: 'faixa', titulo: `${nomeMateria(x.materiaId)} · ${x.item}`, antes: nome(y.faixa), depois: nome(x.faixa) })
     }
   }
 
   // 4. entrou e saiu das prioridades
-  const saiu = [...a.assuntos].filter(([k]) => !d.assuntos.has(k)).map(([, v]) => v)
-  const entrou = [...d.assuntos].filter(([k]) => !a.assuntos.has(k)).map(([, v]) => v)
   if (saiu.length) {
     const amostra = saiu.slice(0, 4).map((v) => v.item).join('; ')
     linhas.push({ tipo: 'saiu', titulo: `${saiu.length} ${saiu.length === 1 ? 'assunto saiu' : 'assuntos saíram'} das prioridades`, antes: 'no edital', depois: 'fora', motivo: amostra + (saiu.length > 4 ? '…' : '') })
   }
   if (entrou.length) {
     const amostra = entrou.slice(0, 4).map((v) => v.item).join('; ')
-    linhas.push({ tipo: 'entrou', titulo: `${entrou.length} ${entrou.length === 1 ? 'assunto entrou' : 'assuntos entraram'} nas prioridades`, antes: 'fora', depois: 'no edital', motivo: amostra + (entrou.length > 4 ? '…' : '') })
+    const provisorios = entrou.filter((v) => !medida(v)).length
+    linhas.push({
+      tipo: 'entrou',
+      titulo: `${entrou.length} ${entrou.length === 1 ? 'assunto entrou' : 'assuntos entraram'} nas prioridades`,
+      antes: 'fora',
+      depois: 'no edital',
+      motivo: `${amostra + (entrou.length > 4 ? '…' : '')}${provisorios ? `. Sem prova que o cobrasse: entra com a parte média da matéria e domínio sem dados, uma previsão provisória, não incidência medida` : ''}`,
+    })
   }
 
-  // 5. ganho potencial de pontos
-  if (Math.abs(d.ganho - a.ganho) >= 0.05) {
-    linhas.push({ tipo: 'ganho', titulo: 'Ganho potencial de pontos', antes: `${pontos(a.ganho)} pts`, depois: `${pontos(d.ganho)} pts` })
+  // 5. ganho potencial de pontos, separado: mesma população, assuntos novos e assuntos retirados
+  const soma = (xs: Iterable<Assunto>) => [...xs].reduce((t, x) => t + x.ganho, 0)
+  const ganhoComumAntes = comuns.reduce((t, k) => t + a.assuntos.get(k)!.ganho, 0)
+  const ganhoComumDepois = comuns.reduce((t, k) => t + d.assuntos.get(k)!.ganho, 0)
+  const alguemProvisorio = comuns.some((k) => !medida(d.assuntos.get(k)!))
+  if (Math.abs(ganhoComumDepois - ganhoComumAntes) >= 0.05) {
+    linhas.push({
+      tipo: 'ganho',
+      titulo: 'Ganho potencial dos assuntos que já existiam',
+      antes: `${pontos(ganhoComumAntes)} pts`,
+      depois: `${pontos(ganhoComumDepois)} pts`,
+      motivo: alguemProvisorio ? 'mesmos assuntos nos dois lados; parte da mudança vem da divisão provisória entre os itens, não de evidência nova' : 'mesmos assuntos nos dois lados',
+    })
   }
+  const ganhoNovos = soma(entrou)
+  if (ganhoNovos >= 0.05) {
+    linhas.push({
+      tipo: 'ganho',
+      titulo: 'Ganho potencial dos assuntos novos',
+      antes: '0 pts',
+      depois: `${pontos(ganhoNovos)} pts`,
+      motivo: entrou.some((v) => !medida(v)) ? 'estimativa provisória: assunto novo sem prova contada, com domínio sem dados (o ganho é a distância até a meta)' : 'com a incidência das provas contadas',
+    })
+  }
+  const ganhoSaiu = soma(saiu)
+  if (ganhoSaiu >= 0.05) linhas.push({ tipo: 'ganho', titulo: 'Ganho potencial dos assuntos retirados', antes: `${pontos(ganhoSaiu)} pts`, depois: '0 pts', motivo: 'saíram do edital: o ganho deles deixa de contar' })
 
   const semMudanca = linhas.length === 0
   return {
