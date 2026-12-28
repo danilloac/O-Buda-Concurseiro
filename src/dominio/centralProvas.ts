@@ -18,6 +18,7 @@ import {
   norm,
   normalizarData,
   possivelmenteSemAnuladas,
+  VERSAO_PROMPT_PROVAS,
   provaRepetida,
   rotuloDaProva,
   somaDaProva,
@@ -238,10 +239,11 @@ export function previaDaProva(
   } else if (soma > 0) avisos.push('Contrato agregado (“código: quantidade”): não há número de cada questão, então o app só reconhece a mesma prova pela identificação e pelas contagens.')
   const total = ficha.total
   if (total === null && soma > 0) avisos.push('Sem o total de questões da prova não dá para conferir se alguma questão foi contada em dois assuntos.')
-  if (possivelmenteSemAnuladas({ total, anuladas: ficha.anuladas, contagens })) {
-    avisos.push(`A prova tem ${ficha.anuladas} anulada(s) e as contagens somam ${soma} de ${total}: parece que a IA deixou as anuladas de fora. Elas contam na incidência; peça à IA para classificá-las e some as linhas dessas questões.`)
+  if (possivelmenteSemAnuladas({ total, anuladas: ficha.anuladas, anuladasNasContagens: ficha.anuladasNasContagens, contagens })) {
+    avisos.push(`A soma (${Math.round(soma)}) é igual ao total menos as anuladas (${total} − ${ficha.anuladas}). Pode ser coincidência: confira no caderno se as anuladas entraram nas contagens e diga isso no campo “As contagens incluem as anuladas?”. O app não soma nada sozinho.`)
+  } else if (total !== null && soma > 0 && soma < total) {
+    avisos.push(`Prova parcial: ${Math.round(soma)} de ${total} classificadas. A diferença (${Math.round(total - soma)}) pode ser questão fora do edital, ambígua, sem classificação ou omitida pela IA${ficha.anuladas ? `; ${ficha.anuladas} anulada(s) contam como as outras e nada diz que ficaram de fora` : ''}. Confira no caderno: nada é somado nem imputado às que faltam.`)
   }
-  if (total !== null && soma > 0 && soma < total) avisos.push('Prova parcial: a soma é menor que o total, e isso pode estar certo (questões fora do edital ou sem classificação). Nada é imputado às que faltam.')
   if (linhas.some((l) => l.versaoDiferente)) avisos.push('Há assuntos com número de versão diferente do item do edital (por exemplo Java 8 e Java 17): confira antes de aceitar.')
   if (!identificada(ficha)) avisos.push('Informe pelo menos dois entre concurso, cargo, banca e data: sem isso o app não reconhece a mesma prova importada de novo.')
 
@@ -357,8 +359,14 @@ export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Rec
   let k = existentes.length + 1
   while (existentes.some((p) => p.id === `prova-${k}`)) k++
   const ficha = { ...previa.ficha, data: normalizarData(previa.ficha.data) || '' }
+  // Convenção registrada: no contrato detalhado cada anulada tem status e código (ou não), então dá para saber.
+  const anuladasQ = (previa.questoes ?? []).filter((q) => q.status === 'anulada')
+  const declarada = ficha.anuladasNasContagens
+  const nasContagens: 'sim' | 'nao' | 'nao-sei' = declarada && declarada !== 'nao-sei' ? declarada : anuladasQ.length ? (anuladasQ.some((q) => q.codigo) ? 'sim' : 'nao') : 'nao-sei'
   return {
     ...ficha,
+    versaoPrompt: ficha.versaoPrompt ?? `${VERSAO_PROMPT_PROVAS}/${previa.contrato}`,
+    anuladasNasContagens: nasContagens,
     id: `prova-${k}`,
     contagens,
     confianca,

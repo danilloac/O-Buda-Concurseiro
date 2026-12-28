@@ -221,6 +221,14 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
           <input type="number" min={0} value={base.anuladas || ''} onChange={(e) => mudar({ anuladas: e.target.value ? Math.max(0, Math.round(Number(e.target.value))) : 0 })} placeholder="0" />
         </label>
         <label className="campo">
+          <span>As contagens incluem as anuladas?</span>
+          <select value={base.anuladasNasContagens ?? 'nao-sei'} onChange={(e) => mudar({ anuladasNasContagens: e.target.value as 'sim' | 'nao' | 'nao-sei' })}>
+            <option value="nao-sei">Não sei</option>
+            <option value="sim">Sim, estão incluídas</option>
+            <option value="nao">Não, ficaram de fora</option>
+          </select>
+        </label>
+        <label className="campo">
           <span>Fonte (arquivo, link ou “IA”)</span>
           <input value={fonte} onChange={(e) => setFonte(e.target.value)} placeholder="Ex.: PDF do site da banca" />
         </label>
