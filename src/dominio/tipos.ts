@@ -292,6 +292,8 @@ export interface EstadoApp {
   provasAnteriores?: ProvaAnterior[]
   /** Filtros e pesos que valem para o plano (a incidência dos itens é derivada deles). Ausente = todas as provas, peso igual. */
   criterioProvas?: CriterioProvas
+  /** Tendência por padrão: o aviso de impacto da primeira vez já foi visto em (AAAA-MM-DD). */
+  tendencia?: { avisoVisto?: string }
   /** Central de Inteligência: histórico de atualizações e versões do edital. Ausente = nada registrado ainda. */
   central?: DadosCentral
   parametros: Parametros

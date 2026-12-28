@@ -13,9 +13,10 @@
 // "provisória", se só tem relevância) e as partes dos assuntos são iguais, marcadas como provisórias.
 
 import { hojeISO } from './datas'
-import { pctDosItens } from './importacao'
+import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
+import { criterioEfetivo, incidenciaPrevista } from './tendencia'
+import { itensNovos, materiaDosItens } from './itensNovos'
 import {
-  criterioPadrao,
   filtroAtivo,
   incidenciaDasProvas,
   rotuloDaProva,
@@ -68,7 +69,7 @@ export function partesDosItens(itens: { incid?: number | null; relev?: number | 
 }
 
 /** Critério do plano (ou o padrão, com a banca do concurso). */
-export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas'>, banca = ''): CriterioProvas => e.criterioProvas ?? criterioPadrao(banca)
+export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens'>, banca = '', hoje = hojeISO()): CriterioProvas => criterioEfetivo(e.criterioProvas, provasDoEstado(e), banca, hoje).criterio
 
 export type EstadoDaIncidencia = 'medida' | 'provisoria' | 'sem-dados'
 
@@ -133,8 +134,8 @@ export interface EscopoDaIncidencia {
  * é a ponderada, derivada das mesmas provas pelo mesmo critério.
  */
 export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje = hojeISO(), provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
-  const criterio = criterioDoPlano(e)
-  const calculada = incidenciaDasProvas(provas, criterio, hoje)
+  const criterio = criterioDoPlano(e, provasBancaDe(e), hoje)
+  const calculada = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e) })
   const semFiltro = incidenciaDasProvas(provas, { ...criterio, recencia: false, semelhanca: false }, hoje)
   const porMateria = new Map<string, ItemEdital[]>()
   for (const i of e.editalItens) porMateria.set(i.materiaId, [...(porMateria.get(i.materiaId) ?? []), i])
@@ -142,7 +143,7 @@ export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'edi
   const assuntos = new Map<number, IncidenciaDoAssunto>()
   let medidos = 0
   for (const lista of porMateria.values()) {
-    const temContagem = lista.some((i) => (calculada.porItem.get(i.n) ?? 0) > 0)
+    const temContagem = lista.some((i) => (calculada.porItem.get(i.n) ?? 0) > 0 && !calculada.provisorios.has(i.n))
     const partes = partesDosItens(lista.map((i) => ({ incid: calculada.porItem.get(i.n) ?? 0, relev: i.relev })))
     lista.forEach((i, k) => {
       const dele = calculada.usadas.flatMap((u) => {
@@ -150,15 +151,16 @@ export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'edi
         return q > 0 ? [{ id: u.prova.id, rotulo: rotuloDaProva(u.prova), questoes: q, peso: u.peso.peso, conf: u.prova.confianca?.[i.n] }] : []
       })
       const confs = dele.map((d) => d.conf).filter((c): c is number => typeof c === 'number')
-      const estado: EstadoDaIncidencia = temContagem ? 'medida' : (i.relev ?? 0) > 0 || lista.some((x) => (x.relev ?? 0) > 0) ? 'provisoria' : 'sem-dados'
+      const medido = temContagem && !calculada.provisorios.has(i.n)
+      const estado: EstadoDaIncidencia = medido ? 'medida' : calculada.provisorios.has(i.n) ? 'provisoria' : (i.relev ?? 0) > 0 || lista.some((x) => (x.relev ?? 0) > 0) ? 'provisoria' : 'sem-dados'
       if (estado === 'medida') medidos++
       assuntos.set(i.n, {
         n: i.n,
         materiaId: i.materiaId,
         item: i.item,
         estado,
-        observada: temContagem ? Math.round((semFiltro.porItem.get(i.n) ?? 0) * 100) / 100 : null,
-        ponderada: temContagem ? (calculada.porItem.get(i.n) ?? 0) : null,
+        observada: medido ? Math.round((semFiltro.porItem.get(i.n) ?? 0) * 100) / 100 : null,
+        ponderada: medido ? (calculada.porItem.get(i.n) ?? 0) : null,
         relevancia: i.relev ?? null,
         parte: partes.partes[k] ?? 0,
         provas: dele.map(({ conf: _c, ...d }) => d),

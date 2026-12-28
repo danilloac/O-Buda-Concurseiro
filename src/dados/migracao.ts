@@ -2,7 +2,8 @@ import type { EstadoApp, GiroAtual, Materia, Parametros } from '../dominio/tipos
 import { MATERIAS, PESOS_PLANILHA, giroInicial, historicoInicial, lembretesIniciais, logInicial, parametrosIniciais } from './inicial'
 import { errosIniciais } from './erros-inicial'
 import { EDITAL } from './edital'
-import { aplicarCriterioDasProvas } from '../dominio/importacao'
+import { aplicarCriterioDasProvas, provasBancaDe } from '../dominio/importacao'
+import { incidenciaDesatualizada } from '../dominio/tendenciaPlano'
 import { criterioDoPlano } from '../dominio/incidencia'
 
 /** Atualiza um estado salvo por uma versão anterior do app. */
@@ -70,6 +71,11 @@ export function migrar(bruto: unknown): EstadoApp {
     const antes = e as EstadoApp
     e = aplicarCriterioDasProvas(antes, criterioDoPlano(antes))
   }
+  // Tendência por padrão (prompt de correção, P0.3): com provas datadas suficientes e sem critério escolhido, a recência de
+  // 2 anos vale; a incidência gravada nos itens é refeita só quando a parte de algum assunto mudaria mais de 0,5 ponto.
+  // Só deriva das provas guardadas, não apaga nada e volta ao anterior com o botão "Voltar ao critério anterior".
+  const depois = e as EstadoApp
+  if (depois.editalItens && incidenciaDesatualizada(depois)) e = aplicarCriterioDasProvas(depois, criterioDoPlano(depois, provasBancaDe(depois)))
   return e as EstadoApp
 }
 

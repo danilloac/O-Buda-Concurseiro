@@ -1,8 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
 import { hojeISO } from '../../dominio/datas'
 import { assuntosDoEstado } from '../../dominio/dominioAssunto'
+import { ChipTendencia } from '../Tendencia'
+import { ResumoDoBacktest } from '../Tendencia'
+import { tendenciaDoPlano } from '../../dominio/tendenciaPlano'
+import type { TendenciaDoAssunto } from '../../dominio/tendencia'
 import { analiseDaIncidencia, type IncidenciaDoAssunto } from '../../dominio/incidencia'
 import { mapaDoEstado } from '../../dominio/mapaPontos'
 import { estruturaDaProva } from '../../dominio/notaSimulada'
@@ -20,6 +24,9 @@ export function IncidenciaCentral() {
   const assuntos = useMemo(() => assuntosDoEstado(estado, hoje), [estado, hoje])
   const estrutura = useMemo(() => estruturaDaProva(estado), [estado])
   const r = analise.rastro
+  const plano = useMemo(() => tendenciaDoPlano(estado, hoje), [estado, hoje])
+  const [filtro, setFiltro] = useState('')
+  const passa = (t: TendenciaDoAssunto | undefined) => !filtro || (filtro === 'sem' ? !t || t.estado === 'inconclusiva' : t?.estado === filtro)
 
   const previsao = new Map<string, number | null>()
   for (const m of mapa.materias) for (const t of m.topicos) previsao.set(`${m.nome}|${t.texto}`, t.previstas)
@@ -96,10 +103,35 @@ export function IncidenciaCentral() {
         </p>
       </section>
 
+      <section className="cartao">
+        <h2>Tendência das provas</h2>
+        <p className="discreto">
+          {plano.efetivo.origem === 'escolhido'
+            ? 'Critério escolhido por você em Pontos da prova.'
+            : plano.efetivo.origem === 'padrao-tendencia'
+              ? `Critério padrão: recência com meia-vida de ${plano.efetivo.criterio.meiaVidaAnos} anos, por haver ${plano.base.datadas} provas datadas.`
+              : `Sem tendência por padrão: ${plano.base.motivo}.`}{' '}
+          Cada assunto mostra se subiu, caiu ou está estável (taxa = questões ÷ total da prova); falta de prova recente não é queda.
+          {plano.fontes.periodo ? ` Provas de ${plano.fontes.periodo.de} a ${plano.fontes.periodo.ate}.` : ''}
+        </p>
+        <ResumoDoBacktest b={plano.backtest} base={plano.base.motivo} />
+        <label className="campo" style={{ maxWidth: 260 }}>
+          <span>Filtrar assuntos por tendência</span>
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+            <option value="">Todos</option>
+            <option value="alta">Em alta</option>
+            <option value="queda">Em queda</option>
+            <option value="estavel">Estáveis</option>
+            <option value="sem">Inconclusivos ou sem prova</option>
+          </select>
+        </label>
+      </section>
+
       {estado.materias
         .filter((m) => estado.editalItens.some((i) => i.materiaId === m.id))
         .map((m) => {
-          const lista = estado.editalItens.filter((i) => i.materiaId === m.id)
+          const lista = estado.editalItens.filter((i) => i.materiaId === m.id && passa(plano.porItem.get(i.n)))
+          if (filtro && !lista.length) return null
           const est = estrutura.materias.get(m.id)
           const doDominio = assuntos.get(m.id)
           const medidos = lista.filter((i) => analise.assuntos.get(i.n)?.estado === 'medida').length
@@ -121,6 +153,7 @@ export function IncidenciaCentral() {
                       <th>Ponderada</th>
                       <th>Parte</th>
                       <th>Previsão</th>
+                      <th>Tendência</th>
                       <th>Relev.</th>
                       <th>Praticadas</th>
                     </tr>
@@ -130,7 +163,7 @@ export function IncidenciaCentral() {
                       const a = analise.assuntos.get(i.n)!
                       const d = doDominio?.assuntos.find((x) => x.n === i.n)
                       return (
-                        <LinhaDoAssunto key={i.n} a={a} previsao={previsao.get(`${m.nome}|${i.item}`) ?? null} praticadas={d?.dominio.resolvidas ?? 0} />
+                        <LinhaDoAssunto key={i.n} a={a} tendencia={plano.porItem.get(i.n)} previsao={previsao.get(`${m.nome}|${i.item}`) ?? null} praticadas={d?.dominio.resolvidas ?? 0} />
                       )
                     })}
                   </tbody>
@@ -143,7 +176,7 @@ export function IncidenciaCentral() {
   )
 }
 
-function LinhaDoAssunto({ a, previsao, praticadas }: { a: IncidenciaDoAssunto; previsao: number | null; praticadas: number }) {
+function LinhaDoAssunto({ a, previsao, praticadas, tendencia }: { a: IncidenciaDoAssunto; previsao: number | null; praticadas: number; tendencia?: TendenciaDoAssunto }) {
   return (
     <>
       <tr>
@@ -174,6 +207,7 @@ function LinhaDoAssunto({ a, previsao, praticadas }: { a: IncidenciaDoAssunto; p
           {a.estado !== 'medida' && <span className="chip acento">provisória</span>}
         </td>
         <td>{previsao === null ? '—' : previsao}</td>
+        <td>{tendencia ? <ChipTendencia t={tendencia} /> : '—'}</td>
         <td>{a.relevancia === null ? '—' : a.relevancia}</td>
         <td>{praticadas}</td>
       </tr>

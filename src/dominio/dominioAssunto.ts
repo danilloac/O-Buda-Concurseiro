@@ -16,6 +16,8 @@ import { partesDosItens } from './incidencia'
 import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import type { EstadoApp } from './tipos'
+import { fraseDaTendencia, tendenciaDoPlano } from './tendenciaPlano'
+import type { TendenciaDoAssunto } from './tendencia'
 
 /**
  * Domínio, confiança e ganho de pontos por hora por assunto (item do edital).
@@ -69,6 +71,12 @@ export interface Assunto {
   topicosTec: string[]
   /** Outros concursos em foco em que este assunto também cai (ver multiConcurso). Ausente = só neste plano. */
   serve?: string[]
+  /** Tendência do assunto nas provas (série por ano, janelas, força e confiança). Ausente = sem provas com total. */
+  tendencia?: TendenciaDoAssunto
+  /** Frase pronta do "Por que esta?" sobre a tendência (ou o assunto novo). */
+  fraseTendencia?: string
+  /** Entrou no edital por retificação e nenhuma prova o cobrou: previsão provisória e diagnóstico reservado. */
+  novo?: boolean
 }
 
 export interface AssuntosDaMateria {
@@ -92,6 +100,7 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   const naProva = pesosNaProva(e, hoje)
   const linhas = linhasDoGiro(e)
   const mapa = mapaDoEstado(e)
+  const tend = tendenciaDoPlano(e, hoje)
   const zona = new Map<string, boolean>()
   for (const m of mapa.materias) for (const t of m.topicos) zona.set(chave(m.nome, t.texto), t.dinheiro)
 
@@ -180,6 +189,8 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
       const sinais = x ? juntarSinais(retencaoDeLinhas(x.linhas), velocidadeDe(vm, vq, mediaSeg)) : undefined
       const dominio = dominioDeContagens(sinais ? { ...base, sinais } : base, meta, hoje, pesosLog)
       const parte = partes[k]
+      // Assunto novo do edital (retificação) sem nenhuma prova que o cobrasse: previsão provisória, não "sem incidência".
+      const semContagemNova = tend.novos.has(i.n) && !(tend.porItem.get(i.n)?.historica ?? 0)
       const esperado = peso ? parte * peso.questoes : null
       const ganho = peso && esperado !== null ? esperado * Math.max(0, meta - dominio.estimado) * peso.valorQ : 0
       const zonaDoItem = zona.get(chave(m.nome, i.item)) ?? false
@@ -205,8 +216,11 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
         fator: criterios?.fator ?? 1,
         criterios,
         zona: zonaDoItem,
-        provisorio: dominio.provisorio || fonte === 'igual',
+        provisorio: dominio.provisorio || fonte === 'igual' || semContagemNova,
         topicosTec: x ? [...x.topicos] : [],
+        tendencia: tend.porItem.get(i.n),
+        fraseTendencia: fraseDaTendencia(tend.porItem.get(i.n), tend, semContagemNova) ?? undefined,
+        novo: semContagemNova || undefined,
       }
     })
     out.set(m.id, { materiaId: m.id, assuntos, semItem, topicosSemItem: [...soltos] })
@@ -220,9 +234,15 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
  */
 export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucleo' | 'cauda'): Assunto | null {
   if (!d) return null
+  // Reserva de diagnóstico: assunto novo ainda sem nenhuma questão registrada vem primeiro (uma passada curta dentro do tempo
+  // da matéria); depois do primeiro registro ele volta a competir pelo ganho por hora como os demais.
+  const diagnostico = (lista: Assunto[]) =>
+    lista
+      .filter((a) => a.novo && a.dominio.resolvidas === 0 && a.ganho > 0 && a.faixa !== 'fora')
+      .sort((a, b) => (b.incidencia.esperado ?? 0) - (a.incidencia.esperado ?? 0) || a.n - b.n)[0]
   const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
   const daParte = parte ? d.assuntos.filter((a) => (parte === 'nucleo' ? a.faixa !== 'cauda' : a.faixa === 'cauda')) : d.assuntos
-  return candidatos(daParte)[0] ?? candidatos(d.assuntos)[0] ?? null
+  return diagnostico(daParte) ?? candidatos(daParte)[0] ?? diagnostico(d.assuntos) ?? candidatos(d.assuntos)[0] ?? null
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -251,6 +271,8 @@ export function rotuloDoAssunto(a: Assunto): string[] {
       `Incidência: ${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores, ` : 'pela relevância, '}${pct(i.parte)} da matéria, cerca de ${num(i.esperado, 1)} questões na prova${a.zona ? ', dentro da Zona de pontos' : ''}.`,
     )
   if (a.ganho > 0.0005) out.push(`Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora.`)
+  if (a.novo && a.dominio.resolvidas === 0) out.push('Diagnóstico de assunto novo: uma passada curta de questões para saber onde você está, dentro do tempo desta matéria.')
+  if (a.fraseTendencia) out.push(a.fraseTendencia)
   if (a.provisorio && !i.desconhecida) out.push('Assunto provisório: poucas questões registradas nele.')
   out.push(...d.ajustes)
   out.push(...frasesDosCriterios(a.criterios))

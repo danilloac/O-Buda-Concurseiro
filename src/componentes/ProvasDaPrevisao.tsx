@@ -15,6 +15,8 @@ import {
   type IncidenciaDasProvas,
   type ProvaAnterior,
 } from '../dominio/provasAnteriores'
+import type { ResultadoDoBacktest } from '../dominio/tendencia'
+import { ResumoDoBacktest } from './Tendencia'
 
 const casas = (v: number) => v.toFixed(2).replace('.', ',')
 
@@ -79,6 +81,9 @@ export function ProvasDaPrevisao(p: {
   usar: () => void
   corrigir: (id: string, m: Partial<FichaProva>) => void
   tirar: (id: string) => void
+  /** Backtest temporal do critério em edição (null = sem base) e por que não há. */
+  backtest?: ResultadoDoBacktest | null
+  semBase?: string
 }) {
   const { provas, criterio, setCriterio, uso } = p
   const [aberta, setAberta] = useState<string | null>(null)
@@ -137,9 +142,18 @@ export function ProvasDaPrevisao(p: {
             onChange={(e) => setCriterio({ ...criterio, meiaVidaAnos: Math.min(20, Math.max(0.5, Number(e.target.value) || 3)) })}
             aria-label="Anos para o peso cair pela metade"
           />{' '}
-          ano(s). Sem data, a prova fica com peso neutro.
+          ano(s). Sem data, a prova fica com peso neutro. A prova entra como taxa por oportunidade (questões ÷ total da prova), então provas de tamanhos diferentes são comparáveis.
         </span>
       </label>
+      <label className="campo">
+        <span>Ajuste de tendência (alta ou queda recente do assunto)</span>
+        <select value={criterio.tendencia ?? 'auto'} onChange={(e) => setCriterio({ ...criterio, tendencia: e.target.value as 'auto' | 'ligado' | 'desligado' })}>
+          <option value="auto">Automático: só se o backtest mostrar que melhora</option>
+          <option value="ligado">Sempre ligado (até ±25% na previsão)</option>
+          <option value="desligado">Desligado: só o peso da recência</option>
+        </select>
+      </label>
+      <ResumoDoBacktest b={p.backtest ?? null} base={p.semBase ?? 'poucas provas datadas'} />
       <label className="marcar">
         <input type="checkbox" checked={criterio.semelhanca} onChange={(e) => setCriterio({ ...criterio, semelhanca: e.target.checked })} />
         <span>
