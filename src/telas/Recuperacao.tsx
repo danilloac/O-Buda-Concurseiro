@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
-import { encerrarRecuperacao, iniciarRecuperacao, planosDeRecuperacao, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
+import { encerrarRecuperacao, iniciarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, type PlanoDiagnostico, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
+import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 
 const PRIORIDADE: Record<Prioridade, { texto: string; classe: string }> = {
@@ -87,11 +88,44 @@ function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
   )
 }
 
+function CartaoDiagnostico({ p, materia }: { p: PlanoDiagnostico; materia: string }) {
+  const pr = PRIORIDADE[p.prioridade]
+  return (
+    <article className="cartao plano-rec plano-diag">
+      <div className="secao-titulo">
+        <h2>{p.item}</h2>
+        <span className="atalhos-selos">
+          <span className={`selo ${pr.classe}`}>{pr.texto}</span>
+          <span className="chip" title="Sem questões suficientes: o plano é para descobrir o nível, não para recuperar.">sem diagnóstico</span>
+        </span>
+      </div>
+      <p className="discreto">{materia}</p>
+      <dl className="plano-dados">
+        <dt>Problema</dt>
+        <dd>
+          Ainda não dá para saber seu nível neste assunto ({p.resolvidas} {p.resolvidas === 1 ? 'questão registrada' : 'questões registradas'}). Ele cai na prova: {p.incidencia}.
+        </dd>
+        <dt>Atividade · {p.minutos} min</dt>
+        <dd>
+          <b>Resolver {p.questoes} questões inéditas do assunto</b> e registrar o resultado (e a causa dos erros, se houver). Cabe na passada que o dia já reserva a esta matéria: não cria tempo extra.
+        </dd>
+        <dt>Critério</dt>
+        <dd>{p.criterio}</dd>
+        <dt>Retorno</dt>
+        <dd>
+          Se o acerto estiver abaixo da meta, o ganho estimado é de {num(p.ganho)} ponto na nota, cerca de {num(p.porHora)} por hora (estimativa, não garantia).
+        </dd>
+      </dl>
+    </article>
+  )
+}
+
 /** Planos de recuperação dos assuntos fracos que mais rendem pontos, ligados ao motor do Próximo. */
 export function Recuperacao() {
   const { estado } = useEstado()
   const hoje = hojeISO()
   const planos = useMemo(() => planosDeRecuperacao(estado, hoje), [estado, hoje])
+  const diagnosticos = useMemo(() => planosDeDiagnostico(estado, assuntosDoEstado(estado, hoje)), [estado, hoje])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const semCausa = planos.filter((p) => p.causa === null).length
   return (
@@ -109,7 +143,21 @@ export function Recuperacao() {
           plano aparece no Próximo, dentro do tempo que ele já reservou: o plano não cria tempo extra. Os números são estimativas.
         </p>
       </IntroTela>
-      {planos.length === 0 ? (
+      {diagnosticos.length > 0 && (
+        <>
+          <h2 className="plano-sec">Descobrir o nível</h2>
+          <p className="discreto" style={{ marginBottom: 12 }}>
+            Assuntos que caem na prova e ainda não têm questões para saber seu nível. No máximo um por matéria e cinco no total, cada um dentro da passada de 15 a 60 min do dia.
+          </p>
+          <div className="grade duas" style={{ marginBottom: 20 }}>
+            {diagnosticos.map((p) => (
+              <CartaoDiagnostico key={p.chave} p={p} materia={nomes.get(p.materiaId) ?? p.materiaId} />
+            ))}
+          </div>
+        </>
+      )}
+      {planos.length > 0 && diagnosticos.length > 0 && <h2 className="plano-sec">Recuperar pontos fracos</h2>}
+      {planos.length === 0 && diagnosticos.length > 0 ? null : planos.length === 0 ? (
         <section className="cartao vazio-grande">
           <h2>Nenhum ponto fraco com plano</h2>
           <p className="discreto">

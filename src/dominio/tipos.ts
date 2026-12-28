@@ -16,7 +16,12 @@ export interface Prova {
   data: string // AAAA-MM-DD; vazia = pré-edital (edital ainda não saiu)
 }
 
+/** Tipos de dia para hoje (só hoje; a rotina da semana não muda). */
+export type TipoDeDia = 'cheio' | 'normal' | 'tranquilo' | 'sem'
+
 export interface Parametros {
+  /** Minutos de cada tipo de dia (ausente = 60, 120 e 180). */
+  tiposDeDia?: { cheio: number; normal: number; tranquilo: number }
   concurso: string
   /** Horas disponíveis em cada dia da semana, de segunda (0) a domingo (6). */
   horasSemana: number[]
@@ -295,7 +300,8 @@ export interface EstadoApp {
   tecPlanilhaEm?: string // AAAA-MM-DD da última planilha do Tec importada
   /** Tópico do Tec (chave matéria|tópico) → item do edital confirmado à mão ou pela IA. */
   equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia' }>
-  horasHoje: { data: string; horas: number } | null
+  /** Horas só de hoje; `tipo` quando vieram de um tipo de dia (cheio, normal, tranquilo ou sem disponibilidade). */
+  horasHoje: { data: string; horas: number; tipo?: TipoDeDia } | null
   /** Dias marcados como folga (AAAA-MM-DD): não quebram a sequência de constância. */
   folgas?: string[]
   /** Ordem dos blocos de cada tela, escolhida arrastando (tela → ids dos blocos). Ausente = ordem padrão. */
