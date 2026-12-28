@@ -16,7 +16,7 @@ import type { EstadoApp } from './tipos'
  */
 
 /** Versão do cálculo de prioridade por assunto: muda quando a fórmula muda, para auditar recomendações antigas. */
-export const VERSAO_PRIORIDADE = 'prioridade-v2'
+export const VERSAO_PRIORIDADE = 'prioridade-v3'
 
 export type CriterioId = 'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit'
 

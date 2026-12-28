@@ -162,16 +162,18 @@ describe('item 8: progresso do edital separa marcado, praticado e aprendido', ()
 })
 
 describe('item 9: retorno esperado da matéria e do assunto dizem o horizonte e o custo', () => {
-  it('a frase da matéria cita as horas do tempo ideal e a do assunto cita a fatia e a reavaliação', () => {
+  it('a frase da matéria e a do assunto citam as horas até reavaliar; o tempo ideal só aparece como cota da agenda', () => {
     const { e, id } = base()
     const pr = prioridadesDasMaterias(e, linhasDoGiro(e), HOJE).get(id)!
     const m = rotuloDeGanho(pr).join(' ')
     expect(m).toMatch(/matéria inteira/)
-    expect(m).toMatch(/h do tempo ideal/)
+    expect(m).toMatch(/h até reavaliar/)
+    expect(m).toMatch(/cota da agenda e não entra na conta/)
     const beta = assuntosDoEstado(e, HOJE).get(id)!.assuntos.find((a) => a.n === 2)!
     const a = rotuloDoAssunto(beta).join(' ')
     expect(a).toMatch(/por hora do assunto/)
-    expect(a).toMatch(/fatia/)
+    expect(a).toMatch(/h até reavaliar/)
+    expect(a).toMatch(/cota da agenda e não entra/)
     expect(a).toMatch(/reavaliação|inéditas/)
   })
 })

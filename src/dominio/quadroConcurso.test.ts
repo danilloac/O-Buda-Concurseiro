@@ -139,7 +139,7 @@ describe('teste 11: dois concursos com os mesmos conceitos e quadros/regras dife
     const a8 = assuntosDoEstado({ ...estadoDoConcurso(e, 'TRT 8', HOJE), quadros: undefined }, HOJE).get('port')!.assuntos.find((a) => a.item === 'Sintaxe')!
     const a4 = assuntosDoEstado({ ...estadoDoConcurso(e, 'TRT 4', HOJE), quadros: undefined }, HOJE).get('port')!.assuntos.find((a) => a.item === 'Sintaxe')!
     expect(sintaxe.ganho).toBeCloseTo(a8.ganho * w8 + a4.ganho * w4, 9)
-    expect(sintaxe.porHora).toBeCloseTo(sintaxe.ganho / (sintaxe.horas + sintaxe.custoReavaliacao), 9)
+    expect(sintaxe.porHora).toBeCloseTo(sintaxe.ganho / sintaxe.horasAteReavaliar, 9)
     // o exclusivo de um concurso só soma o dele
     const redacao = depois.get('port')!.assuntos.find((a) => a.item === 'Redação oficial do TRT 8')!
     expect(redacao.serve).toBeUndefined()

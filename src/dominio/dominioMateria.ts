@@ -2,6 +2,8 @@ import { diasEntre } from './datas'
 import { acertoDaMateria, type LinhaGiro } from './giro'
 import { calcularNota, regrasDe } from './notaSimulada'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
+import { assuntosDoPlano } from './dominioAssunto'
+import { custoDaIntervencao, retornoPorHora } from './custoIntervencao'
 import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, type FatorPrioridade } from './prioridade'
 import { aplicarSinais, juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, PESO_RETENCAO_PADRAO, PESO_VELOCIDADE_PADRAO, retencaoDeLinhas, velocidadeDe, type PesosSinais, type SinaisDominio } from './sinaisDominio'
 import type { EstadoApp, Materia, Parametros } from './tipos'
@@ -16,7 +18,8 @@ import type { EstadoApp, Materia, Parametros } from './tipos'
  *                     questões a 50%), contando em dobro as questões dos últimos RECENTE_DIAS dias.
  *                     Assim 100% em 2 questões vale bem menos que 90% em 100.
  * Confiança         = nº de questões: sem dados (0), baixa (< 10), média (< 30), alta (30+).
- * Prioridade        = ganho de nota se a matéria chegar à meta de acerto ÷ esforço em horas.
+ * Prioridade        = ganho de nota se a matéria chegar à meta de acerto ÷ horas estimadas até reavaliar (ver custoIntervencao.ts).
+ *                     O tempo ideal do ciclo é cota de agenda e NÃO entra no divisor.
  */
 
 export const PRIOR_ACERTO = 0.5
@@ -210,9 +213,16 @@ export interface PrioridadeMateria {
   dominio: Dominio
   /** Quanto a nota final (0 a 10) sobe se a matéria chegar à meta de acerto. */
   ganho: number
-  /** Esforço de referência, em horas: o tempo ideal da matéria no ciclo. */
+  /**
+   * Horas estimadas até reavaliar a matéria: a soma, por assunto que ainda tem ganho, de uma sessão de teoria e das inéditas da
+   * reavaliação (a mesma conta do assunto, para a matéria e o assunto serem comparáveis). Não depende do tempo do ciclo.
+   */
   horas: number
-  /** Pontos de nota por hora de estudo (ganho ÷ horas). Estimativa, não garantia. */
+  /** Tempo ideal da matéria no ciclo, em horas: só a cota da agenda. Informativo; NÃO entra no retorno por hora. */
+  cotaDoCiclo: number
+  /** Quantos assuntos ainda têm ganho e entram no custo (0 = sem edital, custo de um assunto só). */
+  assuntosNoCusto: number
+  /** Pontos de nota por hora até reavaliar (ganho ÷ horas). Estimativa, não garantia. */
   porHora: number
   /** Questões da matéria na prova (estimadas). */
   questoes: number
@@ -248,7 +258,7 @@ export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: 
       q += x.questoes * c.peso
       pesoQ += c.peso
     }
-    out.set(id, { ...p, ganho, porHora: ganho / p.horas, questoes: pesoQ ? q / pesoQ : 0, foraDaProva: pesoQ === 0 })
+    out.set(id, { ...p, ganho, porHora: retornoPorHora(ganho, p.horas), questoes: pesoQ ? q / pesoQ : 0, foraDaProva: pesoQ === 0 })
   }
   return out
 }
@@ -260,6 +270,7 @@ function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Ma
   const pesos = pesosDe(e)
   const ativo = temCriterioAtivo(e)
   const diasProva = ativo ? diasAteProva(e, hoje) : null
+  const doEdital = assuntosDoPlano(e, hoje)
   for (const l of linhas) {
     const dominio = dominioDaMateria(e, l.materia, hoje)
     const criterios = ativo
@@ -276,14 +287,19 @@ function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Ma
         )
       : undefined
     const p = naProva.get(l.materia.id)
-    const horas = Math.max(ESFORCO_MINIMO_MIN, l.metas.ideal) / 60
+    const cotaDoCiclo = Math.max(ESFORCO_MINIMO_MIN, l.metas.ideal) / 60
     const ganho = p ? p.questoes * Math.max(0, meta - dominio.estimado) * p.valorQ : 0
+    // Custo da intervenção completa: a soma dos assuntos que ainda rendem (a mesma conta do assunto). Sem edital, um assunto só.
+    const comGanho = (doEdital.get(l.materia.id)?.assuntos ?? []).filter((a) => a.ganho > 0.0005)
+    const horas = comGanho.length ? comGanho.reduce((s, a) => s + a.horasAteReavaliar, 0) : custoDaIntervencao(e.parametros, dominio.estado === 'Crítico').total
     out.set(l.materia.id, {
       materiaId: l.materia.id,
       dominio,
       ganho,
       horas,
-      porHora: ganho / horas,
+      cotaDoCiclo,
+      assuntosNoCusto: comGanho.length,
+      porHora: retornoPorHora(ganho, horas),
       questoes: p?.questoes ?? 0,
       foraDaProva: !p,
       fator: criterios?.fator ?? 1,
@@ -312,7 +328,7 @@ export function rotuloDeGanho(p: PrioridadeMateria): string[] {
   out.push(...d.ajustes)
   if (p.foraDaProva) out.push('Não entra na prova objetiva da Nota simulada, então o ganho de pontos não foi calculado.')
   else if (p.ganho > 0.0005)
-    out.push(`Ganho estimado de ${pontos(p.ganho)} ponto na nota se a matéria inteira chegar à meta, dividido pelas ${p.horas.toFixed(1).replace('.', ',')} h do tempo ideal dela no ciclo: cerca de ${pontos(p.porHora)} ponto por hora da matéria (${p.questoes.toFixed(1).replace('.', ',')} questões na prova; sem contar o tempo de reavaliar). Cada assunto dela tem o próprio por hora, calculado sobre a fatia dele.`)
+    out.push(`Ganho potencial de ${pontos(p.ganho)} ponto na nota se a matéria inteira chegar à meta (${p.questoes.toFixed(1).replace('.', ',')} questões na prova), dividido pelas cerca de ${p.horas.toFixed(1).replace('.', ',')} h até reavaliar (${p.assuntosNoCusto > 1 ? `${p.assuntosNoCusto} assuntos com ganho, cada um com uma sessão de teoria e as inéditas da reavaliação` : 'uma sessão de teoria e as inéditas da reavaliação'}): cerca de ${pontos(p.porHora)} ponto por hora. O tempo ideal do ciclo (${p.cotaDoCiclo.toFixed(1).replace('.', ',')} h) é só a cota da agenda e não entra na conta. Estimativa provisória, não garantia.`)
   else out.push('Já está na meta de acerto: o ganho de nota esperado aqui é pequeno.')
   if (d.provisorio) out.push('Recomendação provisória: poucas questões registradas, a estimativa pode mudar bastante com mais dados.')
   return out

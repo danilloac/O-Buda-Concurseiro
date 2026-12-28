@@ -86,7 +86,12 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   }
   if (l.nivel === 'Dificuldade') motivos.push('Ela está como Dificuldade (acerto abaixo de 70%), então ganha mais tempo no ciclo.')
   else if (l.nivel === 'Lei seca') motivos.push('É lei seca: rende mais em passadas frequentes.')
-  if (r?.parada) motivos.push(`Está ${textoParada(r)}: voltar a ela evita esquecer o que já estudou.`)
+  if (r?.parada)
+    motivos.push(
+      r.dias === null
+        ? 'Ainda não há estudo registrado nesta matéria: o primeiro contato é o diagnóstico do que você já domina.'
+        : `Está ${textoParada(r)}: voltar a ela evita esquecer o que já estudou.`,
+    )
   else if (r?.atrasada) motivos.push(`Está ${r.atraso} min atrás do ritmo da semana.`)
   return motivos
 }
@@ -122,7 +127,7 @@ export function frasesDaReta(reta: RetaFinal, materiaId: string, prioridades?: M
     else
       out.push(`Conteúdo novo (poucas questões) que rende cerca de ${fmt(pr.porHora)} ponto por hora, abaixo da média de ${fmt(media)} das já praticadas: entra depois das outras, só vale se sobrar tempo.`)
   } else if (media !== null) {
-    out.push(`Rende cerca de ${fmt(pr.porHora)} ponto por hora da matéria (pelo tempo ideal dela no ciclo), ${pr.porHora >= media ? 'acima' : 'abaixo'} da média de ${fmt(media)} das matérias já praticadas.`)
+    out.push(`Rende cerca de ${fmt(pr.porHora)} ponto por hora da matéria (pelas horas estimadas até reavaliar, não pelo tempo do ciclo), ${pr.porHora >= media ? 'acima' : 'abaixo'} da média de ${fmt(media)} das matérias já praticadas.`)
   }
   return out
 }

@@ -280,7 +280,9 @@ export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificac
       if (id && m.questoes !== null) aplicado = definirQuestoesDaMateria(aplicado, alvo, id, m.questoes, 'oficial', o.agora)
     }
     if (r.regras) aplicado = definirRegrasDoConcurso(aplicado, alvo, r.regras, true, `Regras da ${o.rotulo}`, o.agora)
-    aplicado = salvarQuadro(aplicado, alvo, { versaoEdital: o.rotulo }, `Edital: ${o.rotulo}`, o.agora)
+    // Só anota a versão num quadro que já existe. Criar um quadro vazio aqui ligaria, sem ninguém pedir, o cálculo
+    // por concurso (ver `concursosVivos`) e mudaria o ganho e a ordem do Hoje por uma retificação que não trouxe quadro.
+    if (aplicado.quadros?.[alvo]) aplicado = salvarQuadro(aplicado, alvo, { versaoEdital: o.rotulo }, `Edital: ${o.rotulo}`, o.agora)
   }
   // as provas voltam a valer pelo número do item: a incidência é derivada delas, pelo critério do plano
   const provas = provasDoEstado(e)
