@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useEstado } from '../dados/Estado'
 import { bloco as blocoDoCatalogo, CATALOGO } from './catalogo'
 
@@ -20,6 +20,22 @@ export function ordenarBlocos(padrao: string[], salva: string[] | undefined): st
   return [...validos, ...padrao.filter((id) => !validos.includes(id))]
 }
 
+/** true quando o elemento tem pelo menos `px` de largura (acompanha o menu lateral abrindo e fechando). */
+function useLarguraMinima(ref: React.RefObject<HTMLElement | null>, px: number) {
+  const [largo, setLargo] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const medir = () => setLargo(el.getBoundingClientRect().width >= px)
+    medir()
+    if (typeof ResizeObserver === 'undefined') return
+    const o = new ResizeObserver(medir)
+    o.observe(el)
+    return () => o.disconnect()
+  }, [ref, px])
+  return largo
+}
+
 const mesmaOrdem = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 /** Tira `id` de `ordem` e coloca junto de `alvo` (antes ou depois). */
@@ -36,10 +52,13 @@ function reposicionar(ordem: string[], id: string, alvo: string, depois: boolean
  * fica editável: cada bloco ganha uma barra para arrastar (⠿), subir/descer, escolher Inteira ou Meia e
  * remover (✕), tudo à vista. Os removidos voltam pela lista "Adicionar componentes".
  * Fora do modo Organizar nada é arrastável, então a página rola normalmente no celular.
+ * Com `duasFaixas` e espaço (≥ 780 px de largura), os blocos 'inteiros' vão para a faixa principal e os 'meia' para a lateral, cada faixa na ordem salva.
  */
-export function BlocosOrganizaveis({ tela, blocos: daTela }: { tela: string; blocos: Bloco[] }) {
+export function BlocosOrganizaveis({ tela, blocos: daTela, duasFaixas = false }: { tela: string; blocos: Bloco[]; duasFaixas?: boolean }) {
   const { estado, atualizar } = useEstado()
   const [organizando, setOrganizando] = useState(false)
+  const area = useRef<HTMLDivElement>(null)
+  const largo = useLarguraMinima(area, 780)
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [ordemLocal, setOrdemLocal] = useState<string[] | null>(null)
   const idsDaTela = daTela.map((b) => b.id)
@@ -189,6 +208,7 @@ export function BlocosOrganizaveis({ tela, blocos: daTela }: { tela: string; blo
     requestAnimationFrame(() => els.current.get(id)?.querySelector<HTMLElement>('.alca')?.focus())
   }
 
+  const emFaixas = duasFaixas && largo && !organizando
   // Junta blocos 'meia' vizinhos para fluírem em duas colunas.
   const grupos: { meia: boolean; ids: string[] }[] = []
   for (const id of visiveis) {
@@ -273,15 +293,22 @@ export function BlocosOrganizaveis({ tela, blocos: daTela }: { tela: string; blo
         </button>
       </div>
 
-      <div className={`blocos-org${organizando ? ' modo-organizar' : ''}`}>
-        {grupos.map((g) =>
-          g.meia ? (
-            <div key={g.ids[0]} className="fluxo-meia">
-              {g.ids.map(renderBloco)}
-            </div>
-          ) : (
-            g.ids.map(renderBloco)
-          ),
+      <div ref={area} className={`blocos-org${organizando ? ' modo-organizar' : ''}${emFaixas ? ' em-faixas' : ''}`}>
+        {emFaixas ? (
+          <>
+            <div className="faixa faixa-principal">{visiveis.filter((id) => efetivos.get(id)!.largura === 'cheia').map(renderBloco)}</div>
+            <div className="faixa faixa-lateral">{visiveis.filter((id) => efetivos.get(id)!.largura === 'meia').map(renderBloco)}</div>
+          </>
+        ) : (
+          grupos.map((g) =>
+            g.meia ? (
+              <div key={g.ids[0]} className="fluxo-meia">
+                {g.ids.map(renderBloco)}
+              </div>
+            ) : (
+              g.ids.map(renderBloco)
+            ),
+          )
         )}
       </div>
 

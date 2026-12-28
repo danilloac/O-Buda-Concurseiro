@@ -20,6 +20,11 @@ import {
   BlocoTrilha,
 } from './BlocosDasTelas'
 import type { Bloco } from './BlocosOrganizaveis'
+import { Pendencias } from './Pendencias'
+import { Recolhivel } from './Recolhivel'
+import { useEstado } from '../dados/Estado'
+import { linhasDoGiro, resumoDoGiro } from '../dominio/giro'
+import { resumoTopo, sequencias } from '../dominio/evolucao'
 
 interface Def {
   titulo: string
@@ -29,19 +34,59 @@ interface Def {
   render: () => ReactNode
 }
 
+/* Blocos secundários da tela Hoje: uma linha só até a pessoa abrir (a escolha fica neste aparelho). */
+function SemanaRecolhida() {
+  const { estado } = useEstado()
+  const r = resumoDoGiro(estado, linhasDoGiro(estado))
+  return (
+    <Recolhivel id="semana" titulo="Sua semana" resumo={r.totalMaterias ? `${r.concluidas} de ${r.totalMaterias} matérias no mínimo` : undefined}>
+      <BlocoSemana />
+    </Recolhivel>
+  )
+}
+function SequenciaRecolhida() {
+  const { estado } = useEstado()
+  const s = sequencias(estado, hojeISO())
+  return (
+    <Recolhivel id="sequencia" titulo="Sequência" resumo={`${s.atual} ${s.atual === 1 ? 'dia' : 'dias'}`}>
+      <Constancia hoje={hojeISO()} compacta />
+    </Recolhivel>
+  )
+}
+function EditalRecolhido() {
+  const { estado } = useEstado()
+  const r = resumoTopo(estado, hojeISO())
+  return (
+    <Recolhivel id="edital-visto" titulo="Edital visto" resumo={r.editalTotal ? `${Math.round(r.editalPct * 100)}%` : undefined}>
+      <EditalVisto hoje={hojeISO()} />
+    </Recolhivel>
+  )
+}
+function LembretesRecolhidos() {
+  const { estado } = useEstado()
+  if (!estado.lembretes.length) return null
+  const abertos = estado.lembretes.filter((l) => !l.feito).length
+  return (
+    <Recolhivel id="lembretes" titulo="Lembretes" resumo={abertos ? `${abertos} por fazer` : 'tudo feito'}>
+      <BlocoLembretes />
+    </Recolhivel>
+  )
+}
+
 /** Blocos que funcionam sozinhos e podem ser colocados em qualquer tela pelo modo Organizar. */
 export const CATALOGO: Record<string, Def> = {
-  provas: { titulo: 'Provas e contagem', largura: 'cheia', de: 'Hoje', render: () => <BlocoProvas /> },
+  provas: { titulo: 'Avisos das provas', largura: 'cheia', de: 'Hoje', render: () => <BlocoProvas contagem={false} /> },
   'reta-final': { titulo: 'Reta final', largura: 'cheia', de: 'Hoje', render: () => <CartaoRetaFinal /> },
-  numeros: { titulo: 'Números do dia', largura: 'cheia', de: 'Hoje', render: () => <BlocoNumeros /> },
+  numeros: { titulo: 'Meta de hoje', largura: 'meia', de: 'Hoje', render: () => <BlocoNumeros /> },
+  pendencias: { titulo: 'Pendências', largura: 'meia', de: 'Hoje', render: () => <Pendencias /> },
   proximo: { titulo: 'Próximo estudo', largura: 'cheia', de: 'Hoje', render: () => <ProximoEstudo depois={0} /> },
   'aviso-edital': { titulo: 'Aviso do edital', largura: 'cheia', de: 'Hoje', render: () => <AvisoEdital hoje={hojeISO()} /> },
-  trilha: { titulo: 'Trilha de hoje', largura: 'meia', de: 'Hoje', render: () => <BlocoTrilha /> },
-  semana: { titulo: 'Sua semana', largura: 'meia', de: 'Hoje', render: () => <BlocoSemana /> },
-  sequencia: { titulo: 'Sequência', largura: 'meia', de: 'Hoje', render: () => <Constancia hoje={hojeISO()} compacta /> },
+  trilha: { titulo: 'Trilha de hoje', largura: 'cheia', de: 'Hoje', render: () => <BlocoTrilha /> },
+  semana: { titulo: 'Sua semana', largura: 'meia', de: 'Hoje', render: () => <SemanaRecolhida /> },
+  sequencia: { titulo: 'Sequência', largura: 'meia', de: 'Hoje', render: () => <SequenciaRecolhida /> },
   constancia: { titulo: 'Constância', largura: 'meia', de: 'Painel', render: () => <Constancia hoje={hojeISO()} /> },
-  'edital-visto': { titulo: 'Edital visto', largura: 'meia', de: 'Hoje', render: () => <EditalVisto hoje={hojeISO()} /> },
-  lembretes: { titulo: 'Lembretes', largura: 'meia', de: 'Hoje', render: () => <BlocoLembretes /> },
+  'edital-visto': { titulo: 'Edital visto', largura: 'meia', de: 'Hoje', render: () => <EditalRecolhido /> },
+  lembretes: { titulo: 'Lembretes', largura: 'meia', de: 'Hoje', render: () => <LembretesRecolhidos /> },
   tempo: { titulo: 'Tempo de estudo', largura: 'cheia', de: 'Painel', render: () => <TempoPeriodo /> },
   resumo: { titulo: 'Resumo geral', largura: 'cheia', de: 'Painel', render: () => <BlocoResumoPainel /> },
   graficos: { titulo: 'Questões e acerto por semana', largura: 'cheia', de: 'Painel', render: () => <BlocoGraficosPainel /> },
@@ -53,6 +98,9 @@ export const CATALOGO: Record<string, Def> = {
   progresso: { titulo: 'Progresso da semana', largura: 'meia', de: 'Ciclo', render: () => <BlocoProgressoGiro /> },
   'o-que-fazer': { titulo: 'O que pede atenção', largura: 'meia', de: 'Ciclo', render: () => <BlocoOQueFazer /> },
 }
+
+/** Blocos da tela Hoje na ordem padrão: a ação principal primeiro. Os ids antigos continuam todos aqui, para a ordem que a pessoa salvou valer. */
+export const BLOCOS_DO_HOJE = ['proximo', 'provas', 'reta-final', 'numeros', 'pendencias', 'trilha', 'aviso-edital', 'semana', 'sequencia', 'edital-visto', 'lembretes']
 
 /** Um bloco do catálogo pronto para a tela usar. */
 export function bloco(id: string): Bloco {
