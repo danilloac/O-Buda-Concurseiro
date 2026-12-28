@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest'
+import { estadoInicial } from '../dados/inicial'
+import { assuntoSugerido, assuntosDoEstado, grupoDoAssunto, matrizDeAssuntos, rotuloDoAssunto } from './dominioAssunto'
+import { prioridadesDasMaterias } from './dominioMateria'
+import { linhasDoGiro } from './giro'
+import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
+
+const HOJE = '2026-12-28'
+
+/** Estado com a primeira matéria na prova e 4 itens no edital: A (60% das questões), B (30%), C (10%) e D (sem questões). */
+function comEdital(incid: [number, number, number, number] = [6, 3, 1, 0]): { e: EstadoApp; id: string } {
+  const e0 = estadoInicial()
+  const m = e0.materias.find((x) => prioridadesDasMaterias(e0, linhasDoGiro(e0), HOJE).get(x.id)?.questoes) ?? e0.materias[0]
+  const item = (n: number, texto: string, incid: number): ItemEdital => ({ n, bloco: '', materiaId: m.id, item: texto, edital: '', nivel: 1, incid })
+  const e: EstadoApp = {
+    ...e0,
+    giro: { ...e0.giro, inicio: '2026-12-21', marcacoes: {}, errosMin: 0 },
+    sessoes: [],
+    agendadas: [],
+    revisao: [],
+    historicoBase: [],
+    log: [],
+    editalItens: [item(1, 'Assunto Alfa', incid[0]), item(2, 'Assunto Beta', incid[1]), item(3, 'Assunto Gama', incid[2]), item(4, 'Assunto Delta', incid[3])],
+  }
+  return { e, id: m.id }
+}
+const reg = (materiaId: string, topico: string, resolvidas: number, acertos: number, data = '2026-12-20'): LogQuestao => ({
+  id: `${topico}-${data}-${resolvidas}`,
+  data,
+  materiaId,
+  topico,
+  resolvidas,
+  acertos,
+  obs: '',
+})
+
+describe('domínio por assunto', () => {
+  it('a incidência de cada assunto vem do edital e as questões esperadas somam as da matéria', () => {
+    const { e, id } = comEdital()
+    const d = assuntosDoEstado(e, HOJE).get(id)!
+    expect(d.assuntos.map((a) => a.incidencia.fonte)).toEqual(['incidencia', 'incidencia', 'incidencia', 'incidencia'])
+    expect(d.assuntos[0].incidencia.parte).toBeCloseTo(0.6)
+    const total = d.assuntos.reduce((s, a) => s + (a.incidencia.esperado ?? 0), 0)
+    const questoes = prioridadesDasMaterias(e, linhasDoGiro(e), HOJE).get(id)!.questoes
+    expect(total).toBeCloseTo(questoes)
+  })
+
+  it('as questões do Log chegam ao assunto pela equivalência Tec × edital', () => {
+    const { e, id } = comEdital()
+    const e2 = { ...e, log: [reg(id, 'Assunto Beta - detalhes', 10, 4)], equivalencias: { [`${id}|Assunto Beta - detalhes`]: { n: 2, item: 'Assunto Beta', origem: 'manual' as const } } }
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    const beta = d.assuntos.find((a) => a.n === 2)!
+    expect(beta.dominio.resolvidas).toBe(10)
+    expect(beta.dominio.acertos).toBe(4)
+    expect(beta.topicosTec).toEqual(['Assunto Beta - detalhes'])
+    expect(d.assuntos.find((a) => a.n === 1)!.dominio.resolvidas).toBe(0)
+  })
+
+  it('questões em tópico sem item no edital ficam de fora e são contadas à parte', () => {
+    const { e, id } = comEdital()
+    const e2 = { ...e, log: [reg(id, 'Zzz qqq xxx', 12, 6)], equivalencias: { [`${id}|Zzz qqq xxx`]: { n: 0, item: '', origem: 'manual' as const } } }
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    expect(d.semItem).toBe(12)
+    expect(d.topicosSemItem).toEqual(['Zzz qqq xxx'])
+    expect(d.assuntos.every((a) => a.dominio.resolvidas === 0)).toBe(true)
+  })
+
+  it('100% em 2 questões vale menos confiança que 90% em 100 e fica provisório', () => {
+    const { e, id } = comEdital()
+    const eq = (t: string, n: number, item: string) => [`${id}|${t}`, { n, item, origem: 'manual' as const }] as const
+    const e2 = {
+      ...e,
+      log: [reg(id, 'Assunto Alfa', 2, 2), reg(id, 'Assunto Beta', 100, 90)],
+      equivalencias: Object.fromEntries([eq('Assunto Alfa', 1, 'Assunto Alfa'), eq('Assunto Beta', 2, 'Assunto Beta')]),
+    }
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    const alfa = d.assuntos[0]
+    const beta = d.assuntos[1]
+    expect(alfa.dominio.estimado).toBeLessThan(beta.dominio.estimado)
+    expect(alfa.provisorio).toBe(true)
+    expect(beta.provisorio).toBe(false)
+    expect(rotuloDoAssunto(alfa).join(' ')).toMatch(/provisório/)
+  })
+
+  it('sugere o assunto de maior ganho por hora: alta incidência e domínio baixo vence', () => {
+    const { e, id } = comEdital()
+    const eq = (t: string, n: number) => [`${id}|${t}`, { n, item: t, origem: 'manual' as const }] as const
+    const e2 = {
+      ...e,
+      // Alfa (60%) bem dominado; Beta (30%) fraco; Gama (10%) muito fraco, mas cai pouco.
+      log: [reg(id, 'Assunto Alfa', 80, 72), reg(id, 'Assunto Beta', 40, 14), reg(id, 'Assunto Gama', 40, 8)],
+      equivalencias: Object.fromEntries([eq('Assunto Alfa', 1), eq('Assunto Beta', 2), eq('Assunto Gama', 3)]),
+    }
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    expect(assuntoSugerido(d)!.item).toBe('Assunto Beta')
+    // Não usa só a taxa de erros: Gama erra mais, mas rende menos.
+    const gama = d.assuntos.find((a) => a.n === 3)!
+    const beta = d.assuntos.find((a) => a.n === 2)!
+    expect(gama.dominio.estimado).toBeLessThan(beta.dominio.estimado)
+    expect(beta.porHora).toBeGreaterThan(gama.porHora)
+  })
+
+  it('assunto sem incidência nem relevância é marcado como desconhecido e provisório', () => {
+    const { e, id } = comEdital([0, 0, 0, 0])
+    const d = assuntosDoEstado(e, HOJE).get(id)!
+    expect(d.assuntos.every((a) => a.incidencia.desconhecida && a.provisorio)).toBe(true)
+    expect(d.assuntos.every((a) => grupoDoAssunto(a) === 'sem-incidencia')).toBe(true)
+    expect(rotuloDoAssunto(d.assuntos[0]).join(' ')).toMatch(/não tem incidência/)
+  })
+
+  it('assunto que não cai (incidência 0 com contagem na matéria) nunca é sugerido', () => {
+    const { e, id } = comEdital()
+    const d = assuntosDoEstado(e, HOJE).get(id)!
+    expect(d.assuntos.find((a) => a.n === 4)!.ganho).toBe(0)
+    expect(assuntoSugerido(d)!.n).not.toBe(4)
+  })
+})
+
+describe('matriz incidência × domínio', () => {
+  it('classifica nos quatro grupos, mais falta de diagnóstico', () => {
+    const { e, id } = comEdital([60, 25, 10, 5])
+    const eq = (t: string, n: number) => [`${id}|${t}`, { n, item: t, origem: 'manual' as const }] as const
+    const e2 = {
+      ...e,
+      log: [reg(id, 'Assunto Beta', 50, 45), reg(id, 'Assunto Gama', 50, 15), reg(id, 'Assunto Delta', 50, 47)],
+      equivalencias: Object.fromEntries([eq('Assunto Beta', 2), eq('Assunto Gama', 3), eq('Assunto Delta', 4)]),
+    }
+    const m = matrizDeAssuntos(e2, HOJE)
+    const grupo = (n: number) => (Object.entries(m.grupos).find(([, l]) => l.some((a) => a.n === n && a.materiaId === id)) ?? [''])[0]
+    expect(grupo(1)).toBe('diagnosticar') // alta incidência, sem questões
+    expect(grupo(3)).toBe('condicionada') // baixa incidência, fraco
+    expect(grupo(4)).toBe('reduzida') // baixa incidência, forte
+    expect(m.total).toBeGreaterThanOrEqual(4)
+  })
+
+  it('alta incidência e alto domínio é manutenção; alta incidência e baixo domínio é desenvolvimento', () => {
+    const { e, id } = comEdital([70, 30, 0, 0])
+    const eq = (t: string, n: number) => [`${id}|${t}`, { n, item: t, origem: 'manual' as const }] as const
+    const forte = { ...e, log: [reg(id, 'Assunto Alfa', 60, 55)], equivalencias: Object.fromEntries([eq('Assunto Alfa', 1)]) }
+    const fraco = { ...e, log: [reg(id, 'Assunto Alfa', 60, 20)], equivalencias: Object.fromEntries([eq('Assunto Alfa', 1)]) }
+    const alfa = (est: EstadoApp) => assuntosDoEstado(est, HOJE).get(id)!.assuntos[0]
+    expect(alfa(forte).zona).toBe(true)
+    expect(grupoDoAssunto(alfa(forte))).toBe('manter')
+    expect(grupoDoAssunto(alfa(fraco))).toBe('desenvolver')
+  })
+
+  it('o mesmo estado dá a mesma matriz', () => {
+    const { e } = comEdital()
+    const a = matrizDeAssuntos(e, HOJE)
+    const b = matrizDeAssuntos(e, HOJE)
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b))
+  })
+})
+
+describe('Por que esta? com o assunto', () => {
+  it('traz o assunto sugerido da matéria entre os motivos', async () => {
+    const { porQueDoItem } = await import('./tenhoMinutos')
+    const { e, id } = comEdital()
+    const linhas = linhasDoGiro(e)
+    const motivos = porQueDoItem({ chave: 'x', titulo: 't', detalhe: '', minutos: 30, frente: 'nucleo', materiaId: id, topico: '' } as never, linhas, 'minimo', [], undefined, assuntosDoEstado(e, HOJE))
+    expect(motivos.join(' ')).toMatch(/Assunto sugerido: Assunto Alfa/)
+  })
+})
