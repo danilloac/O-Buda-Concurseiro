@@ -67,10 +67,10 @@ export const AREAS: Area[] = [
     curto: 'Estratégia',
     entrada: '/central',
     itens: [
-      { rota: '/central', nome: 'Central de Inteligência', descricao: 'Editais, retificações, provas anteriores e a incidência que fundamenta o plano' },
+      { rota: '/central', nome: 'Central de Inteligência', descricao: 'Prioridades, tendências das provas, editais, retificações e a incidência que fundamenta o plano' },
       { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado' },
       { rota: '/pontos-da-prova', nome: 'Pontos da prova', descricao: 'Quantas questões cada tópico deve ter na prova' },
-      { rota: '/matriz-assuntos', nome: 'Matriz de assuntos', descricao: 'Onde investir: incidência × domínio de cada assunto' },
+      { rota: '/matriz-assuntos', nome: 'Matriz de assuntos', descricao: 'Onde investir: incidência × domínio de cada assunto (agora em Central de Inteligência, aba Prioridades)', oculto: true },
       { rota: '/importar', nome: 'Importar edital e provas', descricao: 'Assistente com prompt para IA externa e resposta colada de volta' },
     ],
   },

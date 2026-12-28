@@ -170,7 +170,7 @@ export function Recuperacao() {
       </header>
       <IntroTela id="recuperacao" titulo="Um plano para cada ponto fraco">
         <p>
-          Os planos saem dos assuntos <b>críticos ou fracos</b> que mais rendem pontos por hora, os mesmos da <Link to="/matriz-assuntos">Matriz de assuntos</Link>. A intervenção
+          Os planos saem dos assuntos <b>críticos ou fracos</b> que mais rendem pontos por hora, os mesmos da <Link to="/central?aba=prioridades">Prioridades da Central de Inteligência</Link>. A intervenção
           depende da causa que você marcou nos erros (<Link to="/erros">Erros</Link> ou ao lançar questões). Sem causa marcada, o plano diz isso e começa por um diagnóstico. O assunto do
           plano aparece no Próximo, dentro do tempo que ele já reservou: o plano não cria tempo extra. Os números são estimativas.
         </p>

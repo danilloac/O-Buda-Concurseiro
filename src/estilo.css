@@ -2696,3 +2696,58 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .proximo-detalhes:empty { display: none; }
 .proximo-detalhes > * { margin-bottom: 0; }
 @media (max-width: 899px) { .organizar-barra.ativa { top: calc(61px + env(safe-area-inset-top)); } }
+
+/* Estado de domínio (componente único) */
+.estado-dominio { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: var(--t-xs); font-weight: 600; background: var(--superficie-2); color: var(--texto-2); white-space: nowrap; }
+.estado-dominio.critico { background: color-mix(in srgb, var(--erro) 14%, transparent); color: var(--erro-tx); }
+.estado-dominio.atencao { background: color-mix(in srgb, var(--alerta) 18%, transparent); color: var(--alerta-tx); }
+.estado-dominio.info { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info-tx); }
+.estado-dominio.sucesso { background: color-mix(in srgb, var(--sucesso) 15%, transparent); color: var(--sucesso-tx); }
+.dominio-bloco { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px var(--e2); min-width: 0; }
+.dominio-trilho { position: relative; display: inline-block; flex: 1 1 90px; min-width: 70px; height: 8px; border-radius: 99px; background: var(--superficie-3); }
+.dominio-barra { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--neutro); }
+.dominio-barra.critico { background: var(--erro); }
+.dominio-barra.atencao { background: var(--alerta); }
+.dominio-barra.info { background: var(--info); }
+.dominio-barra.sucesso { background: var(--sucesso); }
+.dominio-meta { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texto); opacity: 0.55; }
+.dominio-amostra { font-size: var(--t-xs); }
+.visao-desempenho .secao-titulo { flex-wrap: wrap; gap: var(--e2); }
+.visao-desempenho .segmentado { flex-wrap: nowrap; }
+.visao-desempenho h3 { margin: var(--e4) 0 var(--e2); font-size: var(--t-base); }
+.visao-atencao { list-style: none; margin: 0 0 var(--e2); padding: 0; display: grid; gap: var(--e3); }
+.visao-atencao li { display: grid; gap: 4px; }
+.visao-sem-diagnostico summary { cursor: pointer; font-size: var(--t-sm); color: var(--texto-2); }
+.visao-links { margin-top: var(--e3); }
+
+/* Mapa de prioridades (Estratégia) */
+.mapa-prioridades { margin: 0; }
+.mapa-prioridades svg { width: 100%; height: auto; display: block; }
+.mp-q { stroke: var(--superficie); stroke-width: 2; }
+.mp-q.prioridade-maxima { fill: color-mix(in srgb, var(--erro) 13%, var(--superficie)); }
+.mp-q.manter-dominio { fill: var(--primaria-suave); }
+.mp-q.manutencao-leve { fill: color-mix(in srgb, var(--sucesso) 13%, var(--superficie)); }
+.mp-q.se-compensar { fill: var(--superficie-2); }
+.mp-rotulo { font-size: 13px; font-weight: 700; fill: var(--texto); }
+.mp-eixo { stroke: var(--texto-3); stroke-width: 1.5; }
+.mp-eixo-txt { font-size: 12px; fill: var(--texto-2); }
+.mp-eixo-txt.forte { font-weight: 600; fill: var(--texto); }
+.mp-ponto { fill: var(--primaria); stroke: var(--superficie); stroke-width: 2; cursor: pointer; }
+.mp-ponto:hover { fill: var(--primaria-hover); }
+.mp-ponto:focus-visible { outline: none; stroke: var(--foco); stroke-width: 3; }
+.mp-ponto.ativo { fill: var(--acao); stroke: var(--texto); stroke-width: 2.5; }
+.prio-grade { display: grid; gap: var(--e3); grid-template-columns: minmax(0, 1fr); margin-bottom: var(--e3); }
+@media (min-width: 960px) { .prio-grade { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.prio-top { list-style: none; margin: 0 0 var(--e3); padding: 0; display: grid; gap: 0; }
+.prio-top li { border-bottom: 1px solid var(--borda); }
+.prio-top li:last-child { border-bottom: 0; }
+.prio-top button { display: grid; width: 100%; gap: 4px; padding: var(--e3) 0; border: 0; background: transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.prio-top button:hover b, .prio-top button[aria-pressed='true'] b { text-decoration: underline; }
+.prio-top .discreto { font-size: var(--t-sm); }
+.prio-escolhido { border-left: 4px solid var(--acao); margin-bottom: var(--e3); }
+.prio-escolhido .acoes-form { margin-top: var(--e2); }
+.prio-tabela { margin-top: var(--e3); }
+.prio-tabela summary { cursor: pointer; font-weight: 600; }
+.tendencias-resumo { display: flex; flex-wrap: wrap; gap: var(--e2); margin: var(--e2) 0; }
+.ma-estado { display: block; }
+.prio-subtitulo { margin: var(--e5) 0 var(--e2); font-size: var(--t-lg, 18px); }
