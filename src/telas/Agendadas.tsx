@@ -44,6 +44,11 @@ export function LinhaAgendada({ r, compacta = false }: { r: RevisaoAgendada; com
           {!compacta && pendente ? ` · ${quando(r, hoje)}` : ''}
           {!pendente && r.resolvidaEm ? ` · ${r.status === 'feita' ? 'feita' : 'ignorada'} em ${curta(r.resolvidaEm)}` : ''}
         </small>
+        {r.motivo && r.status !== 'feita' && (
+          <small className="discreto" title={r.dataOriginal ? `Data original: ${curta(r.dataOriginal)}` : undefined}>
+            {pendente ? 'Prazo ajustado' : 'Dispensada'}{r.dataOriginal ? ` (era ${curta(r.dataOriginal)})` : ''}: {r.motivo}
+          </small>
+        )}
       </span>
       {pendente ? (
         <span className="ag-acoes">

@@ -383,6 +383,10 @@ export interface RevisaoAgendada {
   intervalo: number // dias
   status: 'pendente' | 'feita' | 'ignorada'
   resolvidaEm?: string
+  /** Prazo adaptativo: data marcada no estudo, antes de o desempenho mudá-la. */
+  dataOriginal?: string
+  /** Por que o prazo mudou (desempenho, erros recorrentes, incidência, prova). */
+  motivo?: string
 }
 
 export interface LinhaSimulado {

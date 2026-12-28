@@ -1,4 +1,5 @@
 import { somarDias } from './evolucao'
+import { reajustarSeguintes } from './revisaoAdaptativa'
 import type { EstadoApp, RevisaoAgendada, Simulado } from './tipos'
 
 // Revisões com data marcada (1, 7, 30, 60 dias depois do estudo) e simulados.
@@ -22,10 +23,12 @@ export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: st
 }
 
 export function marcarAgendada(e: EstadoApp, id: string, status: RevisaoAgendada['status'], hoje: string): EstadoApp {
-  return {
+  const n = {
     ...e,
     agendadas: (e.agendadas ?? []).map((r) => (r.id === id ? { ...r, status, resolvidaEm: status === 'pendente' ? undefined : hoje } : r)),
   }
+  // Revisão feita: as seguintes da cadeia ganham prazo conforme o desempenho.
+  return status === 'feita' ? reajustarSeguintes(n, id, hoje) : n
 }
 
 export function apagarAgendada(e: EstadoApp, id: string): EstadoApp {
@@ -38,14 +41,15 @@ export function apagarAgendada(e: EstadoApp, id: string): EstadoApp {
  */
 export function concluirPelaSessao(e: EstadoApp, materiaId: string, topico: string, data: string): EstadoApp {
   const t = sem(topico)
-  let mudou = false
+  const feitas: string[] = []
   const agendadas = (e.agendadas ?? []).map((r) => {
     if (r.status !== 'pendente' || r.materiaId !== materiaId || r.data > data) return r
     if (t && r.topico && sem(r.topico) !== t) return r
-    mudou = true
+    feitas.push(r.id)
     return { ...r, status: 'feita' as const, resolvidaEm: data }
   })
-  return mudou ? { ...e, agendadas } : e
+  if (!feitas.length) return e
+  return feitas.reduce((n, id) => reajustarSeguintes(n, id, data), { ...e, agendadas })
 }
 
 export interface GruposAgendadas {
