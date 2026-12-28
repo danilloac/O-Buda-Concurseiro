@@ -346,6 +346,8 @@ export interface EstadoApp {
   causasCaderno?: CausaCaderno[]
   /** Planos de recuperação que a pessoa iniciou (os demais são só sugeridos). Ausente = nenhum. */
   recuperacoes?: RecuperacaoIniciada[]
+  /** Planos que a pessoa encerrou à mão: o registro de questões não os recomeça sozinho; só o botão "Seguir este plano" os reabre. */
+  recuperacoesEncerradas?: string[]
   /** Resultado de cada plano de recuperação que chegou ao fim (só cresce: nada é apagado). */
   resultadosRecuperacao?: ResultadoRecuperacao[]
 }
