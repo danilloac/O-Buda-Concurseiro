@@ -12,7 +12,6 @@ import { ParouEm } from './ParouEm'
 import { useRegistrarSessao } from './RegistrarSessao'
 import { presetDaFila, useFilaDoDia } from './ProximoEstudo'
 import { TiposDeDia } from './TiposDeDia'
-import { AvisoAtencao } from './AtencaoMaterias'
 import { NumeroDeHoje, SemanaEmDias } from './Ritmo'
 import { IconePlay } from './Icones'
 import { ListaQuestoes, ListaSessoes } from './ListaSessoes'
@@ -182,26 +181,22 @@ export function BlocoTrilha() {
 export function BlocoNumeros() {
   const { estado } = useEstado()
   const hoje = hojeISO()
-  const linhas = linhasDoGiro(estado)
   return (
-    <>
-      <NumeroDeHoje hoje={hoje} metaMin={horasDeHoje(estado, hoje).horas * 60}>
-        <RegistradoHoje hoje={hoje} dentro />
-      </NumeroDeHoje>
-      <AvisoAtencao linhas={linhas} hoje={hoje} />
-    </>
+    <NumeroDeHoje hoje={hoje} metaMin={horasDeHoje(estado, hoje).horas * 60}>
+      <RegistradoHoje hoje={hoje} dentro />
+    </NumeroDeHoje>
   )
 }
 
-export function BlocoProvas() {
+export function BlocoProvas({ contagem = true }: { contagem?: boolean }) {
   const { estado } = useEstado()
   const hoje = hojeISO()
   const cartoes = cartoesDasProvas(estado.provas, hoje, estado.parametros.concurso)
   return (
     <>
-      {cartoes.length > 0 && (
+      {(contagem ? cartoes.length > 0 : cartoes.some((c) => c.fase !== 'contagem')) && (
         <div className="provas-bloco" aria-label="Suas provas">
-          {cartoes.some((c) => c.fase === 'contagem') && (
+          {contagem && cartoes.some((c) => c.fase === 'contagem') && (
             <section className="provas" style={{ order: 1 }}>
               {cartoes
                 .filter((c) => c.fase === 'contagem')

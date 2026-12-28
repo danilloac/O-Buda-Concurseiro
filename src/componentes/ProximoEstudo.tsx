@@ -42,7 +42,6 @@ import {
   segundosPorQuestaoReal,
   retomadaDoItem,
   textoDaRetomada,
-  TEMPOS_AGORA,
   totalDaSessao,
   type ObjetivoDaSessao,
 } from '../dominio/tenhoMinutos'
@@ -151,25 +150,13 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
   const [objetivoAberto, setObjetivoAberto] = useState(false)
-  const [tenhoAberto, setTenhoAberto] = useState(false)
   const [trocas, setTrocas] = useState(0)
   // "Outra opção" troca o item da frente; "Tenho X min" corta a fila no tempo que a pessoa tem agora.
   const ordenada = comAlternativa(fila, trocas)
   const sessao = tenho !== null ? sessaoNoTempo(ordenada, tenho) : ordenada
   const [x, ...resto] = sessao
   const mostrarDepois = tenho ? resto.length : depois
-  const painelTenho = (
-    <TenhoAgora
-      aberto={tenhoAberto || tenho !== null}
-      alternar={() => {
-        if (tenhoAberto || tenho !== null) setTenho(null)
-        setTenhoAberto((v) => !(v || tenho !== null))
-      }}
-      tenho={tenho}
-      escolher={setTenho}
-      total={tenho ? totalDaSessao(sessao) : 0}
-    />
-  )
+  const painelTenho = <TenhoAgora tenho={tenho} escolher={setTenho} total={tenho ? totalDaSessao(sessao) : 0} />
   if (semDisp)
     return (
       <section className="proximo descanso" aria-label="Próximo estudo">
@@ -195,7 +182,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
       <section className="proximo" aria-label="Próximo estudo">
         <div className="proximo-principal">
           <div className="proximo-cabeca">
-            <span className="proximo-selo">Próximo</span>
+            <span className="proximo-selo">Próximo estudo</span>
           </div>
           <h2 className="proximo-titulo">Nada cabe em {tenho} min</h2>
           <p className="proximo-detalhe" role="status">
@@ -257,7 +244,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
     <section className="proximo" aria-label="Próximo estudo">
       <div className="proximo-principal">
         <div className="proximo-cabeca">
-          <span className="proximo-selo">Próximo</span>
+          <span className="proximo-selo">Próximo estudo</span>
           {fase !== 'minimo' && (
             <span className="proximo-faixa" title={TEXTO_FASE[fase]}>
               {fase === 'ideal' ? 'Rumo ao ideal' : 'Rumo ao máximo'}
@@ -276,8 +263,6 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           )}
         </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
-        {retomada && <p className="proximo-assunto">{textoDaRetomada(retomada)}</p>}
-        {(x.frente === 'nucleo' || x.frente === 'cauda') && <EtapaDoItem materiaId={x.materiaId} parte={x.frente} />}
         {assuntoDoItem && (
           <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que esta?">
             Assunto: <b>{assuntoDoItem.item}</b>
@@ -285,6 +270,47 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             {assuntoDoItem.serve && <span className="provisorio"> · serve também a {assuntoDoItem.serve.join(', ')}</span>}
           </p>
         )}
+        <div className="proximo-acoes">
+          <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
+            <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
+          </button>
+          <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x))}>
+            <IconeSomar /> Já estudei
+          </button>
+          {link && (
+            <a className="botao secundario" href={link} target="_blank" rel="noopener noreferrer">
+              <IconeAbrir /> {rotuloDoLink(estado, x)}
+            </a>
+          )}
+        </div>
+        <div className="proximo-ajustes">
+          {resto.length > 0 && !tenho && (
+            <button type="button" className="proximo-pular" onClick={() => pular(x.chave)} title="Manda para o fim da fila de hoje">
+              <IconePular /> Pular
+            </button>
+          )}
+          {fila.length > 1 && !tenho && (
+            <button type="button" className="proximo-pular" onClick={() => setTrocas((v) => v + 1)} title="Troca por outra atividade boa da fila de hoje e explica a diferença">
+              Outra opção
+            </button>
+          )}
+          <button
+            type="button"
+            className="proximo-pular"
+            onClick={() => {
+              setTrocas(0)
+              adiar(x.chave)
+            }}
+            title="Tira esta atividade de hoje sem tirar tempo do Ciclo"
+          >
+            Adiar
+          </button>
+        </div>
+        {painelTenho}
+        {aviso && <AvisoDoTempo aviso={aviso} />}
+        <div className="proximo-detalhes">
+        {retomada && <p className="proximo-assunto">{textoDaRetomada(retomada)}</p>}
+        {(x.frente === 'nucleo' || x.frente === 'cauda') && <EtapaDoItem materiaId={x.materiaId} parte={x.frente} />}
         {planoDoItem && (
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
             Plano de recuperação: <b>{etapaDoPlano(planoDoItem, x.minutos, minutosFeitosDoPlano(estado, planoDoItem))?.titulo ?? planoDoItem.atividades[0].titulo}</b>
@@ -337,44 +363,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
         <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} />
         <ObjetivoDaSessaoCaixa aberto={objetivoAberto} alternar={() => setObjetivoAberto((v) => !v)} o={objetivo} />
-        <div className="proximo-acoes">
-          <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
-            <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
-          </button>
-          <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x))}>
-            <IconeSomar /> Já estudei
-          </button>
-          {link && (
-            <a className="botao secundario" href={link} target="_blank" rel="noopener noreferrer">
-              <IconeAbrir /> {rotuloDoLink(estado, x)}
-            </a>
-          )}
         </div>
-        <div className="proximo-ajustes">
-          {resto.length > 0 && !tenho && (
-            <button type="button" className="proximo-pular" onClick={() => pular(x.chave)} title="Manda para o fim da fila de hoje">
-              <IconePular /> Pular
-            </button>
-          )}
-          {fila.length > 1 && !tenho && (
-            <button type="button" className="proximo-pular" onClick={() => setTrocas((v) => v + 1)} title="Troca por outra atividade boa da fila de hoje e explica a diferença">
-              Outra opção
-            </button>
-          )}
-          <button
-            type="button"
-            className="proximo-pular"
-            onClick={() => {
-              setTrocas(0)
-              adiar(x.chave)
-            }}
-            title="Tira esta atividade de hoje sem tirar tempo do Ciclo"
-          >
-            Adiar
-          </button>
-        </div>
-        {painelTenho}
-        {aviso && <AvisoDoTempo aviso={aviso} />}
       </div>
       {resto.length > 0 && mostrarDepois > 0 && (
         <div className="proximo-depois">
@@ -442,23 +431,23 @@ function PorQue({ aberto, alternar, motivos }: { aberto: boolean; alternar: () =
   )
 }
 
-/** "Tenho X min": monta a sessão do tamanho do tempo livre agora, seguindo a fila do dia. Recolhido até o toque. */
+/** Atalhos de tempo à vista no Hoje (o prompt do redesign pede 5, 10, 15, 30 e 60 min e um tempo personalizado). */
+const ATALHOS_VISIVEIS = [5, 10, 15, 30, 60] as const
+
+/** "Tenho X min": monta a sessão do tamanho do tempo livre agora, seguindo a fila do dia. Atalhos sempre à vista; "Outro" abre o campo. */
 function TenhoAgora({
-  aberto,
-  alternar,
   tenho,
   escolher,
   total,
 }: {
-  aberto: boolean
-  alternar: () => void
   tenho: number | null
   escolher: (v: number | null) => void
   total: number
 }) {
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState(false)
-  const personalizado = tenho !== null && !(TEMPOS_AGORA as readonly number[]).includes(tenho)
+  const [outro, setOutro] = useState(false)
+  const personalizado = tenho !== null && !(ATALHOS_VISIVEIS as readonly number[]).includes(tenho)
   const usar = (e: React.FormEvent) => {
     e.preventDefault()
     const v = lerTempoDigitado(texto)
@@ -466,45 +455,46 @@ function TenhoAgora({
     if (v !== null) escolher(v)
   }
   return (
-    <div className={`tenho-agora${aberto ? ' aberto' : ''}`}>
-      <button type="button" className="proximo-porque-botao" id="tenho-rotulo" aria-expanded={aberto} onClick={alternar}>
-        Tenho pouco tempo agora {aberto ? '▴' : '▾'}
-      </button>
-      {aberto && (
-        <>
-          <div className="atalhos" role="group" aria-labelledby="tenho-rotulo">
-            {TEMPOS_AGORA.map((v) => (
-              <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
-                {v} min
-              </button>
-            ))}
-            {tenho !== null && (
-              <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
-                Dia todo
-              </button>
-            )}
-          </div>
-          <form className="tenho-outro" onSubmit={usar}>
-            <label>
-              <span>Outro tempo</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder={personalizado ? String(tenho) : 'min'}
-                value={texto}
-                aria-invalid={erro}
-                onChange={(e) => {
-                  setTexto(e.target.value)
-                  setErro(false)
-                }}
-              />
-            </label>
-            <button type="submit" className={personalizado ? 'ativo' : ''}>
-              Usar
-            </button>
-            {erro && <small role="alert">Digite os minutos, de 1 a 600.</small>}
-          </form>
-        </>
+    <div className="tenho-agora aberto" role="group" aria-labelledby="tenho-rotulo">
+      <span className="tenho-rotulo" id="tenho-rotulo">
+        Tempo disponível agora
+      </span>
+      <div className="atalhos">
+        {ATALHOS_VISIVEIS.map((v) => (
+          <button key={v} type="button" className={tenho === v ? 'ativo' : ''} aria-pressed={tenho === v} onClick={() => escolher(tenho === v ? null : v)}>
+            {v} min
+          </button>
+        ))}
+        <button type="button" className={personalizado ? 'ativo' : ''} aria-pressed={personalizado} aria-expanded={outro || personalizado} onClick={() => setOutro((v) => !v)}>
+          Outro
+        </button>
+        {tenho !== null && (
+          <button type="button" className="tenho-limpar" onClick={() => escolher(null)}>
+            Dia todo
+          </button>
+        )}
+      </div>
+      {(outro || personalizado) && (
+        <form className="tenho-outro" onSubmit={usar}>
+          <label>
+            <span>Outro tempo</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder={personalizado ? String(tenho) : 'min'}
+              value={texto}
+              aria-invalid={erro}
+              onChange={(e) => {
+                setTexto(e.target.value)
+                setErro(false)
+              }}
+            />
+          </label>
+          <button type="submit" className={personalizado ? 'ativo' : ''}>
+            Usar
+          </button>
+          {erro && <small role="alert">Digite os minutos, de 1 a 600.</small>}
+        </form>
       )}
       {tenho !== null && total > 0 && total < tenho && <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>}
     </div>

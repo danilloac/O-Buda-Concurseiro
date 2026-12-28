@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Hoje } from './telas/Hoje'
 import { Giro } from './telas/Giro'
 import { Atencao } from './telas/Atencao'
@@ -29,72 +29,66 @@ import { Equivalencias } from './telas/Equivalencias'
 import { SeletorPlano } from './componentes/SeletorPlano'
 import {
   IconeAjuda,
-  IconeConfig,
-  IconeConta,
-  IconeEdital,
-  IconeErros,
-  IconeGiro,
-  IconeHistorico,
-  IconeHoje,
+  IconeBusca,
+  IconeCasa,
+  IconeEngrenagem,
+  IconeEstrategia,
+  IconeLivro,
   IconeMais,
-  IconePainel,
-  IconeRaioX,
-  IconeRegistrar,
-  IconeRevisao,
-  IconeSomar,
-  IconeSimulado,
-  IconeNotaSimulada,
+  IconeMenuLateral,
   IconeNota,
-  IconeAlvo,
-  IconeMaterias,
-  IconePlanos,
+  IconePainel,
+  IconeSomar,
 } from './componentes/Icones'
 import { ProvedorSessao, useRegistrarSessao } from './componentes/RegistrarSessao'
 import { BoasVindas } from './componentes/BoasVindas'
 import { AvisoMarco } from './componentes/EtapasCadernos'
 import { AvisoCopia } from './componentes/AvisoCopia'
+import { BuscaGlobal } from './componentes/BuscaGlobal'
 import { gravarFlag, lerFlag } from './componentes/Ajuda'
 import { BotaoTema, useTema } from './componentes/Tema'
+import { AREAS, ROTAS, areaDaRota, submenuDaArea, type Area, type AreaId } from './navegacao'
 
-type Grupo = 'Estudar' | 'Acompanhar' | 'Ajustes'
-
-interface Tela {
-  rota: string
-  nome: string
-  descricao: string
-  grupo: Grupo
-  icone: ReactNode
-  elemento: ReactNode
-  naBarra?: boolean // aparece direto na barra do celular
+const ICONES_AREA: Record<AreaId, ReactNode> = {
+  hoje: <IconeCasa />,
+  estudar: <IconeLivro />,
+  desempenho: <IconePainel />,
+  estrategia: <IconeEstrategia />,
+  configuracoes: <IconeEngrenagem />,
 }
 
-const TELAS: Tela[] = [
-  { rota: '/', nome: 'Hoje', descricao: 'O plano do dia', grupo: 'Estudar', icone: <IconeHoje />, elemento: <Hoje />, naBarra: true },
-  { rota: '/giro', nome: 'Ciclo', descricao: 'A semana, matéria por matéria', grupo: 'Estudar', icone: <IconeGiro />, elemento: <Giro />, naBarra: true },
-  { rota: '/materias', nome: 'Matérias', descricao: 'Matérias, tópicos e registros', grupo: 'Estudar', icone: <IconeMaterias />, elemento: <Materias /> },
-  { rota: '/registrar', nome: 'Questões', descricao: 'Log de questões resolvidas', grupo: 'Estudar', icone: <IconeRegistrar />, elemento: <Registrar /> },
-  { rota: '/revisao', nome: 'Revisão', descricao: 'Fila de teoria para revisar', grupo: 'Estudar', icone: <IconeRevisao />, elemento: <Revisao /> },
-  { rota: '/erros', nome: 'Erros', descricao: 'Caderno de erros do Tec', grupo: 'Estudar', icone: <IconeErros />, elemento: <Erros /> },
-  { rota: '/recuperacao', nome: 'Recuperação', descricao: 'Plano para cada ponto fraco, a partir da causa dos erros', grupo: 'Estudar', icone: <IconeErros />, elemento: <Recuperacao /> },
-  { rota: '/painel', nome: 'Painel', descricao: 'Gráficos de questões e acerto', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Painel />, naBarra: true },
-  { rota: '/central', nome: 'Central de Inteligência', descricao: 'Editais, retificações, provas anteriores e a incidência que fundamenta o plano', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Central /> },
-  { rota: '/saude', nome: 'Saúde da preparação', descricao: 'Cobertura, domínio, revisões, erros e nota, com o que fazer em cada problema', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Saude /> },
-  { rota: '/evolucao', nome: 'Evolução', descricao: 'Acerto, retenção, revisões e nota: o que mudou de um período para o outro', grupo: 'Acompanhar', icone: <IconePainel />, elemento: <Indicadores /> },
-  { rota: '/raio-x', nome: 'Raio-X', descricao: 'Seu acerto em cada tópico, do pior ao melhor', grupo: 'Acompanhar', icone: <IconeRaioX />, elemento: <RaioX /> },
-  { rota: '/edital', nome: 'Edital', descricao: 'Edital verticalizado', grupo: 'Acompanhar', icone: <IconeEdital />, elemento: <Edital /> },
-  { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução', grupo: 'Acompanhar', icone: <IconeSimulado />, elemento: <Simulados /> },
-  { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova e o que mais a faria subir', grupo: 'Acompanhar', icone: <IconeNotaSimulada />, elemento: <NotaSimulada /> },
-  { rota: '/pontos-da-prova', nome: 'Pontos da prova', descricao: 'Quantas questões cada tópico deve ter na prova', grupo: 'Acompanhar', icone: <IconeAlvo />, elemento: <PontosDaProva /> },
-  { rota: '/matriz-assuntos', nome: 'Matriz de assuntos', descricao: 'Onde investir: incidência × domínio de cada assunto', grupo: 'Acompanhar', icone: <IconeAlvo />, elemento: <MatrizAssuntos /> },
-  { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e ciclos fechados', grupo: 'Acompanhar', icone: <IconeHistorico />, elemento: <Historico /> },
-  { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital', grupo: 'Ajustes', icone: <IconeEdital />, elemento: <Equivalencias /> },
-  { rota: '/concursos', nome: 'Concursos', descricao: 'Estudar vários concursos juntos: assuntos em comum e onde estudar primeiro', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Concursos /> },
-  { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital', grupo: 'Ajustes', icone: <IconePlanos />, elemento: <Planos /> },
-  { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas', grupo: 'Ajustes', icone: <IconeConfig />, elemento: <Configuracao /> },
-  { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização e zerar registros', grupo: 'Ajustes', icone: <IconeConta />, elemento: <Conta /> },
-]
-const GRUPOS: Grupo[] = ['Estudar', 'Acompanhar', 'Ajustes']
+/** A tela de cada rota do menu (as rotas e seus grupos estão em navegacao.ts). */
+const ELEMENTOS: Record<string, ReactNode> = {
+  '/': <Hoje />,
+  '/atencao': <Atencao />,
+  '/giro': <Giro />,
+  '/materias': <Materias />,
+  '/registrar': <Registrar />,
+  '/revisao': <Revisao />,
+  '/erros': <Erros />,
+  '/recuperacao': <Recuperacao />,
+  '/painel': <Painel />,
+  '/saude': <Saude />,
+  '/evolucao': <Indicadores />,
+  '/raio-x': <RaioX />,
+  '/simulados': <Simulados />,
+  '/nota-simulada': <NotaSimulada />,
+  '/historico': <Historico />,
+  '/central': <Central />,
+  '/edital': <Edital />,
+  '/pontos-da-prova': <PontosDaProva />,
+  '/matriz-assuntos': <MatrizAssuntos />,
+  '/importar': <ImportarAssistente />,
+  '/concursos': <Concursos />,
+  '/planos': <Planos />,
+  '/equivalencias': <Equivalencias />,
+  '/tec-planilha': <TecPlanilha />,
+  '/configuracao': <Configuracao />,
+  '/conta': <Conta />,
+}
+
 const CHAVE_TOUR = 'buda:tour:v1'
+const CHAVE_MENU = 'buda:menu-recolhido'
 
 export function App() {
   return (
@@ -104,12 +98,56 @@ export function App() {
   )
 }
 
+/** true quando a janela é mais estreita que `px` (o menu lateral vira só ícones). */
+function useMaisEstreito(px: number) {
+  const consulta = `(max-width: ${px - 1}px)`
+  const [estreito, setEstreito] = useState(() => typeof matchMedia === 'function' && matchMedia(consulta).matches)
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mq = matchMedia(consulta)
+    const mudou = () => setEstreito(mq.matches)
+    mudou()
+    mq.addEventListener?.('change', mudou)
+    return () => mq.removeEventListener?.('change', mudou)
+  }, [consulta])
+  return estreito
+}
+
+/** As telas da área em que a pessoa está, no alto do conteúdo (todas as telas continuam a um toque). */
+function SubmenuDaArea({ area }: { area: Area }) {
+  const trilho = useRef<HTMLDivElement>(null)
+  const local = useLocation()
+  const itens = submenuDaArea(area)
+  useEffect(() => {
+    const t = trilho.current
+    const ativo = t?.querySelector<HTMLElement>('.ativo')
+    if (t && ativo) t.scrollLeft = ativo.offsetLeft - (t.clientWidth - ativo.offsetWidth) / 2
+  }, [local.pathname])
+  if (!itens.length) return null
+  return (
+    <nav className="submenu" aria-label={`Telas de ${area.nome}`}>
+      <div className="submenu-trilho" ref={trilho}>
+        {itens.map((t) => (
+          <NavLink key={t.rota} to={t.rota} end title={t.descricao} className={({ isActive }) => (isActive ? 'ativo' : '')}>
+            {t.nome}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
 function Casca() {
   const [maisAberto, setMaisAberto] = useState(false)
+  const [buscaAberta, setBuscaAberta] = useState(false)
   const [tour, setTour] = useState(() => !lerFlag(CHAVE_TOUR))
+  const [recolhido, setRecolhido] = useState(() => lerFlag(CHAVE_MENU))
+  const estreito = useMaisEstreito(1100)
+  const compacto = recolhido || estreito
   const { abrir, abrirNotas } = useRegistrarSessao()
   useTema() // aplica o tema salvo neste aparelho
   const local = useLocation()
+  const area = areaDaRota(local.pathname)
   useEffect(() => {
     setMaisAberto(false)
     window.scrollTo?.(0, 0)
@@ -118,94 +156,108 @@ function Casca() {
     gravarFlag(CHAVE_TOUR, true)
     setTour(false)
   }, [])
-  const classe = ({ isActive }: { isActive: boolean }) => (isActive ? 'ativo' : '')
-  const foraDaBarra = TELAS.filter((t) => !t.naBarra)
-  const emOutra = foraDaBarra.some((t) => t.rota === local.pathname)
-  const barra = TELAS.filter((t) => t.naBarra)
+  const alternarMenu = () =>
+    setRecolhido((v) => {
+      gravarFlag(CHAVE_MENU, !v)
+      return !v
+    })
+  // Ctrl/Cmd+K ou "/" abre a busca (a barra só vale fora de campos de texto).
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null
+      const emCampo = !!alvo && (alvo.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName))
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setBuscaAberta((v) => !v)
+      } else if (e.key === '/' && !emCampo && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setBuscaAberta(true)
+      }
+    }
+    document.addEventListener('keydown', tecla)
+    return () => document.removeEventListener('keydown', tecla)
+  }, [])
+
+  const linkDaArea = (a: Area, extra = '') => (
+    <Link
+      key={a.id}
+      to={a.entrada}
+      className={`${extra}${a.id === area.id ? ' ativo' : ''}`.trim()}
+      aria-current={a.id === area.id ? 'page' : undefined}
+      title={compacto ? a.nome : undefined}
+      aria-label={compacto ? a.nome : undefined}
+    >
+      {ICONES_AREA[a.id]} <span className="rotulo-nav">{extra === 'item-barra' ? a.curto : a.nome}</span>
+    </Link>
+  )
 
   return (
-    <div className="casca">
-      {/* Computador: barra lateral com grupos */}
+    <div className={`casca${compacto ? ' menu-compacto' : ''}`}>
+      {/* Computador e tablet largo: barra lateral com as cinco áreas, recolhível */}
       <nav className="lateral" aria-label="Principal">
-        <a className="marca" href="/">
-          <span className="marca-simbolo" aria-hidden="true" /> O Buda Concurseiro
-        </a>
+        <Link className="marca" to="/" aria-label="O Buda Concurseiro, ir para Hoje">
+          <span className="marca-simbolo" aria-hidden="true" /> <span className="rotulo-nav">O Buda Concurseiro</span>
+        </Link>
         <SeletorPlano />
-        <button type="button" className="botao registrar-lateral" onClick={() => abrir()}>
-          <IconeSomar /> Registrar estudo
+        <button type="button" className="botao registrar-lateral" onClick={() => abrir()} title={compacto ? 'Registrar estudo' : undefined} aria-label="Registrar estudo">
+          <IconeSomar /> <span className="rotulo-nav">Registrar estudo</span>
         </button>
-        <button type="button" className="como-usar notas-lateral" onClick={() => abrirNotas()}>
-          <IconeNota /> Anotações
+        <button type="button" className="como-usar busca-lateral" onClick={() => setBuscaAberta(true)} title="Buscar (Ctrl+K ou /)" aria-label="Buscar no app">
+          <IconeBusca /> <span className="rotulo-nav">Buscar</span>
+          <kbd className="rotulo-nav">Ctrl K</kbd>
         </button>
-        {GRUPOS.map((g) => (
-          <div key={g} className="grupo-nav">
-            <div className="grupo-titulo">{g}</div>
-            {TELAS.filter((t) => t.grupo === g).map((t) => (
-              <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={classe} title={t.descricao}>
-                {t.icone} {t.nome}
-              </NavLink>
-            ))}
-          </div>
-        ))}
+        <div className="grupo-nav areas">{AREAS.map((a) => linkDaArea(a))}</div>
         <div className="lateral-rodape">
-          <BotaoTema />
-          <button type="button" className="como-usar" onClick={() => setTour(true)}>
-            <IconeAjuda /> Como usar o app
+          <button type="button" className="como-usar notas-lateral" onClick={() => abrirNotas()} title={compacto ? 'Anotações' : undefined} aria-label="Anotações">
+            <IconeNota /> <span className="rotulo-nav">Anotações</span>
           </button>
+          <BotaoTema />
+          <button type="button" className="como-usar" onClick={() => setTour(true)} title={compacto ? 'Como usar o app' : undefined} aria-label="Como usar o app">
+            <IconeAjuda /> <span className="rotulo-nav">Como usar o app</span>
+          </button>
+          {!estreito && (
+            <button type="button" className="como-usar" onClick={alternarMenu} aria-pressed={recolhido} title={recolhido ? 'Expandir o menu' : 'Recolher o menu'} aria-label={recolhido ? 'Expandir o menu' : 'Recolher o menu'}>
+              <IconeMenuLateral /> <span className="rotulo-nav">{recolhido ? 'Expandir menu' : 'Recolher menu'}</span>
+            </button>
+          )}
         </div>
       </nav>
 
-      {/* Celular: barra de baixo com o botão de registrar no meio */}
+      {/* Celular: faixa de cima com marca, busca e ferramentas */}
+      <header className="topo-movel">
+        <Link className="marca" to="/" aria-label="O Buda Concurseiro, ir para Hoje">
+          <span className="marca-simbolo" aria-hidden="true" /> O Buda Concurseiro
+        </Link>
+        <span className="topo-movel-acoes">
+          <button type="button" className="icone-botao" onClick={() => setBuscaAberta(true)} aria-label="Buscar no app">
+            <IconeBusca />
+          </button>
+          <button
+            type="button"
+            className={`icone-botao${maisAberto ? ' ativo' : ''}`}
+            aria-expanded={maisAberto}
+            aria-controls="menu-mais"
+            aria-label="Mais ferramentas"
+            onClick={() => setMaisAberto((v) => !v)}
+          >
+            <IconeMais />
+          </button>
+        </span>
+      </header>
+
+      {/* Celular: barra de baixo com as cinco áreas; Registrar fica flutuante em qualquer área */}
       <nav className="nav" aria-label="Principal no celular">
-        {barra.slice(0, 2).map((t) => (
-          <NavLink key={t.rota} to={t.rota} end={t.rota === '/'} className={classe}>
-            {t.icone} {t.nome}
-          </NavLink>
-        ))}
-        <button type="button" className="fab" onClick={() => abrir()} aria-label="Registrar estudo">
-          <span className="fab-circulo">
-            <IconeSomar />
-          </span>
-          Registrar
-        </button>
-        {barra.slice(2).map((t) => (
-          <NavLink key={t.rota} to={t.rota} className={classe}>
-            {t.icone} {t.nome}
-          </NavLink>
-        ))}
-        <button
-          className={`mais${emOutra || maisAberto ? ' ativo' : ''}`}
-          aria-expanded={maisAberto}
-          aria-controls="menu-mais"
-          onClick={() => setMaisAberto((v) => !v)}
-        >
-          <IconeMais /> Mais
-        </button>
+        {AREAS.map((a) => linkDaArea(a, 'item-barra'))}
       </nav>
+      <button type="button" className="fab-flutuante" onClick={() => abrir()} aria-label="Registrar estudo">
+        <IconeSomar />
+      </button>
 
       {maisAberto && (
         <>
           <div className="veu" onClick={() => setMaisAberto(false)} />
-          <div id="menu-mais" className="menu-mais" role="menu">
+          <div id="menu-mais" className="menu-mais menu-ferramentas" role="menu">
             <SeletorPlano />
-            {GRUPOS.map((g) => {
-              const itens = foraDaBarra.filter((t) => t.grupo === g)
-              if (!itens.length) return null
-              return (
-                <div key={g} className="grupo-nav">
-                  <div className="grupo-titulo">{g}</div>
-                  {itens.map((t) => (
-                    <NavLink key={t.rota} to={t.rota} className={classe} role="menuitem">
-                      {t.icone}
-                      <span className="item-texto">
-                        {t.nome}
-                        <small>{t.descricao}</small>
-                      </span>
-                    </NavLink>
-                  ))}
-                </div>
-              )
-            })}
             <button
               type="button"
               className="como-usar"
@@ -234,18 +286,17 @@ function Casca() {
       )}
 
       <main className="conteudo">
+        <SubmenuDaArea area={area} />
         <AvisoCopia />
         <Routes>
-          {TELAS.map((t) => (
-            <Route key={t.rota} path={t.rota} element={t.elemento} />
+          {ROTAS.map((r) => (
+            <Route key={r} path={r} element={ELEMENTOS[r]} />
           ))}
-          <Route path="/atencao" element={<Atencao />} />
-          <Route path="/importar" element={<ImportarAssistente />} />
-          <Route path="/tec-planilha" element={<TecPlanilha />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
 
+      {buscaAberta && <BuscaGlobal fechar={() => setBuscaAberta(false)} />}
       {tour && <BoasVindas fechar={fecharTour} />}
       <AvisoMarco />
     </div>

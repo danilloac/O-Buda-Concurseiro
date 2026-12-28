@@ -58,6 +58,8 @@ const PARES: [string, string, number][] = [
   ['primaria', 'primaria-suave', 4.5],
   ['sobre-primaria', 'primaria', 4.5],
   ['sobre-acao', 'acao', 4.5],
+  // botão "Iniciar estudo" no cartão escuro do Próximo estudo (texto da cor do próprio cartão sobre o tom claro da ação; texto branco do cartão)
+  ['marca-escura', 'acao-no-escuro', 4.5],
   ['sobre-acao', 'acao-hover', 4.5],
   ['acao-tx', 'superficie', 4.5],
   ['acao-tx', 'fundo', 4.5],
@@ -98,7 +100,7 @@ describe('contraste das oito combinações de paleta e modo', () => {
   }
 
   it('cada paleta define todos os tokens, claro e escuro', () => {
-    const obrigatorios = ['fundo', 'superficie', 'superficie-2', 'superficie-3', 'borda', 'borda-forte', 'texto', 'texto-2', 'texto-3', 'primaria', 'primaria-hover', 'primaria-suave', 'sobre-primaria', 'acao', 'acao-hover', 'sobre-acao', 'acao-suave', 'acao-tx', 'foco', 'selecionado', 'marca-escura', 'seg-ativo']
+    const obrigatorios = ['fundo', 'superficie', 'superficie-2', 'superficie-3', 'borda', 'borda-forte', 'texto', 'texto-2', 'texto-3', 'primaria', 'primaria-hover', 'primaria-suave', 'sobre-primaria', 'acao', 'acao-hover', 'sobre-acao', 'acao-suave', 'acao-tx', 'foco', 'selecionado', 'marca-escura', 'acao-no-escuro', 'seg-ativo']
     for (const p of PALETAS) {
       for (const escuro of [false, true]) {
         const proprios = new Map<string, string>()
