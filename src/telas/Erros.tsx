@@ -138,7 +138,7 @@ export function Erros() {
                 <span className="ep-detalhe discreto">
                   {m.noCaderno} {daPlanilha ? 'erradas' : 'no caderno'} ({fmtPct(m.pctErros)} dos erros
                   {m.pctProva !== null ? `, ${fmtPct(m.pctProva)} da prova` : ''})
-                  {daPlanilha ? '' : ` · ${m.recorrentes} recorrentes · refazendo acerta ${fmtPct(m.acertoRefazer)}`}
+                  {daPlanilha ? '' : ` · ${m.recorrentes} recorrente${m.recorrentes === 1 ? '' : 's'} · refazendo acerta ${fmtPct(m.acertoRefazer)}`}
                 </span>
               </li>
             )

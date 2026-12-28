@@ -33,8 +33,8 @@ export function GiroFechadoAviso({ m, fechar }: { m: MudancasDoGiro; fechar: () 
       <div className="folha giro-fechado-aviso" role="dialog" aria-modal="true" aria-labelledby="gfa-titulo" tabIndex={-1} ref={ref}>
         <div className="folha-cabeca">
           <div>
-            <div className="discreto">Giro {m.numero} fechado</div>
-            <h2 id="gfa-titulo">O que mudou para o Giro {m.proximo}</h2>
+            <div className="discreto">Ciclo {m.numero} fechado</div>
+            <h2 id="gfa-titulo">O que mudou para o Ciclo {m.proximo}</h2>
           </div>
           <button type="button" className="fechar" aria-label="Fechar" onClick={fechar}>
             ×

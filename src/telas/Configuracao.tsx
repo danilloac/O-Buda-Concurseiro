@@ -155,7 +155,7 @@ export function Configuracao() {
             <Numero rotulo="Dificuldade ×" valor={p.multDificuldade} passo={0.05} onValor={(v) => par({ multDificuldade: v })} />
           </div>
           <p className="discreto cfg-nota">
-            Por giro: {tempo.ineditas} min de inéditas (repartidos pelo peso e pela dificuldade de cada matéria), {tempo.revisao} min de revisão e {tempo.erros} min de
+            Por ciclo: {tempo.ineditas} min de inéditas (repartidos pelo peso e pela dificuldade de cada matéria), {tempo.revisao} min de revisão e {tempo.erros} min de
             caderno de erros. No dia, a mesma divisão vale para as horas de hoje.
           </p>
         </section>

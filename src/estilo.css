@@ -480,6 +480,7 @@ svg { flex: none; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
   font-size: var(--t-xs); font-weight: 600; background: var(--superficie-2); color: var(--texto-2); white-space: nowrap;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
 .chip.primaria { background: var(--primaria-suave); color: var(--primaria); }
 .chip.acento { background: var(--acento-suave); color: var(--acento-tx); }
@@ -626,7 +627,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
 @media (min-width: 720px) { .resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .resumo div { background: var(--superficie-2); border-radius: var(--r-md); padding: var(--e3) 14px; min-width: 0; }
-.resumo b { display: block; font-family: var(--fonte-titulo); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.resumo b { display: block; overflow-wrap: anywhere; font-family: var(--fonte-titulo); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .resumo span { font-size: var(--t-xs); color: var(--texto-2); line-height: 1.35; display: block; }
 .resumo .resumo-tempos { display: inline-flex; margin-top: 6px; }
 .resumo .resumo-tempos span { display: inline-flex; line-height: 1.2; }
@@ -1089,6 +1090,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .tq-linha input:focus-visible { outline: none; border-color: var(--primaria); box-shadow: var(--anel-foco); }
 .segmentado.mini { flex-wrap: nowrap; }
 .segmentado.mini button { flex: 1; min-height: 32px; padding: 4px 10px; }
+@media (max-width: 440px) { .segmentado.mini button { min-width: 0; padding: 4px 6px; font-size: var(--t-sm); } }
 .tp-ajuste { display: flex; gap: var(--e1); }
 .tp-ajuste .botao { min-width: 36px; padding: 4px 0; }
 .tp-linha > span:nth-child(3), .tp-linha > span:nth-child(4), .tp-cab > span:nth-child(3), .tp-cab > span:nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
@@ -1276,7 +1278,13 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .foco .foco-modos { background: rgb(255 255 255 / 8%); flex-wrap: nowrap; }
 .foco .foco-modos button { color: rgb(241 238 248 / 75%); padding-inline: var(--e3); }
 .foco .foco-modos button[aria-checked='true'] { background: #f1eef8; color: #17132b; }
-@media (max-width: 380px) { .foco .foco-modos button { padding-inline: var(--e2); font-size: 12px; } }
+@media (max-width: 440px) {
+  /* Três botões redondos mais os três modos não cabem numa linha só: os modos descem para uma linha própria. */
+  .foco-topo { flex-wrap: wrap; justify-content: flex-end; }
+  .foco-topo > .foco-icone:first-child { margin-right: auto; }
+  .foco .foco-modos { order: 3; flex: 1 1 100%; }
+  .foco .foco-modos button { flex: 1; }
+}
 .foco-meio { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--e5) 0; }
 .foco-sobre { font-size: var(--t-sm); opacity: 0.7; }
 .foco-titulo { margin: var(--e1) 0 2px; font-size: 26px; color: #fff; line-height: 1.2; }
@@ -1604,7 +1612,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .tec-pop p { margin: 0; font-size: var(--t-sm); }
 .tec-pop code { font-size: var(--t-sm); background: var(--superficie-2); padding: 2px 6px; border-radius: 6px; }
 .veu.transparente { background: transparent; animation: none; }
-.topo-chips { display: flex; gap: var(--e2); flex-wrap: wrap; align-items: center; } .topo-chips a.chip { text-decoration: none; }
+.topo-chips { display: flex; gap: var(--e2); flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; } .topo-chips a.chip { text-decoration: none; }
 button.link-discreto { border: 0; background: transparent; padding: 2px 0; cursor: pointer; font-family: inherit; }
 .seletor-plano select { min-height: 38px; padding: 6px 10px; font-size: var(--t-sm); font-weight: 600; }
 .materia-detalhe textarea { resize: vertical; }
@@ -2070,6 +2078,7 @@ a.sessao { text-decoration: none; }
 /* Constância: 30 dias, mês e ano */
 .seg-modos { display: inline-flex; border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; }
 .seg-modos button { border: 0; background: transparent; padding: 5px 12px; font: inherit; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
+@media (max-width: 440px) { .seg-modos { max-width: 100%; } .seg-modos button { padding-inline: 9px; } }
 .seg-modos button.ativo { background: var(--primaria); color: var(--sobre-primaria); font-weight: 700; }
 .constancia-periodo { margin-bottom: var(--e2); }
 .cal-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); margin-bottom: var(--e3); }

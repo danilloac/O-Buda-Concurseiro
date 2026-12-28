@@ -200,23 +200,23 @@ export function Indicadores() {
         >
           <ul className="ind-lista">
             <li>
-              <b>{erros.persistem.length}</b> seguem com erros nos dois períodos
+              <b>{erros.persistem.length}</b> {erros.persistem.length === 1 ? 'segue' : 'seguem'} com erros nos dois períodos
               {erros.persistem.slice(0, 3).map((a) => (
                 <span key={a.chave} className="discreto ind-detalhe">
-                  {a.nome} ({nomes.get(a.materiaId) ?? ''}): {a.errosAnterior} → {a.errosAtual} erros
+                  {a.nome} ({nomes.get(a.materiaId) ?? ''}): {a.errosAnterior} → {a.errosAtual} {a.errosAtual === 1 ? 'erro' : 'erros'}
                 </span>
               ))}
             </li>
             <li>
-              <b>{erros.superados.length}</b> superados (voltaram à meta)
+              <b>{erros.superados.length}</b> {erros.superados.length === 1 ? 'superado' : 'superados'} (voltaram à meta)
               {erros.superados.slice(0, 3).map((a) => (
                 <span key={a.chave} className="discreto ind-detalhe">
-                  {a.nome}: {a.errosAnterior} → {a.errosAtual} erros
+                  {a.nome}: {a.errosAnterior} → {a.errosAtual} {a.errosAtual === 1 ? 'erro' : 'erros'}
                 </span>
               ))}
             </li>
             <li>
-              <b>{erros.novos.length}</b> novos neste período
+              <b>{erros.novos.length}</b> {erros.novos.length === 1 ? 'novo' : 'novos'} neste período
               {erros.novos.slice(0, 3).map((a) => (
                 <span key={a.chave} className="discreto ind-detalhe">
                   {a.nome}: {a.errosAtual} erros em {a.questoesAtual} questões
