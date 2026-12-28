@@ -1,4 +1,5 @@
-import { pctDosItens, rascunhoDoEstado, type MateriaRascunho } from './importacao'
+import { rascunhoDoEstado, type MateriaRascunho } from './importacao'
+import { partesDosItens, type FonteIncidencia } from './incidencia'
 import { estruturaDaProva, type EstruturaProva } from './notaSimulada'
 import type { EstadoApp } from './tipos'
 
@@ -9,7 +10,7 @@ import type { EstadoApp } from './tipos'
 /** Parte dos pontos que define a Zona de pontos: as matérias e os tópicos que, juntos, valem metade da prova. */
 export const LIMIAR_DINHEIRO = 0.5
 
-export type FonteTopicos = 'incidencia' | 'relevancia' | 'igual'
+export type FonteTopicos = FonteIncidencia
 
 export interface TopicoPrevisto {
   materia: string
@@ -98,10 +99,7 @@ export function mapaDePontos(materiasRascunho: MateriaRascunho[], estrutura?: Es
   // dela pesariam como se fossem questões). Sem quadro nenhum, os itens servem de estimativa.
   const algumQuadro = !estrutura && comItens.some((m) => m.questoes !== null && m.questoes > 0)
   const base = comItens.map((m) => {
-    const contadas = m.itens.reduce((s, i) => s + i.incid, 0)
-    const temRelev = m.itens.some((i) => (i.relev ?? 0) > 0)
-    const fonte: FonteTopicos = contadas > 0 ? 'incidencia' : temRelev ? 'relevancia' : 'igual'
-    const pct = fonte === 'igual' ? m.itens.map(() => 1 / m.itens.length) : pctDosItens(m)
+    const { contadas, fonte, partes: pct } = partesDosItens(m.itens)
     const est = porNome.get(m.nome)
     const questoes = est ? est.questoes : m.questoes
     const pontos = est ? est.questoes * est.valor : (m.questoes ?? (algumQuadro ? 0 : m.itens.length)) * (m.peso || 1)

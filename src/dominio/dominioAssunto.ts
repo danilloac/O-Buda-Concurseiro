@@ -9,7 +9,8 @@ import {
 } from './dominioMateria'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { linhasDoGiro } from './giro'
-import { faixaDoItem, pctDosItens, type Faixa } from './importacao'
+import { faixaDoItem, type Faixa } from './importacao'
+import { partesDosItens } from './incidencia'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import type { EstadoApp } from './tipos'
 
@@ -107,11 +108,7 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
       contagens.set(eq.item.n, x)
     }
 
-    const pct = pctDosItens({ itens: itens.map((i) => ({ incid: i.incid ?? 0, relev: i.relev ?? null })) })
-    const contadas = itens.reduce((s, i) => s + (i.incid ?? 0), 0)
-    const temRelev = itens.some((i) => (i.relev ?? 0) > 0)
-    const fonte: FonteTopicos = contadas > 0 ? 'incidencia' : temRelev ? 'relevancia' : 'igual'
-    const partes = fonte === 'igual' ? itens.map(() => 1 / itens.length) : pct
+    const { fonte, partes } = partesDosItens(itens)
     const comParte = partes.filter((p) => p > 0).length || itens.length
     const l = linhas.find((y) => y.materia.id === m.id)
     const horas = Math.max(ESFORCO_MINIMO_MIN, (l?.metas.ideal ?? 0) / comParte) / 60

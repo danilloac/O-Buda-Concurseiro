@@ -56,9 +56,14 @@ export function PontosDaProva() {
           <div className="sobre">{estado.parametros.concurso}</div>
           <h1>Pontos da prova</h1>
         </div>
-        <Link className="botao secundario pequeno" to="/importar">
-          Subir provas ou edital
-        </Link>
+        <div className="acoes-form">
+          <Link className="botao secundario pequeno" to="/central?aba=provas">
+            Gerenciar provas na Central
+          </Link>
+          <Link className="botao secundario pequeno" to="/importar">
+            Subir provas ou edital
+          </Link>
+        </div>
       </header>
       <IntroTela id="pontos-da-prova" titulo="Onde a nota se decide">
         <p>

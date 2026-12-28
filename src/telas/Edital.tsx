@@ -10,6 +10,7 @@ import { CORTE_NUCLEO } from '../dominio/importacao'
 import { linhasDoEdital, ordenarItens, passaNoFiltro, resumoDoEdital, ROTULO_PRIORIDADE, type FiltroAprendizado, type LinhaEdital, type OrdemEdital } from '../dominio/editalInteligente'
 import { fmtMin } from '../dominio/evolucao'
 import { hojeISO } from '../dominio/datas'
+import { versaoEmVigor } from '../dominio/centralEdital'
 
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
@@ -65,6 +66,7 @@ function Trilho({ c, total }: { c: Contagem; total: number }) {
 export function Edital() {
   const { estado, atualizar } = useEstado()
   const { estado: lido } = useVisaoConcursos()
+  const versao = useMemo(() => (estado.central?.versoes.length ? versaoEmVigor(estado) : null), [estado])
   const [recorte, setRecorte] = useState<Recorte>('todos')
   const EDITAL = estado.editalItens
   const concursos = useMemo(() => concursosDoEdital(EDITAL), [EDITAL])
@@ -123,6 +125,9 @@ export function Edital() {
           <div className="acoes-form">
             <Link className="botao secundario pequeno" to="/pontos-da-prova">
               Onde estão os pontos
+            </Link>
+            <Link className="botao secundario pequeno" to="/central?aba=editais">
+              {versao ? `Versão: ${versao.rotulo}` : 'Central de Inteligência'}
             </Link>
             <Link className="botao secundario pequeno" to="/importar">
               Importar ou revisar edital

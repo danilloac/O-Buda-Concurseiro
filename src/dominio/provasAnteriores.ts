@@ -22,6 +22,11 @@ export interface FichaProva {
   anuladas: number
   /** De onde vieram as contagens (IA, Tec, à mão…). */
   fonte: string
+  /** Versão ou tipo do caderno (A, B, branco…). Cadernos da mesma aplicação repetem as questões. */
+  caderno?: string
+  /** Área, especialidade e escolaridade do cargo, quando a prova informa. */
+  especialidade?: string
+  escolaridade?: string
 }
 
 export interface ProvaAnterior extends FichaProva {
@@ -30,6 +35,18 @@ export interface ProvaAnterior extends FichaProva {
   semDados?: boolean
   /** nº do item do edital → questões que a prova cobrou nele. */
   contagens: Record<number, number>
+  /** false = a prova fica guardada mas não entra na incidência deste plano. Ausente = entra. */
+  ativa?: boolean
+  /** Quando entrou na Central (AAAA-MM-DD). */
+  adicionadaEm?: string
+  /** Impressão digital do conteúdo importado: o mesmo documento importado de novo é reconhecido por ela. */
+  hash?: string
+  /** O texto das contagens como foi importado (para reprocessar contra o edital atual). */
+  bruto?: string
+  /** nº do item → confiança da classificação (1 = código ou correção manual; menor = ligada pelo texto). */
+  confianca?: Record<number, number>
+  /** Quando o gabarito (anuladas) foi dado ou atualizado pela última vez (AAAA-MM-DD). */
+  gabaritoEm?: string
 }
 
 /** A mesma prova ainda no rascunho do assistente: as contagens vão por matéria + item (chaveItem). */
@@ -221,9 +238,10 @@ function cargoParecido(a: string, b: string): boolean {
 
 // ---------------------------------------------------------------- filtro
 
-export type MotivoFora = 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período'
+export type MotivoFora = 'desativada' | 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período'
 
 export function motivoDeFora(p: ProvaAnterior, f: FiltroProvas): MotivoFora | null {
+  if (p.ativa === false) return 'desativada'
   if (semDadosDaProva(p)) return f.semDados ? null : 'sem dados'
   const fora = (campo: 'banca' | 'cargo' | 'orgao', lista: string[]) => lista.length > 0 && !lista.map(norm).includes(norm(p[campo]))
   if (fora('banca', f.bancas)) return 'banca'

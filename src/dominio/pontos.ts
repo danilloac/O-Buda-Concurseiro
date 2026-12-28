@@ -1,3 +1,4 @@
+import { partesDosItens } from './incidencia'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { regrasDe, type ResultadoNota } from './notaSimulada'
 import type { EstadoApp, ItemEdital } from './tipos'
@@ -43,15 +44,10 @@ function pesoDosItens(itens: ItemEdital[]): Map<number, number> {
   const porMateria = new Map<string, ItemEdital[]>()
   for (const i of itens) porMateria.set(i.materiaId, [...(porMateria.get(i.materiaId) ?? []), i])
   for (const lista of porMateria.values()) {
-    const comPct = lista.filter((i) => typeof i.pct === 'number' && i.pct > 0)
-    const somaIncid = lista.reduce((s, i) => s + (i.incid ?? 0), 0)
-    for (const i of lista) {
-      let p: number
-      if (comPct.length) p = i.pct ?? 0
-      else if (somaIncid > 0) p = (i.incid ?? 0) / somaIncid
-      else p = 1 / lista.length
-      out.set(i.n, p)
-    }
+    // A parte já gravada no item (edital importado ou planilha) vale primeiro; sem ela, a regra única da incidência.
+    const comPct = lista.some((i) => typeof i.pct === 'number' && i.pct > 0)
+    const { partes } = partesDosItens(lista)
+    lista.forEach((i, k) => out.set(i.n, comPct ? (i.pct ?? 0) : partes[k]))
   }
   return out
 }

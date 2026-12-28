@@ -1,7 +1,7 @@
 import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { strFromU8, unzipSync } from 'fflate'
+import { lerArquivoComoAbas as lerArquivo } from '../dados/arquivoPlanilha'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
@@ -9,7 +9,6 @@ import { fmtPct } from '../dominio/log'
 import {
   COLUNAS_VAZIAS,
   ID_NOVA,
-  abasDoXlsx,
   aplicarPlanilha,
   aplicarPlanilhaEmOutro,
   lerCsv,
@@ -37,27 +36,6 @@ const lerDestinos = (): Destinos => {
   } catch {
     return {}
   }
-}
-
-/** Texto de um CSV salvo em UTF-8 ou no padrão do Excel no Windows. */
-function decodificar(buf: ArrayBuffer): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buf)
-  } catch {
-    return new TextDecoder('windows-1252').decode(buf)
-  }
-}
-
-async function lerArquivo(f: File): Promise<Aba[]> {
-  const buf = await f.arrayBuffer()
-  const bytes = new Uint8Array(buf)
-  // .xlsx é um zip (começa com "PK").
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-    const zip = unzipSync(bytes, { filter: (a) => a.name.endsWith('.xml') || a.name.endsWith('.rels') })
-    return abasDoXlsx(Object.fromEntries(Object.entries(zip).map(([k, v]) => [k, strFromU8(v)])))
-  }
-  if (/\.xls$/i.test(f.name)) throw new Error('Arquivo .xls antigo: salve como .xlsx ou .csv e tente de novo.')
-  return [{ nome: f.name, linhas: lerCsv(decodificar(buf)) }]
 }
 
 const PAPEIS: { chave: keyof Colunas; nome: string; opcional?: boolean }[] = [

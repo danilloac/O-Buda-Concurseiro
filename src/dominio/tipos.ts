@@ -3,6 +3,7 @@
 // Diário (giro atual), Histórico (giros fechados) e Revisão (fila de teoria).
 
 import type { CriterioProvas, ProvaAnterior } from './provasAnteriores'
+import type { DadosCentral } from './central'
 
 export type NivelExperiencia = 'Iniciante' | 'Intermediário' | 'Avançado'
 export type NivelMateria = 'Facilidade' | 'Dificuldade' | 'Lei seca'
@@ -283,6 +284,8 @@ export interface EstadoApp {
   provasAnteriores?: ProvaAnterior[]
   /** Filtros e pesos que valem para o plano (a incidência dos itens é derivada deles). Ausente = todas as provas, peso igual. */
   criterioProvas?: CriterioProvas
+  /** Central de Inteligência: histórico de atualizações e versões do edital. Ausente = nada registrado ainda. */
+  central?: DadosCentral
   parametros: Parametros
   provas: Prova[]
   materias: Materia[]
