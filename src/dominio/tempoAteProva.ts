@@ -4,6 +4,8 @@ import { prioridadesDasMaterias, pontosPorHora } from './dominioMateria'
 import { planosDeRecuperacao } from './recuperacao'
 import { DIAS_SEM_SIMULADO, materiasEmRisco, proximaProva } from './retaFinal'
 import { minutosNoDia } from './sessoes'
+import { planosEmFoco } from './multiConcurso'
+import type { Cofre } from './planos'
 import type { EstadoApp, Prova } from './tipos'
 
 /**
@@ -130,4 +132,66 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
     if (diasComTempo > 0) frases.push(`Somar cerca de ${fmtMin(Math.ceil((necessario - disponivel) / diasComTempo / 5) * 5)} por dia nos ${diasComTempo} ${diasComTempo === 1 ? 'dia' : 'dias'} com tempo fecha a conta.`)
   }
   return { prova: p.prova, dias: p.dias, disponivel, diasComTempo, necessario, demandas, incompleto, cabe, ciclosQueCabem, minutosDoCiclo, emRisco: Object.values(risco).filter((v, i, a) => a.indexOf(v) === i), frases }
+}
+
+// ----------------------------------------------------------------------------- vários concursos (seção 23)
+
+export interface LinhaTempoConjunto {
+  id: string
+  nome: string
+  dataProva: string
+  dias: number
+  /** O que o plano pede até a prova dele (mesma conta de tempoAteProva, sobre o estado do próprio plano). */
+  necessario: number
+  /** Soma do que este plano e os que têm prova antes pedem. */
+  acumulado: number
+  /** Minutos livres da rotina até a véspera desta prova. */
+  disponivelAte: number
+  /** Positivo = sobra; negativo = falta. */
+  folga: number
+  cabe: boolean
+  incompleto: boolean
+}
+
+export interface TempoConjunto {
+  linhas: LinhaTempoConjunto[]
+  /** Planos em foco sem prova com data: não entram na conta. */
+  semData: string[]
+  cabeTudo: boolean
+  frases: string[]
+}
+
+/**
+ * Tempo até as provas de todos os concursos em foco (Concursos). Uma pessoa só tem uma rotina: o tempo livre é o da
+ * rotina do plano ativo, e cada prova precisa que a soma do que ela e as anteriores pedem caiba até a sua véspera.
+ * Limite: um assunto comum a dois planos pode ser contado nos dois pedidos, então o total tende a ser maior que o real.
+ * Devolve null quando não há dois ou mais concursos em foco (vale então tempoAteProva do plano ativo).
+ */
+export function tempoConjunto(c: Cofre, hoje: string): TempoConjunto | null {
+  const foco = planosEmFoco(c, hoje)
+  if (foco.length < 2) return null
+  const semData: string[] = []
+  const comTempo = foco
+    .map((p) => ({ p, t: tempoAteProva(p.estado, hoje) }))
+    .filter((x) => {
+      if (!x.t) semData.push(x.p.nome)
+      return !!x.t
+    })
+    .sort((a, b) => a.t!.dias - b.t!.dias)
+  if (comTempo.length < 2) return null
+  let acumulado = 0
+  const linhas: LinhaTempoConjunto[] = comTempo.map(({ p, t }) => {
+    acumulado += t!.necessario
+    const disponivelAte = tempoLivreAte(c.atual, hoje, somarDias(t!.prova.data, -1)).minutos
+    return { id: p.id, nome: p.nome, dataProva: t!.prova.data, dias: t!.dias, necessario: t!.necessario, acumulado, disponivelAte, folga: disponivelAte - acumulado, cabe: acumulado <= disponivelAte, incompleto: t!.incompleto }
+  })
+  const cabeTudo = linhas.every((l) => l.cabe)
+  const frases: string[] = []
+  const primeira = linhas.find((l) => !l.cabe)
+  if (cabeTudo) frases.push('A rotina cobre as pendências de todas as provas em foco, uma depois da outra.')
+  else if (primeira) frases.push(`Não cabe até ${dm(primeira.dataProva)} (${primeira.nome}): pedem ${fmtMin(primeira.acumulado)} somando as provas até essa e a rotina deixa ${fmtMin(primeira.disponivelAte)}. Falta ${fmtMin(primeira.acumulado - primeira.disponivelAte)}.`)
+  if (linhas.some((l) => l.incompleto)) frases.push('Algum concurso tem itens sem estimativa de tempo (simulados sem histórico): os totais são um mínimo.')
+  if (semData.length) frases.push(`Sem data de prova, fora da conta: ${semData.join(', ')}.`)
+  frases.push('Assuntos comuns a dois concursos podem estar contados nos dois pedidos, então o total pode estar um pouco acima do real.')
+  return { linhas, semData, cabeTudo, frases }
 }

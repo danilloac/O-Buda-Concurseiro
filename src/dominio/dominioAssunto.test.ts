@@ -14,6 +14,8 @@ function comEdital(incid: [number, number, number, number] = [6, 3, 1, 0]): { e:
   const item = (n: number, texto: string, incid: number): ItemEdital => ({ n, bloco: '', materiaId: m.id, item: texto, edital: '', nivel: 1, incid })
   const e: EstadoApp = {
     ...e0,
+    // Só a matéria do teste fica na prova: matéria sem itens mas com questões informadas também entra no total (mapaDoEstado).
+    materias: e0.materias.map((x) => (x.id === m.id ? x : { ...x, questoesProva: null })),
     giro: { ...e0.giro, inicio: '2026-12-21', marcacoes: {}, errosMin: 0 },
     sessoes: [],
     agendadas: [],

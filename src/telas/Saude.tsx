@@ -4,7 +4,7 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { hojeISO } from '../dominio/datas'
 import { qualidadeDosDados } from '../dominio/qualidadeDados'
-import { fmtMin, tempoAteProva } from '../dominio/tempoAteProva'
+import { fmtMin, tempoAteProva, tempoConjunto } from '../dominio/tempoAteProva'
 import { saudeDaPreparacao, type Indicador, type SituacaoSaude } from '../dominio/saude'
 
 const SELO: Record<SituacaoSaude, { texto: string; classe: string }> = {
@@ -41,7 +41,7 @@ function CartaoIndicador({ i }: { i: Indicador }) {
 
 /** Visão única da preparação: cada indicador, o que está errado e a tela que resolve. */
 export function Saude() {
-  const { estado } = useEstado()
+  const { estado, cofre } = useEstado()
   const hoje = hojeISO()
   const saude = useMemo(() => saudeDaPreparacao(estado, hoje), [estado, hoje])
   const c = saude.contagem
@@ -49,6 +49,7 @@ export function Saude() {
   const [todas, setTodas] = useState(false)
   const qualidade = useMemo(() => qualidadeDosDados(estado, hoje), [estado, hoje])
   const tempo = useMemo(() => tempoAteProva(estado, hoje), [estado, hoje])
+  const conjunto = useMemo(() => tempoConjunto(cofre, hoje), [cofre, hoje])
   return (
     <>
       <header className="topo">
@@ -73,6 +74,25 @@ export function Saude() {
       </section>
 
 
+      {conjunto && (
+        <section className="cartao" id="tempo-conjunto">
+          <div className="secao-titulo">
+            <h2>Tempo até as provas em foco</h2>
+            <span className="chip">{conjunto.linhas.length} concursos</span>
+          </div>
+          {conjunto.frases.map((f) => (
+            <p key={f} className="discreto">{f}</p>
+          ))}
+          <ul className="lista-simples">
+            {conjunto.linhas.map((l) => (
+              <li key={l.id}>
+                <strong>{l.nome}</strong> · prova em {l.dias} {l.dias === 1 ? 'dia' : 'dias'}: pede {fmtMin(l.necessario)} (com as anteriores, {fmtMin(l.acumulado)}) e há {fmtMin(l.disponivelAte)} livres.{' '}
+                <span className="discreto">{l.cabe ? `Sobra ${fmtMin(l.folga)}.` : `Falta ${fmtMin(-l.folga)}.`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {tempo && (
         <section className="cartao" id="tempo">
           <div className="secao-titulo">

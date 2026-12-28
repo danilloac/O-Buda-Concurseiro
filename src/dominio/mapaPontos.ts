@@ -83,7 +83,12 @@ export function repartirInteiros(fracoes: number[], total: number): number[] {
 /** Mapa de pontos do plano, sobre a estrutura única da prova (mesmas questões, pesos e blocos da Nota simulada). */
 export function mapaDoEstado(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada' | 'provas' | 'parametros'> & Partial<EstadoApp>): MapaPontos {
   const est = estruturaDaProva(e)
-  return mapaDePontos(rascunhoDoEstado(e as EstadoApp).materias, est)
+  const materias = rascunhoDoEstado(e as EstadoApp).materias
+  // Matéria com questões na prova mas sem itens do edital não vem no rascunho; entra aqui para o total bater com a Nota simulada.
+  for (const x of est.materias.values()) {
+    if (x.questoes > 0 && !x.baseEhItens && !materias.some((m) => m.nome === x.materia.nome)) materias.push({ nome: x.materia.nome, bloco: x.bloco, itens: [], questoes: x.questoes, peso: x.peso })
+  }
+  return mapaDePontos(materias, est)
 }
 
 /**
@@ -94,7 +99,9 @@ export function mapaDePontos(materiasRascunho: MateriaRascunho[], estrutura?: Es
   const porNome = new Map<string, { questoes: number; valor: number; informada: boolean }>()
   if (estrutura) for (const x of estrutura.materias.values()) porNome.set(x.materia.nome, { questoes: x.questoes, valor: x.valorQuestao, informada: !x.baseEhItens })
   const doRascunho = estrutura ? materiasRascunho.filter((m) => porNome.has(m.nome)) : materiasRascunho
-  const comItens = doRascunho.filter((m) => m.itens.length)
+  // Com a estrutura da prova, matéria sem itens do edital mas com questões na prova também entra (senão o total
+  // ficaria menor que o da Nota simulada); ela só não tem tópicos para repartir.
+  const comItens = doRascunho.filter((m) => m.itens.length || (estrutura && (porNome.get(m.nome)?.questoes ?? 0) > 0))
   // Com o quadro de provas preenchido, matéria sem nº de questões não entra na conta (senão os itens
   // dela pesariam como se fossem questões). Sem quadro nenhum, os itens servem de estimativa.
   const algumQuadro = !estrutura && comItens.some((m) => m.questoes !== null && m.questoes > 0)
