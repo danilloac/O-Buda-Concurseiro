@@ -154,10 +154,10 @@ export function PontosDaProva() {
           <h3>O que cada número quer dizer</h3>
           <ul className="discreto">
             <li><b>Incidência observada</b>: questões que as provas anteriores cobraram em cada tópico (as provas e filtros acima).</li>
-            <li><b>Tendência</b>: se o assunto ganhou ou perdeu espaço nas provas recentes (taxa = questões ÷ total da prova). Falta de prova recente não é queda; sem provas datadas suficientes, fica inconclusiva. O detalhe com o gráfico está na Matriz de assuntos.</li>
+            <li><b>Tendência</b>: se o assunto ganhou ou perdeu espaço nas provas recentes (taxa = questões ÷ total da prova). Falta de prova recente não é queda; sem provas datadas suficientes, fica inconclusiva. O detalhe com o gráfico está em Central de Inteligência, aba Tendências.</li>
             <li><b>Previsão</b>: a incidência repartida nas questões do quadro de provas. É estimativa, não garantia.</li>
             <li><b>Peso do edital</b>: questões da matéria no quadro de provas vezes o peso dela.</li>
-            <li><b>Questões que você praticou</b>: o seu Log; aparece na Matriz de assuntos e no Edital, nunca entra na incidência.</li>
+            <li><b>Questões que você praticou</b>: o seu Log; aparece em Central de Inteligência, aba Prioridades, e no Edital, nunca entra na incidência.</li>
           </ul>
         </section>
       )}

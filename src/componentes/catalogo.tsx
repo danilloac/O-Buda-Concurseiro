@@ -21,6 +21,7 @@ import {
 } from './BlocosDasTelas'
 import type { Bloco } from './BlocosOrganizaveis'
 import { Pendencias } from './Pendencias'
+import { VisaoDesempenho } from './VisaoDesempenho'
 import { Recolhivel } from './Recolhivel'
 import { useEstado } from '../dados/Estado'
 import { linhasDoGiro, resumoDoGiro } from '../dominio/giro'
@@ -88,6 +89,7 @@ export const CATALOGO: Record<string, Def> = {
   'edital-visto': { titulo: 'Edital visto', largura: 'meia', de: 'Hoje', render: () => <EditalRecolhido /> },
   lembretes: { titulo: 'Lembretes', largura: 'meia', de: 'Hoje', render: () => <LembretesRecolhidos /> },
   tempo: { titulo: 'Tempo de estudo', largura: 'cheia', de: 'Painel', render: () => <TempoPeriodo /> },
+  visao: { titulo: 'Como estou indo', largura: 'cheia', de: 'Painel', render: () => <VisaoDesempenho /> },
   resumo: { titulo: 'Resumo geral', largura: 'cheia', de: 'Painel', render: () => <BlocoResumoPainel /> },
   graficos: { titulo: 'Questões e acerto por semana', largura: 'cheia', de: 'Painel', render: () => <BlocoGraficosPainel /> },
   'por-materia': { titulo: 'Acerto por matéria', largura: 'cheia', de: 'Painel', render: () => <BlocoAcertoPorMateria /> },
