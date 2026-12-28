@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
-import { pesosDasMaterias, retaFinalDe, situacaoDoSimulado } from '../dominio/retaFinal'
+import { retaFinalDe, situacaoDoSimulado } from '../dominio/retaFinal'
 
 /** Card da tela Hoje nas últimas semanas antes da prova do plano. Some fora da reta final. */
 export function CartaoRetaFinal() {
@@ -10,7 +10,7 @@ export function CartaoRetaFinal() {
   const reta = retaFinalDe(estado, hoje)
   if (!reta) return null
   const sim = situacaoDoSimulado(estado, hoje)
-  const zona = estado.materias.filter((m) => pesosDasMaterias(estado).get(m.id)?.dinheiro)
+  const risco = estado.materias.filter((m) => reta.emRisco[m.id])
   return (
     <section className="cartao reta-final" aria-label="Reta final">
       <div className="secao-titulo">
@@ -21,8 +21,8 @@ export function CartaoRetaFinal() {
       </div>
       <ul className="reta-linhas">
         <li>
-          Hoje o plano dá <b>{Math.round(reta.pctErros * 100)}%</b> do tempo ao caderno de erros e <b>{Math.round(reta.pctRevisao * 100)}%</b> à revisão. Sobra menos para matéria
-          nova, e ela segue o balanceamento de sempre (até 5 matérias, de 15 a 60 min cada).
+          Hoje o plano dá <b>{Math.round(reta.pctErros * 100)}%</b> do tempo ao caderno de erros ({reta.motivoErros}) e <b>{Math.round(reta.pctRevisao * 100)}%</b> à revisão (
+          {reta.motivoRevisao}). As matérias seguem o balanceamento de sempre (até 5 matérias, de 15 a 60 min cada).
         </li>
         <li>
           {sim.desde === null ? (
@@ -40,18 +40,14 @@ export function CartaoRetaFinal() {
           )}
         </li>
       </ul>
-      {zona.length > 0 && (
-        <>
-          <p className="discreto" style={{ margin: '0 0 4px' }}>
-            As matérias novas entram pela Zona de pontos (<Link to="/pontos-da-prova">ver Pontos da prova</Link>):
-          </p>
-          <ul className="reta-zona">
-            {zona.map((m) => (
-              <li key={m.id}>{m.nome}</li>
-            ))}
-          </ul>
-        </>
+      {risco.length > 0 && (
+        <p className="discreto" style={{ margin: '0 0 4px' }}>
+          Abaixo da nota mínima na <Link to="/nota-simulada">Nota simulada</Link> (eliminatório), vão na frente: {risco.map((m) => m.nome).join(', ')}.
+        </p>
       )}
+      <p className="discreto" style={{ margin: '0 0 4px' }}>
+        As matérias entram pelo retorno em pontos por hora, inclusive conteúdo novo quando compensa (veja em Por que esta? no Próximo). A Zona de pontos só desempata (<Link to="/pontos-da-prova">ver Pontos da prova</Link>).
+      </p>
       <p className="discreto cfg-nota" style={{ marginTop: 8 }}>
         Não quer este modo? Desligue em <Link to="/configuracao">Configuração</Link>.
       </p>
