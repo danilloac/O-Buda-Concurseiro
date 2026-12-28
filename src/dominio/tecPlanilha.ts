@@ -2,6 +2,7 @@ import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
 import { semAcento } from './importacao'
 import { pesoBruto } from './giro'
+import { aplicarCadernoDaTag, type LinhaCadernoTag } from './causasErros'
 import type { ErrosTec, EstadoApp, LogQuestao, Materia } from './tipos'
 
 /**
@@ -518,4 +519,20 @@ export function somarNaBase(base: EstadoApp['tecBase'], linhas: LogQuestao[]): E
     if (b) nova[k] = [b[0] + l.acertos, b[1] + l.resolvidas - l.acertos]
   }
   return nova
+}
+
+/**
+ * Planilha exportada do caderno de erros de uma tag (Teoria, Esqueci…): vira a causa dos erros, não questões novas.
+ * A planilha só traz o que já foi resolvido no caderno, então "no caderno" = acertos + erros dela.
+ * Linhas de matéria ignorada ou nova ficam de fora. Devolve o estado e quantas linhas entraram.
+ */
+export function aplicarPlanilhaDeTag(e: EstadoApp, tagId: string, linhas: LinhaTec[], destinos: Destinos, data: string): { estado: EstadoApp; topicos: number; erros: number } {
+  const lista: LinhaCadernoTag[] = []
+  for (const l of linhas) {
+    const id = destinos[l.materia]
+    if (!id || id === ID_NOVA || !e.materias.some((m) => m.id === id)) continue
+    const n = l.acertos + l.erros
+    if (n > 0) lista.push({ materiaId: id, topico: l.topico, noCaderno: n, refeitasAcertos: l.acertos, refeitasErros: l.erros })
+  }
+  return { estado: aplicarCadernoDaTag(e, tagId, lista, data), topicos: lista.length, erros: lista.reduce((s, l) => s + l.noCaderno, 0) }
 }

@@ -1,22 +1,49 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
-import { CAUSAS, confirmarSugestaoDeCausa, infoDaCausa, marcarCausa, removerCausa, resumoDasCausas, sugestoesDeCausa } from '../dominio/causasErros'
+import {
+  INTERVENCOES,
+  adicionarTag,
+  confirmarSugestaoDeCausa,
+  editarTag,
+  idDoLinkDoCaderno,
+  infoDaCausa,
+  marcarCausa,
+  podeRemoverTag,
+  removerCausa,
+  removerTag,
+  resumoDasCausas,
+  resumoDosCadernosPorTag,
+  sugestoesDeCausa,
+  tagsDe,
+} from '../dominio/causasErros'
+import { dataCurta } from '../dominio/datas'
 import { somarDias } from '../dominio/evolucao'
 import { fmtPct } from '../dominio/log'
 import type { CausaErro } from '../dominio/tipos'
 
 /** Botões para escolher a causa dos erros. Opcional: tocar de novo tira a escolha. */
 export function SeletorCausa({ valor, escolher, rotulo }: { valor: CausaErro | ''; escolher: (c: CausaErro | '') => void; rotulo: string }) {
+  const { estado } = useEstado()
+  const tags = tagsDe(estado)
+  const [mais, setMais] = useState(false)
+  const secundarias = tags.filter((t) => !t.principal)
+  // A causa já escolhida entre as secundárias não pode ficar escondida.
+  const mostrar = tags.filter((t) => t.principal || mais || t.id === valor)
   return (
     <div className="campo">
       <span id="rotulo-causa">{rotulo}</span>
       <div className="atalhos" role="group" aria-labelledby="rotulo-causa">
-        {CAUSAS.map((c) => (
+        {mostrar.map((c) => (
           <button key={c.id} type="button" className={valor === c.id ? 'ativo' : ''} aria-pressed={valor === c.id} title={c.nome} onClick={() => escolher(valor === c.id ? '' : c.id)}>
-            {c.curto}
+            {c.curto ?? c.nome}
           </button>
         ))}
+        {!mais && secundarias.some((t) => t.id !== valor) && (
+          <button type="button" className="link-discreto" onClick={() => setMais(true)}>
+            mais causas
+          </button>
+        )}
       </div>
     </div>
   )
@@ -29,6 +56,7 @@ export function CartaoCausas() {
   const [periodo, setPeriodo] = useState<'tudo' | '30' | '90'>('tudo')
   const [banca, setBanca] = useState('')
   const bancas = useMemo(() => [...new Set(estado.log.map((l) => (l.banca ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [estado.log])
+  const tags = tagsDe(estado)
   const resumo = useMemo(
     () => resumoDasCausas(estado, { desde: periodo === 'tudo' ? undefined : somarDias(hoje, -Number(periodo)), banca: banca || undefined }),
     [estado, periodo, banca, hoje],
@@ -55,6 +83,7 @@ export function CartaoCausas() {
         <h2>Por que você erra</h2>
         <span className="discreto">causa marcada à mão, opcional</span>
       </div>
+      <CadernosPorTag />
       {(bancas.length > 0 || resumo.marcados > 0) && (
         <div className="linha-campos">
           <label className="campo">
@@ -90,19 +119,20 @@ export function CartaoCausas() {
           <ul className="causas-lista">
             {resumo.porCausa.map((l) => (
               <li key={l.causa}>
-                <span className="cl-nome">{infoDaCausa(l.causa).nome}</span>
+                <span className="cl-nome">{infoDaCausa(l.causa, tags).nome}</span>
                 <span className="ep-trilho" aria-hidden="true">
                   <span className="ep-barra neutro" style={{ width: `${l.parte * 100}%` }} />
                 </span>
                 <span className="ep-valor">
                   {l.qtd} · {fmtPct(l.parte)}
+                  {l.doCaderno > 0 && <small className="discreto" title="Erros lidos do caderno da tag no Tec"> · {l.doCaderno} do Tec</small>}
                 </span>
               </li>
             ))}
           </ul>
           {resumo.predominante ? (
             <p>
-              <b>Predominante: {infoDaCausa(resumo.predominante).nome}.</b> {infoDaCausa(resumo.predominante).intervencao}
+              <b>Predominante: {infoDaCausa(resumo.predominante, tags).nome}.</b> {infoDaCausa(resumo.predominante, tags).intervencao}
               {resumo.provisorio && <span className="discreto"> Padrão provisório: só {resumo.marcados} erros com causa.</span>}
             </p>
           ) : (
@@ -111,6 +141,7 @@ export function CartaoCausas() {
         </>
       )}
       <p className="discreto legenda-meta">
+        {(periodo !== 'tudo' || banca) && (estado.causasCaderno?.length ?? 0) > 0 ? 'A causa lida dos cadernos do Tec não tem data nem banca por questão: fica de fora dos filtros de período e banca. ' : ''}
         {resumo.semCausa > 0 ? `${resumo.semCausa} de ${resumo.erros} erros do Log estão sem causa informada.` : resumo.erros > 0 ? 'Todos os erros do Log têm causa marcada.' : 'O Log não tem erros.'}
       </p>
 
@@ -122,7 +153,7 @@ export function CartaoCausas() {
             {sugestoes.slice(0, 5).map((s) => (
               <li key={s.materiaId + s.topico}>
                 <span>
-                  <b>{infoDaCausa(s.causa).nome}</b> ({s.confianca === 'media' ? 'confiança média' : 'confiança baixa'}) · {nomeMateria(s.materiaId)} · {s.topico} · {s.erros} {s.erros === 1 ? 'erro' : 'erros'}
+                  <b>{infoDaCausa(s.causa, tags).nome}</b> ({s.confianca === 'media' ? 'confiança média' : 'confiança baixa'}) · {nomeMateria(s.materiaId)} · {s.topico} · {s.erros} {s.erros === 1 ? 'erro' : 'erros'}
                   <br />
                   <small className="discreto">{s.evidencia}</small>
                 </span>
@@ -189,7 +220,7 @@ export function CartaoCausas() {
             {recentes.map((c) => (
               <li key={c.id}>
                 <span>
-                  {c.qtd} × {infoDaCausa(c.causa).curto.toLowerCase()} · {nomes.get(c.materiaId) ?? c.materiaId}
+                  {c.qtd} × {infoDaCausa(c.causa, tags).curto.toLowerCase()} · {nomes.get(c.materiaId) ?? c.materiaId}
                   {c.topico ? ` · ${c.topico}` : ''}
                 </span>
                 <button type="button" className="botao secundario pequeno" onClick={() => atualizar((e) => removerCausa(e, c.id))}>
@@ -201,5 +232,111 @@ export function CartaoCausas() {
         )}
       </details>
     </section>
+  )
+}
+
+
+/** Um caderno de erros do Tec por tag: link, intervenção na recuperação e o que a última leitura mostrou. */
+export function CadernosPorTag() {
+  const { estado, atualizar } = useEstado()
+  const resumos = resumoDosCadernosPorTag(estado)
+  const [novo, setNovo] = useState('')
+  const [aberto, setAberto] = useState(false)
+  const [todas, setTodas] = useState(false)
+  const colados = resumos.filter((r) => r.tag.principal && (r.tag.link ?? '').trim()).length
+  const principais = resumos.filter((r) => r.tag.principal).length
+  const lidos = resumos.filter((r) => r.leitura).length
+  const dm = (iso: string) => dataCurta(iso)
+  return (
+    <details className="cadernos-tag" open={aberto} onToggle={(ev) => setAberto((ev.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
+        <b>Cadernos de erros por tag</b>
+        <span className="discreto">
+          {' '}
+          · {colados} de {principais} links colados{lidos ? ` · ${lidos} lidos do Tec` : ''}
+        </span>
+      </summary>
+      <p className="discreto">
+        Crie no Tec um caderno de erros para cada tag e cole o link de cada um aqui. Quando o Claude ler as estatísticas do Tec, o app fica sabendo em que tópico você errou
+        e por quê. Essas questões já foram contadas no caderno da matéria: o caderno da tag só informa a causa, não soma questões nem muda o acerto, e ler de novo não duplica.
+      </p>
+      <ul className="tags-lista">
+        {resumos
+          .filter((r) => r.tag.principal || r.erros > 0 || (r.tag.link ?? '').trim() || todas)
+          .map((r) => {
+            const t = r.tag
+            const id = idDoLinkDoCaderno(t.link)
+            return (
+              <li key={t.id}>
+                <div className="tag-linha">
+                  <b>{t.nome}</b>
+                  <input
+                    className="filtro tag-link"
+                    type="url"
+                    inputMode="url"
+                    placeholder="Colar o link do caderno no Tec"
+                    aria-label={`Link do caderno ${t.nome}`}
+                    value={t.link ?? ''}
+                    onChange={(ev) => atualizar((e) => editarTag(e, t.id, { link: ev.target.value }))}
+                  />
+                  {(t.link ?? '').trim() && (
+                    <a className="botao secundario pequeno" href={t.link} target="_blank" rel="noreferrer">
+                      Abrir
+                    </a>
+                  )}
+                </div>
+                {(t.link ?? '').trim() && !id && <small className="erro">O link não parece de um caderno do Tec (…/cadernos/número).</small>}
+                <div className="tag-linha">
+                  <label className="campo tag-intervencao">
+                    <span>Na recuperação usa</span>
+                    <select value={t.intervencao} onChange={(ev) => atualizar((e) => editarTag(e, t.id, { intervencao: ev.target.value }))}>
+                      {INTERVENCOES.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {t.intervencao === 'diagnostico' && <small className="discreto">Sem intervenção escolhida: usa o diagnóstico.</small>}
+                </div>
+                <small className="discreto">
+                  {r.leitura
+                    ? `Lido do Tec em ${dm(r.leitura)}: ${r.erros} ${r.erros === 1 ? 'erro' : 'erros'} em ${r.topicos} ${r.topicos === 1 ? 'tópico' : 'tópicos'}; ${r.refeitasAcertos} já refeitos e acertados.`
+                    : 'Ainda não lido do Tec.'}
+                </small>
+                {podeRemoverTag(estado, t.id) && (
+                  <button type="button" className="link-discreto" onClick={() => atualizar((e) => removerTag(e, t.id))}>
+                    Remover tag
+                  </button>
+                )}
+              </li>
+            )
+          })}
+      </ul>
+      {!todas && resumos.some((r) => !r.tag.principal && !r.erros && !(r.tag.link ?? '').trim()) && (
+        <button type="button" className="link-discreto" onClick={() => setTodas(true)}>
+          Ver as causas anteriores (confusão, cálculo, aplicação, chute, tempo)
+        </button>
+      )}
+      <form
+        className="linha-campos"
+        onSubmit={(ev) => {
+          ev.preventDefault()
+          if (!novo.trim()) return
+          atualizar((e) => adicionarTag(e, novo).estado)
+          setNovo('')
+          setAberto(true)
+        }}
+      >
+        <label className="campo cresce">
+          <span>Nova tag de erro</span>
+          <input value={novo} onChange={(ev) => setNovo(ev.target.value)} placeholder="Ex.: Pegadinha da banca" />
+        </label>
+        <button className="botao secundario" disabled={!novo.trim()}>
+          Adicionar tag
+        </button>
+      </form>
+      <p className="discreto">Tag nova começa no diagnóstico; escolha acima a intervenção que ela usa.</p>
+    </details>
   )
 }

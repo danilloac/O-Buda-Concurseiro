@@ -2433,6 +2433,16 @@ a.sessao { text-decoration: none; }
 }
 .detalhe-prova .acoes-form select { max-width: 100%; min-width: 0; flex: 1 1 220px; }
 
+/* Cadernos de erros por tag */
+.cadernos-tag { margin: 8px 0 14px; }
+.cadernos-tag > summary { cursor: pointer; padding: 6px 0; }
+.tags-lista { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 12px; }
+.tags-lista > li { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--borda, rgba(0, 0, 0, 0.1)); border-radius: 10px; }
+.tags-lista .tag-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tags-lista .tag-linha > b { flex: 0 0 100%; }
+.tags-lista .tag-link { flex: 1 1 200px; min-width: 0; }
+.tags-lista .tag-intervencao { flex: 1 1 220px; margin: 0; }
+.tags-lista .tag-intervencao select { width: 100%; }
 /* Regras do edital por prompt: prévia do que muda */
 .regras-previa { border-top: 1px solid var(--borda, rgba(128,128,128,.3)); margin-top: 1rem; padding-top: .75rem; display: grid; gap: .6rem; }
 .regras-previa h3 { margin: 0; font-size: 1rem; }

@@ -4,12 +4,15 @@ import { Link } from 'react-router-dom'
 import { lerArquivoComoAbas as lerArquivo } from '../dados/arquivoPlanilha'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
+import { tagsDe } from '../dominio/causasErros'
+import { semAcento } from '../dominio/importacao'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { fmtPct } from '../dominio/log'
 import {
   COLUNAS_VAZIAS,
   ID_NOVA,
   aplicarPlanilha,
+  aplicarPlanilhaDeTag,
   aplicarPlanilhaEmOutro,
   lerCsv,
   lerTabela,
@@ -65,6 +68,11 @@ export function TecPlanilha() {
   const [contraLogManual, setContraLog] = useState<boolean | null>(null)
   const contraLog = !primeiraVez && (contraLogManual ?? atras)
   const [feito, setFeito] = useState<ResumoPlanilha | null>(null)
+  // De qual caderno veio a planilha: '' = caderno de questões (soma no Log); uma tag = caderno de erros dessa tag (só a causa).
+  const [tagId, setTagId] = useState('')
+  const [tagFeita, setTagFeita] = useState<{ nome: string; topicos: number; erros: number } | null>(null)
+  const tags = tagsDe(estado)
+  const tagEscolhida = tags.find((t) => t.id === tagId)
 
   const linhasAba = abas?.[abaN]?.linhas ?? []
   const auto = useMemo(() => reconhecerColunas(linhasAba), [linhasAba])
@@ -97,12 +105,17 @@ export function TecPlanilha() {
   const carregar = async (f: () => Promise<Aba[]>, nome: string) => {
     setErro('')
     setFeito(null)
+    setTagFeita(null)
     setCarregando(true)
     try {
       const a = await f()
       if (!a.length || !a.some((x) => x.linhas.length)) throw new Error('O arquivo está vazio.')
       setAbas(a)
       setNomeArquivo(nome)
+      // O Tec não diz de qual caderno a planilha veio: só sugerimos a tag pelo nome do arquivo; quem confirma é você.
+      const n = semAcento(nome).replace(/\.[a-z0-9]+$/i, '')
+      const achada = tagsDe(estado).find((t) => n.includes(semAcento(t.nome)))
+      if (achada) setTagId(achada.id)
       setManual(null)
       // Começa pela aba que tem cabeçalho reconhecível.
       const i = a.findIndex((x) => reconhecerColunas(x.linhas))
@@ -136,6 +149,18 @@ export function TecPlanilha() {
     setEscolhas(novo)
     localStorage.setItem(CHAVE_DESTINOS, JSON.stringify(novo))
   }
+
+  const confirmarTag = () => {
+    if (!tagEscolhida || !tabela) return
+    const r = aplicarPlanilhaDeTag(cofre.atual, tagEscolhida.id, tabela.linhas, destinos, data)
+    // Em forma de mudança, como a importação de questões, para a sincronia poder refazê-la por cima de uma versão mais nova.
+    atualizarCofre((c) => ({ ...c, atual: aplicarPlanilhaDeTag(c.atual, tagEscolhida.id, tabela.linhas, destinos, data).estado }))
+    setTagFeita({ nome: tagEscolhida.nome, topicos: r.topicos, erros: r.erros })
+    setAbas(null)
+    setNomeArquivo('')
+    setLink('')
+  }
+  const linhasDaTag = tagEscolhida && tabela ? tabela.linhas.filter((l) => l.acertos + l.erros > 0 && destinos[l.materia] && destinos[l.materia] !== ID_NOVA) : []
 
   const confirmar = () => {
     const o: OpcoesPlanilha = { data, modo }
@@ -197,8 +222,38 @@ export function TecPlanilha() {
         </section>
       )}
 
+      {tagFeita && (
+        <section className="cartao tec-feito">
+          <p className="aviso-ok">
+            Causa “{tagFeita.nome}” gravada: {tagFeita.erros} {tagFeita.erros === 1 ? 'erro' : 'erros'} em {tagFeita.topicos} {tagFeita.topicos === 1 ? 'tópico' : 'tópicos'}. Nenhuma questão foi somada ao Log.
+          </p>
+          <div className="acoes-form">
+            <Link className="botao secundario" to="/erros">
+              Ver em Por que você erra
+            </Link>
+          </div>
+        </section>
+      )}
+
       <section className="cartao formulario tec-arquivo">
         <h2>1. Arquivo exportado do Tec</h2>
+        <label className="campo">
+          <span>De qual caderno é esta planilha?</span>
+          <select value={tagId} onChange={(ev) => setTagId(ev.target.value)}>
+            <option value="">Caderno de questões (soma no Log)</option>
+            {tags
+              .filter((t) => t.principal || t.id === tagId)
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  Caderno de erros: {t.nome}
+                </option>
+              ))}
+          </select>
+          <small className="discreto">
+            O Tec não diz isso no arquivo, então escolha aqui. Em caderno de erros por tag o app grava só a causa (onde e por que você errou): não soma questões nem muda o acerto, e
+            importar de novo troca a leitura anterior.
+          </small>
+        </label>
         <p className="discreto cfg-nota">
           {estado.tecPlanilhaEm ? `Última planilha importada: ${dataCurta(estado.tecPlanilhaEm)}.` : 'Nenhuma planilha importada ainda.'} Aceita .xlsx e .csv.
         </p>
@@ -287,7 +342,78 @@ export function TecPlanilha() {
         )}
       </section>
 
-      {tabela && tabela.linhas.length > 0 && (
+      {tagEscolhida && tabela && tabela.linhas.length > 0 && (
+        <>
+          <section className="cartao formulario">
+            <h2>2. Matérias</h2>
+            <p className="discreto cfg-nota">Para onde vai cada matéria do arquivo.</p>
+            <ul className="cfg-lista tec-materias">
+              {materiasArquivo.map(([nome, n]) => (
+                <li key={nome}>
+                  <span>
+                    <b>{nome || 'Todas as linhas'}</b>
+                    <small className="discreto">
+                      {' '}
+                      {n} {n === 1 ? 'assunto' : 'assuntos'}
+                    </small>
+                  </span>
+                  <select className="filtro" value={destinos[nome]} onChange={(ev) => escolher(nome, ev.target.value)} aria-label={`Matéria do plano para ${nome || 'todas as linhas'}`}>
+                    {estado.materias.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                    <option value="">Ignorar</option>
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="cartao formulario">
+            <h2>3. Prévia: causa “{tagEscolhida.nome}”</h2>
+            <p className="discreto cfg-nota">
+              A planilha só traz as questões já resolvidas no caderno. Se o caderno tem questões ainda não refeitas, peça a leitura ao Claude, que lê o total do caderno.
+            </p>
+            {linhasDaTag.length > 0 ? (
+              <div className="tabela-rolagem">
+                <table className="tabela tec-previa">
+                  <thead>
+                    <tr>
+                      <th>Tópico</th>
+                      <th className="num">Erros nesta causa</th>
+                      <th className="num">Refeitas certas</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {linhasDaTag.map((l) => (
+                      <tr key={`${l.materia}|${l.topico}`}>
+                        <td className="quebra">
+                          <span className="registro-topico">{l.topico}</span>
+                          <span className="discreto">{nomeMateria(destinos[l.materia])}</span>
+                        </td>
+                        <td className="num">{l.acertos + l.erros}</td>
+                        <td className="num">{l.acertos}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="vazio">Nenhuma linha com questões resolvidas neste arquivo.</p>
+            )}
+            <div className="acoes-form">
+              <button type="button" className="botao secundario" onClick={() => (setAbas(null), setNomeArquivo(''))}>
+                Cancelar
+              </button>
+              <button type="button" className="botao" disabled={!linhasDaTag.length} onClick={confirmarTag}>
+                Gravar causa “{tagEscolhida.nome}”
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+
+      {!tagEscolhida && tabela && tabela.linhas.length > 0 && (
         <>
           <section className="cartao formulario">
             <h2>2. Matérias</h2>

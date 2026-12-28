@@ -6,6 +6,7 @@ import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
 import { carimbar, faltandoDaCopia, ficaALocal, idsRegistros, nuvemMudou, reaplicar, recuperarCopia, soDesteAparelho, type CopiaLocal, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { hojeISO } from '../dominio/datas'
+import { idDoLinkDoCaderno, tagsDe } from '../dominio/causasErros'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
 import { baixarEstado, carimboDaNuvem, enviarSeNaoMudou, supabase } from './supabase'
@@ -129,7 +130,7 @@ declare global {
   interface Window {
     /** Usado pela leitura do Tec (skill no Chrome): manda a leitura para o app aberto nesta aba. */
     budaTec?: {
-      situacao: () => { pronto: boolean; logado: boolean; sync: Sync; ultimaLeitura: string; registros: number }
+      situacao: () => { pronto: boolean; logado: boolean; sync: Sync; ultimaLeitura: string; registros: number; tags: { id: string; nome: string; link: string; cadernoId: string | null }[] }
       importar: (d: LeituraTec) => ResumoImportacao
     }
   }
@@ -398,6 +399,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
         sync: syncRef.current,
         ultimaLeitura: estadoRef.current.errosTec.leitura,
         registros: estadoRef.current.log.length,
+        tags: tagsDe(estadoRef.current).map((t) => ({ id: t.id, nome: t.nome, link: t.link ?? '', cadernoId: idDoLinkDoCaderno(t.link) })),
       }),
       importar: importarTec,
     }
