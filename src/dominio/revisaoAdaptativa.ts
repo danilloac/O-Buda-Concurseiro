@@ -2,6 +2,8 @@ import { diasEntre } from './datas'
 import { somarDias } from './evolucao'
 import { horasDoDiaReal } from './giro'
 import { proximaProva, retaFinalDe } from './retaFinal'
+import { concursoDoItem } from './edital'
+import { concursosDoPlano, provaDoConcurso } from './quadroConcurso'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { tendenciaDoPlano } from './tendenciaPlano'
 import type { EstadoApp, Incidencia, RevisaoAgendada } from './tipos'
@@ -110,8 +112,8 @@ export function reajustarSeguintes(e: EstadoApp, id: string, hoje: string): Esta
   const seguintes = (e.agendadas ?? []).filter((r) => mesma(r) && r.status === 'pendente' && r.intervalo > feita.intervalo).sort((a, b) => a.intervalo - b.intervalo)
   if (!seguintes.length) return e
   const f = fatorDaRevisao(e, feita, hoje)
-  const prova = proximaProva(e, hoje)
-  const limite = prova ? somarDias(prova.prova.data!, -REGRAS_ADAPTATIVAS.folgaProvaDias) : null
+  const dataProva = dataDaProvaDoTopico(e, feita, hoje)
+  const limite = dataProva ? somarDias(dataProva, -REGRAS_ADAPTATIVAS.folgaProvaDias) : null
   const novas = new Map<string, Partial<RevisaoAgendada>>()
   let anterior = hoje
   for (const r of seguintes) {
@@ -199,10 +201,10 @@ export function intervalosAutomaticos(e: EstadoApp, a: { materiaId: string; topi
     ints.push(n)
     anterior = n
   }
-  const prova = proximaProva(e, a.estudadoEm)
+  const dataProva = dataDaProvaDoTopico(e, a, a.estudadoEm)
   let final = ints
-  if (prova) {
-    const limite = diasEntre(a.estudadoEm, somarDias(prova.prova.data!, -R.folgaProvaDias))
+  if (dataProva) {
+    const limite = diasEntre(a.estudadoEm, somarDias(dataProva, -R.folgaProvaDias))
     final = ints.filter((n) => n <= limite)
     if (final.length < ints.length) {
       if (!final.length && limite >= 1) final = [limite]
@@ -210,6 +212,29 @@ export function intervalosAutomaticos(e: EstadoApp, a: { materiaId: string; topi
     }
   }
   return { intervalos: final, motivos, provisorio }
+}
+
+/**
+ * A data de prova que limita as revisões de um tópico (a última cai REGRAS_ADAPTATIVAS.folgaProvaDias antes dela).
+ * Plano com um concurso só: a prova mais próxima do plano, como sempre. Plano com dois ou mais, e o tópico ligado a um item do
+ * edital: tópico exclusivo de um concurso usa a prova daquele concurso (a de outro não o encerra); tópico comum aos dois usa a
+ * prova mais distante que ainda vai acontecer, porque ele serve a todas. Tópico sem item ou concurso sem prova futura datada
+ * volta à prova mais próxima do plano (nunca fica sem limite por falta de dado).
+ */
+export function dataDaProvaDoTopico(e: EstadoApp, a: { materiaId: string; topico: string }, hoje: string): string | null {
+  const geral = proximaProva(e, hoje)?.prova.data || null
+  const concursos = concursosDoPlano(e)
+  if (!concursos.length || !sem(a.topico)) return geral
+  const item = resolvedorDeEquivalencias(e)(a.materiaId, a.topico).item
+  if (!item) return geral
+  const dele = concursoDoItem(item)
+  const futuras = (dele ? [dele] : concursos)
+    .map((c) => provaDoConcurso(e, c, hoje))
+    .filter((p): p is NonNullable<typeof p> => !!p && !!p.data && p.data >= hoje)
+    .map((p) => p.data)
+    .sort()
+  if (!futuras.length) return geral
+  return dele ? futuras[0] : futuras[futuras.length - 1]
 }
 
 // ---------------------------------------------------------------- tipo e eficácia da revisão (seção 18)

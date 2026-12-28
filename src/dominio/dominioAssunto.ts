@@ -17,6 +17,7 @@ import { diasAteProva, fatorDePrioridade, VERSAO_PRIORIDADE, pesosDe, temCriteri
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import { custoDoAssunto, retornoPorHora } from './custoIntervencao'
+import { capturaDaIntervencao, fraseDoGanhoProvavel, type CapturaDaIntervencao } from './ganhoProvavel'
 import type { EstadoApp } from './tipos'
 import { fraseDaTendencia, tendenciaDoPlano } from './tendenciaPlano'
 import type { TendenciaDoAssunto } from './tendencia'
@@ -69,11 +70,15 @@ export interface Assunto {
   porHora: number
   /** Faixa do ganho por hora: o domínio estimado varia com a confiança (±5, ±10 ou ±20 pontos); pior e melhor caso. */
   porHoraFaixa: { min: number; max: number }
+  /** Fração do ganho potencial que a intervenção costuma fechar (provisória ou calibrada). O ganho provável é ganho × central; não entra na ordem. */
+  captura: CapturaDaIntervencao
   /** Versão da fórmula de prioridade que gerou os números (para auditar). */
   versaoCalculo: string
   /** Ajuste dos critérios de prioridade de Ajustes (1 = nenhum). A ordem dos assuntos usa porHora × fator (ver pontuacao). */
   fator: number
   criterios?: FatorPrioridade
+  /** Questões do assunto que chegaram por ligação só sugerida pelo app (nenhuma confirmação) e, entre elas, de confiança baixa. */
+  ligacao: { total: number; sugeridas: number; baixa: number }
   /** Está na Zona de pontos (os tópicos que juntos valem metade da prova). */
   zona: boolean
   /** Recomendação provisória: poucas questões ou incidência desconhecida. */
@@ -98,6 +103,9 @@ export interface AssuntosDaMateria {
   /** Tópicos do Tec sem item no edital. */
   topicosSemItem: string[]
 }
+
+/** Parte das questões do assunto vinda de ligação de confiança baixa a partir da qual o assunto fica provisório e não conta como aprendido. */
+export const LIMITE_LIGACAO_BAIXA = 0.5
 
 const chave = (materia: string, texto: string) => `${materia}|${texto}`
 
@@ -163,20 +171,26 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
     }
   const minutosPorDia = minutosDeQuestoesPorDia(e)
   const mediaSeg = mediaSegPorQuestao(e)
+  const captura = capturaDaIntervencao(e)
   const out = new Map<string, AssuntosDaMateria>()
   for (const m of e.materias) {
     const itens = e.editalItens.filter((i) => i.materiaId === m.id)
     if (!itens.length) continue
     // Questões do Log por item do edital (pelo Tec × edital).
-    const contagens = new Map<number, { c: ContagemQuestoes; topicos: Set<string>; linhas: { data: string; resolvidas: number; acertos: number }[] }>()
+    const contagens = new Map<number, { c: ContagemQuestoes; topicos: Set<string>; linhas: { data: string; resolvidas: number; acertos: number }[]; sugeridas: number; baixa: number }>()
     const itensDoDia = new Map<string, Set<string>>()
     const questoesDoDia = new Map<string, Map<number, number>>()
     const soltos = new Set<string>()
     let semItem = 0
     const { fonte, partes } = partesDosItens(itens)
     const parteDe = new Map(itens.map((i, k) => [i.n, partes[k]]))
-    const acumula = (n: number, l: Parameters<typeof somarNaContagem>[1], topico: string) => {
-      const x = contagens.get(n) ?? { c: { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, topicos: new Set<string>(), linhas: [] }
+    const acumula = (n: number, l: Parameters<typeof somarNaContagem>[1], topico: string, eq?: { origem: string; confianca?: string }) => {
+      const x = contagens.get(n) ?? { c: { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, topicos: new Set<string>(), linhas: [], sugeridas: 0, baixa: 0 }
+      // Ligação que só o app sugeriu (ninguém confirmou) não vira domínio confirmado: as questões ficam contadas à parte.
+      if (eq?.origem === 'auto') {
+        x.sugeridas += l.resolvidas
+        if (eq.confianca === 'baixa') x.baixa += l.resolvidas
+      }
       somarNaContagem(x.c, l, hoje, pesosLog)
       x.linhas.push({ data: l.data, resolvidas: l.resolvidas, acertos: l.acertos })
       const dia = questoesDoDia.get(l.data) ?? new Map<number, number>()
@@ -199,7 +213,7 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
         continue
       }
       if (!eq.extras?.length) {
-        acumula(eq.item.n, l, l.topico.trim())
+        acumula(eq.item.n, l, l.topico.trim(), eq)
         continue
       }
       // Tópico abrangente ligado a vários itens: as questões são divididas pela parte de cada item na matéria (ou por igual
@@ -209,7 +223,7 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
       const total = pesos.reduce((a, b) => a + b, 0)
       alvos.forEach((i, k) => {
         const w = total > 0 ? pesos[k] / total : 1 / alvos.length
-        acumula(i.n, { ...l, resolvidas: l.resolvidas * w, acertos: l.acertos * w, chutes: l.chutes === undefined ? undefined : l.chutes * w, acertosRefeitas: l.acertosRefeitas === undefined ? undefined : l.acertosRefeitas * w }, l.topico.trim())
+        acumula(i.n, { ...l, resolvidas: l.resolvidas * w, acertos: l.acertos * w, chutes: l.chutes === undefined ? undefined : l.chutes * w, acertosRefeitas: l.acertosRefeitas === undefined ? undefined : l.acertosRefeitas * w }, l.topico.trim(), eq)
       })
     }
 
@@ -270,11 +284,13 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
         custoReavaliacao,
         porHora: retornoPorHora(ganho, horasTotais),
         porHoraFaixa: { min: retornoPorHora(ganhoCom(dominio.estimado + margem), horasTotais), max: retornoPorHora(ganhoCom(dominio.estimado - margem), horasTotais) },
+        captura,
         versaoCalculo: VERSAO_PRIORIDADE,
         fator: criterios?.fator ?? 1,
         criterios,
         zona: zonaDoItem,
-        provisorio: dominio.provisorio || fonte === 'igual' || semContagemNova,
+        ligacao: { total: base.resolvidas, sugeridas: x?.sugeridas ?? 0, baixa: x?.baixa ?? 0 },
+        provisorio: dominio.provisorio || fonte === 'igual' || semContagemNova || ligacaoBaixaPredomina({ ligacao: { total: base.resolvidas, baixa: x?.baixa ?? 0 } }),
         topicosTec: x ? [...x.topicos] : [],
         tendencia: tend.porItem.get(i.n),
         fraseTendencia: fraseDaTendencia(tend.porItem.get(i.n), tend, semContagemNova) ?? undefined,
@@ -332,8 +348,13 @@ export function rotuloDoAssunto(a: Assunto): string[] {
     out.push(
       `Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} ponto por hora do assunto (faixa de ${num(a.porHoraFaixa.min)} a ${num(a.porHoraFaixa.max)}): é o ganho dividido por cerca de ${num(a.horasAteReavaliar, 1)} h até reavaliar (teoria de ${Math.round(a.horasAteReavaliar * 60 - a.custoReavaliacao * 60)} min mais ${Math.round(a.custoReavaliacao * 60)} min de questões inéditas para confirmar o resultado, proporcional ao tamanho do assunto na matéria). O tempo ideal do ciclo é só a cota da agenda e não entra na conta. Estimativa, não garantia. Cálculo ${a.versaoCalculo}.`,
     )
+  if (a.ganho > 0.0005) out.push(fraseDoGanhoProvavel(a.ganho, a.captura))
   if (a.novo && a.dominio.resolvidas === 0) out.push('Diagnóstico de assunto novo: uma passada curta de questões para saber onde você está, dentro do tempo desta matéria.')
   if (a.fraseTendencia) out.push(a.fraseTendencia)
+  if (a.ligacao.sugeridas > 0)
+    out.push(
+      `${Math.round(a.ligacao.sugeridas)} de ${Math.round(a.ligacao.total)} questões deste assunto chegaram por ligações que o app só sugeriu${a.ligacao.baixa > 0 ? ` (${Math.round(a.ligacao.baixa)} de confiança baixa)` : ''}, sem sua confirmação${ligacaoBaixaPredomina(a) ? ': por isso o domínio é provisório e não conta como aprendido' : ''}. Confirme em Equivalências.`,
+    )
   if (a.provisorio && !i.desconhecida) out.push('Assunto provisório: poucas questões registradas nele.')
   out.push(...d.ajustes)
   out.push(...frasesDosCriterios(a.criterios))
@@ -402,7 +423,10 @@ export function matrizDeAssuntos(e: EstadoApp, hoje: string, porMateria = assunt
 export const diasSemEstudar = (a: Assunto, hoje: string): number | null => (a.dominio.ultimo ? diasEntre(a.dominio.ultimo, hoje) : null)
 
 /** Aprendido: domínio confiável (não provisório) na meta de acerto. Estudado é só o status marcado no edital. */
-export const ehAprendido = (a: Assunto, meta: number): boolean => !a.dominio.provisorio && a.dominio.estimado >= meta
+/** Mais da metade das questões do assunto chegou por ligação de confiança baixa, que ninguém confirmou. */
+export const ligacaoBaixaPredomina = (a: { ligacao: Pick<Assunto['ligacao'], 'total' | 'baixa'> }): boolean => a.ligacao.total > 0 && a.ligacao.baixa / a.ligacao.total >= LIMITE_LIGACAO_BAIXA
+
+export const ehAprendido = (a: Assunto, meta: number): boolean => !a.dominio.provisorio && !ligacaoBaixaPredomina(a) && a.dominio.estimado >= meta
 
 // ---------------------------------------------------------------- evolução entre os grupos da matriz
 

@@ -4,6 +4,7 @@ import { calcularNota, regrasDe } from './notaSimulada'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import { assuntosDoPlano } from './dominioAssunto'
 import { custoDaIntervencao, retornoPorHora } from './custoIntervencao'
+import { capturaDaIntervencao, fraseDoGanhoProvavel, type CapturaDaIntervencao } from './ganhoProvavel'
 import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, type FatorPrioridade } from './prioridade'
 import { aplicarSinais, juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, PESO_RETENCAO_PADRAO, PESO_VELOCIDADE_PADRAO, retencaoDeLinhas, velocidadeDe, type PesosSinais, type SinaisDominio } from './sinaisDominio'
 import type { EstadoApp, Materia, Parametros } from './tipos'
@@ -228,6 +229,8 @@ export interface PrioridadeMateria {
   questoes: number
   /** A matéria não está na prova objetiva da Nota simulada: sem ganho calculado. */
   foraDaProva: boolean
+  /** Fração do ganho potencial que a intervenção costuma fechar (provisória ou calibrada). O ganho provável é ganho × central; não entra na ordem. */
+  captura: CapturaDaIntervencao
   /** Ajuste dos critérios de prioridade de Ajustes (1 = nenhum). A ordem do dia usa porHora × fator. */
   fator: number
   criterios?: FatorPrioridade
@@ -271,6 +274,7 @@ function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Ma
   const ativo = temCriterioAtivo(e)
   const diasProva = ativo ? diasAteProva(e, hoje) : null
   const doEdital = assuntosDoPlano(e, hoje)
+  const captura = capturaDaIntervencao(e)
   for (const l of linhas) {
     const dominio = dominioDaMateria(e, l.materia, hoje)
     const criterios = ativo
@@ -302,6 +306,7 @@ function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Ma
       porHora: retornoPorHora(ganho, horas),
       questoes: p?.questoes ?? 0,
       foraDaProva: !p,
+      captura,
       fator: criterios?.fator ?? 1,
       criterios,
     })
@@ -329,7 +334,8 @@ export function rotuloDeGanho(p: PrioridadeMateria): string[] {
   if (p.foraDaProva) out.push('Não entra na prova objetiva da Nota simulada, então o ganho de pontos não foi calculado.')
   else if (p.ganho > 0.0005)
     out.push(`Ganho potencial de ${pontos(p.ganho)} ponto na nota se a matéria inteira chegar à meta (${p.questoes.toFixed(1).replace('.', ',')} questões na prova), dividido pelas cerca de ${p.horas.toFixed(1).replace('.', ',')} h até reavaliar (${p.assuntosNoCusto > 1 ? `${p.assuntosNoCusto} assuntos com ganho, cada um com uma sessão de teoria e as inéditas da reavaliação` : 'uma sessão de teoria e as inéditas da reavaliação'}): cerca de ${pontos(p.porHora)} ponto por hora. O tempo ideal do ciclo (${p.cotaDoCiclo.toFixed(1).replace('.', ',')} h) é só a cota da agenda e não entra na conta. Estimativa provisória, não garantia.`)
-  else out.push('Já está na meta de acerto: o ganho de nota esperado aqui é pequeno.')
+  if (!p.foraDaProva && p.ganho > 0.0005) out.push(fraseDoGanhoProvavel(p.ganho, p.captura))
+  if (!p.foraDaProva && p.ganho <= 0.0005) out.push('Já está na meta de acerto: o ganho de nota esperado aqui é pequeno.')
   if (d.provisorio) out.push('Recomendação provisória: poucas questões registradas, a estimativa pode mudar bastante com mais dados.')
   return out
 }
