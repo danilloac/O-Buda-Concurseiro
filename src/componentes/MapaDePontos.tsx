@@ -131,7 +131,7 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
       {mapa.topicosDinheiro.length > 0 && (
         <section className="mp-bloco">
           <h3>Tópicos da Zona de pontos</h3>
-          <p className="discreto">Do que mais vale para o que menos vale: questões previstas × peso da matéria. Juntos, valem metade da nota.</p>
+          <p className="discreto">Do que mais vale para o que menos vale: questões previstas × peso da matéria. Juntos, valem pelo menos metade da nota.</p>
           <ol className="mp-topicos mp-ranking">
             {topicos.map((t, k) => (
               <li key={k}>
@@ -164,7 +164,9 @@ export function MapaDePontos({ mapa, compacto = false }: { mapa: MapaPontos; com
         </ol>
         {materiasVistas.length < mapa.materias.length && (
           <p className="discreto">
-            As outras {mapa.materias.length - materiasVistas.length} matérias valem {pct(1 - parteMaterias)} da nota.
+            {mapa.materias.length - materiasVistas.length === 1
+              ? `A outra matéria vale ${pct(1 - parteMaterias)} da nota.`
+              : `As outras ${mapa.materias.length - materiasVistas.length} matérias valem ${pct(1 - parteMaterias)} da nota.`}
           </p>
         )}
       </section>

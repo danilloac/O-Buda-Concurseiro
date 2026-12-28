@@ -54,7 +54,7 @@ export function Historico() {
     <>
       <header className="topo">
         <div>
-          <div className="sobre">Giro {estado.giro.numero} em andamento desde {dm(estado.giro.inicio)}</div>
+          <div className="sobre">Ciclo {estado.giro.numero} em andamento desde {dm(estado.giro.inicio)}</div>
           <h1>Histórico</h1>
         </div>
       </header>

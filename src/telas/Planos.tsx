@@ -64,7 +64,7 @@ export function Planos() {
               {p.ativo && <span className="chip primaria">ativo</span>}
             </div>
             <span className="discreto">
-              Giro {p.giro}
+              Ciclo {p.giro}
               {p.proximaProva ? ` · ${p.proximaProva.nome} em ${dm(p.proximaProva.data)} (${contagemRegressiva(p.proximaProva.data, hoje).dias} dias)` : ' · sem prova marcada'}
             </span>
             <span className="mc-numeros">

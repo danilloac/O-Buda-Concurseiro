@@ -185,7 +185,7 @@ function evolucao(e: EstadoApp, hoje: string): Indicador {
     id: 'evolucao',
     nome,
     situacao,
-    resumo: `O acerto ${sinal}${Math.abs(delta) > 0.005 ? ` ${Math.round(Math.abs(delta) * 100)} pontos percentuais` : ''}: ${pct(pa)} nos últimos 14 dias contra ${pct(pb)} nos 14 anteriores.`,
+    resumo: `O acerto ${sinal}${Math.abs(delta) > 0.005 ? ` ${plural(Math.max(1, Math.abs(Math.round(pa * 100) - Math.round(pb * 100))), 'ponto percentual', 'pontos percentuais')}` : ''}: ${pct(pa)} nos últimos 14 dias contra ${pct(pb)} nos 14 anteriores.`,
     detalhes: [`Amostras: ${atual.r} e ${antes.r} questões. Mudança de matérias ou de nível das questões pode distorcer a comparação.`],
     acao: situacao === 'ok' ? null : { texto: 'Ver os tópicos no Raio-X', rota: ROTA.raioX },
   }
@@ -283,7 +283,7 @@ function projecao(e: EstadoApp, hoje: string): Indicador {
       id: 'projecao',
       nome,
       situacao: 'sem-dados',
-      resumo: `Projeção provisória: ${p.resolvidas} questões e ${pct(p.cobertura)} da prova com desempenho medido.`,
+      resumo: `Projeção provisória: ${p.resolvidas} questões e ${pct(p.cobertura)} da prova com desempenho medido${e.notaSimulada?.acertoDe === 'tudo' ? '' : ', só com as questões do ciclo atual (na Nota simulada dá para contar todo o histórico)'}.`,
       detalhes: p.semDados.length ? [`Sem questões em: ${p.semDados.slice(0, 5).join(', ')}.`] : [],
       acao: { texto: 'Lançar questões das matérias sem dados', rota: '/registrar' },
     }
