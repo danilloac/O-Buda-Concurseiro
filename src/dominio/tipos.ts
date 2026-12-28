@@ -346,6 +346,8 @@ export interface EstadoApp {
   causasCaderno?: CausaCaderno[]
   /** Planos de recuperação que a pessoa iniciou (os demais são só sugeridos). Ausente = nenhum. */
   recuperacoes?: RecuperacaoIniciada[]
+  /** Resultado de cada plano de recuperação que chegou ao fim (só cresce: nada é apagado). */
+  resultadosRecuperacao?: ResultadoRecuperacao[]
 }
 
 /** Id de uma tag de causa. Padrão: teoria, esquecimento (Esqueci), interpretacao, desatencao, decoreba, e as anteriores (confusao, calculo, pratica, chute, tempo). Tags novas ganham ids próprios. */
@@ -395,6 +397,25 @@ export interface RecuperacaoIniciada {
   chave: string // materiaId|nº do item do edital
   desde: string // AAAA-MM-DD: só contam as questões desta data em diante
   prazo: string // AAAA-MM-DD
+  /** Questões inéditas da reavaliação e meta de acerto no dia em que o plano começou (ausente = valores atuais do plano). */
+  questoes?: number
+  meta?: number
+  /** O resultado já foi gravado em resultadosRecuperacao: não se grava de novo. */
+  fechada?: boolean
+}
+
+/** Como terminou um plano de recuperação: guardado para o histórico mesmo depois de o assunto sair dos pontos fracos. */
+export interface ResultadoRecuperacao {
+  chave: string // materiaId|nº do item do edital
+  item: string
+  materiaId: string
+  desde: string
+  fechadoEm: string // AAAA-MM-DD
+  situacao: 'atingida' | 'nao-atingida' | 'vencido'
+  /** Acerto nas questões inéditas da reavaliação (null = não chegou às questões). */
+  acerto: number | null
+  feitas: number
+  meta: number
 }
 
 /** Uma meta por ciclo, criada a partir do ponto mais fraco. */
@@ -454,6 +475,10 @@ export interface RevisaoAgendada {
   dataOriginal?: string
   /** Por que o prazo mudou (desempenho, erros recorrentes, incidência, prova). */
   motivo?: string
+  /** De onde veio: de um estudo registrado (padrão) ou do fim de um plano de recuperação. */
+  origem?: 'estudo' | 'recuperacao'
+  /** Plano de recuperação que gerou a revisão (materiaId|nº do item), para rastrear. */
+  recuperacao?: string
 }
 
 export interface LinhaSimulado {

@@ -62,6 +62,7 @@ function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
           {g.situacao === 'atingida' && `Meta atingida: ${pct(g.acerto ?? 0)} em ${g.feitas} questões novas desde ${dataCurta(g.desde)}.`}
           {g.situacao === 'nao-atingida' && `Meta não atingida: ${pct(g.acerto ?? 0)} em ${g.feitas} questões novas. Reveja a causa dos erros e a intervenção.`}
           {g.situacao === 'vencido' && `Prazo de ${dataCurta(g.prazo)} passou com ${g.feitas} de ${p.questoesReavaliacao} questões novas.`}
+          {g.situacao === 'a-confirmar' && `Meta batida (${pct(g.acerto ?? 0)} em ${g.feitas} questões novas), mas só em um dia. O plano só termina quando a meta se repetir em outro dia: melhora de uma sessão só não prova que o assunto firmou.`}
           {g.situacao === 'andamento' && `Em andamento desde ${dataCurta(g.desde)}: ${g.feitas} de ${p.questoesReavaliacao} questões novas para reavaliar.`}
         </p>
       )}
@@ -72,7 +73,7 @@ function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
           </button>
         ) : (
           <button type="button" className="botao secundario" onClick={() => atualizar((e) => encerrarRecuperacao(e, p.chave))}>
-            {g.situacao === 'andamento' ? 'Parar de seguir' : 'Encerrar plano'}
+            {g.situacao === 'andamento' || g.situacao === 'a-confirmar' ? 'Parar de seguir' : 'Encerrar plano'}
           </button>
         )}
         {p.causa === 'esquecimento' &&
@@ -179,6 +180,35 @@ export function Recuperacao() {
           </div>
         </>
       )}
+      <Resultados />
     </>
+  )
+}
+
+/** Planos que chegaram ao fim: ficam guardados mesmo depois de o assunto sair dos pontos fracos. */
+function Resultados() {
+  const { estado } = useEstado()
+  const lista = [...(estado.resultadosRecuperacao ?? [])].sort((a, b) => b.fechadoEm.localeCompare(a.fechadoEm))
+  if (!lista.length) return null
+  const nomes = new Map(estado.materias.map((m) => [m.id, m.nome]))
+  return (
+    <section className="cartao" style={{ marginTop: 20 }}>
+      <h2>Resultados dos planos</h2>
+      <ul className="agendadas">
+        {lista.slice(0, 20).map((r) => (
+          <li key={`${r.chave}-${r.fechadoEm}`}>
+            <b>{r.item}</b> <span className="discreto">({nomes.get(r.materiaId) ?? r.materiaId})</span>
+            <br />
+            <span className="discreto">
+              {r.situacao === 'atingida'
+                ? `Meta atingida: ${pct(r.acerto ?? 0)} em ${r.feitas} questões novas (meta ${pct(r.meta)}), de ${dataCurta(r.desde)} a ${dataCurta(r.fechadoEm)}. Revisões aos 7 e 30 dias agendadas para consolidar.`
+                : r.situacao === 'nao-atingida'
+                  ? `Meta não atingida: ${pct(r.acerto ?? 0)} em ${r.feitas} questões novas (meta ${pct(r.meta)}). Reveja a causa dos erros; para recomeçar, encerre o plano e siga de novo.`
+                  : `Prazo passou com ${r.feitas} questões novas.`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

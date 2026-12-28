@@ -15,6 +15,9 @@ import type { EstadoApp } from './tipos'
  * O critério de pré-requisitos de conhecimento não existe: o edital não traz a relação entre assuntos.
  */
 
+/** Versão do cálculo de prioridade por assunto: muda quando a fórmula muda, para auditar recomendações antigas. */
+export const VERSAO_PRIORIDADE = 'prioridade-v2'
+
 export type CriterioId = 'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit'
 
 export interface InfoCriterio {

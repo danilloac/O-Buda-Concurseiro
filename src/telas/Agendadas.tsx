@@ -126,7 +126,9 @@ export function Agendadas({ abas }: { abas: ReactNode }) {
           <div className="vazio-grande">
             <p className="discreto">
               {aba === 'hoje'
-                ? 'Nada para revisar hoje. Tudo em dia!'
+                ? semAgendamento(estado.agendadas)
+                  ? 'Nenhuma revisão agendada: o app não tem o que cobrar. Registre um estudo com "Agendar revisões".'
+                  : 'Nenhuma revisão vence hoje.'
                 : (estado.agendadas ?? []).length === 0
                   ? 'Ao registrar um estudo, marque "Agendar revisões" e escolha os dias (1, 7, 30, 60…). Cada revisão aparece aqui e no Hoje na data certa.'
                   : 'Nada aqui.'}
@@ -144,11 +146,13 @@ export function Agendadas({ abas }: { abas: ReactNode }) {
             ))}
           </ul>
         )}
-        <p className="discreto legenda-meta">Registrar uma revisão de teoria da matéria (com o mesmo tópico, ou sem tópico) já marca as vencidas como feitas.</p>
+        <p className="discreto legenda-meta">Registrar uma revisão de teoria com o tópico marca como feitas as vencidas daquele tópico. Sem tópico, só as mais antigas que cabem nos minutos registrados.</p>
       </section>
     </>
   )
 }
+
+const semAgendamento = (a: { status: string }[] | undefined) => !(a ?? []).some((r) => r.status === 'pendente')
 
 /** Card do Hoje: as revisões agendadas para hoje e as atrasadas. */
 export function RevisoesDoDia() {
@@ -169,7 +173,7 @@ export function RevisoesDoDia() {
       </div>
       {lista.length === 0 ? (
         <p className="aviso-ok com-icone" style={{ margin: 0 }}>
-          <IconeCheck /> Tudo em dia.{g.proximas[0] ? ` Próxima ${quando(g.proximas[0], hoje)}.` : ''}
+          <IconeCheck /> Nenhuma revisão vence hoje.{g.proximas[0] ? ` Próxima ${quando(g.proximas[0], hoje)}.` : ' Nada mais agendado: registre um estudo com "Agendar revisões".'}
         </p>
       ) : (
         <ul className="agendadas">

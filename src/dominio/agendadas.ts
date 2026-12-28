@@ -7,7 +7,7 @@ import type { EstadoApp, RevisaoAgendada, Simulado } from './tipos'
 const novoId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
-export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: string; estudadoEm: string; intervalos: number[] }): EstadoApp {
+export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: string; estudadoEm: string; intervalos: number[]; origem?: 'estudo' | 'recuperacao'; recuperacao?: string }): EstadoApp {
   const ints = [...new Set(a.intervalos.filter((n) => n > 0))].sort((x, y) => x - y)
   if (!ints.length) return e
   const novas: RevisaoAgendada[] = ints.map((n) => ({
@@ -18,6 +18,7 @@ export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: st
     data: somarDias(a.estudadoEm, n),
     intervalo: n,
     status: 'pendente',
+    ...(a.origem === 'recuperacao' ? { origem: 'recuperacao' as const, recuperacao: a.recuperacao, motivo: 'Consolidação depois de um plano de recuperação concluído.' } : {}),
   }))
   return { ...e, agendadas: [...(e.agendadas ?? []), ...novas] }
 }
@@ -36,17 +37,29 @@ export function apagarAgendada(e: EstadoApp, id: string): EstadoApp {
 }
 
 /**
- * Uma sessão de revisão conclui as revisões vencidas da matéria (até a data da sessão).
- * Com tópico, só as do mesmo tópico; sem tópico, todas as vencidas da matéria.
+ * Uma sessão de revisão conclui as revisões vencidas da matéria (até a data da sessão) que ela de fato cobriu.
+ *  - Com tópico: as vencidas do mesmo tópico (é a evidência de que aquele assunto foi revisado).
+ *  - Sem tópico: uma sessão genérica da matéria NÃO conclui tudo o que venceu. Conclui só as mais antigas que cabem nos minutos
+ *    registrados (`minutos` ÷ minutos por revisão do plano, no mínimo uma), cada uma marcada com o motivo; o resto continua pendente.
  */
-export function concluirPelaSessao(e: EstadoApp, materiaId: string, topico: string, data: string): EstadoApp {
+export function concluirPelaSessao(e: EstadoApp, materiaId: string, topico: string, data: string, minutos = 0): EstadoApp {
   const t = sem(topico)
+  const porRevisao = Math.max(5, e.parametros.minPorRevisao || 30)
+  let vagas = t ? Infinity : Math.max(1, Math.floor(minutos / porRevisao))
   const feitas: string[] = []
+  const ordem = [...(e.agendadas ?? [])].sort((a, b) => a.data.localeCompare(b.data) || a.intervalo - b.intervalo)
+  const escolhidas = new Set<string>()
+  for (const r of ordem) {
+    if (r.status !== 'pendente' || r.materiaId !== materiaId || r.data > data) continue
+    if (t && r.topico && sem(r.topico) !== t) continue
+    if (vagas <= 0) break
+    escolhidas.add(r.id)
+    vagas--
+  }
   const agendadas = (e.agendadas ?? []).map((r) => {
-    if (r.status !== 'pendente' || r.materiaId !== materiaId || r.data > data) return r
-    if (t && r.topico && sem(r.topico) !== t) return r
+    if (!escolhidas.has(r.id)) return r
     feitas.push(r.id)
-    return { ...r, status: 'feita' as const, resolvidaEm: data }
+    return { ...r, status: 'feita' as const, resolvidaEm: data, ...(t ? {} : { motivo: `${r.motivo ? `${r.motivo} ` : ''}Concluída por sessão da matéria sem tópico (cabe no tempo registrado).` }) }
   })
   if (!feitas.length) return e
   return feitas.reduce((n, id) => reajustarSeguintes(n, id, data), { ...e, agendadas })

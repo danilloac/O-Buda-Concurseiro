@@ -1,7 +1,9 @@
 import { somarDias } from './evolucao'
 import { horasDoDiaReal, linhasDoGiro, resumoDoGiro, temRevisaoPendente } from './giro'
 import { prioridadesDasMaterias, pontosPorHora } from './dominioMateria'
-import { planosDeRecuperacao } from './recuperacao'
+import { planosDeDiagnostico, planosDeRecuperacao } from './recuperacao'
+import { assuntosDoEstado } from './dominioAssunto'
+import { gruposAgendadas } from './agendadas'
 import { DIAS_SEM_SIMULADO, materiasEmRisco, proximaProva } from './retaFinal'
 import { minutosNoDia } from './sessoes'
 import { planosEmFoco } from './multiConcurso'
@@ -20,7 +22,7 @@ import type { EstadoApp, Prova } from './tipos'
  * Quando não cabe, as demandas entram por ordem de importância até o tempo acabar; o que sobra fica "em risco".
  */
 
-export type TipoDemanda = 'risco' | 'minimo' | 'erros-revisao' | 'recuperacao' | 'simulado'
+export type TipoDemanda = 'risco' | 'minimo' | 'erros-revisao' | 'recuperacao' | 'diagnostico' | 'revisao-agendada' | 'simulado'
 
 export interface Demanda {
   tipo: TipoDemanda
@@ -45,6 +47,10 @@ export interface TempoAteProva {
   incompleto: boolean
   /** O tempo cobre tudo o que foi estimado. */
   cabe: boolean
+  /** Pendências com e sem tempo estimado: a conta só vale para as estimadas (cobertura parcial das estimativas). */
+  cobertura: { estimadas: number; semEstimativa: number; assuntosSemDiagnostico: number }
+  /** Faixa do tempo pedido: o mínimo é o estimado; o máximo soma um palpite de 30 min por pendência sem estimativa (hipótese, não dado). */
+  faixaNecessario: { min: number; max: number }
   /** Quantos Ciclos no ritmo ideal cabem no tempo (null sem Ciclo definido). */
   ciclosQueCabem: number | null
   minutosDoCiclo: number
@@ -99,6 +105,13 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
     .filter((x) => x.ganho > 0)
     .sort((a, b) => b.porHora - a.porHora)
   for (const x of planos.slice(0, 8)) lista.push({ tipo: 'recuperacao', titulo: `Recuperar ${x.item}`, minutos: x.minutos })
+  // 4b. Diagnóstico dos assuntos que caem na prova e ainda não têm questões (o tempo sai do minutos por inédita do plano).
+  const diagnosticos = planosDeDiagnostico(e, assuntosDoEstado(e, hoje))
+  for (const x of diagnosticos) lista.push({ tipo: 'diagnostico', titulo: `Descobrir o nível em ${x.item}`, minutos: x.minutos })
+  // 4c. Revisões marcadas vencidas ou para hoje (a duração é a do plano por revisão).
+  const g = gruposAgendadas(e, hoje)
+  const venc = g.atrasadas.length + g.hoje.length
+  if (venc > 0) lista.push({ tipo: 'revisao-agendada', titulo: `${venc} ${venc === 1 ? 'revisão marcada' : 'revisões marcadas'} vencida${venc === 1 ? '' : 's'}`, minutos: venc * Math.max(5, e.parametros.minPorRevisao || 30) })
   // 5. Simulados: um a cada 7 dias até a prova, com a duração média dos que a pessoa já fez.
   const duracoes = e.simulados.map((s) => s.tempoMin).filter((m) => m > 0)
   const quantos = Math.floor(p.dias / DIAS_SEM_SIMULADO)
@@ -116,13 +129,19 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
   const necessario = demandas.reduce((s, d) => s + (d.minutos ?? 0), 0)
   const incompleto = demandas.some((d) => d.minutos === null)
   const cabe = necessario <= disponivel
+  const semEstimativa = demandas.filter((d) => d.minutos === null).length
+  const MIN_PALPITE_SEM_ESTIMATIVA = 30
+  const faixaNecessario = { min: necessario, max: necessario + semEstimativa * MIN_PALPITE_SEM_ESTIMATIVA }
+  const assuntosSemDiagnostico = [...assuntosDoEstado(e, hoje).values()].reduce((s, d) => s + d.assuntos.filter((a) => a.dominio.estado === 'Não diagnosticado' && a.faixa !== 'fora').length, 0)
+  const cobertura = { estimadas: demandas.length - semEstimativa, semEstimativa, assuntosSemDiagnostico }
   const minutosDoCiclo = resumo.meta + resumo.errosMeta + resumo.revisaoMeta
   const ciclosQueCabem = minutosDoCiclo > 0 ? Math.floor((disponivel / minutosDoCiclo) * 10) / 10 : null
 
   const frases: string[] = []
   if (cabe) {
     frases.push(`O tempo da rotina cobre o que está pendente: ${fmtMin(necessario)} pedidos para ${fmtMin(disponivel)} livres até ${dm(somarDias(p.prova.data, -1))}.`)
-    if (incompleto) frases.push('Há itens sem estimativa de tempo (veja abaixo), então o total pedido é um mínimo.')
+    if (incompleto) frases.push(`Há itens sem estimativa de tempo (veja abaixo), então o total pedido é um mínimo: de ${fmtMin(faixaNecessario.min)} a ${fmtMin(faixaNecessario.max)} se cada item sem estimativa pedir até 30 min (palpite, não dado).`)
+    if (assuntosSemDiagnostico > diagnosticos.length) frases.push(`Cobertura parcial das estimativas: ${assuntosSemDiagnostico} assuntos ainda sem diagnóstico, só ${diagnosticos.length} com tempo estimado aqui. Dizer que tudo cabe seria palpite: o que falta saber pode pedir mais tempo.`)
   } else {
     const fora = demandas.filter((d) => d.minutos !== null && d.cabe < d.minutos)
     const dentro = demandas.filter((d) => d.minutos !== null && d.cabe >= d.minutos)
@@ -131,7 +150,7 @@ export function tempoAteProva(e: EstadoApp, hoje: string): TempoAteProva | null 
     if (fora.length) frases.push(`Ficam sem tempo: ${fora.slice(0, 3).map((d) => d.titulo).join('; ')}${fora.length > 3 ? ` e mais ${fora.length - 3}` : ''}.`)
     if (diasComTempo > 0) frases.push(`Somar cerca de ${fmtMin(Math.ceil((necessario - disponivel) / diasComTempo / 5) * 5)} por dia nos ${diasComTempo} ${diasComTempo === 1 ? 'dia' : 'dias'} com tempo fecha a conta.`)
   }
-  return { prova: p.prova, dias: p.dias, disponivel, diasComTempo, necessario, demandas, incompleto, cabe, ciclosQueCabem, minutosDoCiclo, emRisco: Object.values(risco).filter((v, i, a) => a.indexOf(v) === i), frases }
+  return { prova: p.prova, dias: p.dias, disponivel, diasComTempo, necessario, demandas, incompleto, cabe, cobertura, faixaNecessario, ciclosQueCabem, minutosDoCiclo, emRisco: Object.values(risco).filter((v, i, a) => a.indexOf(v) === i), frases }
 }
 
 // ----------------------------------------------------------------------------- vários concursos (seção 23)

@@ -2,6 +2,8 @@ import { diasEntre } from './datas'
 import { somarDias } from './evolucao'
 import { horasDoDiaReal } from './giro'
 import { proximaProva, retaFinalDe } from './retaFinal'
+import { resolvedorDeEquivalencias } from './equivalencia'
+import { tendenciaDoPlano } from './tendenciaPlano'
 import type { EstadoApp, Incidencia, RevisaoAgendada } from './tipos'
 
 /**
@@ -29,6 +31,8 @@ export const REGRAS_ADAPTATIVAS = {
   fatorRecorrente: 0.8,
   fatorIncidenciaAlta: 0.9,
   fatorIncidenciaBaixa: 1.15,
+  fatorTendenciaAlta: 0.9, // assunto em alta nas provas recentes: revisão um pouco mais perto
+  fatorTendenciaQueda: 1.1, // em queda: um pouco mais longe
   fatorMin: 0.4,
   fatorMax: 2,
   folgaProvaDias: 2, // a última revisão cai até 2 dias antes da prova
@@ -78,6 +82,18 @@ export function fatorDaRevisao(e: EstadoApp, r: Pick<RevisaoAgendada, 'materiaId
   } else if (inc === 'Baixa' || inc === 'Baixíssima') {
     fator *= R.fatorIncidenciaBaixa
     motivos.push(`Incidência ${inc.toLowerCase()} na prova: revisão um pouco mais longe (x${R.fatorIncidenciaBaixa}).`)
+  }
+  // Tendência do assunto nas provas recentes: só entra quando o ajuste de tendência vale (backtest ou escolha) e a confiança
+  // não é baixa; tendência inconclusiva ou provisória nunca mexe no prazo.
+  const item = resolvedorDeEquivalencias(e)(r.materiaId, r.topico).item
+  if (item && e.provasAnteriores?.length) {
+    const tp = tendenciaDoPlano(e, hoje)
+    const t = tp.ajusteAplicado ? tp.porItem.get(item.n) : undefined
+    if (t && t.confianca !== 'baixa' && (t.estado === 'alta' || t.estado === 'queda')) {
+      const f = t.estado === 'alta' ? R.fatorTendenciaAlta : R.fatorTendenciaQueda
+      fator *= f
+      motivos.push(`Assunto ${t.estado === 'alta' ? 'em alta' : 'em queda'} nas provas recentes (confiança ${t.confianca}): revisão um pouco mais ${t.estado === 'alta' ? 'perto' : 'longe'} (x${f}).`)
+    }
   }
   fator = Math.min(R.fatorMax, Math.max(R.fatorMin, fator))
   return { fator, provisorio, motivos }
