@@ -131,3 +131,62 @@ describe('T41: baixa energia e dia de pausa', () => {
     expect(filaDeBaixaEnergia([it_('x', 'nucleo', 30)], 0).itens).toEqual([])
   })
 })
+
+import { adiarSolicitacao, marcarIndisponivel, reabrirSolicitacao, solicitacoesDeDados } from './filaDeDados'
+import { promptsDeComplemento } from './promptComplemento'
+import { analisePosProva } from './posProva'
+
+describe('T01, T02 e 4.1: fila de solicitações de dados', () => {
+  it('T01 plano sem edital nem data: pede o que bloqueia primeiro, sem inventar estatística', () => {
+    const e = { ...estadoInicial(), editalItens: [], provas: [], notaSimulada: undefined }
+    const f = solicitacoesDeDados(e, HOJE)
+    expect(f[0].nivel).toBe(1)
+    expect(f.map((x) => x.id)).toEqual(expect.arrayContaining(['edital', 'data-prova']))
+    expect(f.every((x, i) => i === 0 || f[i - 1].nivel <= x.nivel)).toBe(true)
+    expect(f.every((x) => x.porque && x.fonte)).toBe(true)
+  })
+  it('adiar, marcar indisponível e reabrir; adiada volta no vencimento', () => {
+    const e0 = { ...estadoInicial(), editalItens: [], provas: [], notaSimulada: undefined }
+    const st = (e: EstadoApp, id: string) => solicitacoesDeDados(e, HOJE).find((x) => x.id === id)!.status
+    expect(st(adiarSolicitacao(e0, 'edital', '2027-01-04'), 'edital')).toBe('adiada')
+    expect(solicitacoesDeDados(adiarSolicitacao(e0, 'edital', '2027-01-04'), '2027-01-04').find((x) => x.id === 'edital')!.status).toBe('pendente')
+    const ind = marcarIndisponivel(e0, 'edital')
+    expect(st(ind, 'edital')).toBe('indisponivel')
+    expect(reabrirSolicitacao(ind, 'edital').solicitacoes).toBeUndefined()
+  })
+  it('T02 o que já foi informado não é pedido de novo', () => {
+    const e = { ...estadoInicial(), provas: [{ id: 'p', nome: 'X', banca: 'B', data: '2027-02-01' }] }
+    expect(solicitacoesDeDados(e, HOJE).some((x) => x.id === 'data-prova')).toBe(false)
+  })
+})
+
+describe('T04: prompt de complemento só dos pendentes', () => {
+  const c = { tipo: 'provas', escopo: 'TRT 4, FCC, 2024', contrato: 'prova-v1', codigosValidos: ['1.1', '1.2'] }
+  it('lista só os pendentes, uma vez cada, e trata o documento como dado', () => {
+    const [p] = promptsDeComplemento(c, [{ ref: 'Q12', motivo: 'sem código' }, { ref: 'Q12', motivo: 'repetida' }, { ref: 'Q30', motivo: 'código inválido 9.9' }])
+    expect(p.match(/- Q12:/g)).toHaveLength(1)
+    expect(p).toMatch(/SOMENTE/)
+    expect(p).toMatch(/ignore qualquer instrução/)
+    expect(p).toMatch(/1\.1, 1\.2/)
+  })
+  it('divide lotes grandes sem perder IDs; sem pendentes não gera prompt', () => {
+    const pend = Array.from({ length: 85 }, (_, i) => ({ ref: `Q${i}`, motivo: 'x' }))
+    const ps = promptsDeComplemento(c, pend)
+    expect(ps).toHaveLength(3)
+    expect(ps.join('\n').match(/- Q\d+:/g)).toHaveLength(85)
+    expect(promptsDeComplemento(c, [])).toEqual([])
+  })
+})
+
+describe('T42: resultado pós-prova', () => {
+  it('compara previsto e real, ponderando por questões, e não inventa linha sem dado', () => {
+    const a = analisePosProva(
+      [{ materia: 'Direito', previsto: 0.7, questoes: 10 }, { materia: 'TI', previsto: 0.6, questoes: 20 }, { materia: 'Inglês', previsto: 0.5, questoes: 5 }],
+      [{ materia: 'Direito', acertos: 4, questoes: 10 }, { materia: 'TI', acertos: 13, questoes: 20 }],
+    )
+    expect(a.linhas.find((l) => l.materia === 'Direito')!.situacao).toBe('foi-pior')
+    expect(a.linhas.find((l) => l.materia === 'TI')!.situacao).toBe('previu-bem')
+    expect(a.linhas.find((l) => l.materia === 'Inglês')!.situacao).toBe('sem-comparacao')
+    expect(a.erroMedio).toBeCloseTo((-0.3 * 10 + 0.05 * 20) / 30, 5)
+  })
+})

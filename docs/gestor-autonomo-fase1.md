@@ -1,4 +1,4 @@
-# Gestor autônomo — fase 1 (28/12/2026)
+# Gestor autônomo — fases 1 e 2 (28/12/2026)
 
 Base: prompt mestre de 22 seções (T01 a T48). Esta fase fez o inventário honesto e fechou as lacunas puras do motor. Nada chama IA.
 
@@ -56,3 +56,10 @@ Legenda: **teste** = coberto por teste automático nesta fase; **existe** = func
 3. Resultado pós-prova e comparação com a previsão (seção 14).
 4. Testes com os IDs T01 a T05, T10 a T19, T22, T25 a T37, T42 a T48; teste de tarefa de 15 minutos com contagem de campos manuais.
 5. Fila de solicitações de dados com status e adiamento (seção 4.1): conferir o que a Central já cobre.
+
+## Fase 2 (parcial, mesmo PR)
+- `filaDeDados.ts` (v1) e Central > Resumo: fila de solicitações em ordem de impacto (3 níveis, alcance como desempate), com por que, fonte, adiar 7 dias, "Não tenho" e reabrir. Estado novo opcional `solicitacoes`, sem migração. Cobre T01 e T02.
+- `promptComplemento.ts` (v1): prompt só dos registros pendentes, em lotes de 40, com o documento tratado como dado (T04). **Falta ligar** ao botão da prévia de importação.
+- `posProva.ts` (v1): previsto × real por matéria (T42); não cria incidência. **Falta tela** para colar/importar o resultado.
+- Recuperação e diagnóstico na trilha (13.3, T29/T30): já existem no Hoje (`ProximoEstudo` mostra os planos e diagnósticos ligados à matéria) e o plano começa sozinho ao registrar questões do assunto (PR #128). Reavaliação com inéditas e manutenção: no `recuperacao.ts`. Falta teste com esses IDs.
+- Ainda ausentes: ligação de memorização/estagnação, pré-requisitos e baixa energia às telas; testes T10 a T19, T22, T25 a T37, T43 a T48.
