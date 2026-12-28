@@ -6,6 +6,7 @@ import { dataCurta, hojeISO } from '../dominio/datas'
 import { encerrarRecuperacao, iniciarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, type PlanoDiagnostico, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
 import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
+import { infoDaCausa, tagsDe } from '../dominio/causasErros'
 
 const PRIORIDADE: Record<Prioridade, { texto: string; classe: string }> = {
   alta: { texto: 'Prioridade alta', classe: 'alerta' },
@@ -205,6 +206,8 @@ function Resultados() {
                 : r.situacao === 'nao-atingida'
                   ? `Meta não atingida: ${pct(r.acerto ?? 0)} em ${r.feitas} questões novas (meta ${pct(r.meta)}). O plano foi refeito com a causa de agora e uma revisão do assunto entra em 3 dias; o novo plano começa quando você registrar questões dele.`
                   : `Prazo passou com ${r.feitas} questões novas.`}
+              {r.minutos !== undefined && ` Executado: ${r.minutos} min de estudo do assunto.`}
+              {r.causa && ` Causa predominante: ${infoDaCausa(r.causa, tagsDe(estado)).nome.toLowerCase()}.`}
             </span>
           </li>
         ))}

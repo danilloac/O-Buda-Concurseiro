@@ -101,7 +101,13 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
       {res.cobertas > 0 ? (
         <p className="discreto">
           {fmtQ(res.cobertas)} de {fmtQ(res.questoes)} questões medidas ({Math.round(res.cobertura * 100)}% da prova).
-          {res.semDados.length > 0 && <> Prova completa entre {fmtNota(res.notaPior)} (sem dados = zero) e {fmtNota(res.nota)} (se as demais renderem como as medidas, uma suposição, não uma previsão).</>}
+          {res.semDados.length > 0 && (
+            <>
+              {' '}
+              Para a prova completa há cenários, não um intervalo: sem pontuar nada no que falta, {fmtNota(res.notaPior)}; se o que falta render como o medido, {fmtNota(res.nota)} (suposição, não previsão); acertando tudo o que falta,{' '}
+              {fmtNota(res.notaTeto)} (teto teórico).
+            </>
+          )}
         </p>
       ) : (
         <p className="discreto">Nenhuma matéria deste concurso tem questões feitas.</p>

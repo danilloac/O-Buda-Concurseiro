@@ -38,6 +38,10 @@ function DetalheItem({ l }: { l: LinhaEdital }) {
     ['Incidência', i.desconhecida ? 'Sem dados de incidência no edital' : `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'Pela relevância'}, ${fmtPct(i.parte)} da matéria${i.esperado !== null ? `, cerca de ${num(i.esperado)} questões na prova` : ''}${a.zona ? ', na Zona de pontos' : ''}`],
     ['Prioridade', `${ROTULO_PRIORIDADE[l.prioridade]}${l.posicao ? `, nº ${l.posicao} em pontos por hora` : ''}`],
     ['Pontos possíveis', a.ganho > 0.0005 ? `até ${num(a.ganho)} na nota se chegar à meta, cerca de ${num(a.porHora)} por hora${a.provisorio ? ' (provisório)' : ''}` : i.esperado === null ? 'Matéria fora da prova objetiva da Nota simulada' : 'Já na meta ou sem ganho calculado'],
+    ...(a.ganho > 0.0005
+      ? ([['Ganho provável', `cerca de ${num(a.ganho * a.captura.central)} ponto ao reavaliar (faixa de ${num(a.ganho * a.captura.min)} a ${num(a.ganho * a.captura.max)}), ${a.captura.origem === 'observada' ? `taxa calibrada com ${a.captura.amostra} planos fechados` : 'taxa provisória, sem calibração'}`]] as [string, string][])
+      : []),
+    ['Tempo até reavaliar', `cerca de ${fmtMin(Math.round(a.horasAteReavaliar * 60))} (teoria mais questões inéditas)`],
     ['Tempo investido', l.minutos ? `${fmtMin(l.minutos)} em sessões com este tópico` : 'Sem sessões com tópico registrado neste item'],
     ['Etapa', `${ETAPAS.find((x) => x.id === l.etapa)?.nome}. Marcos: ${ETAPAS.filter((x) => x.id !== 'nao-estudado' && l.marcos[x.id as keyof typeof l.marcos]).map((x) => `${x.nome.toLowerCase()} (${l.marcos[x.id as keyof typeof l.marcos] === 'manual' ? 'à mão' : 'pelos registros'})`).join(', ') || 'nenhum'}`],
     ['Revisões', l.revisoes ? `${l.revisoes} pendente${l.revisoes > 1 ? 's' : ''}${l.revisoesAtrasadas ? `, ${l.revisoesAtrasadas} atrasada${l.revisoesAtrasadas > 1 ? 's' : ''}` : ''}` : 'Nenhuma pendente'],

@@ -422,6 +422,12 @@ export interface ResultadoRecuperacao {
   meta: number
   /** Meta não atingida: o plano foi refeito (sai dos seguidos, volta a ser sugerido com a causa de agora). */
   replanejado?: boolean
+  /** Minutos de sessões do assunto desde o início do plano (execução). Ausente nos resultados antigos. */
+  minutos?: number
+  /** Causa predominante dos erros do assunto quando o plano fechou (id da tag); ausente = sem causa marcada. */
+  causa?: string
+  /** O que o app fez ou fará depois deste resultado (revisões agendadas ou plano refeito). */
+  proximoPasso?: string
 }
 
 /** Uma meta por ciclo, criada a partir do ponto mais fraco. */

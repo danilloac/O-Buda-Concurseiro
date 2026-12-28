@@ -314,7 +314,12 @@ export function fecharRecuperacoes(e: EstadoApp, hoje: string): EstadoApp {
     if (pr.situacao !== 'atingida' && pr.situacao !== 'nao-atingida') continue
     const item = e.editalItens.find((i) => i.n === num && i.materiaId === materiaId)?.item ?? r.chave
     const replanejado = pr.situacao === 'nao-atingida'
-    resultados.push({ chave: r.chave, item, materiaId, desde: r.desde, fechadoEm: hoje, situacao: pr.situacao, acerto: pr.acerto, feitas: pr.feitas, meta, ...(replanejado ? { replanejado: true } : {}) })
+    const causa = resumoDasCausas(e, { materiaId, itemN: num }).predominante
+    const minutos = minutosFeitosDoPlano(e, { materiaId, n: num, progresso: pr })
+    const proximoPasso = replanejado
+      ? 'Plano refeito com a causa e o domínio de agora; uma revisão em 3 dias traz o assunto de volta antes do prazo normal. O novo plano começa quando você registrar questões do assunto.'
+      : 'Meta atingida em mais de um dia: revisões aos 7 e 30 dias agendadas para consolidar.'
+    resultados.push({ chave: r.chave, item, materiaId, desde: r.desde, fechadoEm: hoje, situacao: pr.situacao, acerto: pr.acerto, feitas: pr.feitas, meta, ...(replanejado ? { replanejado: true } : {}), minutos, ...(causa ? { causa } : {}), proximoPasso })
     fechadas.add(r.chave)
     const jaAgendado = (n.agendadas ?? []).some((x) => x.recuperacao === r.chave && x.estudadoEm === hoje)
     if (pr.situacao === 'atingida' && !jaAgendado)

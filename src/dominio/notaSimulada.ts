@@ -101,6 +101,8 @@ export interface BlocoNota {
   acertos: number // nas questões cobertas
   nota: number | null // 0–10, só com as cobertas (projeção parcial, como na planilha)
   notaPior: number // 0–10, sem dados = 0
+  /** 0–10, o que falta medir todo certo: teto teórico (não é previsão). */
+  notaTeto: number
   abaixoDoMinimo: boolean
   /** Quanto 1 questão deste bloco vale na nota final (0–10). */
   valorQuestao: number
@@ -117,6 +119,8 @@ export interface ResultadoNota {
   blocos: BlocoNota[]
   nota: number | null // final, 0–10
   notaPior: number | null
+  /** Teto teórico: tudo o que falta medir certo. */
+  notaTeto: number | null
   pontos: number | null // nota em pontos (acertos × peso), projetada para a prova toda
   pontosMax: number
   questoes: number
@@ -262,6 +266,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
     const acertos = Math.max(0, linhas.reduce((s, l) => s + (l.acertos ?? 0), 0))
     const nota = cobertas > 0 ? Math.min(10, (acertos / cobertas) * 10) : null
     const notaPior = total > 0 ? Math.min(10, (acertos / total) * 10) : 0
+    const notaTeto = total > 0 ? Math.min(10, ((acertos + Math.max(0, total - cobertas)) / total) * 10) : 0
     const minimo = r.blocos[nome]?.minimo ?? null
     return {
       nome,
@@ -274,6 +279,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
       acertos,
       nota,
       notaPior,
+      notaTeto,
       abaixoDoMinimo: minimo !== null && nota !== null && nota < minimo,
       valorQuestao: valorQ(i),
     }
@@ -282,16 +288,20 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
   const medidos = blocos.filter((b) => b.nota !== null)
   let nota: number | null = null
   let notaPior: number | null = null
+  let notaTeto: number | null = null
   if (medidos.length) {
     if (r.formula === 'blocos') {
       const sp = medidos.reduce((s, b) => s + b.peso, 0)
       nota = medidos.reduce((s, b) => s + b.nota! * b.peso, 0) / sp
       notaPior = blocos.reduce((s, b) => s + b.notaPior * b.peso, 0) / somaPesos
+      notaTeto = blocos.reduce((s, b) => s + b.notaTeto * b.peso, 0) / somaPesos
     } else {
       const cobertosPeso = medidos.reduce((s, b) => s + b.cobertas * b.peso, 0)
       const ganhos = blocos.reduce((s, b) => s + b.acertos * b.peso, 0)
       nota = cobertosPeso ? Math.min(10, (ganhos / cobertosPeso) * 10) : null
       notaPior = pontosMax ? (ganhos / pontosMax) * 10 : 0
+      const faltaPeso = blocos.reduce((s, b) => s + Math.max(0, b.questoes - b.cobertas) * b.peso, 0)
+      notaTeto = pontosMax ? Math.min(10, ((ganhos + faltaPeso) / pontosMax) * 10) : 0
     }
   }
 
@@ -313,6 +323,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
     blocos,
     nota,
     notaPior,
+    notaTeto,
     pontos: nota === null ? null : (nota / 10) * pontosMax,
     pontosMax,
     questoes,
