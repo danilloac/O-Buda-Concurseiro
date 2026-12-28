@@ -5,11 +5,12 @@
 import { hojeISO } from './datas'
 import { comEvento, hashDoTexto, impactoDaAtualizacao, type ImpactoDaAtualizacao } from './central'
 import { impressaoDasQuestoes, lerDetalhado, PROMPT_DETALHADO, VERSAO_CONTRATO_DETALHADO } from './provaDetalhada'
-import { coberturaDaProva, errosDaFicha, errosDasContagens, quantidadesInvalidas, textoDaCobertura, type CoberturaDaProva } from './validacaoProva'
+import { coberturaDaProva, errosDaFicha, errosDasContagens, quantidadesInvalidas, situacaoDaClassificacao, textoDaCobertura, type CoberturaDaProva } from './validacaoProva'
 import { aplicarCriterioDasProvas, lerContagens, parecenca, promptParaIA, provasBancaDe, provasDoEstado, rascunhoDoEstado, type MateriaRascunho } from './importacao'
 import { criterioDoPlano } from './incidencia'
 import {
   chaveDaProva,
+  ESQUEMA_DA_PROVA,
   dividirProvas,
   escalaDaProva,
   fichaVazia,
@@ -26,7 +27,7 @@ import {
   type ProvaAnterior,
 } from './provasAnteriores'
 import type { EstadoApp, ItemEdital } from './tipos'
-import type { QuestaoDetalhada } from './provasAnteriores'
+import type { QuestaoDetalhada, VersaoAnteriorDaProva } from './provasAnteriores'
 
 // ---------------------------------------------------------------- o edital como lista de itens com código
 
@@ -157,7 +158,7 @@ export interface PreviaDaProva {
   cobertura: CoberturaDaProva
 }
 
-const assinaturaDeContagens = (c: Record<number, number>) =>
+export const assinaturaDeContagens = (c: Record<number, number>) =>
   Object.entries(c)
     .filter(([, q]) => q > 0)
     .sort(([a], [b]) => Number(a) - Number(b))
@@ -239,10 +240,19 @@ export function previaDaProva(
   } else if (soma > 0) avisos.push('Contrato agregado (“código: quantidade”): não há número de cada questão, então o app só reconhece a mesma prova pela identificação e pelas contagens.')
   const total = ficha.total
   if (total === null && soma > 0) avisos.push('Sem o total de questões da prova não dá para conferir se alguma questão foi contada em dois assuntos.')
+  if (ficha.anuladasNasContagens === 'nao' && ficha.anuladas > 0 && total !== null && soma > total - ficha.anuladas + 0.5)
+    erros.push(`Você disse que as anuladas ficaram de fora das contagens, mas elas somam ${Math.round(soma)} e a prova tem ${total} − ${ficha.anuladas} = ${total - ficha.anuladas} fora as anuladas: uma das duas informações está errada.`)
   if (possivelmenteSemAnuladas({ total, anuladas: ficha.anuladas, anuladasNasContagens: ficha.anuladasNasContagens, contagens })) {
     avisos.push(`A soma (${Math.round(soma)}) é igual ao total menos as anuladas (${total} − ${ficha.anuladas}). Pode ser coincidência: confira no caderno se as anuladas entraram nas contagens e diga isso no campo “As contagens incluem as anuladas?”. O app não soma nada sozinho.`)
+  } else if (ficha.anuladasNasContagens === 'nao' && ficha.anuladas > 0) {
+    avisos.push(`Você declarou que as ${ficha.anuladas} anulada(s) ficaram de fora das contagens. Anulada conta na incidência como as outras, então esta prova entra com classificação incompleta (${Math.round(soma)}${total !== null ? ` de ${total}` : ''} classificadas): nada é imputado às que faltam e elas não viram zero de assunto nenhum. Depois de salvar, gere o prompt de reanálise na prova para classificar as anuladas.`)
   } else if (total !== null && soma > 0 && soma < total) {
-    avisos.push(`Prova parcial: ${Math.round(soma)} de ${total} classificadas. A diferença (${Math.round(total - soma)}) pode ser questão fora do edital, ambígua, sem classificação ou omitida pela IA${ficha.anuladas ? `; ${ficha.anuladas} anulada(s) contam como as outras e nada diz que ficaram de fora` : ''}. Confira no caderno: nada é somado nem imputado às que faltam.`)
+    const nota = !ficha.anuladas
+      ? ''
+      : ficha.anuladasNasContagens === 'sim'
+        ? `; você disse que as ${ficha.anuladas} anulada(s) estão nas contagens, então a diferença não é delas`
+        : `; ${ficha.anuladas} anulada(s) contam como as outras, mas não se sabe se estão nas contagens (diga no campo “As contagens incluem as anuladas?”)`
+    avisos.push(`Prova parcial: ${Math.round(soma)} de ${total} classificadas. A diferença (${Math.round(total - soma)}) pode ser questão fora do edital, ambígua, sem classificação ou omitida pela IA${nota}. Confira no caderno: nada é somado nem imputado às que faltam.`)
   }
   if (linhas.some((l) => l.versaoDiferente)) avisos.push('Há assuntos com número de versão diferente do item do edital (por exemplo Java 8 e Java 17): confira antes de aceitar.')
   if (!identificada(ficha)) avisos.push('Informe pelo menos dois entre concurso, cargo, banca e data: sem isso o app não reconhece a mesma prova importada de novo.')
@@ -363,8 +373,17 @@ export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Rec
   const anuladasQ = (previa.questoes ?? []).filter((q) => q.status === 'anulada')
   const declarada = ficha.anuladasNasContagens
   const nasContagens: 'sim' | 'nao' | 'nao-sei' = declarada && declarada !== 'nao-sei' ? declarada : anuladasQ.length ? (anuladasQ.some((q) => q.codigo) ? 'sim' : 'nao') : 'nao-sei'
+  const semClass = semClassificacaoDaPrevia(previa, escolhas)
+  const cob = coberturaDaProva({ total: ficha.total, anuladas: ficha.anuladas, contagens, semClassificacao: semClass })
+  const anuladasPorItem: Record<number, number> = {}
+  for (const q of anuladasQ) {
+    const n = q.codigo ? porCodigo.get(q.codigo)?.item.n : undefined
+    if (n !== undefined && contagens[n] !== undefined) anuladasPorItem[n] = (anuladasPorItem[n] ?? 0) + 1
+  }
   return {
     ...ficha,
+    registroDeImportacao: { esquema: ESQUEMA_DA_PROVA, em: hoje, totalOriginal: ficha.total, anuladas: ficha.anuladas, classificadas: cob.classificadas, semClassificacao: cob.semClassificacao, convencao: nasContagens },
+    anuladasPorItem: Object.keys(anuladasPorItem).length ? anuladasPorItem : undefined,
     versaoPrompt: ficha.versaoPrompt ?? `${VERSAO_PROMPT_PROVAS}/${previa.contrato}`,
     anuladasNasContagens: nasContagens,
     id: `prova-${k}`,
@@ -377,7 +396,7 @@ export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Rec
     ativa: true,
     fonte: previa.fonte || ficha.fonte || 'Colada na Central',
     contrato: previa.contrato,
-    semClassificacao: semClassificacaoDaPrevia(previa, escolhas),
+    semClassificacao: semClass,
     questoes: previa.questoes?.map((q) => ({ ...q, n: q.codigo ? porCodigo.get(q.codigo)?.item.n : undefined })),
     impressao: previa.impressao,
   }
@@ -435,6 +454,44 @@ export function incorporarProva(e: EstadoApp, prova: ProvaAnterior, o: { hoje?: 
     impacto: impacto.linhas,
   })
   return { estado, impacto }
+}
+
+/**
+ * Reimportação corrigida da MESMA prova (mesma identificação ou mesmas questões): troca as contagens depois da conferência,
+ * sem criar uma segunda prova. A versão antiga fica na própria prova (versoesAnteriores) e no histórico da Central.
+ * Repetir a mesma substituição não muda nada.
+ */
+export function substituirProva(e: EstadoApp, id: string, nova: ProvaAnterior, hoje = hojeISO()): ResultadoDaAtualizacao {
+  const p = provasDoEstado(e).find((x) => x.id === id)
+  if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
+  const erros = [...errosDaFicha(nova), ...errosDasContagens(nova.contagens, nova.total)]
+  if (erros.length) return recusar(e, `Prova não substituída: ${erros[0]}`)
+  const igual = assinaturaDeContagens(p.contagens) === assinaturaDeContagens(nova.contagens) && p.anuladas === nova.anuladas && p.total === nova.total && p.anuladasNasContagens === nova.anuladasNasContagens
+  if (igual) return { estado: e, impacto: { linhas: [], resumo: `A prova ${rotuloDaProva(p)} já está com estas contagens: nada mudou.`, semMudanca: true } }
+  const anterior: VersaoAnteriorDaProva = { em: hoje, motivo: 'substituída por importação corrigida', contagens: p.contagens, anuladas: p.anuladas, total: p.total, hash: p.hash }
+  const depois = trocarProva(e, id, (x) => ({
+    ...x,
+    ...nova,
+    id: x.id,
+    ativa: x.ativa,
+    adicionadaEm: x.adicionadaEm,
+    gabaritoEm: nova.anuladas !== x.anuladas ? hoje : x.gabaritoEm,
+    versoesAnteriores: [...(x.versoesAnteriores ?? []), anterior].slice(-10),
+  }))
+  return comImpacto(e, depois, { tipo: 'prova-corrigida', titulo: `Prova substituída pela versão corrigida: ${rotuloDaProva(p)}`, detalhe: `${Math.round(somaDaProva(p))} → ${Math.round(somaDaProva(nova))} questões classificadas; a versão anterior ficou guardada` }, hoje)
+}
+
+/** Prompt para reclassificar UMA prova já guardada (classificação incompleta ou convenção das anuladas desconhecida). O app não chama IA: a pessoa cola a resposta de volta em "Adicionar prova". */
+export function promptDeReanalise(e: EstadoApp, p: ProvaAnterior): string {
+  const sit = situacaoDaClassificacao(p)
+  const cob = coberturaDaProva(p)
+  const id = [p.concurso, p.cargo, p.banca, p.data].filter(Boolean).join(' · ') || 'prova sem identificação'
+  return `REANÁLISE DE UMA PROVA JÁ IMPORTADA: ${id}.
+O que está registrado: ${p.total ?? 'total não informado'} questões, ${p.anuladas} anulada(s), ${cob.classificadas} classificadas${cob.semClassificacao ? `, ${cob.semClassificacao} sem classificação` : ''}. Convenção das anuladas: ${p.anuladasNasContagens === 'sim' ? 'incluídas nas contagens' : p.anuladasNasContagens === 'nao' ? 'ficaram de fora das contagens' : 'desconhecida'}.
+Por que reanalisar: ${sit.motivos.join(' ') || 'conferência.'}
+Refaça a classificação de TODAS as questões da prova (não só das que faltam), inclusive as anuladas: anulada CONTA no assunto dela, uma vez só. Repita na linha PROVA o concurso, o cargo, a banca e a data acima, para o app reconhecer que é a mesma prova e oferecer a substituição. Não invente classificação: questão que você não consegue ligar a um item do edital vai como "nao-classificada" ou "fora".
+
+${promptDeProvas(e)}`
 }
 
 // ---------------------------------------------------------------- gerenciar

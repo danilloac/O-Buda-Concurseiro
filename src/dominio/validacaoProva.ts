@@ -129,3 +129,38 @@ export function provasQuePrecisamDeCorrecao(provas: ProvaAnterior[]): { prova: P
     return erros.length ? [{ prova, erros }] : []
   })
 }
+
+export type EstadoDaClassificacao = 'completa' | 'incompleta' | 'legado'
+
+export interface SituacaoDaClassificacao {
+  estado: EstadoDaClassificacao
+  motivos: string[]
+  /** Vale oferecer o prompt de reanálise: há questão sem classificação ou a convenção das anuladas não é conhecida/é "de fora". */
+  reanalisar: boolean
+}
+
+/**
+ * Classificação completa, incompleta ou legada, sem inventar nada:
+ *  - incompleta: há questão sem classificação, ou a pessoa declarou que as anuladas ficaram fora das contagens;
+ *  - legado: há anuladas e ninguém disse se estão nas contagens (prova importada antes do campo): nada é assumido;
+ *  - completa: o resto.
+ */
+export function situacaoDaClassificacao(p: Pick<ProvaAnterior, 'total' | 'anuladas' | 'contagens' | 'semClassificacao' | 'anuladasNasContagens' | 'semDados'>): SituacaoDaClassificacao {
+  if (p.semDados) return { estado: 'legado', motivos: ['Contagens somadas antes de existir a ficha da prova: sem total, sem anuladas, sem convenção.'], reanalisar: false }
+  const c = coberturaDaProva(p)
+  const motivos: string[] = []
+  let estado: EstadoDaClassificacao = 'completa'
+  if (c.semClassificacao && c.semClassificacao > 0) {
+    estado = 'incompleta'
+    motivos.push(`${c.semClassificacao} de ${c.total} questões sem classificação (${c.classificadas} classificadas).`)
+  }
+  if (p.anuladas > 0 && p.anuladasNasContagens === 'nao') {
+    estado = 'incompleta'
+    motivos.push(`${p.anuladas} anulada(s) ficaram de fora das contagens (declarado): anulada conta na incidência, então falta classificá-la${c.total !== null ? `; as contagens cobrem no máximo ${c.total - p.anuladas} de ${c.total}` : ''}.`)
+  }
+  if (estado === 'completa' && p.anuladas > 0 && (p.anuladasNasContagens === undefined || p.anuladasNasContagens === 'nao-sei')) {
+    estado = 'legado'
+    motivos.push(`Há ${p.anuladas} anulada(s) e não se sabe se estão nas contagens (prova de antes do campo ou “não sei”): o app não assume nem soma nada.`)
+  }
+  return { estado, motivos, reanalisar: estado !== 'completa' }
+}

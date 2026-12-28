@@ -28,7 +28,7 @@ describe('aviso de prova parcial e anuladas', () => {
     expect(previa.erros).toEqual([])
     const texto = previa.avisos.join(' ')
     expect(texto).toMatch(/Prova parcial: 5 de 60/)
-    expect(texto).toMatch(/nada diz que ficaram de fora/)
+    expect(texto).toMatch(/não se sabe se estão nas contagens/)
     expect(texto).not.toMatch(/deixou|some as linhas|coincidência/)
     // total publicado, anuladas e classificadas independentes
     expect(previa.cobertura).toMatchObject({ total: 60, anuladas: 1, classificadas: 5, semClassificacao: 55 })
