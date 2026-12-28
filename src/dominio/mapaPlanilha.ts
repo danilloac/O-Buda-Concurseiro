@@ -97,9 +97,22 @@ export function previaDoMapa(estado: EstadoApp, linhas: LinhaMapa[]): PreviaMapa
       ligacoes.push({ materiaId, topico: t.topico, item: porTexto, situacao: 'certa' })
       continue
     }
+    // O item pode estar em outra matéria do plano (ex.: Docker, que a planilha põe em Sistemas
+    // Operacionais mas o edital do app tem em Desenvolvimento). Só liga se o texto for idêntico
+    // e único em todo o edital.
+    const outras = alvo ? estado.editalItens.filter((i) => semAcento(i.item) === alvo) : []
+    if (outras.length === 1) {
+      const nomeOutra = estado.materias.find((m) => m.id === outras[0].materiaId)?.nome ?? outras[0].materiaId
+      ligacoes.push({ materiaId, topico: t.topico, item: outras[0], situacao: 'certa', motivo: `Item de ${nomeOutra}` })
+      continue
+    }
+    if (outras.length > 1) {
+      ligacoes.push({ materiaId, topico: t.topico, item: null, situacao: 'duvidosa', motivo: `O texto do item ${l.n} aparece em mais de uma matéria do plano` })
+      continue
+    }
     const porN = itens.find((i) => i.n === l.n)
     if (porN) ligacoes.push({ materiaId, topico: t.topico, item: porN, situacao: 'duvidosa', motivo: alvo ? `A planilha diz "${l.textoItem}"` : 'A planilha colada não trouxe o texto do item' })
-    else ligacoes.push({ materiaId, topico: t.topico, item: null, situacao: 'duvidosa', motivo: `O item ${l.n} não existe nesta matéria do plano` })
+    else ligacoes.push({ materiaId, topico: t.topico, item: null, situacao: 'duvidosa', motivo: `Não achei o item ${l.n}${l.textoItem ? ' (' + l.textoItem + ')' : ''} no edital do plano` })
   }
   return { ligacoes, materiasSemPar: [...sem], semTopico }
 }
