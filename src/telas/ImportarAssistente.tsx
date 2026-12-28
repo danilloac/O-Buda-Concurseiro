@@ -19,6 +19,7 @@ import {
   ocorrencias,
   pctDosItens,
   promptParaIA,
+  provasBancaDe,
   provasDoEstado,
   rascunhoDoEstado,
   regrasEntram,
@@ -42,6 +43,10 @@ import { FichaDaProva } from '../componentes/FichaDaProva'
 import { dividirProvas, fichaVazia, type FichaProva, type ProvaAnterior } from '../dominio/provasAnteriores'
 import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResposta, type RespostaEdital } from '../dominio/iaExterna'
 import { fmtNota } from '../dominio/notaSimulada'
+import { centralDe, impactoDaAtualizacao } from '../dominio/central'
+import { aplicarRetificacao, compararEditais, promptDeRetificacao } from '../dominio/centralEdital'
+import { ImpactoLista } from '../componentes/central/ImpactoLista'
+import { useCopiar } from '../componentes/central/useCopiar'
 import { mapaDePontos } from '../dominio/mapaPontos'
 import { JanelaPontos } from '../componentes/MapaDePontos'
 
@@ -49,6 +54,7 @@ import { JanelaPontos } from '../componentes/MapaDePontos'
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`)
 
 const PASSOS = ['Concurso', 'Edital', 'Incidência', 'Quadro de provas', 'Prévia'] as const
+const PASSOS_RETIF = ['Retificação', 'Edital', 'Diferenças'] as const
 const CHAVE = 'buda:importar:v1'
 
 interface Salvo {
@@ -85,19 +91,26 @@ export function ImportarAssistente() {
   const salvo = useMemo(lerSalvo, [])
   const [params] = useSearchParams()
   const pedirIA = params.get('ia') === '1'
+  // Retificação ou nova versão do MESMO edital (vem da Central): 3 passos, diferenças antes de aplicar, nada guardado no meio.
+  const retif = params.get('retificacao') === '1' && estado.editalItens.length > 0
   const temEdital = estado.editalItens.length > 0
-  const [passo, setPasso] = useState(pedirIA ? 0 : (salvo?.passo ?? 0))
+  const [passo, setPasso] = useState(retif || pedirIA ? 0 : (salvo?.passo ?? 0))
+  const [dadosRetif, setDadosRetif] = useState<DadosRetif>({ rotulo: `Retificação ${centralDe(estado).versoes.length || 1}`, publicadoEm: '', fonte: '', inteiro: false })
+  const passos: readonly string[] = retif ? PASSOS_RETIF : PASSOS
+  const nomePasso = passos[passo]
   const [daIA, setDaIA] = useState<{ resumo: string; avisos: string[] } | null>(null)
-  const [r, setR] = useState<Rascunho>(salvo?.r ?? { ...VAZIO, banca: estado.provas[0]?.banca ?? '' })
-  const [modo, setModo] = useState<OpcoesAplicar['modo']>(salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir'))
-  const [fonte, setFonte] = useState(salvo?.fonte ?? '') // texto inteiro do edital (para o quadro)
-  const [arvore, setArvore] = useState(salvo?.arvore ?? '')
+  const [r, setR] = useState<Rascunho>(retif ? { ...VAZIO, concurso: estado.parametros.concurso, banca: provasBancaDe(estado) } : (salvo?.r ?? { ...VAZIO, banca: estado.provas[0]?.banca ?? '' }))
+  const [modo, setModo] = useState<OpcoesAplicar['modo']>(retif ? 'atualizar' : (salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir')))
+  const [fonte, setFonte] = useState((!retif && salvo?.fonte) || '') // texto inteiro do edital (para o quadro)
+  const [arvore, setArvore] = useState((!retif && salvo?.arvore) || '')
   const [novasNoGiro, setNovasNoGiro] = useState(true)
   const [tirar, setTirar] = useState(true)
   const [janela, setJanela] = useState('') // origem da janela "Onde estão os pontos" ('' = fechada)
   const mapa = useMemo(() => (janela ? mapaDePontos(r.materias) : null), [janela, r.materias])
 
-  useEffect(() => gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore }), [passo, r, modo, fonte, arvore])
+  useEffect(() => {
+    if (!retif) gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore })
+  }, [retif, passo, r, modo, fonte, arvore])
 
   const mudarArvore = (texto: string) => {
     setArvore(texto)
@@ -113,13 +126,14 @@ export function ImportarAssistente() {
     setArvore(arvoreParaTexto(novo.materias))
   }
 
-  const podeAvancar = [
-    r.concurso.trim().length > 0,
-    r.materias.some((m) => m.itens.length),
-    true,
-    true,
-    true,
-  ][passo]
+  const podeAvancar =
+    nomePasso === 'Concurso'
+      ? r.concurso.trim().length > 0
+      : nomePasso === 'Retificação'
+        ? dadosRetif.rotulo.trim().length > 0
+        : nomePasso === 'Edital'
+          ? r.materias.some((m) => m.itens.length)
+          : true
 
   const usarRespostaIA = (res: RespostaEdital) => {
     const novo: Rascunho = {
@@ -157,7 +171,14 @@ export function ImportarAssistente() {
     setPasso(2)
   }
 
+  const semDiferenca = useMemo(() => retif && nomePasso === 'Diferenças' && compararEditais(estado, r, { inteiro: dadosRetif.inteiro }).semMudanca, [retif, nomePasso, estado, r, dadosRetif.inteiro])
+
   const salvar = () => {
+    if (retif) {
+      atualizar((e) => aplicarRetificacao(e, r, { rotulo: dadosRetif.rotulo.trim(), fonte: dadosRetif.fonte.trim(), publicadoEm: dadosRetif.publicadoEm, inteiro: dadosRetif.inteiro }).estado)
+      navegar('/central?aba=editais')
+      return
+    }
     atualizar((e) => aplicarRascunho(e, r, { modo, novasNoGiro, tirarForaDoEdital: tirar }))
     gravarSalvo(null)
     navegar('/giro')
@@ -167,11 +188,11 @@ export function ImportarAssistente() {
     <>
       <header className="topo">
         <div>
-          <div className="sobre">Edital</div>
-          <h1>Importar edital</h1>
+          <div className="sobre">{retif ? estado.parametros.concurso : 'Edital'}</div>
+          <h1>{retif ? 'Importar retificação' : 'Importar edital'}</h1>
         </div>
         <div className="acoes-form">
-          {(r.materias.length > 0 || r.concurso) && (
+          {!retif && (r.materias.length > 0 || r.concurso) && (
             <button className="botao secundario pequeno" onClick={recomecar}>
               Recomeçar
             </button>
@@ -183,7 +204,7 @@ export function ImportarAssistente() {
       </header>
 
       <ol className="passos" aria-label="Passos">
-        {PASSOS.map((p, k) => (
+        {passos.map((p, k) => (
           <li key={p} className={k === passo ? 'atual' : k < passo ? 'feito' : ''}>
             <button type="button" disabled={k > passo && !podeAvancar} onClick={() => setPasso(k)} aria-current={k === passo ? 'step' : undefined}>
               <span className="passo-n">{k < passo ? '✓' : k + 1}</span>
@@ -217,18 +238,20 @@ export function ImportarAssistente() {
         </section>
       )}
 
-      {passo === 0 && (
+      {nomePasso === 'Retificação' && <PassoRetificacao dados={dadosRetif} mudar={setDadosRetif} />}
+      {nomePasso === 'Diferenças' && <PassoDiferencas r={r} dados={dadosRetif} mudar={setDadosRetif} />}
+      {nomePasso === 'Concurso' && (
         <>
           <PassoConcurso r={r} setR={setR} modo={modo} setModo={setModo} temEdital={temEdital} revisarAtual={revisarAtual} />
           <CartaoIAExterna r={r} aberto={pedirIA} usar={usarRespostaIA} />
         </>
       )}
-      {passo === 1 && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
-      {passo === 3 && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
-      {passo === 2 && <PassoIncidencia r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
-      {passo === 4 && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
+      {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
+      {nomePasso === 'Quadro de provas' && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
+      {nomePasso === 'Incidência' && <PassoIncidencia r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
+      {nomePasso === 'Prévia' && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
-      {passo >= 2 && r.materias.length > 0 && (
+      {!retif && passo >= 2 && r.materias.length > 0 && (
         <button type="button" className="botao secundario ver-pontos" onClick={() => setJanela('Edital e incidência até aqui')}>
           Onde estão os pontos e previsão por tópico
         </button>
@@ -242,17 +265,128 @@ export function ImportarAssistente() {
         <span className="discreto">
           {r.materias.length} matérias · {r.materias.reduce((s, m) => s + m.itens.length, 0)} itens
         </span>
-        {passo < PASSOS.length - 1 ? (
+        {passo < passos.length - 1 ? (
           <button className="botao" disabled={!podeAvancar} onClick={() => setPasso(passo + 1)}>
             Continuar
           </button>
         ) : (
-          <button className="botao" disabled={!r.materias.length} onClick={salvar}>
-            Salvar e ir para o ciclo
+          <button className="botao" disabled={!r.materias.length || semDiferenca} onClick={salvar}>
+            {retif ? 'Aplicar retificação' : 'Salvar e ir para o ciclo'}
           </button>
         )}
       </div>
     </>
+  )
+}
+
+// ---------------------------------------------------------------- Retificação (vem da Central)
+
+interface DadosRetif {
+  rotulo: string
+  publicadoEm: string
+  fonte: string
+  /** O texto traz o edital inteiro (matéria que ele não cita sai) ou só o que mudou. */
+  inteiro: boolean
+}
+
+function PassoRetificacao({ dados, mudar }: { dados: DadosRetif; mudar: (d: DadosRetif) => void }) {
+  const { estado } = useEstado()
+  const { estado: copiado, copiar } = useCopiar()
+  return (
+    <section className="cartao formulario">
+      <h2>Retificação ou nova versão de {estado.parametros.concurso}</h2>
+      <p className="discreto">
+        Nada muda até você ver as diferenças e confirmar. Seus registros de estudo, o status dos itens e as provas anteriores ficam; assunto que sai do edital
+        deixa as prioridades deste concurso, e o histórico dele continua guardado.
+      </p>
+      <div className="grade-campos">
+        <label className="campo">
+          <span>Nome desta versão</span>
+          <input value={dados.rotulo} onChange={(e) => mudar({ ...dados, rotulo: e.target.value })} placeholder="Ex.: Retificação 1" />
+        </label>
+        <label className="campo">
+          <span>Data de publicação (opcional)</span>
+          <input type="date" value={dados.publicadoEm} onChange={(e) => mudar({ ...dados, publicadoEm: e.target.value })} />
+        </label>
+        <label className="campo">
+          <span>Fonte (arquivo, link ou “IA”)</span>
+          <input value={dados.fonte} onChange={(e) => mudar({ ...dados, fonte: e.target.value })} placeholder="Ex.: PDF da retificação nº 2" />
+        </label>
+      </div>
+      <h3>O texto da retificação traz…</h3>
+      <div className="segmentado" role="radiogroup" aria-label="O que o texto traz">
+        <button role="radio" aria-checked={!dados.inteiro} onClick={() => mudar({ ...dados, inteiro: false })}>
+          Só as matérias que mudaram
+        </button>
+        <button role="radio" aria-checked={dados.inteiro} onClick={() => mudar({ ...dados, inteiro: true })}>
+          O edital inteiro
+        </button>
+      </div>
+      <p className="discreto">
+        {dados.inteiro
+          ? 'Matéria que o texto não citar sai do edital e do ciclo (o histórico fica).'
+          : 'Matérias que o texto não citar ficam como estão. Nas que ele citar, a lista dele vale como a lista completa da matéria: o que faltar nela sai (você vê isso antes de aplicar).'}
+      </p>
+      <h3>Prefere deixar uma IA ler o PDF?</h3>
+      <p className="discreto">
+        O app não chama IA. Copie o prompt, cole numa IA (ChatGPT, Claude, Gemini) com o PDF da retificação e traga a resposta para o próximo passo, na caixa de
+        texto.
+      </p>
+      <button className="botao secundario pequeno" onClick={() => copiar(promptDeRetificacao(estado))}>
+        {copiado === 'copiado' ? 'Prompt copiado' : 'Copiar prompt para a IA'}
+      </button>
+      {copiado === 'falhou' && <p className="erro">Não consegui copiar sozinho. Tente de novo ou use o texto do edital direto.</p>}
+    </section>
+  )
+}
+
+function PassoDiferencas({ r, dados, mudar }: { r: Rascunho; dados: DadosRetif; mudar: (d: DadosRetif) => void }) {
+  const { estado } = useEstado()
+  const dif = useMemo(() => compararEditais(estado, r, { inteiro: dados.inteiro }), [estado, r, dados.inteiro])
+  const impacto = useMemo(() => {
+    const depois = aplicarRetificacao(estado, r, { rotulo: dados.rotulo || 'Retificação', fonte: dados.fonte, inteiro: dados.inteiro }).estado
+    return impactoDaAtualizacao(estado, depois)
+  }, [estado, r, dados])
+  const lista = (titulo: string, itens: string[], max = 12) =>
+    itens.length > 0 && (
+      <details open={itens.length <= 6}>
+        <summary>
+          <b>{titulo}</b> ({itens.length})
+        </summary>
+        <ul className="diferencas">
+          {itens.slice(0, max).map((x, k) => (
+            <li key={k}>{x}</li>
+          ))}
+          {itens.length > max && <li className="discreto">… e mais {itens.length - max}</li>}
+        </ul>
+      </details>
+    )
+  return (
+    <section className="cartao formulario">
+      <h2>O que muda</h2>
+      <label className="check-simples">
+        <input type="checkbox" checked={dados.inteiro} onChange={(e) => mudar({ ...dados, inteiro: e.target.checked })} /> O texto traz o edital inteiro (matéria que ele não cita sai)
+      </label>
+      {dif.semMudanca ? (
+        <p className="aviso-ok">O texto é igual ao edital que você já tem: nada para aplicar.</p>
+      ) : (
+        <>
+          {lista('Matérias novas', dif.materiasNovas)}
+          {lista('Matérias retiradas (saem do edital e do ciclo)', dif.materiasRetiradas)}
+          {lista('Assuntos adicionados', dif.adicionados.map((x) => `${x.materia}: ${x.texto}`))}
+          {lista('Assuntos removidos (saem das prioridades; o histórico fica)', dif.removidos.map((x) => `${x.materia}: ${x.texto}`))}
+          {lista('Assuntos alterados', dif.alterados.map((x) => `${x.materia}: “${x.antes}” → “${x.depois}”${x.versao ? ' (mudança de versão)' : ''}`))}
+          {lista('Quadro de provas', dif.quadro.map((x) => `${x.materia}, ${x.campo}: ${x.antes} → ${x.depois}`))}
+          {dif.dataProva && <p>Data da prova: {dif.dataProva.antes} → <b>{dif.dataProva.depois}</b></p>}
+          {lista('Regras de pontuação', dif.regras)}
+          {dif.equivalenciasSemItem > 0 && (
+            <p className="discreto">{dif.equivalenciasSemItem} tópicos do Tec estavam ligados a assuntos que saem do edital e voltam a ficar sem assunto (Tec × edital).</p>
+          )}
+          <h3>Impacto nas prioridades</h3>
+          <ImpactoLista linhas={impacto.linhas} resumo={impacto.resumo} />
+        </>
+      )}
+    </section>
   )
 }
 

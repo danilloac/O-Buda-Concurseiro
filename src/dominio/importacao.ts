@@ -750,6 +750,45 @@ export interface OpcoesAplicar {
   novasNoGiro: boolean
   /** Ao trocar o edital: matérias do giro que não estão no edital novo saem do giro. */
   tirarForaDoEdital?: boolean
+  /**
+   * Retificação ou nova versão do mesmo edital (com modo 'atualizar'): só mexe no que o texto novo traz.
+   * Mantém incidência, parte e relevância dos itens (as provas continuam as de antes), só troca quadro de provas
+   * que o texto informa, não tira os itens de matérias que o texto nem cita, e nunca reaproveita o número de
+   * um item que saiu. O item de texto alterado mas parecido continua o mesmo item (status e equivalência ficam).
+   */
+  retificacao?: boolean
+  /** Com `retificacao`: o texto traz o edital INTEIRO, então matéria que ele não cita sai do edital (o histórico fica). */
+  inteiro?: boolean
+}
+
+const normItem = (s: string) => semAcento(s).replace(/\s+/g, ' ').trim()
+
+/**
+ * Casa cada texto novo com um item que o edital já tem na matéria: primeiro o texto igual, depois o mais
+ * parecido (parecença de 75% ou mais). Cada item antigo casa uma vez só. null = item novo.
+ */
+export function casarItens(antigos: ItemEdital[], textos: string[]): (ItemEdital | null)[] {
+  const usados = new Set<number>()
+  const saida: (ItemEdital | null)[] = textos.map(() => null)
+  textos.forEach((t, k) => {
+    const igual = antigos.find((b) => !usados.has(b.n) && normItem(b.item) === normItem(t))
+    if (igual) {
+      usados.add(igual.n)
+      saida[k] = igual
+    }
+  })
+  const candidatos: { k: number; b: ItemEdital; nota: number }[] = []
+  textos.forEach((t, k) => {
+    if (saida[k]) return
+    for (const b of antigos) if (!usados.has(b.n)) candidatos.push({ k, b, nota: parecenca(b.item, t) })
+  })
+  candidatos.sort((a, b) => b.nota - a.nota)
+  for (const c of candidatos) {
+    if (c.nota < 0.75 || saida[c.k] || usados.has(c.b.n)) continue
+    usados.add(c.b.n)
+    saida[c.k] = c.b
+  }
+  return saida
 }
 
 /** Estado novo com o rascunho aplicado: matérias (questões, peso, cauda), itens com incidência e a prova. */
@@ -760,7 +799,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   const substituir = o.modo === 'substituir'
   const atualizar = o.modo === 'atualizar'
   const base: ItemEdital[] = substituir ? [] : e.editalItens.map((i) => ({ ...i }))
-  let n = base.reduce((max, i) => Math.max(max, i.n), 0)
+  let n = base.reduce((max, i) => Math.max(max, i.n), o.retificacao ? (e.central?.ultimoN ?? 0) : 0)
   const novos: ItemEdital[] = []
   const vistos = new Set<number>()
   // as provas anteriores: o estado de antes (só ao acrescentar) e o item do edital de cada contagem do rascunho
@@ -781,23 +820,26 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     }
     tocadas.add(m.id)
     m.itensEdital = mr.itens.length
-    m.pesoBloco = mr.peso
-    m.questoesProva = mr.questoes
+    if (!o.retificacao || mr.questoes !== null) {
+      m.pesoBloco = mr.peso
+      m.questoesProva = mr.questoes
+    }
     // núcleo e cauda ficam abertos; só a caixa "Matéria de caderno único" desliga a cauda
 
     const pct = pctDosItens(mr)
+    const casados = atualizar ? casarItens(base.filter((b) => b.materiaId === m!.id && !vistos.has(b.n)), mr.itens.map((i) => i.texto)) : []
     for (const [k, it] of mr.itens.entries()) {
-      const extra = { nivel: it.nivel, relev: it.relev, incid: it.incid, pct: pct[k] || 0 }
+      const extra: Partial<ItemEdital> = o.retificacao ? { nivel: it.nivel, ...(it.relev !== null ? { relev: it.relev } : {}) } : { nivel: it.nivel, relev: it.relev, incid: it.incid, pct: pct[k] || 0 }
       const chave = chaveItem(mr.nome, it.texto)
       const ligar = (alvo: ItemEdital) => {
         if (!numeroDaChave.has(chave)) numeroDaChave.set(chave, alvo.n)
         ligados.push({ alvo, mi, chave, incid: it.incid })
       }
       if (atualizar) {
-        const igual = base.find((b) => !vistos.has(b.n) && b.materiaId === m!.id && b.item === it.texto)
+        const igual = o.retificacao ? casados[k] : base.find((b) => !vistos.has(b.n) && b.materiaId === m!.id && b.item === it.texto)
         if (igual) {
           vistos.add(igual.n)
-          Object.assign(igual, extra, { bloco: mr.bloco || igual.bloco })
+          Object.assign(igual, extra, { bloco: mr.bloco || igual.bloco }, o.retificacao ? { item: it.texto } : {})
           ligar(igual)
           continue
         }
@@ -811,14 +853,14 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
         }
       }
       const edital = substituir || atualizar || !concurso ? '' : `Só ${concurso}`
-      const novo: ItemEdital = { n: ++n, bloco: mr.bloco, materiaId: m.id, item: it.texto, edital, ...extra }
+      const novo: ItemEdital = { n: ++n, bloco: mr.bloco, materiaId: m.id, item: it.texto, edital, ...(extra as Pick<ItemEdital, 'nivel' | 'relev' | 'incid' | 'pct'>) }
       novos.push(novo)
       ligar(novo)
     }
   }
 
   let ordemFinal = ordem
-  if (substituir && o.tirarForaDoEdital) {
+  if ((substituir || (o.retificacao && o.inteiro)) && o.tirarForaDoEdital) {
     for (const m of materias) if (!tocadas.has(m.id) && m.entraNoGiro) m.entraNoGiro = false
     ordemFinal = ordem.filter((id) => tocadas.has(id))
   }
@@ -840,20 +882,22 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
 
   // provas anteriores: cada contagem fica na prova de onde veio e a incidência dos itens é derivada
   // delas pelo critério do plano (sem filtro nem peso, dá a soma de sempre).
-  const provasAnt = provasDoRascunho(r, baseProvas, ligados, numeroDaChave)
-  aplicarIncidenciaDerivada(ligados, provasAnt, e.criterioProvas ?? criterioPadrao(r.banca.trim() || provasBancaDe(e)))
+  // (Retificação: as provas continuam as de antes, guardadas pelo número do item; quem recalcula é o chamador.)
+  const provasAnt = o.retificacao ? (e.provasAnteriores ?? []) : provasDoRascunho(r, baseProvas, ligados, numeroDaChave)
+  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, e.criterioProvas ?? criterioPadrao(r.banca.trim() || provasBancaDe(e)))
 
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
   return religar({
     ...e,
     provasAnteriores: provasAnt.length || e.provasAnteriores ? provasAnt : undefined,
+    central: o.retificacao ? { ...(e.central ?? { v: 1 as const, eventos: [], versoes: [] }), ultimoN: Math.max(n, e.central?.ultimoN ?? 0) } : e.central,
     notaSimulada,
     parametros: (substituir || atualizar) && concurso ? { ...e.parametros, concurso } : e.parametros,
     provas,
     materias,
     giro: { ...e.giro, ordem: ordemFinal },
     // Ao atualizar, item que saiu da árvore sai do edital (o status dele fica guardado, sem efeito).
-    editalItens: [...(atualizar ? base.filter((b) => vistos.has(b.n)) : base), ...novos],
+    editalItens: [...(atualizar ? base.filter((b) => vistos.has(b.n) || (!!o.retificacao && !o.inteiro && !tocadas.has(b.materiaId))) : base), ...novos],
     edital: substituir ? {} : e.edital,
   })
 }
