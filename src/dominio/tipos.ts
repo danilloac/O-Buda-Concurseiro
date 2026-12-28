@@ -68,7 +68,7 @@ export interface Parametros {
   /** Quantos dias antes da prova a reta final começa (ausente = 21). */
   diasRetaFinal?: number
   /** Quanto cada critério ajusta a prioridade dos assuntos, de 0 a 1 (ausente = 0: o plano segue só o ganho de pontos por hora). */
-  criteriosPrioridade?: Partial<Record<'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit', number>>
+  criteriosPrioridade?: Partial<Record<'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit' | 'fundamento', number>>
   /** Quanto vale, no domínio estimado, um acerto de chute (padrão 0,5) e um acerto em questão refeita (padrão 1: igual às inéditas). */
   pesosDiagnostico?: { chute?: number; refeita?: number; retencao?: number; velocidade?: number }
 }
@@ -481,6 +481,8 @@ export interface RegrasNota {
   blocos: Record<string, RegraBloco> // pelo nome do bloco
   /** De onde vem o acerto: só as questões do giro atual (padrão) ou todo o histórico. */
   acertoDe: 'giro' | 'tudo'
+  /** Duração da prova objetiva em minutos (do edital), para a estratégia de tempo. Ausente = não informada. */
+  duracaoMin?: number | null
 }
 
 /** Revisão com data marcada, criada ao registrar um estudo (1, 7, 30, 60 dias depois). */
@@ -519,6 +521,8 @@ export interface Simulado {
   banca: string
   tempoMin: number
   linhas: LinhaSimulado[]
+  /** Resultado oficial da prova real (importado por prompt). Serve de evidência de desempenho e calibração; não cria incidência. */
+  oficial?: { concurso: string; nota: number | null; anuladas: number }
 }
 
 // ---------------------------------------------------------------- vários concursos

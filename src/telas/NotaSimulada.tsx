@@ -7,6 +7,7 @@ import { ondeGanhoMaisPontos, topicosSemLigacao, MINIMO_QUESTOES_PONTOS, type Li
 import type { Assunto } from '../dominio/dominioAssunto'
 import { assuntosQueMaisElevam, projetarNota, type Cenario, type Projecao } from '../dominio/projecaoNota'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
+import { EstrategiaDeTempoProva } from '../componentes/EstrategiaDeTempoProva'
 import { alterarRegras, calcularNota, COBERTURA_CONCLUSIVA, estruturaDaProva, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
 import type { RegraBloco, RegrasNota } from '../dominio/tipos'
 import { IntroTela } from '../componentes/Ajuda'
@@ -181,6 +182,8 @@ export function NotaSimulada() {
           {res.blocos.map((b) => (
             <Bloco key={b.nome} b={b} meta={meta} mudaESe={mudaESe} anula={regras.anulaErrada} />
           ))}
+
+          <EstrategiaDeTempoProva blocos={res.blocos} projecao={projecao} />
 
           <Historico giros={historico} corte={res.corte} />
 

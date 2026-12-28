@@ -13,6 +13,7 @@ import { resolvedorDeEquivalencias } from './equivalencia'
 import { linhasDoGiro } from './giro'
 import { faixaDoItem, type Faixa } from './importacao'
 import { partesDosItens } from './incidencia'
+import { beneficiosIndiretos } from './prerequisitos'
 import { diasAteProva, fatorDePrioridade, VERSAO_PRIORIDADE, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
@@ -299,7 +300,32 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
     })
     out.set(m.id, { materiaId: m.id, assuntos, semItem, topicosSemItem: [...soltos] })
   }
+  if (ativo && pesos.fundamento > 0 && e.prerequisitos?.length) aplicarFundamentos(out, e.prerequisitos, pesos.fundamento)
   return out
+}
+
+/**
+ * Critério 'fundamento': assunto fraco que é base obrigatória de assuntos valiosos ganha um ajuste no fator (como os outros critérios).
+ * O ganho e o retorno dos dependentes ficam como estão e nada é somado ao ganho do fundamento: só a ordem é ajustada, e no máximo em
+ * `peso` (a ordem de ganho de pontos continua mandando).
+ */
+function aplicarFundamentos(out: Map<string, AssuntosDaMateria>, relacoes: NonNullable<EstadoApp['prerequisitos']>, peso: number): void {
+  const todos = [...out.values()].flatMap((d) => d.assuntos)
+  const maior = Math.max(0, ...todos.map((a) => a.ganho))
+  if (maior <= 0) return
+  const bens = new Map(beneficiosIndiretos(relacoes, todos.map((a) => ({ id: String(a.n), ganho: a.ganho, dominio: a.dominio.provisorio ? null : a.dominio.estimado }))).map((b) => [b.fundamento, b]))
+  if (!bens.size) return
+  for (const d of out.values()) {
+    d.assuntos = d.assuntos.map((a) => {
+      const b = bens.get(String(a.n))
+      if (!b) return a
+      const sit = Math.min(1, b.ganhoDestravado / maior)
+      const efeito = peso * sit * (a.zona ? 1 : 0.5)
+      const parcela = { id: 'fundamento' as const, nome: 'Base de assuntos valiosos', situacao: sit, peso, efeito }
+      const base = a.criterios ?? { fator: a.fator ?? 1, parcelas: [] }
+      return { ...a, fator: (a.fator ?? 1) + efeito, criterios: { fator: base.fator + efeito, parcelas: [...base.parcelas, parcela] } }
+    })
+  }
 }
 
 /**

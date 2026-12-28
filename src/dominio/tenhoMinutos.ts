@@ -109,6 +109,7 @@ export function frasesDoPlano(p: PlanoRecuperacao): string[] {
       `Retorno do plano: ganho potencial de ${p.ganho.toFixed(2).replace('.', ',')} ponto (provável ${p.ganhoProvavel.valor.toFixed(2).replace('.', ',')}) para ${p.minutos} min de plano, já com a reavaliação, cerca de ${p.porHora.toFixed(p.porHora < 0.1 ? 3 : 2).replace('.', ',')} ponto por hora. Estimativa, não garantia.`,
     )
   if (p.provisorio) out.push('Plano provisório: poucas questões ou poucos erros com causa marcada.')
+  out.push(...(p.aprendizagem ?? []))
   return out
 }
 

@@ -7,6 +7,7 @@ import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
 import { ganhoProvavel, type GanhoProvavel } from './ganhoProvavel'
 import { retornoPorHora } from './custoIntervencao'
 import { MAX_MATERIAS_POR_DIA, MAX_PASSADA_MIN, MIN_PASSADA_MIN } from './giro'
+import { ajustarAtividades, sinaisDoAssunto } from './aprendizagem'
 import type { CausaErro, EstadoApp, RecuperacaoIniciada, ResultadoRecuperacao } from './tipos'
 
 /**
@@ -52,6 +53,8 @@ export interface PlanoRecuperacao {
   problema: string
   causa: CausaErro | null
   causaTexto: string
+  /** Sinais de aprendizagem (memorização, estagnação) que mudaram as atividades do plano. */
+  aprendizagem: string[]
   prioridade: Prioridade
   atividades: AtividadePlano[]
   /** Tempo total do plano concreto, já com a reavaliação (as questões inéditas) e a análise dos erros, sem contar nada duas vezes. */
@@ -228,7 +231,8 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
     const sug = r.predominante ? null : (provaveis.get(a.n) ?? null)
     const ctx: ContextoDoPlano = { critico: a.dominio.estado === 'Crítico', erros: Math.max(0, a.dominio.resolvidas - a.dominio.acertos), importancia: Math.min(1, rel) }
     const nq = questoesDeReavaliacao(ctx)
-    const atividades = atividadesDaCausa(e, r.predominante, ctx)
+    const ajuste = ajustarAtividades(atividadesDaCausa(e, r.predominante, ctx), sinaisDoAssunto(e, a.materiaId, a.n))
+    const atividades = ajuste.atividades
     const minutos = atividades.reduce((s, x) => s + x.minutos, 0)
     // A reavaliação é a última atividade do plano (questões inéditas ou, no plano de tempo, as cronometradas): conta uma vez só.
     const minutosReavaliacao = atividades[atividades.length - 1]?.minutos ?? 0
@@ -248,6 +252,7 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
       causa: r.predominante,
       causaProvavel: sug,
       causaTexto,
+      aprendizagem: ajuste.frases,
       prioridade: rel >= 0.6 ? 'alta' : rel >= 0.25 ? 'media' : 'baixa',
       atividades,
       minutos,
