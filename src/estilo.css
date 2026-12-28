@@ -2432,3 +2432,9 @@ a.sessao { text-decoration: none; }
   .impacto-numeros { text-align: left; white-space: normal; }
 }
 .detalhe-prova .acoes-form select { max-width: 100%; min-width: 0; flex: 1 1 220px; }
+
+/* Regras do edital por prompt: prévia do que muda */
+.regras-previa { border-top: 1px solid var(--borda, rgba(128,128,128,.3)); margin-top: 1rem; padding-top: .75rem; display: grid; gap: .6rem; }
+.regras-previa h3 { margin: 0; font-size: 1rem; }
+.regras-previa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.regras-previa-lista li { display: grid; gap: .15rem; overflow-wrap: anywhere; }
