@@ -2281,3 +2281,21 @@ a.sessao { text-decoration: none; }
 .saude-resumo { margin: 0; font-weight: 600; }
 .saude-detalhes { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: var(--t-sm, 13px); }
 .saude-card .botao { justify-self: start; }
+
+/* Evolução (indicadores) */
+.ind-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-bottom: var(--e3); }
+.ind-grade { align-items: start; margin-bottom: var(--e3); }
+.ind-card { display: grid; gap: var(--e2); align-content: start; }
+.ind-pares { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--e3); }
+.ind-par { display: grid; gap: 2px; }
+.ind-par b { font-size: 1.35rem; }
+.ind-var.bom { color: var(--sucesso-tx, var(--primaria)); font-weight: 600; }
+.ind-var.ruim { color: var(--perigo-tx, var(--perigo)); font-weight: 600; }
+.aviso-ind { margin: 0; font-size: 13px; color: var(--acento-tx); }
+.ind-nota { margin: 0; font-size: 12px; }
+.ind-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e2); }
+.ind-detalhe { display: block; font-size: 12px; }
+.ind-semanas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; align-items: end; text-align: center; font-size: 11px; }
+.ind-semanas li { display: grid; gap: 2px; justify-items: center; grid-template-rows: 64px auto auto auto; align-items: end; }
+.ind-barra { width: 70%; min-height: 3px; background: var(--primaria); border-radius: 3px 3px 0 0; opacity: .75; }
+.ind-assuntos { margin-top: var(--e3); }
