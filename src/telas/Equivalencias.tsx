@@ -4,6 +4,8 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEquivalencia } from '../componentes/TopicoTec'
 import { aplicarRespostaIA, definirEquivalencia, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
+import { confirmarSugestoesAltas, pendenciasDoTec, textoDoMotivo } from '../dominio/pendenciasTec'
+import { hojeISO } from '../dominio/datas'
 import { aplicarMapa, lerMapa, previaDoMapa } from '../dominio/mapaPlanilha'
 import type { EstadoApp } from '../dominio/tipos'
 
@@ -13,6 +15,7 @@ const ORIGEM: Record<string, { texto: string; classe: string }> = {
   auto: { texto: 'sugerido', classe: '' },
   nenhuma: { texto: 'sem item', classe: 'perigo-suave' },
 }
+const CONF = { alta: 'confiança alta', media: 'confiança média', baixa: 'confiança baixa' } as const
 
 /** Tópicos da árvore do Tec × itens do edital: ver, ajustar à mão ou ligar com o prompt da IA. */
 export function Equivalencias() {
@@ -45,6 +48,17 @@ export function Equivalencias() {
     setAntes(null)
   }
 
+  const resumo = useMemo(() => pendenciasDoTec(estado, hojeISO()), [estado])
+  const [lote, setLote] = useState<string | null>(null)
+  const confirmarAltas = () => {
+    let n = 0
+    atualizar((e) => {
+      const r = confirmarSugestoesAltas(e)
+      n = r.ligados
+      return r.estado
+    })
+    setLote(n ? `${n} sugestões de confiança alta confirmadas.` : 'Nenhuma sugestão de confiança alta para confirmar.')
+  }
   const itens = estado.editalItens.filter((i) => i.materiaId === materiaId)
   const topicos = todos.filter((t) => t.materiaId === materiaId).sort((a, b) => b.resolvidas - a.resolvidas || a.topico.localeCompare(b.topico))
   const linhas = topicos.map((t) => ({ ...t, eq: eq(t.materiaId, t.topico) }))
@@ -86,6 +100,77 @@ export function Equivalencias() {
           nome parecido (sugerido); aqui você confirma, troca ou copia o prompt, cola na sua IA e traz a resposta para ligar uma matéria inteira.
         </p>
       </IntroTela>
+
+
+      {resumo.totalQuestoes > 0 && (
+        <section className="cartao formulario" id="pendencias">
+          <h2>Pendências por impacto</h2>
+          <div className="tec-resumo">
+            <span>
+              <b>{resumo.pctVinculadas === null ? '—' : `${Math.round(resumo.pctVinculadas * 100)}%`}</b>
+              <small>das questões ligadas ao edital</small>
+            </span>
+            <span>
+              <b>{resumo.pendentes}</b>
+              <small>questões sem ligação</small>
+            </span>
+            <span>
+              <b>{resumo.foraDoEscopo}</b>
+              <small>fora do escopo</small>
+            </span>
+          </div>
+          <p className="discreto">
+            Ordenadas por questões afetadas × peso da matéria na prova. Fora do escopo não é pendência e não entra na porcentagem. Ao importar outra planilha, o app reprocessa tudo sozinho:
+            as sugestões se refazem a cada abertura e só o que você confirmou fica fixo.
+          </p>
+          <div className="acoes-form eq-acoes">
+            <button type="button" className="botao secundario" onClick={confirmarAltas}>
+              Confirmar sugestões de confiança alta (todas as matérias)
+            </button>
+          </div>
+          {lote && <p className="aviso-ok">{lote}</p>}
+          {resumo.pendencias.length === 0 ? (
+            <p className="vazio">Todas as questões do Log estão ligadas ao edital ou marcadas fora do escopo.</p>
+          ) : (
+            <ul className="eq-lista">
+              {resumo.pendencias.slice(0, 8).map((p) => (
+                <li key={p.materiaId + p.topico}>
+                  <div className="eq-topo">
+                    <span className="tt-nome">
+                      <b>{p.topico}</b>
+                      <small className="discreto">
+                        {' '}
+                        {p.materia} · {p.questoes} q
+                      </small>
+                    </span>
+                  </div>
+                  <small className="discreto">{textoDoMotivo[p.motivo]}</small>
+                  <div className="eq-escolha">
+                    {p.candidatos.map((c) => (
+                      <button
+                        key={c.item.n}
+                        type="button"
+                        className="botao secundario"
+                        title={c.versaoDiferente ? 'Número ou versão diferente do tópico' : undefined}
+                        onClick={() => atualizar((e) => definirEquivalencia(e, p.materiaId, p.topico, c.item))}
+                      >
+                        {c.item.n} · {c.item.item.length > 48 ? `${c.item.item.slice(0, 48)}…` : c.item.item} ({CONF[c.confianca]}
+                        {c.versaoDiferente ? ', versão diferente' : ''})
+                      </button>
+                    ))}
+                    <button type="button" className="link-discreto" onClick={() => atualizar((e) => definirEquivalencia(e, p.materiaId, p.topico, null))}>
+                      Fora do escopo
+                    </button>
+                    <Link className="link-discreto" to={`/equivalencias?materia=${p.materiaId}`}>
+                      Escolher outro item
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="cartao formulario">
         <h2>Trazer o Mapa da planilha</h2>
@@ -208,7 +293,9 @@ export function Equivalencias() {
                         <b>{l.topico}</b>
                         <small className="discreto"> {l.resolvidas ? `${l.resolvidas} q` : 'caderno de erros'}</small>
                       </span>
-                      <span className={`chip ${o.classe}`}>{o.texto}</span>
+                      <span className={`chip ${l.eq.foraDoEscopo ? '' : o.classe}`}>
+                        {l.eq.foraDoEscopo ? 'fora do escopo' : l.eq.confianca ? `${o.texto} · ${l.eq.confianca}` : o.texto}
+                      </span>
                     </div>
                     <div className="eq-escolha">
                       <select
@@ -222,7 +309,7 @@ export function Equivalencias() {
                         }}
                       >
                         {l.eq.origem === 'nenhuma' && <option value="">Escolha o item do edital…</option>}
-                        <option value="0">Sem item no edital</option>
+                        <option value="0">Fora do escopo (não está no edital)</option>
                         {l.eq.item && !itens.some((i) => i.n === l.eq.item!.n && i.item === l.eq.item!.item) && (
                           <option value={l.eq.item.n}>
                             {l.eq.item.n} · {l.eq.item.item.length > 90 ? `${l.eq.item.item.slice(0, 90)}…` : l.eq.item.item} (outra matéria)

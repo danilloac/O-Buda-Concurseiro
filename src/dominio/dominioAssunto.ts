@@ -116,6 +116,7 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
       if (l.materiaId !== m.id || l.resolvidas <= 0) continue
       const eq = resolver(m.id, l.topico)
       if (!eq.item) {
+        if (eq.foraDoEscopo) continue // marcado como fora do edital: não é pendência
         semItem += l.resolvidas
         if (l.topico.trim()) soltos.add(l.topico.trim())
         continue

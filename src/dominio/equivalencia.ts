@@ -14,10 +14,60 @@ import type { EstadoApp, ItemEdital } from './tipos'
 /** Equivalência guardada: nº e texto do item; n = 0 quer dizer "sem item no edital". */
 export type EquivalenciaSalva = NonNullable<EstadoApp['equivalencias']>[string]
 
+export type ConfiancaSugestao = 'alta' | 'media' | 'baixa'
+
 export interface Equivalencia {
   item: ItemEdital | null
   origem: 'manual' | 'ia' | 'auto' | 'nenhuma'
   nota?: number // parecença da sugestão automática (0 a 1)
+  /** Confiança da sugestão automática (alta 0,8+, média 0,6+, baixa o resto). Só em origem 'auto'. */
+  confianca?: ConfiancaSugestao
+  /** Marcado à mão (ou pela IA) como assunto que não faz parte do edital: não é pendência. */
+  foraDoEscopo?: boolean
+}
+
+export const confiancaDaNota = (nota: number): ConfiancaSugestao => (nota >= 0.8 ? 'alta' : nota >= 0.6 ? 'media' : 'baixa')
+
+/**
+ * Abreviações e nomes alternativos que o Tec e o edital usam para a mesma coisa. Aplicadas antes de comparar as
+ * palavras, em texto sem acento e minúsculo. Só entram siglas e variações que não mudam o sentido.
+ */
+const SINONIMOS: [RegExp, string][] = [
+  [/\b(sgbds?|bds?)\b/g, 'banco de dados'],
+  [/\bpoo\b/g, 'orientacao a objetos'],
+  [/\boo\b/g, 'orientacao a objetos'],
+  [/\bso\b/g, 'sistemas operacionais'],
+  [/\blgpd\b/g, 'lei geral de protecao de dados'],
+  [/\bcf( ?\/? ?88)?\b/g, 'constituicao federal'],
+  [/\bcpp\b/g, 'processo penal'],
+  [/\bcpc\b/g, 'processo civil'],
+  [/\bcp\b/g, 'codigo penal'],
+  [/\bcc\b/g, 'codigo civil'],
+  [/\bcdc\b/g, 'defesa do consumidor'],
+  [/\bia\b/g, 'inteligencia artificial'],
+  [/\bml\b/g, 'aprendizado de maquina'],
+  [/\bseguranca da informacao\b/g, 'seguranca informacao'],
+  [/\bseguranca de informacoes?\b/g, 'seguranca informacao'],
+  [/\bredes de computadores\b/g, 'redes computadores'],
+  [/\bdevops\b/g, 'dev ops'],
+  [/\bscrum\b/g, 'metodos ageis scrum'],
+  [/\bhttps\b/g, 'http'],
+]
+export function normalizarTexto(s: string): string {
+  let t = semAcento(s).toLowerCase()
+  for (const [re, por] of SINONIMOS) t = t.replace(re, por)
+  return t
+}
+
+/** Números do texto (versões, leis, normas), sem pontos e sem zeros à esquerda: "Java 17", "Lei 8.112/1990". */
+export function numerosDoTexto(s: string): string[] {
+  return [...new Set((semAcento(s).match(/\d[\d.]*\d|\d/g) ?? []).map((n) => n.replace(/\./g, '').replace(/^0+(?=\d)/, '')))]
+}
+/** Tópico e item falam de números diferentes (Java 8 × Java 17, ISO 27001 × 27002): não são o mesmo assunto. */
+export function versoesDiferentes(topico: string, item: string): boolean {
+  const a = numerosDoTexto(topico)
+  const b = numerosDoTexto(item)
+  return a.length > 0 && b.length > 0 && !a.some((n) => b.includes(n))
 }
 
 export const CORTE_AUTO = 0.5
@@ -29,7 +79,7 @@ const PARADAS = new Set(
 export function raizes(s: string, fora: Set<string> = new Set()): string[] {
   return [
     ...new Set(
-      semAcento(s)
+      normalizarTexto(s)
         .replace(/[^a-z0-9 ]/g, ' ')
         .split(' ')
         .filter((w) => (w.length > 2 || /^(ti|ia|ip|bi|so)$/.test(w)) && !PARADAS.has(w))
@@ -39,23 +89,26 @@ export function raizes(s: string, fora: Set<string> = new Set()): string[] {
   ]
 }
 
-/**
- * Item do edital mais parecido com o tópico, dentro dos itens da matéria. Cada palavra do
- * tópico pesa pelo quanto é rara nos itens da matéria (uma palavra que não está em item nenhum
- * pesa o máximo), e as palavras do nome da matéria não contam ("Padrões de Projeto
- * (Engenharia de Software)" não vira o item "Engenharia de Software").
- */
-export function sugerirItem(itens: ItemEdital[], topico: string, nomeMateria = ''): { item: ItemEdital; nota: number } | null {
-  if (!itens.length) return null
+export interface Candidato {
+  item: ItemEdital
+  nota: number
+  confianca: ConfiancaSugestao
+  /** Tópico e item falam de números diferentes (versões): descartado como sugestão automática. */
+  versaoDiferente: boolean
+}
+
+/** Itens parecidos com o tópico, do mais ao menos parecido, mesmo abaixo do corte automático (para a pessoa escolher). */
+export function candidatosDoTopico(itens: ItemEdital[], topico: string, nomeMateria = '', minimo = 0.3, max = 3): Candidato[] {
+  if (!itens.length) return []
   const fora = new Set(raizes(nomeMateria))
   const t = raizes(topico, fora)
-  if (!t.length) return null
+  if (!t.length) return []
   const porItem = itens.map((i) => new Set(raizes(i.item, fora)))
   const N = itens.length
   const peso = (w: string) => Math.log(1 + N / Math.max(1, porItem.filter((r) => r.has(w)).length))
   const pesos = t.map(peso)
   const total = pesos.reduce((a, b) => a + b, 0)
-  let melhor: { item: ItemEdital; nota: number } | null = null
+  const out: Candidato[] = []
   itens.forEach((i, k) => {
     const r = porItem[k]
     if (!r.size) return
@@ -64,9 +117,24 @@ export function sugerirItem(itens: ItemEdital[], topico: string, nomeMateria = '
     // Também o contrário: o item curto inteiro dentro do tópico ("UML" ⊂ "UML 2.5.1").
     const cobreItem = [...r].filter((w) => t.includes(w)).length / r.size
     const nota = Math.max(comum / total, cobreItem === 1 && comum / total >= 0.34 ? 0.75 : 0)
-    if (nota >= CORTE_AUTO && (!melhor || nota > melhor.nota)) melhor = { item: i, nota }
+    if (nota < minimo) return
+    out.push({ item: i, nota, confianca: confiancaDaNota(nota), versaoDiferente: versoesDiferentes(topico, i.item) })
   })
-  return melhor
+  // Na dúvida entre notas quase iguais, o item mais específico (subtópico, nível 2) ganha do tópico abrangente.
+  out.sort((a, b) => (Math.abs(b.nota - a.nota) < 0.05 ? (b.item.nivel ?? 1) - (a.item.nivel ?? 1) || b.nota - a.nota : b.nota - a.nota))
+  return out.slice(0, max)
+}
+
+/**
+ * Item do edital mais parecido com o tópico, dentro dos itens da matéria. Cada palavra do
+ * tópico pesa pelo quanto é rara nos itens da matéria (uma palavra que não está em item nenhum
+ * pesa o máximo), e as palavras do nome da matéria não contam ("Padrões de Projeto
+ * (Engenharia de Software)" não vira o item "Engenharia de Software"). Siglas e nomes alternativos são
+ * normalizados, e itens com número diferente (Java 8 × Java 17) não valem como sugestão automática.
+ */
+export function sugerirItem(itens: ItemEdital[], topico: string, nomeMateria = ''): { item: ItemEdital; nota: number; confianca: ConfiancaSugestao } | null {
+  const c = candidatosDoTopico(itens, topico, nomeMateria, CORTE_AUTO, 10).find((x) => !x.versaoDiferente)
+  return c ? { item: c.item, nota: c.nota, confianca: c.confianca } : null
 }
 
 /** Acha o item guardado: pelo número, se o texto ainda bate; senão pelo texto. */
@@ -97,10 +165,10 @@ export function resolvedorDeEquivalencias(e: Pick<EstadoApp, 'editalItens' | 'eq
     const s = salvas[k]
     const itens = porMateria.get(materiaId) ?? []
     const salvo = s ? itemSalvo(e.editalItens, s) : undefined
-    if (s && salvo !== undefined) r = { item: salvo, origem: s.origem }
+    if (s && salvo !== undefined) r = { item: salvo, origem: s.origem, foraDoEscopo: salvo === null ? true : undefined }
     else if (topico.trim()) {
       const sug = sugerirItem(itens, topico, nomes.get(materiaId) ?? '')
-      if (sug) r = { item: sug.item, origem: 'auto', nota: sug.nota }
+      if (sug) r = { item: sug.item, origem: 'auto', nota: sug.nota, confianca: sug.confianca }
     }
     cache.set(k, r)
     return r

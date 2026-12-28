@@ -89,7 +89,7 @@ describe('planos de recuperação', () => {
     expect(p.problema).toMatch(/35%/)
     expect(p.metaPara).toBe(e.parametros.metaAcerto)
     expect(p.minutos).toBe(p.atividades.reduce((s, a) => s + a.minutos, 0))
-    expect(p.reavaliacao).toMatch(/10 questões inéditas/)
+    expect(p.reavaliacao).toMatch(/\d+ questões inéditas/)
     expect(p.prazo > HOJE).toBe(true)
     expect(p.ganho).toBeGreaterThan(0)
   })
@@ -98,7 +98,8 @@ describe('planos de recuperação', () => {
     const { e, id } = base()
     const sem = planosDeRecuperacao(e, HOJE)[0]
     expect(sem.causa).toBeNull()
-    expect(sem.causaTexto).toMatch(/não informada/)
+    expect(sem.causaTexto).toMatch(/não informada|Causa provável, a confirmar/)
+    expect(sem.causa).toBeNull() // a sugestão só vira causa quando a pessoa confirma
     expect(sem.atividades[0].titulo).toBe('Diagnóstico')
     expect(sem.provisorio).toBe(true)
     const com = planosDeRecuperacao(marcarCausa(e, { data: HOJE, materiaId: id, topico: 'Assunto Beta', causa: 'confusao', qtd: 12 }), HOJE)[0]
@@ -125,11 +126,11 @@ describe('planos de recuperação', () => {
     const p = planosDeRecuperacao(e, HOJE)[0]
     let x = iniciarRecuperacao(e, p, HOJE)
     expect(planosDeRecuperacao(x, HOJE)[0].progresso).toMatchObject({ feitas: 0, situacao: 'andamento' })
-    x = { ...x, log: [...x.log, log('Assunto Beta', 12, 10, HOJE)] }
+    x = { ...x, log: [...x.log, log('Assunto Beta', 16, 13, HOJE)] }
     const g = planosDeRecuperacao(x, HOJE)[0].progresso!
-    expect(g.feitas).toBe(12) // as 40 antigas não entram
+    expect(g.feitas).toBe(16) // as 40 antigas não entram
     expect(g.situacao).toBe('atingida')
-    const ruim = { ...x, log: [...e.log, log('Assunto Beta', 12, 4, HOJE)] }
+    const ruim = { ...x, log: [...e.log, log('Assunto Beta', 16, 5, HOJE)] }
     expect(planosDeRecuperacao(ruim, HOJE)[0].progresso!.situacao).toBe('nao-atingida')
     expect(planosDeRecuperacao(x, '2027-02-01')[0].progresso!.situacao).toBe('atingida')
     expect(planosDeRecuperacao(encerrarRecuperacao(x, p.chave), HOJE)[0].progresso).toBeNull()

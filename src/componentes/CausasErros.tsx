@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
-import { CAUSAS, infoDaCausa, marcarCausa, removerCausa, resumoDasCausas } from '../dominio/causasErros'
+import { CAUSAS, confirmarSugestaoDeCausa, infoDaCausa, marcarCausa, removerCausa, resumoDasCausas, sugestoesDeCausa } from '../dominio/causasErros'
+import { somarDias } from '../dominio/evolucao'
 import { fmtPct } from '../dominio/log'
 import type { CausaErro } from '../dominio/tipos'
 
@@ -25,7 +26,15 @@ export function SeletorCausa({ valor, escolher, rotulo }: { valor: CausaErro | '
 export function CartaoCausas() {
   const { estado, atualizar } = useEstado()
   const hoje = hojeISO()
-  const resumo = useMemo(() => resumoDasCausas(estado), [estado])
+  const [periodo, setPeriodo] = useState<'tudo' | '30' | '90'>('tudo')
+  const [banca, setBanca] = useState('')
+  const bancas = useMemo(() => [...new Set(estado.log.map((l) => (l.banca ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [estado.log])
+  const resumo = useMemo(
+    () => resumoDasCausas(estado, { desde: periodo === 'tudo' ? undefined : somarDias(hoje, -Number(periodo)), banca: banca || undefined }),
+    [estado, periodo, banca, hoje],
+  )
+  const sugestoes = useMemo(() => sugestoesDeCausa(estado), [estado])
+  const nomeMateria = (id: string) => estado.materias.find((m) => m.id === id)?.nome ?? ''
   const [materiaId, setMateriaId] = useState('')
   const [topico, setTopico] = useState('')
   const [causa, setCausa] = useState<CausaErro | ''>('')
@@ -46,6 +55,31 @@ export function CartaoCausas() {
         <h2>Por que você erra</h2>
         <span className="discreto">causa marcada à mão, opcional</span>
       </div>
+      {(bancas.length > 0 || resumo.marcados > 0) && (
+        <div className="linha-campos">
+          <label className="campo">
+            <span>Período</span>
+            <select value={periodo} onChange={(ev) => setPeriodo(ev.target.value as 'tudo' | '30' | '90')}>
+              <option value="tudo">Todo o Log</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </label>
+          {bancas.length > 0 && (
+            <label className="campo">
+              <span>Banca</span>
+              <select value={banca} onChange={(ev) => setBanca(ev.target.value)}>
+                <option value="">Todas</option>
+                {bancas.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       {resumo.marcados === 0 ? (
         <p className="discreto">
           Nenhuma causa marcada ainda. Ao lançar questões com erros, toque na causa (é opcional) ou marque abaixo erros que já estão no Log. Sem a causa, o app não
@@ -79,6 +113,27 @@ export function CartaoCausas() {
       <p className="discreto legenda-meta">
         {resumo.semCausa > 0 ? `${resumo.semCausa} de ${resumo.erros} erros do Log estão sem causa informada.` : resumo.erros > 0 ? 'Todos os erros do Log têm causa marcada.' : 'O Log não tem erros.'}
       </p>
+
+      {sugestoes.length > 0 && (
+        <div className="causas-sugestoes">
+          <h3>Causa provável, a confirmar</h3>
+          <p className="discreto">Hipóteses tiradas dos seus registros. Só viram causa marcada se você confirmar.</p>
+          <ul className="causas-recentes">
+            {sugestoes.slice(0, 5).map((s) => (
+              <li key={s.materiaId + s.topico}>
+                <span>
+                  <b>{infoDaCausa(s.causa).nome}</b> ({s.confianca === 'media' ? 'confiança média' : 'confiança baixa'}) · {nomeMateria(s.materiaId)} · {s.topico} · {s.erros} {s.erros === 1 ? 'erro' : 'erros'}
+                  <br />
+                  <small className="discreto">{s.evidencia}</small>
+                </span>
+                <button type="button" className="botao secundario pequeno" onClick={() => atualizar((e) => confirmarSugestaoDeCausa(e, s, hoje))}>
+                  Confirmar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <details className="marcar-causa">
         <summary>Marcar a causa de erros que já estão no Log</summary>
