@@ -4,6 +4,8 @@ import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { ondeGanhoMaisPontos, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '../dominio/pontos'
+import type { Assunto } from '../dominio/dominioAssunto'
+import { assuntosQueMaisElevam, projetarNota, type Cenario, type Projecao } from '../dominio/projecaoNota'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 import { alterarRegras, calcularNota, fmtNota, fmtQ, notasPorGiro, ondeRendeMais, regrasDe, type BlocoNota, type LinhaNota, type NotaDoGiro } from '../dominio/notaSimulada'
 import type { RegraBloco, RegrasNota } from '../dominio/tipos'
@@ -38,6 +40,10 @@ export function NotaSimulada() {
   // O ranking usa sempre o acerto real (sem o "e se"), para não mudar enquanto se simula.
   const pontos = useMemo(() => ondeGanhoMaisPontos(estado, real ?? res), [estado, real, res])
   const doGiro = regras.acertoDe === 'giro'
+  const [nMelhorias, setNMelhorias] = useState(0)
+  const melhorias = useMemo(() => assuntosQueMaisElevam(estado, hoje, nMelhorias), [estado, hoje, nMelhorias])
+  const projecao = useMemo(() => projetarNota(estado, hoje, melhorias), [estado, hoje, melhorias])
+  const topAssuntos = useMemo(() => assuntosQueMaisElevam(estado, hoje, 30), [estado, hoje])
   const comCota = regras.cota !== null && regras.notaMinima !== null
 
   const mudaESe = (id: string, v: number | null) =>
@@ -134,7 +140,10 @@ export function NotaSimulada() {
             )}
           </div>
 
+          {projecao && <Cenarios p={projecao} corte={res.corte} corteNome={res.corteNome} n={nMelhorias} setN={setNMelhorias} />}
+
           <GanhoPorTopico
+            assuntos={topAssuntos}
             linhas={pontos}
             rende={res.nota !== null ? rende : []}
             meta={meta}
@@ -584,10 +593,13 @@ function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; r
   )
 }
 
+const estadoCurto = (a: Assunto) => (a.dominio.resolvidas === 0 ? 'sem questões, a diagnosticar' : `${a.dominio.estado.toLowerCase()}, ${a.dominio.resolvidas} questões${a.provisorio ? ' (provisório)' : ''}`)
+
 const fmtGanho = (v: number) => (v >= 0.095 ? `+${fmtNota(v, 1)}` : `+${fmtNota(v, 2)}`)
 
 /** "Onde ganho mais pontos": tópicos do Log pelo quanto a nota sobe se chegarem à meta. */
 function GanhoPorTopico({
+  assuntos,
   linhas,
   rende,
   meta,
@@ -596,6 +608,7 @@ function GanhoPorTopico({
   naRevisao,
   mandarParaRevisao,
 }: {
+  assuntos: Assunto[]
   linhas: LinhaPontos[]
   rende: LinhaNota[]
   meta: number
@@ -605,7 +618,8 @@ function GanhoPorTopico({
   mandarParaRevisao: (l: LinhaPontos) => void
 }) {
   const [todos, setTodos] = useState(false)
-  const [modo, setModo] = useState<'topicos' | 'materias'>('topicos')
+  const [modo, setModo] = useState<'topicos' | 'materias' | 'assuntos'>('topicos')
+  const porAssunto = modo === 'assuntos' && assuntos.length > 0
   const porMateria = modo === 'materias' && rende.length > 0
   const N = 8
   const vistos = todos ? linhas : linhas.slice(0, N)
@@ -613,13 +627,16 @@ function GanhoPorTopico({
     <section className="cartao ns-pontos" id="pontos" aria-label="Onde ganho mais pontos">
       <div className="secao-titulo">
         <h2>Onde ganho mais pontos</h2>
-        {rende.length > 0 ? (
+        {rende.length > 0 || assuntos.length > 0 ? (
           <div className="seg-modos" role="group" aria-label="Ver por">
-            <button type="button" className={!porMateria ? 'ativo' : ''} aria-pressed={!porMateria} onClick={() => setModo('topicos')}>
+            <button type="button" className={!porMateria && !porAssunto ? 'ativo' : ''} aria-pressed={!porMateria && !porAssunto} onClick={() => setModo('topicos')}>
               Tópicos
             </button>
             <button type="button" className={porMateria ? 'ativo' : ''} aria-pressed={porMateria} onClick={() => setModo('materias')}>
               Matérias
+            </button>
+            <button type="button" className={porAssunto ? 'ativo' : ''} aria-pressed={porAssunto} onClick={() => setModo('assuntos')}>
+              Assuntos
             </button>
           </div>
         ) : (
@@ -639,7 +656,31 @@ function GanhoPorTopico({
           </ol>
         </>
       ) : null}
-      {porMateria ? null : linhas.length === 0 ? (
+      {porAssunto ? (
+        <>
+          <p className="discreto">Assuntos do edital que mais elevam a nota projetada se chegarem à meta, mesmo os ainda sem questões (nesses, o domínio é só uma estimativa inicial).</p>
+          <ol className="ns-rende-lista">
+            {assuntos.slice(0, todos ? 30 : N).map((a) => (
+              <li key={`${a.materiaId}-${a.n}`}>
+                <span>
+                  {a.item}
+                  <small className="discreto">
+                    {' '}
+                    · {estadoCurto(a)}
+                  </small>
+                </span>
+                <b title="Quanto a nota final (0 a 10) sobe se o assunto chegar à meta">{fmtGanho(a.ganho)}</b>
+              </li>
+            ))}
+          </ol>
+          {assuntos.length > N && (
+            <button type="button" className="link-discreto" onClick={() => setTodos((v) => !v)}>
+              {todos ? 'Mostrar só os primeiros' : 'Ver mais assuntos'}
+            </button>
+          )}
+        </>
+      ) : null}
+      {porMateria || porAssunto ? null : linhas.length === 0 ? (
         <p className="vazio">
           Nenhum tópico abaixo da meta com {MINIMO_QUESTOES_PONTOS} ou mais questões. Lance questões por tópico (pela folha ou pela planilha do Tec) para ver o ranking.
         </p>
@@ -688,6 +729,64 @@ function GanhoPorTopico({
             O peso de cada tópico vem do item do edital ligado a ele (Tec × edital): a parte do item na matéria, ou a incidência nas provas. Sem item ligado, o app estima pelas
             questões feitas. <b>Simular</b> põe na matéria o acerto que ela teria com o tópico na meta, para ver a nota mudar acima.
           </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+const OPCOES_MELHORIA = [0, 3, 5, 10]
+
+function textoSituacao(c: Cenario, corte: number | null): string {
+  if (c.nota === null) return 'sem dados'
+  if (c.res.situacao === 'eliminado-bloco') return `eliminado: abaixo da nota mínima em ${c.blocosAbaixo.join(' e ')}`
+  if (c.res.situacao === 'abaixo') return `abaixo do corte (${fmtNota(corte)}), faltam ${fmtNota(c.res.falta)}`
+  return `acima do corte (${fmtNota(corte)})`
+}
+
+/** Projeção da nota em três cenários, com faixa de incerteza e simulação de melhorias de domínio. */
+function Cenarios({ p, corte, corteNome, n, setN }: { p: Projecao; corte: number | null; corteNome: string; n: number; setN: (v: number) => void }) {
+  const pctCob = Math.round(p.cobertura * 100)
+  return (
+    <section className="cartao ns-cenarios" aria-label="Cenários da nota">
+      <div className="secao-titulo">
+        <h2>Cenários da nota</h2>
+        <span className="discreto">estimativas, não garantias</span>
+      </div>
+      {p.cenarios[1].nota === null ? (
+        <p className="vazio">Resolva questões no app para projetar os cenários.</p>
+      ) : (
+        <>
+          <div className="ns-cen-grade">
+            {p.cenarios.map((c) => (
+              <div key={c.id} className={`ns-cen ${c.id} ${c.res.situacao}`}>
+                <span className="kpi-rotulo">{c.nome}</span>
+                <b>{fmtNota(c.nota)}</b>
+                <small className={c.res.situacao === 'habilitado' ? 'discreto' : 'ns-cen-alerta'}>{textoSituacao(c, corte)}</small>
+              </div>
+            ))}
+          </div>
+          <p className="discreto ns-nota-rodape">
+            A faixa vai de {fmtNota(p.cenarios[0].nota)} a {fmtNota(p.cenarios[2].nota)} (cerca de 80% de confiança no acerto de cada matéria; o corte é de {corteNome}). Confiança dos dados:{' '}
+            <b>{p.confianca}</b>, com {p.resolvidas} questões e {pctCob}% da prova coberta.
+            {p.provisoria && ' Projeção provisória: poucos dados, a faixa pode mudar bastante.'}
+            {p.semDados.length > 0 && ` Fora da conta, sem questões: ${p.semDados.join(', ')}.`} Não é chance de aprovação.
+          </p>
+          <div className="campo">
+            <span id="ns-melhorias">E se eu levar à meta os assuntos que mais elevam a nota</span>
+            <div className="segmentado mini" role="radiogroup" aria-labelledby="ns-melhorias">
+              {OPCOES_MELHORIA.map((v) => (
+                <button key={v} role="radio" aria-checked={n === v} className={n === v ? 'ativo' : ''} onClick={() => setN(v)}>
+                  {v === 0 ? 'Nenhum' : `${v} assuntos`}
+                </button>
+              ))}
+            </div>
+          </div>
+          {p.melhorias.length > 0 && (
+            <p className="discreto ns-nota-rodape">
+              Cenários já com: {p.melhorias.map((a) => a.item).join('; ')}.
+            </p>
+          )}
         </>
       )}
     </section>

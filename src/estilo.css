@@ -2263,3 +2263,11 @@ a.sessao { text-decoration: none; }
 .plano-ativ { margin: 0; padding-left: 20px; display: grid; gap: var(--e2); }
 .plano-progresso { margin: 0; padding: var(--e2) var(--e3); border-radius: 8px; background: var(--fundo-suave, rgb(127 127 127 / 12%)); }
 .atalhos-selos { display: inline-flex; gap: var(--e2); flex-wrap: wrap; align-items: center; }
+
+.ns-cen-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e3); margin-bottom: var(--e3); }
+.ns-cen { display: flex; flex-direction: column; gap: 4px; padding: var(--e3); border: 1px solid var(--borda); border-top: 3px solid var(--borda-forte); border-radius: 10px; }
+.ns-cen b { font-size: 1.8rem; line-height: 1.1; }
+.ns-cen.habilitado { border-top-color: var(--ideal); }
+.ns-cen.abaixo, .ns-cen.eliminado-bloco { border-top-color: var(--perigo); }
+.ns-cen-alerta { color: var(--perigo); }
+@media (max-width: 560px) { .ns-cen-grade { grid-template-columns: 1fr; } .ns-cen { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: var(--e3); } }
