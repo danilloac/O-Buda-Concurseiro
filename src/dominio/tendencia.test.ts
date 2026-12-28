@@ -8,7 +8,7 @@ import { linhasDoGiro } from './giro'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { mapaDoEstado } from './mapaPontos'
 import { backtestTemporal, calcularTendencias, criterioComTendencia, criterioEfetivo, incidenciaPrevista, PARAMETROS_TENDENCIA, type ProvaDaSerie } from './tendencia'
-import { criterioPadrao, fichaVazia, incidenciaDasProvas, type ProvaAnterior } from './provasAnteriores'
+import { criterioPadrao, fichaVazia, incidenciaDasProvas, pesoDaProva, type ProvaAnterior } from './provasAnteriores'
 import { incorporarProva, previaDaProva, provaDaPrevia } from './centralProvas'
 import { rotuloDoAssunto } from './dominioAssunto'
 import type { EstadoApp, ItemEdital } from './tipos'
@@ -410,5 +410,66 @@ describe('cobertura parcial não vira queda', () => {
     const fora = prova('f', '2026-03-01', 60, { 1: 6, 2: 3, 3: 21 }, { semClassificacao: { ignoradas: 0, foraEscopo: 30, ambiguas: 0 } })
     const { e } = plano([completa('o1', '2022-03-01'), completa('o2', '2022-09-01'), fora, { ...fora, id: 'g', data: '2026-09-01' }])
     expect(tendenciaDoPlano(e, HOJE).porItem.get(1)!.estado).toBe('queda')
+  })
+})
+
+// ---------------------------------------------------------------- auditoria pós-correções (28/12), etapa 2, item 2
+describe('pós-correções etapa 2: peso por banca, cargo e órgão; recência contada uma vez; diversidade', () => {
+  const sp = (id: string, data: string, total: number, a: number): ProvaDaSerie => ({ id, rotulo: id, data, datada: true, ano: data.slice(0, 4), banca: 'FCC', total, cobertura: 1, contagens: { 1: a }, semelhanca: 1 })
+  const opc = { ref: HOJE, meiaVidaAnos: 2, recencia: true, ajuste: false }
+  it('banca, cargo e órgão parecidos pesam mais; sem o dado a semelhança é neutra, não zero', () => {
+    const c = { ...criterioPadrao('FCC'), semelhanca: true, alvo: { banca: 'FCC', cargo: 'Analista TI', orgao: 'TRT' } }
+    const igual = pesoDaProva(prova('i', '2026-01-01', 50, {}, { banca: 'FCC', cargo: 'Analista TI', orgao: 'TRT' }), c, HOJE)
+    const outraBanca = pesoDaProva(prova('b', '2026-01-01', 50, {}, { banca: 'Cebraspe', cargo: 'Analista TI', orgao: 'TRT' }), c, HOJE)
+    const nada = pesoDaProva(prova('n', '2026-01-01', 50, {}, { banca: 'Cebraspe', cargo: 'Médico', orgao: 'Outro' }), c, HOJE)
+    const semOrgao = pesoDaProva(prova('s', '2026-01-01', 50, {}, { banca: 'FCC', cargo: 'Analista TI', orgao: '' }), c, HOJE)
+    expect(igual.semelhanca).toBe(1)
+    expect(outraBanca.semelhanca).toBeLessThan(igual.semelhanca)
+    expect(nada.semelhanca).toBeCloseTo(0.25, 9)
+    expect(semOrgao.semelhanca).toBe(1) // órgão desconhecido não pune a prova
+    expect(outraBanca.semelhanca).toBeGreaterThan(nada.semelhanca)
+  })
+
+  it('a banca do alvo puxa a incidência para as provas dela; as outras ainda contam, com menos peso', () => {
+    // A: FCC cobra pouco (1/50), Cebraspe cobra muito (10/50), mesmas datas
+    const provas = [
+      prova('f1', '2026-03-01', 50, { 1: 1 }, { banca: 'FCC' }),
+      prova('f2', '2026-06-01', 50, { 1: 1 }, { banca: 'FCC' }),
+      prova('c1', '2026-03-02', 50, { 1: 10 }, { banca: 'Cebraspe' }),
+      prova('c2', '2026-06-02', 50, { 1: 10 }, { banca: 'Cebraspe' }),
+    ]
+    const sem = incidenciaPrevista(provas, { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 2 }, HOJE).porItem.get(1)!
+    const com = incidenciaPrevista(provas, { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 2, semelhanca: true, alvo: { banca: 'FCC', cargo: '', orgao: '' } }, HOJE).porItem.get(1)!
+    expect(com).toBeLessThan(sem)
+    expect(com).toBeGreaterThan(2) // as provas da outra banca não foram jogadas fora
+  })
+
+  it('a recência entra uma vez só: com o ajuste desligado a previsão é a taxa ponderada; ligado, fica dentro do teto', () => {
+    const { e } = plano(PROVAS_AB())
+    for (const modo of ['desligado', 'ligado'] as const) {
+      const t = tendenciaDoPlano({ ...e, criterioProvas: { ...criterioComTendencia(), tendencia: modo, origem: 'usuario' } }, HOJE)
+      for (const x of t.porItem.values()) {
+        if (x.previsao === null || x.ponderada === null || x.ponderada === 0) continue
+        const razao = x.previsao / x.ponderada
+        if (modo === 'desligado') expect(razao).toBeCloseTo(1, 9)
+        else expect(razao).toBeLessThanOrEqual(1 + PARAMETROS_TENDENCIA.tetoDoAjuste + 1e-9)
+      }
+    }
+  })
+
+  it('três provas não são garantia: todas do mesmo ano dão tendência inconclusiva; três anos distintos dão confiança maior', () => {
+    const mesmoAno = [sp('a', '2026-01-10', 50, 5), sp('b', '2026-02-10', 50, 5), sp('c', '2026-03-10', 50, 0)]
+    const x = calcularTendencias(mesmoAno, [1], opc).get(1)!
+    expect(x.estado).toBe('inconclusiva')
+    const variosAnos = [sp('a', '2021-01-10', 50, 5), sp('b', '2022-02-10', 50, 5), sp('c', '2022-09-10', 50, 5), sp('d', '2026-01-10', 50, 0), sp('e', '2026-05-10', 50, 0), sp('f', '2026-09-10', 50, 0)]
+    const y = calcularTendencias(variosAnos, [1], opc).get(1)!
+    expect(y.confianca).toBe('alta')
+    expect(y.estado).toBe('queda')
+  })
+
+  it('a fixture é isolada: nada do estado é lido de fora e o estado de teste não aponta para nenhuma conta', () => {
+    const { e } = plano(PROVAS_AB())
+    expect(e.provasAnteriores!.every((p) => /^(o|r)\d$/.test(p.id))).toBe(true)
+    expect(JSON.stringify(e)).not.toMatch(/supabase\.co/)
   })
 })
