@@ -55,7 +55,7 @@ describe('matriz: próxima ação, tempo e trilha (seção 19)', () => {
 
 describe('evolução por banca no Log (seção 20)', () => {
   it('compara cada banca com ela mesma e deixa de fora o que não tem banca', () => {
-    const { e, m } = base()
+    const { m } = base()
     const log = [
       linha(m.id, '2026-12-20', 30, 24, { banca: 'FCC' }),
       linha(m.id, '2026-11-20', 30, 15, { banca: 'fcc' }),

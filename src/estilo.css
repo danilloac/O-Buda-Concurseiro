@@ -1739,6 +1739,8 @@ a.sessao { text-decoration: none; }
 .eq-topo .tt-nome { min-width: 0; overflow-wrap: anywhere; }
 .eq-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); min-width: 0; }
 .eq-escolha .filtro { max-width: 100%; width: 100%; min-width: 0; }
+.eq-escolha .botao { white-space: normal; text-align: left; max-width: 100%; height: auto; min-height: 36px; }
+.eq-acoes .botao { white-space: normal; text-align: left; max-width: 100%; height: auto; }
 .eq-acoes { flex-wrap: wrap; align-items: center; }
 
 /* Três tempos: mínimo · ideal · máximo, sempre juntos, com um em destaque */
