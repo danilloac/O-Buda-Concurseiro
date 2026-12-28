@@ -86,7 +86,7 @@ export function qualidadeDosDados(e: EstadoApp, hoje: string): QualidadeDados {
     id: 'vinculo',
     nome: 'Questões ligadas ao edital',
     valor: noEscopo > 0 && assuntos.length ? vinculo.vinculadas / noEscopo : null,
-    texto: noEscopo > 0 ? `${vinculo.vinculadas} de ${noEscopo} questões no escopo do edital estão em tópicos ligados a um item${vinculo.foraDoEscopo ? ` (${vinculo.foraDoEscopo} marcadas fora do escopo não contam)` : ''}. Mesmo cálculo da tela Tec × edital.` : totalQ > 0 ? 'Nenhuma questão do Log está em matéria com edital ainda.' : 'Nenhuma questão registrada ainda.',
+    texto: noEscopo > 0 ? `${vinculo.vinculadas} de ${noEscopo} questões no escopo do edital estão em tópicos ligados a um item (${vinculo.confirmadas} confirmados, ${vinculo.sugeridas} só sugeridos)${vinculo.foraDoEscopo ? ` (${vinculo.foraDoEscopo} marcadas fora do escopo não contam)` : ''}. Mesmo cálculo da tela Tec × edital.` : totalQ > 0 ? 'Nenhuma questão do Log está em matéria com edital ainda.' : 'Nenhuma questão registrada ainda.',
     acao: totalQ > 0 ? { texto: 'Ligar tópicos em Tec × edital', rota: '/equivalencias' } : { texto: 'Lançar as questões feitas', rota: '/registrar' },
   })
   const diag = assuntos.filter((a) => a.dominio.estado !== 'Não diagnosticado').length

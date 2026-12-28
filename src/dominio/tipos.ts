@@ -4,6 +4,7 @@
 
 import type { CriterioProvas, ProvaAnterior } from './provasAnteriores'
 import type { DadosCentral } from './central'
+import type { QuadroConcurso } from './quadroConcurso'
 
 export type NivelExperiencia = 'Iniciante' | 'Intermediário' | 'Avançado'
 export type NivelMateria = 'Facilidade' | 'Dificuldade' | 'Lei seca'
@@ -296,6 +297,8 @@ export interface EstadoApp {
   tendencia?: { avisoVisto?: string }
   /** Central de Inteligência: histórico de atualizações e versões do edital. Ausente = nada registrado ainda. */
   central?: DadosCentral
+  /** Quadro de prova, regras, versão do edital e conclusão de cada concurso do plano (nome do concurso → quadro). Ausente = um quadro só para o plano. */
+  quadros?: Record<string, QuadroConcurso>
   parametros: Parametros
   provas: Prova[]
   materias: Materia[]
@@ -312,7 +315,7 @@ export interface EstadoApp {
   tecBase?: Record<string, [number, number]>
   tecPlanilhaEm?: string // AAAA-MM-DD da última planilha do Tec importada
   /** Tópico do Tec (chave matéria|tópico) → item do edital confirmado à mão ou pela IA. */
-  equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia'; outros?: { n: number; item: string }[] }>
+  equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia'; outros?: { n: number; item: string }[]; rejeitada?: boolean }>
   /** Horas só de hoje; `tipo` quando vieram de um tipo de dia (cheio, normal, tranquilo ou sem disponibilidade). */
   horasHoje: { data: string; horas: number; tipo?: TipoDeDia } | null
   /** Dias marcados como folga (AAAA-MM-DD): não quebram a sequência de constância. */

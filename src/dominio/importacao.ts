@@ -2,7 +2,7 @@ import { religar } from './planos'
 import type { EstadoApp, ItemEdital, Materia, RegrasNota } from './tipos'
 import { regrasDe } from './notaSimulada'
 import { idDoNome, materiaNova, ordenarProvas } from './config'
-import { materiaPeloNome, nomeDeMateria } from './edital'
+import { concursoDoItem, materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
 import { hojeISO } from './datas'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
@@ -759,6 +759,29 @@ export interface OpcoesAplicar {
   retificacao?: boolean
   /** Com `retificacao`: o texto traz o edital INTEIRO, então matéria que ele não cita sai do edital (o histórico fica). */
   inteiro?: boolean
+  /**
+   * Com `retificacao`: até onde o texto vale. 'pontual' = só os itens citados (nada sai sem ser pedido); 'materia' = a lista de
+   * cada matéria citada é a completa da matéria; 'completo' = o edital inteiro. Ausente: `inteiro` ? 'completo' : 'materia'.
+   */
+  escopo?: EscopoRetificacao
+  /** Retificação de UM concurso do plano que tem vários: só mexe nos itens dele (os comuns e os só dele); item novo vira "Só <concurso>". */
+  concursoAlvo?: string
+  /** Com `retificacao`: nº dos itens que saem do edital. Ausente: vale a regra do `escopo` (como antes). */
+  remover?: number[]
+  /** Itens comuns que saem de um concurso mas continuam valendo em outro: nº → novo valor de `edital` ("Só TRT 4"). */
+  rebaixar?: Record<number, string>
+}
+
+export type EscopoRetificacao = 'pontual' | 'materia' | 'completo'
+
+/** O escopo da retificação: o pedido, ou o que `inteiro` quer dizer. */
+export const escopoDe = (o: { escopo?: EscopoRetificacao; inteiro?: boolean }): EscopoRetificacao => o.escopo ?? (o.inteiro ? 'completo' : 'materia')
+
+/** O item vale para o concurso (comum ou só dele)? Sem concurso, vale sempre. */
+export const itemDoConcurso = (i: Pick<ItemEdital, 'edital'>, concurso: string | undefined): boolean => {
+  if (!concurso) return true
+  const c = concursoDoItem(i)
+  return c === null || c === concurso
 }
 
 const normItem = (s: string) => semAcento(s).replace(/\s+/g, ' ').trim()
@@ -820,14 +843,14 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     }
     tocadas.add(m.id)
     m.itensEdital = mr.itens.length
-    if (!o.retificacao || mr.questoes !== null) {
+    if ((!o.retificacao || mr.questoes !== null) && !o.concursoAlvo) {
       m.pesoBloco = mr.peso
       m.questoesProva = mr.questoes
     }
     // núcleo e cauda ficam abertos; só a caixa "Matéria de caderno único" desliga a cauda
 
     const pct = pctDosItens(mr)
-    const casados = atualizar ? casarItens(base.filter((b) => b.materiaId === m!.id && !vistos.has(b.n)), mr.itens.map((i) => i.texto)) : []
+    const casados = atualizar ? casarItens(base.filter((b) => b.materiaId === m!.id && !vistos.has(b.n) && itemDoConcurso(b, o.concursoAlvo)), mr.itens.map((i) => i.texto)) : []
     for (const [k, it] of mr.itens.entries()) {
       const extra: Partial<ItemEdital> = o.retificacao ? { nivel: it.nivel, ...(it.relev !== null ? { relev: it.relev } : {}) } : { nivel: it.nivel, relev: it.relev, incid: it.incid, pct: pct[k] || 0 }
       const chave = chaveItem(mr.nome, it.texto)
@@ -852,18 +875,45 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
           continue
         }
       }
-      const edital = substituir || atualizar || !concurso ? '' : `Só ${concurso}`
+      if (atualizar && o.retificacao && o.concursoAlvo) {
+        const deOutro = base.find((b) => b.materiaId === m!.id && !vistos.has(b.n) && !itemDoConcurso(b, o.concursoAlvo) && parecenca(b.item, it.texto) >= 0.75)
+        if (deOutro) {
+          vistos.add(deOutro.n)
+          deOutro.edital = 'Ambos'
+          Object.assign(deOutro, extra)
+          ligar(deOutro)
+          continue
+        }
+      }
+      const edital = atualizar && o.retificacao && o.concursoAlvo ? `Só ${o.concursoAlvo}` : substituir || atualizar || !concurso ? '' : `Só ${concurso}`
       const novo: ItemEdital = { n: ++n, bloco: mr.bloco, materiaId: m.id, item: it.texto, edital, ...(extra as Pick<ItemEdital, 'nivel' | 'relev' | 'incid' | 'pct'>) }
       novos.push(novo)
       ligar(novo)
     }
   }
 
-  let ordemFinal = ordem
-  if ((substituir || (o.retificacao && o.inteiro)) && o.tirarForaDoEdital) {
-    for (const m of materias) if (!tocadas.has(m.id) && m.entraNoGiro) m.entraNoGiro = false
-    ordemFinal = ordem.filter((id) => tocadas.has(id))
+  // Ao atualizar, item que saiu da árvore sai do edital (o status dele fica guardado, sem efeito).
+  const escopo = escopoDe(o)
+  const base2 = base.map((b) => (o.rebaixar?.[b.n] !== undefined ? { ...b, edital: o.rebaixar[b.n] } : b))
+  const sai = new Set(o.remover ?? [])
+  const mantem = (b: ItemEdital) => {
+    if (!atualizar) return true
+    if (o.retificacao && o.remover) return !sai.has(b.n)
+    if (vistos.has(b.n)) return true
+    if (o.concursoAlvo && !itemDoConcurso(b, o.concursoAlvo)) return true
+    if (o.retificacao && escopo === 'pontual') return true
+    return !!o.retificacao && escopo !== 'completo' && !tocadas.has(b.materiaId)
   }
+  const itensFinais = [...base2.filter(mantem), ...novos]
+  const temItens = new Set(itensFinais.map((i) => i.materiaId))
+
+  let ordemFinal = ordem
+  if ((substituir || (o.retificacao && escopo === 'completo')) && o.tirarForaDoEdital) {
+    for (const m of materias) if (!tocadas.has(m.id) && !temItens.has(m.id) && m.entraNoGiro) m.entraNoGiro = false
+    ordemFinal = ordem.filter((id) => tocadas.has(id) || temItens.has(id))
+  }
+  // Retificação: a quantidade de itens de cada matéria é a do edital que ficou (e não só a do texto, que pode ser parcial).
+  if (o.retificacao) for (const m of materias) if (temItens.has(m.id)) m.itensEdital = itensFinais.filter((i) => i.materiaId === m.id).length
 
   let provas = e.provas
   const existe = concurso ? provas.find((p) => semAcento(p.nome) === semAcento(concurso)) : undefined
@@ -875,7 +925,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   }
 
   let notaSimulada = e.notaSimulada
-  if (r.regras && regrasEntram(e, r, o.modo)) {
+  if (r.regras && regrasEntram(e, r, o.modo) && !o.concursoAlvo) {
     const atual = regrasDe(e)
     notaSimulada = { ...atual, ...r.regras, blocos: { ...(substituir ? {} : atual.blocos), ...r.regras.blocos } }
   }
@@ -892,12 +942,11 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     provasAnteriores: provasAnt.length || e.provasAnteriores ? provasAnt : undefined,
     central: o.retificacao ? { ...(e.central ?? { v: 1 as const, eventos: [], versoes: [] }), ultimoN: Math.max(n, e.central?.ultimoN ?? 0) } : e.central,
     notaSimulada,
-    parametros: (substituir || atualizar) && concurso ? { ...e.parametros, concurso } : e.parametros,
+    parametros: (substituir || atualizar) && concurso && !o.concursoAlvo ? { ...e.parametros, concurso } : e.parametros,
     provas,
     materias,
     giro: { ...e.giro, ordem: ordemFinal },
-    // Ao atualizar, item que saiu da árvore sai do edital (o status dele fica guardado, sem efeito).
-    editalItens: [...(atualizar ? base.filter((b) => vistos.has(b.n) || (!!o.retificacao && !o.inteiro && !tocadas.has(b.materiaId))) : base), ...novos],
+    editalItens: itensFinais,
     edital: substituir ? {} : e.edital,
   })
 }

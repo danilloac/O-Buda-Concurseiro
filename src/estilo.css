@@ -1802,7 +1802,7 @@ a.sessao { text-decoration: none; }
 .ia-externa > summary::-webkit-details-marker { display: none; }
 .ia-externa-titulo::before { content: '✦ '; color: var(--primaria); }
 .ia-passos p { margin: 0; }
-.ia-externa-titulo { font-size: var(--t-lg); font-weight: 700; color: var(--texto); }
+.ia-externa-titulo { font-size: var(--t-md); font-weight: 700; color: var(--texto); }
 .ia-externa[open] > summary { margin-bottom: var(--e3); }
 .ia-passos { margin: 0; padding-left: 1.4em; display: grid; gap: var(--e4); }
 .ia-passos > li { display: grid; gap: var(--e2); line-height: 1.5; }
@@ -2378,7 +2378,7 @@ a.sessao { text-decoration: none; }
 .tipos-dia-editar .discreto { flex-basis: 100%; margin: 0; }
 
 /* Recuperação: diagnóstico, e Matriz: evolução */
-.plano-sec { margin: 0 0 var(--e2); font-size: var(--t-lg); }
+.plano-sec { margin: 0 0 var(--e2); font-size: var(--t-md); }
 .ma-veio { background: var(--superficie-2); color: var(--texto-2); }
 .ma-evolucao .ma-periodo { min-width: 160px; margin: 0; }
 .ma-sentido.melhorou { background: color-mix(in srgb, var(--ideal-tx) 14%, transparent); color: var(--ideal-tx); }
@@ -2471,3 +2471,41 @@ a.sessao { text-decoration: none; }
 .tendencia-impacto .desce { color: var(--perigo-tx); font-variant-numeric: tabular-nums; }
 .ma-tendencia { margin-top: 6px; }
 .ma-tendencia summary { cursor: pointer; font-size: var(--t-sm); color: var(--texto-2); }
+
+/* ---------------------------------------------------------------- nota por concurso (quadro próprio de cada concurso) */
+.por-concurso h2 { margin-bottom: var(--e1); }
+.pc-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--e3); margin-top: var(--e3); }
+.pc-cartao { display: flex; flex-direction: column; gap: var(--e2); padding: var(--e3); border: 1px solid var(--borda); border-radius: var(--r-md); background: var(--superficie); min-width: 0; }
+.pc-cartao.encerrado { opacity: 0.8; }
+.pc-cartao header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--e2); }
+.pc-cartao h3 { margin: 0; font-size: var(--t-md); }
+.pc-chips { display: flex; flex-wrap: wrap; gap: var(--e1); }
+.pc-nota { display: flex; align-items: baseline; gap: var(--e2); }
+.pc-nota b { font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.pc-nota span { color: var(--texto-3); font-size: var(--t-sm); }
+.pc-situacao { margin: 0; }
+.pc-situacao.habilitado b { color: var(--ideal-tx); }
+.pc-situacao.abaixo b, .pc-situacao.eliminado-bloco b { color: var(--perigo-tx); }
+.pc-parcial { padding: var(--e2) var(--e3); border-radius: var(--r-sm); background: var(--superficie-2); font-size: var(--t-sm); }
+.pc-parcial p { margin: 0 0 var(--e1); }
+.pc-parcial ul, .pc-lacunas ul, .pc-pendencias ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.pc-lacunas h4 { margin: 0 0 var(--e1); font-size: var(--t-sm); color: var(--texto-3); font-weight: 600; }
+.pc-lacunas ul { list-style: none; padding: 0; }
+.pc-lacunas li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--e2); font-size: var(--t-sm); }
+.pc-pendencias { font-size: var(--t-sm); }
+.pc-pendencias summary { cursor: pointer; font-weight: 600; }
+.pc-pendencias li { overflow-wrap: anywhere; }
+.pc-giros { font-size: var(--t-xs); margin: 0; }
+.pc-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.pc-bloco { border: 1px solid var(--borda); border-radius: var(--r-md); padding: var(--e3); margin: 0 0 var(--e3); min-width: 0; }
+.pc-bloco legend { font-weight: 600; padding: 0 var(--e1); }
+.pc-bloco-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--e3); }
+.pc-materias { list-style: none; margin: var(--e3) 0 var(--e2); padding: 0; display: grid; gap: var(--e2); }
+.pc-materias li { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 150px); gap: var(--e2); align-items: center; }
+.pc-materias input, .pc-materias select { min-width: 0; width: 100%; }
+.pc-mat-nome { overflow-wrap: anywhere; }
+.pc-origem { font-size: var(--t-xs); }
+@media (max-width: 520px) { .pc-materias li { grid-template-columns: minmax(0, 1fr) 72px; } .pc-materias li > :nth-child(3) { grid-column: 1 / -1; } }
+.pc-historico { margin: var(--e3) 0; font-size: var(--t-sm); }
+.pc-historico ol { margin: var(--e1) 0 0; padding-left: 20px; }
+button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 600; }

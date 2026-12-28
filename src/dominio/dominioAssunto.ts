@@ -15,6 +15,7 @@ import { faixaDoItem, type Faixa } from './importacao'
 import { partesDosItens } from './incidencia'
 import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
+import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import type { EstadoApp } from './tipos'
 import { fraseDaTendencia, tendenciaDoPlano } from './tendenciaPlano'
 import type { TendenciaDoAssunto } from './tendencia'
@@ -93,8 +94,43 @@ const chave = (materia: string, texto: string) => `${materia}|${texto}`
 /** Pontuação usada para ordenar: pontos por hora ajustados pelos critérios de Ajustes (sem critério ativo, igual a porHora). */
 export const pontuacao = (a: Pick<Assunto, 'porHora' | 'fator'>): number => a.porHora * (a.fator ?? 1)
 
-/** Assuntos de todas as matérias com edital, na ordem do edital. */
+/**
+ * Assuntos de todas as matérias com edital, na ordem do edital.
+ *
+ * Plano com dois ou mais concursos e quadro preenchido para algum: o ganho do assunto é a soma do ganho dele em cada
+ * concurso onde ele cai (com o quadro, a regra e o peso de cada um); o esforço é contado uma vez, porque estudar o assunto
+ * serve a todos. Assunto que só cai em concurso já concluído sai das prioridades (o histórico dele fica).
+ * Sem quadro preenchido, a conta é a de sempre, com o quadro único do plano.
+ */
 export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
+  const vivos = concursosVivos(e, hoje)
+  const base = assuntosDoPlano(e, hoje)
+  if (!vivos) return base
+  const porConcurso = vivos.filter((c) => c.peso > 0).map((c) => ({ ...c, mapa: assuntosDoPlano(estadoDoConcurso(e, c.nome, hoje), hoje) }))
+  const ganhoDe = new Map<string, { ganho: number; concursos: string[] }>()
+  for (const c of porConcurso)
+    for (const d of c.mapa.values())
+      for (const a of d.assuntos) {
+        const x = ganhoDe.get(`${a.materiaId}|${a.n}`) ?? { ganho: 0, concursos: [] }
+        x.ganho += a.ganho * c.peso
+        x.concursos.push(c.nome)
+        ganhoDe.set(`${a.materiaId}|${a.n}`, x)
+      }
+  const out = new Map<string, AssuntosDaMateria>()
+  for (const [id, d] of base) {
+    const assuntos: Assunto[] = []
+    for (const a of d.assuntos) {
+      const x = ganhoDe.get(`${a.materiaId}|${a.n}`)
+      if (!x) continue // só cai em concurso concluído (ou em nenhum vivo): sai das prioridades
+      const serve = x.concursos.length > 1 ? x.concursos : undefined
+      assuntos.push({ ...a, ganho: x.ganho, porHora: x.ganho / a.horas, ...(serve ? { serve } : {}) })
+    }
+    if (assuntos.length) out.set(id, { ...d, assuntos })
+  }
+  return out
+}
+
+function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
   const resolver = resolvedorDeEquivalencias(e)
   const meta = e.parametros.metaAcerto
   const naProva = pesosNaProva(e, hoje)

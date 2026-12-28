@@ -5,7 +5,9 @@
 import { hojeISO } from './datas'
 import { centralDe, comEvento, impactoDaAtualizacao, type ItemDaVersao, type VersaoEdital } from './central'
 import { citamVersoesDiferentes } from './centralProvas'
-import { aplicarCriterioDasProvas, aplicarRascunho, casarItens, provasBancaDe, provasDoEstado, semAcento, vinculos, type OpcoesAplicar, type Rascunho } from './importacao'
+import { aplicarCriterioDasProvas, aplicarRascunho, casarItens, escopoDe, itemDoConcurso, parecenca, provasBancaDe, provasDoEstado, semAcento, vinculos, type EscopoRetificacao, type OpcoesAplicar, type Rascunho } from './importacao'
+import { concursoDoItem, concursosDoEdital } from './edital'
+import { definirQuestoesDaMateria, definirRegrasDoConcurso, regrasEfetivas, salvarQuadro } from './quadroConcurso'
 import { criterioDoPlano } from './incidencia'
 import type { ResultadoDaAtualizacao } from './centralProvas'
 import type { EstadoApp, ItemEdital } from './tipos'
@@ -32,6 +34,30 @@ export interface DiferencaDeEdital {
   /** Tópicos do Tec ligados a assuntos que saem do edital: voltam a ficar sem assunto. */
   equivalenciasSemItem: number
   semMudanca: boolean
+  /** Escopo com que a comparação foi feita. */
+  escopo: EscopoRetificacao
+  /** Concurso do plano a que a retificação se aplica (ausente = o plano inteiro). */
+  concursoAlvo?: string
+  /**
+   * Só no escopo pontual: assuntos das matérias citadas que o texto NÃO traz. Ficam como estão; só saem se a pessoa marcar
+   * (um fragmento nunca é tratado como a lista completa da matéria sem aviso).
+   */
+  naoCitados: { materia: string; texto: string; n: number }[]
+  /** Assuntos comuns a outro concurso que saem deste mas continuam valendo no outro. */
+  ficam: { materia: string; texto: string; n: number; para: string }[]
+  /** Assuntos de outro concurso que o texto também cita: passam a valer para os dois. */
+  passamAValerNosDois: { materia: string; texto: string; n: number }[]
+  /** Os nº dos itens que saem do edital e os que passam a valer só para o outro concurso (é o que `aplicarRetificacao` aplica). */
+  remover: number[]
+  rebaixar: Record<number, string>
+}
+
+export interface OpcoesComparar {
+  inteiro?: boolean
+  escopo?: EscopoRetificacao
+  concursoAlvo?: string
+  /** Escopo pontual: nº dos itens não citados que a pessoa marcou para sair. */
+  remover?: number[]
 }
 
 const nomeMateriaDoRascunho = (e: EstadoApp, r: Rascunho) => {
@@ -42,14 +68,37 @@ const nomeMateriaDoRascunho = (e: EstadoApp, r: Rascunho) => {
 const fmtQ = (v: number | null) => (v === null ? 'não informado' : String(v))
 
 /** O que muda se a nova versão (o rascunho) entrar no lugar da atual. Não grava nada. */
-export function compararEditais(e: EstadoApp, r: Rascunho, o: { inteiro: boolean }): DiferencaDeEdital {
+export function compararEditais(e: EstadoApp, r: Rascunho, o: OpcoesComparar): DiferencaDeEdital {
+  const escopo = escopoDe(o)
+  const alvo = o.concursoAlvo
+  const outros = alvo ? concursosDoEdital(e.editalItens).filter((c) => c !== alvo) : []
+  const marcados = new Set(o.remover ?? [])
   const materias = nomeMateriaDoRascunho(e, r).filter((x) => x.m.itens.length)
   const adicionados: DiferencaDeEdital['adicionados'] = []
   const removidos: DiferencaDeEdital['removidos'] = []
   const alterados: AlteracaoDeItem[] = []
   const quadro: DiferencaDeEdital['quadro'] = []
   const materiasNovas: string[] = []
+  const naoCitados: DiferencaDeEdital['naoCitados'] = []
+  const ficam: DiferencaDeEdital['ficam'] = []
+  const passamAValerNosDois: DiferencaDeEdital['passamAValerNosDois'] = []
+  const rebaixar: Record<number, string> = {}
+  const remover: number[] = []
   const citadas = new Set<string>()
+
+  // Sai do concurso-alvo: se o item é comum a outro concurso, ele só deixa de valer para este (fica "Só <outro>").
+  const sair = (materia: string, texto: string, n: number, edital: string) => {
+    const comum = concursoDoItem({ edital }) === null
+    if (alvo && comum) {
+      if (outros.length === 1) {
+        rebaixar[n] = `Só ${outros[0]}`
+        ficam.push({ materia, texto, n, para: outros[0] })
+      } else ficam.push({ materia, texto, n, para: outros.join(' e ') || 'os outros concursos' })
+      return
+    }
+    removidos.push({ materia, texto, n })
+    remover.push(n)
+  }
 
   for (const { m, id } of materias) {
     const doApp = id ? e.materias.find((x) => x.id === id) : undefined
@@ -59,12 +108,19 @@ export function compararEditais(e: EstadoApp, r: Rascunho, o: { inteiro: boolean
       continue
     }
     citadas.add(id)
-    const antigos = e.editalItens.filter((i) => i.materiaId === id)
+    const todos = e.editalItens.filter((i) => i.materiaId === id)
+    const antigos = todos.filter((i) => itemDoConcurso(i, alvo))
     const casados = casarItens(antigos, m.itens.map((i) => i.texto))
     const usados = new Set<number>()
     m.itens.forEach((it, k) => {
       const c = casados[k]
       if (!c) {
+        const deOutro = alvo ? todos.find((b) => !itemDoConcurso(b, alvo) && !usados.has(b.n) && parecenca(b.item, it.texto) >= 0.75) : undefined
+        if (deOutro) {
+          usados.add(deOutro.n)
+          passamAValerNosDois.push({ materia: doApp.nome, texto: deOutro.item, n: deOutro.n })
+          return
+        }
         adicionados.push({ materia: doApp.nome, texto: it.texto })
         return
       }
@@ -73,28 +129,38 @@ export function compararEditais(e: EstadoApp, r: Rascunho, o: { inteiro: boolean
         alterados.push({ materia: doApp.nome, antes: c.item, depois: it.texto, versao: citamVersoesDiferentes(c.item, it.texto) })
       }
     })
-    for (const a of antigos) if (!usados.has(a.n)) removidos.push({ materia: doApp.nome, texto: a.item, n: a.n })
-    if (m.questoes !== null && m.questoes !== doApp.questoesProva) quadro.push({ materia: doApp.nome, campo: 'questões', antes: fmtQ(doApp.questoesProva), depois: fmtQ(m.questoes) })
-    if (m.questoes !== null && m.peso && m.peso !== doApp.pesoBloco) quadro.push({ materia: doApp.nome, campo: 'peso', antes: String(doApp.pesoBloco), depois: String(m.peso) })
+    for (const a of antigos) {
+      if (usados.has(a.n)) continue
+      if (escopo === 'pontual') {
+        naoCitados.push({ materia: doApp.nome, texto: a.item, n: a.n })
+        if (marcados.has(a.n)) sair(doApp.nome, a.item, a.n, a.edital)
+      } else sair(doApp.nome, a.item, a.n, a.edital)
+    }
+    if (m.questoes !== null) {
+      const antesQ = alvo ? (e.quadros?.[alvo]?.materias[doApp.id]?.questoes ?? null) : doApp.questoesProva
+      if (m.questoes !== antesQ) quadro.push({ materia: doApp.nome, campo: 'questões', antes: fmtQ(antesQ), depois: fmtQ(m.questoes) })
+      if (!alvo && m.peso && m.peso !== doApp.pesoBloco) quadro.push({ materia: doApp.nome, campo: 'peso', antes: String(doApp.pesoBloco), depois: String(m.peso) })
+    }
   }
 
   const materiasRetiradas: string[] = []
-  if (o.inteiro) {
+  if (escopo === 'completo') {
     for (const m of e.materias) {
-      const tem = e.editalItens.filter((i) => i.materiaId === m.id)
+      const tem = e.editalItens.filter((i) => i.materiaId === m.id && itemDoConcurso(i, alvo))
       if (tem.length && !citadas.has(m.id)) {
-        materiasRetiradas.push(m.nome)
-        for (const i of tem) removidos.push({ materia: m.nome, texto: i.item, n: i.n })
+        for (const i of tem) sair(m.nome, i.item, i.n, i.edital)
+        if (tem.every((i) => remover.includes(i.n)) && !e.editalItens.some((i) => i.materiaId === m.id && !tem.includes(i))) materiasRetiradas.push(m.nome)
       }
     }
   }
 
-  const atual = e.provas.find((p) => semAcento(p.nome) === semAcento(e.parametros.concurso))
+  const nomeAlvo = alvo ?? e.parametros.concurso
+  const atual = e.provas.find((p) => semAcento(p.nome) === semAcento(nomeAlvo))
   const dataProva = r.data && atual && r.data !== atual.data ? { antes: atual.data || 'sem data', depois: r.data } : r.data && !atual ? { antes: 'sem data', depois: r.data } : null
 
   const regras: string[] = []
   const nova = r.regras
-  const regrasAtuais = e.notaSimulada
+  const regrasAtuais = alvo ? regrasEfetivas(e, alvo) : e.notaSimulada
   if (nova && regrasAtuais) {
     if (nova.notaMinima !== undefined && nova.notaMinima !== regrasAtuais.notaMinima) regras.push(`Nota mínima: ${regrasAtuais.notaMinima ?? 'sem'} → ${nova.notaMinima ?? 'sem'}`)
     if (nova.formula && nova.formula !== regrasAtuais.formula) regras.push(`Fórmula da nota: ${regrasAtuais.formula} → ${nova.formula}`)
@@ -107,10 +173,11 @@ export function compararEditais(e: EstadoApp, r: Rascunho, o: { inteiro: boolean
     }
   }
 
-  const saem = new Set(removidos.map((x) => x.n))
+  const saem = new Set(remover)
   const equivalenciasSemItem = Object.values(e.equivalencias ?? {}).filter((q) => saem.has(q.n)).length
-  const semMudanca = !adicionados.length && !removidos.length && !alterados.length && !quadro.length && !dataProva && !regras.length && !materiasNovas.length && !materiasRetiradas.length
-  return { materiasNovas, materiasRetiradas, adicionados, removidos, alterados, quadro, dataProva, regras, equivalenciasSemItem, semMudanca }
+  const semMudanca =
+    !adicionados.length && !removidos.length && !alterados.length && !quadro.length && !dataProva && !regras.length && !materiasNovas.length && !materiasRetiradas.length && !ficam.length && !passamAValerNosDois.length
+  return { materiasNovas, materiasRetiradas, adicionados, removidos, alterados, quadro, dataProva, regras, equivalenciasSemItem, semMudanca, escopo, concursoAlvo: alvo, naoCitados, ficam, passamAValerNosDois, remover, rebaixar }
 }
 
 // ---------------------------------------------------------------- versões
@@ -170,8 +237,14 @@ export interface OpcoesRetificacao {
   rotulo: string
   fonte: string
   publicadoEm?: string
-  /** O texto traz o edital inteiro (matéria que ele não cita sai) ou só o que mudou. */
-  inteiro: boolean
+  /** O texto traz o edital inteiro (matéria que ele não cita sai) ou só o que mudou. Ignorado quando `escopo` vem. */
+  inteiro?: boolean
+  /** Até onde o texto vale: 'pontual' (só os itens citados), 'materia' (a lista de cada matéria citada é a completa) ou 'completo'. */
+  escopo?: EscopoRetificacao
+  /** Concurso do plano que a retificação atinge (plano com vários concursos). Ausente = o plano inteiro. */
+  concursoAlvo?: string
+  /** Escopo pontual: nº dos itens não citados que a pessoa marcou para sair. */
+  remover?: number[]
   novasNoGiro?: boolean
   hoje?: string
   agora?: string
@@ -184,10 +257,31 @@ export interface OpcoesRetificacao {
  */
 export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificacao): ResultadoDaAtualizacao & { diferenca: DiferencaDeEdital } {
   const hoje = o.hoje ?? hojeISO()
-  const diferenca = compararEditais(e, r, { inteiro: o.inteiro })
+  const escopo = escopoDe(o)
+  const alvo = o.concursoAlvo
+  const diferenca = compararEditais(e, r, { escopo, concursoAlvo: alvo, remover: o.remover })
   const ponto = registrarVersaoAtual(e, { rotulo: 'Edital anterior', fonte: 'Edital em uso antes desta atualização', agora: o.agora })
-  const op: OpcoesAplicar = { modo: 'atualizar', novasNoGiro: o.novasNoGiro ?? true, retificacao: true, inteiro: o.inteiro, tirarForaDoEdital: o.inteiro }
-  const aplicado = aplicarRascunho(ponto, { ...r, concurso: r.concurso || e.parametros.concurso }, op)
+  const op: OpcoesAplicar = {
+    modo: 'atualizar',
+    novasNoGiro: o.novasNoGiro ?? true,
+    retificacao: true,
+    inteiro: escopo === 'completo',
+    escopo,
+    concursoAlvo: alvo,
+    remover: diferenca.remover,
+    rebaixar: diferenca.rebaixar,
+    tirarForaDoEdital: escopo === 'completo',
+  }
+  let aplicado = aplicarRascunho(ponto, { ...r, concurso: alvo ?? (r.concurso || e.parametros.concurso) }, op)
+  if (alvo) {
+    // O quadro e as regras que o texto traz valem para o concurso-alvo (o plano e os outros concursos não mudam).
+    for (const m of r.materias) {
+      const id = e.materias.find((x) => semAcento(x.nome) === semAcento(m.nome))?.id ?? m.vinculo
+      if (id && m.questoes !== null) aplicado = definirQuestoesDaMateria(aplicado, alvo, id, m.questoes, 'oficial', o.agora)
+    }
+    if (r.regras) aplicado = definirRegrasDoConcurso(aplicado, alvo, r.regras, true, `Regras da ${o.rotulo}`, o.agora)
+    aplicado = salvarQuadro(aplicado, alvo, { versaoEdital: o.rotulo }, `Edital: ${o.rotulo}`, o.agora)
+  }
   // as provas voltam a valer pelo número do item: a incidência é derivada delas, pelo critério do plano
   const provas = provasDoEstado(e)
   const recalculado = provas.length ? aplicarCriterioDasProvas({ ...aplicado, provasAnteriores: provas }, criterioDoPlano(e, provasBancaDe(e))) : aplicado
@@ -199,6 +293,7 @@ export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificac
     numero: c.versoes.length + 1,
     rotulo: o.rotulo,
     tipo: 'retificacao',
+    ...(alvo ? { concurso: alvo } : {}),
     publicadoEm: o.publicadoEm ?? '',
     aplicadoEm: o.agora ?? new Date().toISOString(),
     fonte: o.fonte,
@@ -212,7 +307,7 @@ export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificac
     },
     itens: itensDaVersao(recalculado),
     quadro: fotoDoQuadro(recalculado),
-    dataProva: recalculado.provas.find((p) => semAcento(p.nome) === semAcento(recalculado.parametros.concurso))?.data,
+    dataProva: recalculado.provas.find((p) => semAcento(p.nome) === semAcento(alvo ?? recalculado.parametros.concurso))?.data,
   }
   const impacto = impactoDaAtualizacao(e, recalculado, hoje)
   const estado = comEvento(
@@ -220,7 +315,7 @@ export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificac
     {
       em: o.agora,
       tipo: 'retificacao',
-      titulo: `${o.rotulo}: ${diferenca.adicionados.length} novos, ${diferenca.removidos.length} removidos, ${diferenca.alterados.length} alterados`,
+      titulo: `${o.rotulo}${alvo ? ` (${alvo})` : ''}: ${diferenca.adicionados.length} novos, ${diferenca.removidos.length} removidos, ${diferenca.alterados.length} alterados`,
       fonte: o.fonte,
       impacto: impacto.linhas,
     },
@@ -231,14 +326,15 @@ export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificac
 export type ItemComN = ItemEdital
 
 /** Prompt para a IA devolver só o conteúdo programático da retificação, no formato que o assistente lê. */
-export function promptDeRetificacao(e: EstadoApp): string {
+export function promptDeRetificacao(e: EstadoApp, concurso?: string): string {
   const atual = e.materias
-    .filter((m) => e.editalItens.some((i) => i.materiaId === m.id))
-    .map((m) => `${m.nome}\n${e.editalItens.filter((i) => i.materiaId === m.id).map((i) => `  - ${i.item}`).join('\n')}`)
+    .filter((m) => e.editalItens.some((i) => i.materiaId === m.id && itemDoConcurso(i, concurso)))
+    .map((m) => `${m.nome}\n${e.editalItens.filter((i) => i.materiaId === m.id && itemDoConcurso(i, concurso)).map((i) => `  - ${i.item}`).join('\n')}`)
     .join('\n\n')
-  return `Vou te mandar uma retificação (ou um novo edital) do concurso ${e.parametros.concurso}. Leia o documento e devolva o CONTEÚDO PROGRAMÁTICO COMPLETO como ele está agora, depois da retificação, para o cargo que eu indicar.
+  return `Vou te mandar uma retificação (ou um novo edital) do concurso ${concurso ?? e.parametros.concurso}. Leia o documento e devolva o conteúdo programático como ele está agora, depois da retificação, para o cargo que eu indicar.
 
 Regras:
+- Se o documento trouxer o conteúdo programático INTEIRO, devolva tudo. Se ele só alterar, incluir ou retirar ALGUNS itens, devolva SOMENTE as disciplinas e os itens citados nele, sem completar com o que eu já tenho: o app trata isso como retificação pontual e não apaga o que o texto não cita. Itens que o documento retira não precisam ser escritos: o app me mostra os que o texto não citou e eu marco quais saíram.
 - Responda só com a árvore, sem comentários. Uma linha com o nome da disciplina e, embaixo, um item por linha começando com "- ". Subitens com dois espaços a mais.
 - Copie o texto dos itens como está no documento. Não resuma, não una nem invente itens.
 - Se o documento citar versões de tecnologia ou normas (Java 17, Lei 14.133/2021…), mantenha a versão escrita lá.

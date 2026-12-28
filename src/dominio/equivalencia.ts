@@ -24,11 +24,41 @@ export interface Equivalencia {
   confianca?: ConfiancaSugestao
   /** Marcado à mão (ou pela IA) como assunto que não faz parte do edital: não é pendência. */
   foraDoEscopo?: boolean
+  /** A pessoa recusou a sugestão do app: o tópico fica sem item (pendência) e a sugestão não volta sozinha. */
+  rejeitada?: boolean
   /**
    * Outros itens que o mesmo tópico cobre (tópico abrangente). `item` continua sendo o principal; as questões do tópico
    * são divididas entre todos (ver dominioAssunto), nunca contadas em dobro. Vazio na maioria dos tópicos.
    */
   extras?: ItemEdital[]
+}
+
+/**
+ * Em que pé está a ligação de um tópico do Tec com o edital:
+ *  - sugerida: o app achou pelo nome e ninguém confirmou (conta nas contas, mas marcada como sugerida);
+ *  - confirmada: a pessoa (ou a IA colada por ela) ligou a um item;
+ *  - parcial: confirmada e o tópico cobre mais de um item (as questões são divididas, nunca contadas em dobro);
+ *  - rejeitada: a pessoa recusou a sugestão; sem item, é pendência;
+ *  - fora: fora do escopo do edital (não é pendência);
+ *  - sem: nenhum item parece com o tópico.
+ */
+export type SituacaoEquivalencia = 'sugerida' | 'confirmada' | 'parcial' | 'rejeitada' | 'fora' | 'sem'
+
+export function situacaoDaEquivalencia(eq: Equivalencia): SituacaoEquivalencia {
+  if (eq.foraDoEscopo) return 'fora'
+  if (eq.rejeitada) return 'rejeitada'
+  if (!eq.item) return 'sem'
+  if (eq.origem === 'auto') return 'sugerida'
+  return eq.extras?.length ? 'parcial' : 'confirmada'
+}
+
+export const ROTULO_SITUACAO: Record<SituacaoEquivalencia, string> = {
+  sugerida: 'sugerida',
+  confirmada: 'confirmada',
+  parcial: 'parcial (cobre vários itens)',
+  rejeitada: 'sugestão recusada',
+  fora: 'fora do escopo',
+  sem: 'sem item',
 }
 
 export const confiancaDaNota = (nota: number): ConfiancaSugestao => (nota >= 0.8 ? 'alta' : nota >= 0.6 ? 'media' : 'baixa')
@@ -172,7 +202,8 @@ export function resolvedorDeEquivalencias(e: Pick<EstadoApp, 'editalItens' | 'eq
     const salvo = s ? itemSalvo(e.editalItens, s) : undefined
     if (s && salvo !== undefined) {
       const extras = salvo ? (s.outros ?? []).map((o) => itemSalvo(e.editalItens, { ...s, n: o.n, item: o.item })).filter((i): i is ItemEdital => !!i && i.n !== salvo.n && i.materiaId === salvo.materiaId) : []
-      r = { item: salvo, origem: s.origem, foraDoEscopo: salvo === null ? true : undefined, extras: extras.length ? extras : undefined }
+      const recusada = salvo === null && !!s.rejeitada
+      r = { item: salvo, origem: s.origem, foraDoEscopo: salvo === null && !recusada ? true : undefined, rejeitada: recusada ? true : undefined, extras: extras.length ? extras : undefined }
     }
     else if (topico.trim()) {
       const sug = sugerirItem(itens, topico, nomes.get(materiaId) ?? '')
@@ -209,6 +240,11 @@ export function definirEquivalencia(e: EstadoApp, materiaId: string, topico: str
   return { ...e, equivalencias }
 }
 
+/** A pessoa recusa a sugestão do app para o tópico: fica sem item e a sugestão não volta sozinha. */
+export function rejeitarSugestao(e: EstadoApp, materiaId: string, topico: string): EstadoApp {
+  return { ...e, equivalencias: { ...(e.equivalencias ?? {}), [chaveTec(materiaId, topico)]: { n: 0, item: '', origem: 'manual', rejeitada: true } } }
+}
+
 // ---------------------------------------------------------------------------
 // Equivalência pela IA (opcional): manda os tópicos e os itens, recebe "T3: 42".
 // ---------------------------------------------------------------------------
@@ -216,11 +252,17 @@ export function definirEquivalencia(e: EstadoApp, materiaId: string, topico: str
 export function promptEquivalencias(itens: ItemEdital[], topicos: { topico: string }[], nomeMateria: string): string {
   return `Matéria: ${nomeMateria}
 
-Abaixo estão os assuntos da árvore do Tec Concursos (T1, T2...) e os itens do edital (número e texto). Para CADA assunto do Tec, diga o número do item do edital que trata do mesmo conteúdo (o mais específico). Se nenhum item corresponde, responda 0.
+Abaixo estão os assuntos da árvore do Tec Concursos (T1, T2...) e os itens do edital (número e texto). Para CADA assunto do Tec, diga o número do item do edital que trata do mesmo conteúdo (o mais específico).
 
-Responda SOMENTE com uma linha por assunto, no formato
-T1: 42
-T2: 0
+Considere:
+- Sinônimos e siglas (SGBD = banco de dados, POO = orientação a objetos, LGPD = Lei Geral de Proteção de Dados).
+- Hierarquia: um assunto pode ser parte de um item maior do edital; ou ser abrangente e cobrir vários itens.
+- Versões e normas: Java 8 não é Java 17, ITIL 3 não é ITIL 4, Lei 8.666 não é Lei 14.133. Se o número ou a versão forem diferentes, não é o mesmo assunto.
+
+Responda SOMENTE com uma linha por assunto, num destes formatos:
+T1: 42        (um item do edital)
+T2: 42, 57    (o assunto cobre vários itens; o primeiro é o principal)
+T3: 0         (nenhum item do edital corresponde: assunto fora do edital)
 Sem comentários, sem títulos.
 
 ITENS DO EDITAL:
@@ -231,24 +273,31 @@ ${topicos.map((t, j) => `T${j + 1} ${t.topico}`).join('\n')}
 `
 }
 
-/** Lê a resposta "T3: 42" e grava as equivalências (só números de itens da matéria). */
-export function aplicarRespostaIA(e: EstadoApp, materiaId: string, topicos: { topico: string }[], texto: string): { estado: EstadoApp; ligados: number } {
+/** Lê a resposta "T3: 42" (ou "T3: 42, 57" para vários itens, ou "T3: 0" para fora do edital) e grava as equivalências (só números de itens da matéria). */
+export function aplicarRespostaIA(e: EstadoApp, materiaId: string, topicos: { topico: string }[], texto: string): { estado: EstadoApp; ligados: number; parciais: number; foraDoEscopo: number } {
   const itens = new Map(e.editalItens.filter((i) => i.materiaId === materiaId).map((i) => [i.n, i]))
   let estado = e
   let ligados = 0
-  for (const m of texto.matchAll(/T(\d+)\s*[:=-]\s*(\d+)/gi)) {
+  let parciais = 0
+  let fora = 0
+  for (const m of texto.matchAll(/T(\d+)\s*[:=-]\s*(\d+(?:\s*[,;+]\s*\d+)*)/gi)) {
     const t = topicos[Number(m[1]) - 1]
-    const n = Number(m[2])
+    const numeros = m[2].split(/[,;+]/).map((x) => Number(x.trim()))
+    const n = numeros[0]
     if (!t) continue
-    if (n === 0) estado = definirEquivalencia(estado, materiaId, t.topico, null, 'ia')
-    else if (itens.has(n)) {
+    if (n === 0) {
+      estado = definirEquivalencia(estado, materiaId, t.topico, null, 'ia')
+      fora++
+    } else if (itens.has(n)) {
       estado = definirEquivalencia(estado, materiaId, t.topico, itens.get(n)!, 'ia')
       ligados++
+      const extras = [...new Set(numeros.slice(1))].filter((x) => x !== n && itens.has(x))
+      for (const x of extras) estado = adicionarItemExtra(estado, materiaId, t.topico, itens.get(n)!, itens.get(x)!)
+      if (extras.length) parciais++
     }
   }
-  return { estado, ligados }
+  return { estado, ligados, parciais, foraDoEscopo: fora }
 }
-
 
 /**
  * Faz o tópico abrangente cobrir mais um item do edital. O item principal (o já ligado) continua; as questões do tópico
