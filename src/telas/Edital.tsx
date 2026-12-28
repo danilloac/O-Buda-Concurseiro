@@ -172,16 +172,16 @@ export function Edital() {
 
       <section className="kpis quatro" aria-label="Resumo do edital">
         <div className="kpi">
-          <span className="kpi-rotulo">Visto</span>
+          <span className="kpi-rotulo">Marcado como visto</span>
           <b>{fmtPct(pctVisto(geral))}</b>
           <span className="discreto">
-            {itens.length - geral['Não visto']} de {itens.length} itens
+            {itens.length - geral['Não visto']} de {itens.length} itens, à mão · {resumo.comEvidencia} com estudo ou questões registrados
           </span>
         </div>
         <div className="kpi">
           <span className="kpi-rotulo">Revisados</span>
           <b>{geral.Revisado}</b>
-          <span className="discreto">{geral.Questões} com questões</span>
+          <span className="discreto">{resumo.comQuestoes} com questões no Log · {geral.Questões} marcados “Questões” à mão</span>
         </div>
         <div className="kpi">
           <span className="kpi-rotulo">Aprendidos</span>

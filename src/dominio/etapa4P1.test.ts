@@ -83,12 +83,14 @@ describe('P1.4 recuperação: resultado, consolidação e meta do plano', () => 
     expect(fecharRecuperacoes(f, HOJE)).toBe(f)
     expect(fecharRecuperacoes({ ...f }, '2026-12-30').resultadosRecuperacao).toHaveLength(1)
   })
-  it('meta não atingida registra o resultado e não agenda revisão', () => {
+  it('meta não atingida registra o resultado, refaz o plano e agenda só uma revisão curta (3 dias)', () => {
     const { x, log } = comPlano()
     const y = { ...x, log: [...x.log, log('Assunto Beta', 16, 5, HOJE)] }
     const f = fecharRecuperacoes(y, HOJE)
     expect(f.resultadosRecuperacao![0].situacao).toBe('nao-atingida')
-    expect(f.agendadas).toHaveLength(0)
+    expect(f.agendadas!.map((r) => r.intervalo)).toEqual([3])
+    expect(f.resultadosRecuperacao![0].replanejado).toBe(true)
+    expect(f.recuperacoes ?? []).toHaveLength(0)
   })
   it('usa a meta guardada no plano, não um 80% universal', () => {
     const { x, log } = comPlano()

@@ -203,7 +203,7 @@ function Resultados() {
               {r.situacao === 'atingida'
                 ? `Meta atingida: ${pct(r.acerto ?? 0)} em ${r.feitas} questões novas (meta ${pct(r.meta)}), de ${dataCurta(r.desde)} a ${dataCurta(r.fechadoEm)}. Revisões aos 7 e 30 dias agendadas para consolidar.`
                 : r.situacao === 'nao-atingida'
-                  ? `Meta não atingida: ${pct(r.acerto ?? 0)} em ${r.feitas} questões novas (meta ${pct(r.meta)}). Reveja a causa dos erros; para recomeçar, encerre o plano e siga de novo.`
+                  ? `Meta não atingida: ${pct(r.acerto ?? 0)} em ${r.feitas} questões novas (meta ${pct(r.meta)}). O plano foi refeito com a causa de agora e uma revisão do assunto entra em 3 dias; o novo plano começa quando você registrar questões dele.`
                   : `Prazo passou com ${r.feitas} questões novas.`}
             </span>
           </li>

@@ -420,6 +420,8 @@ export interface ResultadoRecuperacao {
   acerto: number | null
   feitas: number
   meta: number
+  /** Meta não atingida: o plano foi refeito (sai dos seguidos, volta a ser sugerido com a causa de agora). */
+  replanejado?: boolean
 }
 
 /** Uma meta por ciclo, criada a partir do ponto mais fraco. */
@@ -481,6 +483,8 @@ export interface RevisaoAgendada {
   motivo?: string
   /** De onde veio: de um estudo registrado (padrão) ou do fim de um plano de recuperação. */
   origem?: 'estudo' | 'recuperacao'
+  /** Como as datas nasceram: pelo desempenho e pela prova (automático) ou dias escolhidos à mão (manual, vale como ajuste). */
+  modo?: 'automatico' | 'manual'
   /** Plano de recuperação que gerou a revisão (materiaId|nº do item), para rastrear. */
   recuperacao?: string
 }

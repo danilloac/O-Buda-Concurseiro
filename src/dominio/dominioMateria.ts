@@ -312,7 +312,7 @@ export function rotuloDeGanho(p: PrioridadeMateria): string[] {
   out.push(...d.ajustes)
   if (p.foraDaProva) out.push('Não entra na prova objetiva da Nota simulada, então o ganho de pontos não foi calculado.')
   else if (p.ganho > 0.0005)
-    out.push(`Ganho estimado de ${pontos(p.ganho)} ponto na nota se chegar à meta, cerca de ${pontos(p.porHora)} por hora do tempo ideal (${p.questoes.toFixed(1).replace('.', ',')} questões na prova).`)
+    out.push(`Ganho estimado de ${pontos(p.ganho)} ponto na nota se a matéria inteira chegar à meta, dividido pelas ${p.horas.toFixed(1).replace('.', ',')} h do tempo ideal dela no ciclo: cerca de ${pontos(p.porHora)} ponto por hora da matéria (${p.questoes.toFixed(1).replace('.', ',')} questões na prova; sem contar o tempo de reavaliar). Cada assunto dela tem o próprio por hora, calculado sobre a fatia dele.`)
   else out.push('Já está na meta de acerto: o ganho de nota esperado aqui é pequeno.')
   if (d.provisorio) out.push('Recomendação provisória: poucas questões registradas, a estimativa pode mudar bastante com mais dados.')
   return out

@@ -137,6 +137,81 @@ export function reajustarSeguintes(e: EstadoApp, id: string, hoje: string): Esta
 }
 
 
+// ---------------------------------------------------------------- primeiro agendamento automático
+
+export interface IntervalosAutomaticos {
+  intervalos: number[]
+  motivos: string[]
+  /** Sem questões antes do estudo nem outros sinais: ficam os dias padrão. */
+  provisorio: boolean
+}
+
+/**
+ * Datas das primeiras revisões de um estudo, sem a pessoa escolher os dias. Parte dos dias padrão (Ajustes) e escala por:
+ *  - acerto no tópico ANTES do estudo (mín. 5 questões; abaixo de 55% encurta, a partir de 85% estica);
+ *  - erros recorrentes, incidência e tendência do assunto (os mesmos sinais de fatorDaRevisao);
+ *  - a prova: a última revisão cai até 2 dias antes dela; o que passar disso é descartado.
+ * Sem tópico informado não há evidência de qual assunto foi estudado: valem os dias padrão da matéria.
+ * Escolher os dias à mão continua possível e vale como ajuste (modo "manual").
+ */
+export function intervalosAutomaticos(e: EstadoApp, a: { materiaId: string; topico: string; estudadoEm: string }, base: number[], hoje: string): IntervalosAutomaticos {
+  const R = REGRAS_ADAPTATIVAS
+  const padrao = [...new Set(base.filter((n) => n > 0))].sort((x, y) => x - y)
+  const motivos: string[] = []
+  let fator = 1
+  let provisorio = true
+  const t = sem(a.topico)
+  if (t) {
+    const desde = somarDias(a.estudadoEm, -90)
+    let n = 0
+    let ac = 0
+    for (const l of e.log) {
+      if (l.materiaId !== a.materiaId || sem(l.topico) !== t || l.data > a.estudadoEm || l.data < desde) continue
+      n += l.resolvidas
+      ac += Math.min(l.acertos, l.resolvidas)
+    }
+    if (n >= R.minimoQuestoes) {
+      provisorio = false
+      const p = ac / n
+      if (p < 0.55) {
+        fator *= 0.75
+        motivos.push(`${pct(p)} de acerto em ${n} questões antes do estudo: revisões mais perto (x0,75).`)
+      } else if (p >= 0.85) {
+        fator *= 1.25
+        motivos.push(`${pct(p)} de acerto em ${n} questões antes do estudo: revisões mais espaçadas (x1,25).`)
+      } else motivos.push(`${pct(p)} de acerto em ${n} questões antes do estudo: dias padrão.`)
+    } else motivos.push(`Só ${n} ${n === 1 ? 'questão' : 'questões'} do tópico antes do estudo (mínimo ${R.minimoQuestoes}): dias padrão.`)
+    const f = fatorDaRevisao(e, { materiaId: a.materiaId, topico: a.topico, estudadoEm: a.estudadoEm }, hoje)
+    const sinais = f.motivos.filter((m) => !/depois do estudo/.test(m))
+    if (sinais.length) {
+      provisorio = false
+      // fatorDaRevisao sem questões depois do estudo parte de 1: o que sobra é recorrência, incidência e tendência.
+      fator *= f.fator
+      motivos.push(...sinais)
+    }
+  } else motivos.push('Sem tópico informado: dias padrão da matéria (não há como saber qual assunto foi estudado).')
+  fator = Math.min(1.5, Math.max(0.5, fator))
+  let anterior = 0
+  const ints: number[] = []
+  for (const d of padrao) {
+    let n = Math.max(1, Math.round(d * fator))
+    if (n <= anterior) n = anterior + 1
+    ints.push(n)
+    anterior = n
+  }
+  const prova = proximaProva(e, a.estudadoEm)
+  let final = ints
+  if (prova) {
+    const limite = diasEntre(a.estudadoEm, somarDias(prova.prova.data!, -R.folgaProvaDias))
+    final = ints.filter((n) => n <= limite)
+    if (final.length < ints.length) {
+      if (!final.length && limite >= 1) final = [limite]
+      motivos.push(final.length ? `Só cabem revisões até ${R.folgaProvaDias} dias antes da prova: ${final.length} de ${ints.length} datas mantidas.` : 'A prova está perto demais para agendar revisões deste estudo.')
+    }
+  }
+  return { intervalos: final, motivos, provisorio }
+}
+
 // ---------------------------------------------------------------- tipo e eficácia da revisão (seção 18)
 
 export type TipoRevisao = 'teoria' | 'ativa' | 'validacao'

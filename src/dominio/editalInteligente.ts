@@ -32,6 +32,8 @@ export interface LinhaEdital {
   etapa: Etapa
   marcos: Record<Exclude<Etapa, 'nao-estudado'>, MarcoEtapa>
   /** A etapa só existe porque foi marcada à mão (nenhum registro a confirma). */
+  /** A pessoa marcou o item no edital (qualquer status além de Não visto), independente do que o Log mostra. */
+  marcadoAMao: boolean
   soManual: boolean
   /** Contradição entre o que foi marcado e o que os registros mostram. */
   aviso: string | null
@@ -151,6 +153,7 @@ export function linhasDoEdital(e: EstadoApp, hoje: string): Map<number, LinhaEdi
     out.set(a.n, {
       etapa,
       marcos,
+      marcadoAMao: nivelManual >= 1,
       soManual: etapa !== 'nao-estudado' && marcos[etapa as keyof typeof marcos] === 'manual',
       aviso,
       assunto: a,
@@ -199,12 +202,18 @@ export interface ResumoEdital {
   soEstudados: number
   naoVistos: number
   comRevisaoPendente: number
+  /** Itens que você marcou à mão como vistos (qualquer status além de Não visto). */
+  marcadosAMao: number
+  /** Itens com evidência registrada: questões no Log ligadas ao item ou sessões de estudo com o tópico. */
+  comEvidencia: number
+  /** Itens com questões do Log ligadas (medido, não marcado). */
+  comQuestoes: number
   /** Soma do ganho estimado dos itens ainda abaixo da meta (pontos possíveis); só itens com incidência. */
   pontosPossiveis: number
 }
 
 export function resumoDoEdital(itens: { n: number }[], linhas: Map<number, LinhaEdital>): ResumoEdital {
-  const r: ResumoEdital = { total: itens.length, aprendidos: 0, soEstudados: 0, naoVistos: 0, comRevisaoPendente: 0, pontosPossiveis: 0 }
+  const r: ResumoEdital = { total: itens.length, aprendidos: 0, soEstudados: 0, naoVistos: 0, comRevisaoPendente: 0, marcadosAMao: 0, comEvidencia: 0, comQuestoes: 0, pontosPossiveis: 0 }
   for (const i of itens) {
     const l = linhas.get(i.n)
     if (!l) {
@@ -215,6 +224,9 @@ export function resumoDoEdital(itens: { n: number }[], linhas: Map<number, Linha
     else if (l.aprendizado === 'estudado') r.soEstudados++
     else r.naoVistos++
     if (l.revisoes > 0) r.comRevisaoPendente++
+    if (l.marcadoAMao) r.marcadosAMao++
+    if (l.assunto.dominio.resolvidas > 0 || l.minutos > 0) r.comEvidencia++
+    if (l.assunto.dominio.resolvidas > 0) r.comQuestoes++
     r.pontosPossiveis += l.assunto.ganho
   }
   return r

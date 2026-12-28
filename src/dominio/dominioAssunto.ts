@@ -324,7 +324,7 @@ export function rotuloDoAssunto(a: Assunto): string[] {
     )
   if (a.ganho > 0.0005)
     out.push(
-      `Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora (faixa de ${num(a.porHoraFaixa.min)} a ${num(a.porHoraFaixa.max)}, já contando ${Math.round(a.custoReavaliacao * 60)} min de questões inéditas para confirmar o resultado). Cálculo ${a.versaoCalculo}.`,
+      `Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} ponto por hora do assunto (faixa de ${num(a.porHoraFaixa.min)} a ${num(a.porHoraFaixa.max)}): é a fatia de ${num(a.horas, 1)} h dele dentro da matéria mais ${Math.round(a.custoReavaliacao * 60)} min de questões inéditas para confirmar o resultado, por isso difere do por hora da matéria inteira. Estimativa, não garantia. Cálculo ${a.versaoCalculo}.`,
     )
   if (a.novo && a.dominio.resolvidas === 0) out.push('Diagnóstico de assunto novo: uma passada curta de questões para saber onde você está, dentro do tempo desta matéria.')
   if (a.fraseTendencia) out.push(a.fraseTendencia)
