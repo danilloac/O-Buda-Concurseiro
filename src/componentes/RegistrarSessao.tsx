@@ -468,7 +468,7 @@ function Folha({
       if (r) n = registrar(n, r)
       if (!ehErros && linha && parei !== null && parei.trim()) n = definirPareiEm(n, linha.materia.id, parei, hoje)
       if (!ehErros && linha) {
-        if (parteValida === 'revisao') n = concluirPelaSessao(n, linha.materia.id, topico, data)
+        if (parteValida === 'revisao') n = concluirPelaSessao(n, linha.materia.id, topico, data, minutos)
         if (agendar) n = agendarRevisoes(n, { materiaId: linha.materia.id, topico, estudadoEm: data, intervalos })
       }
       return n

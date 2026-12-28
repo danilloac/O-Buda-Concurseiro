@@ -124,15 +124,19 @@ describe('planos de recuperação', () => {
   it('seguir o plano conta só as questões novas e reavalia com a meta', () => {
     const { e, id, log } = base()
     const p = planosDeRecuperacao(e, HOJE)[0]
-    let x = iniciarRecuperacao(e, p, HOJE)
+    let x = iniciarRecuperacao(e, p, '2026-12-27')
     expect(planosDeRecuperacao(x, HOJE)[0].progresso).toMatchObject({ feitas: 0, situacao: 'andamento' })
-    x = { ...x, log: [...x.log, log('Assunto Beta', 16, 13, HOJE)] }
+    // meta batida num dia só: ainda não termina, fica a confirmar (a melhora precisa se repetir em outro dia)
+    const umDia = { ...x, log: [...x.log, log('Assunto Beta', 16, 13, HOJE)] }
+    expect(planosDeRecuperacao(umDia, HOJE)[0].progresso).toMatchObject({ feitas: 16, situacao: 'a-confirmar', dias: 1 })
+    x = { ...x, log: [...x.log, log('Assunto Beta', 8, 7, '2026-12-27'), log('Assunto Beta', 8, 6, HOJE)] }
     const g = planosDeRecuperacao(x, HOJE)[0].progresso!
     expect(g.feitas).toBe(16) // as 40 antigas não entram
     expect(g.situacao).toBe('atingida')
     const ruim = { ...x, log: [...e.log, log('Assunto Beta', 16, 5, HOJE)] }
     expect(planosDeRecuperacao(ruim, HOJE)[0].progresso!.situacao).toBe('nao-atingida')
     expect(planosDeRecuperacao(x, '2027-02-01')[0].progresso!.situacao).toBe('atingida')
+    expect(planosDeRecuperacao(umDia, '2027-02-01')[0].progresso!.situacao).toBe('vencido')
     expect(planosDeRecuperacao(encerrarRecuperacao(x, p.chave), HOJE)[0].progresso).toBeNull()
     expect(id).toBeTruthy()
   })

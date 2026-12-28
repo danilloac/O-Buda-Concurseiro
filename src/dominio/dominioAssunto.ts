@@ -13,7 +13,7 @@ import { resolvedorDeEquivalencias } from './equivalencia'
 import { linhasDoGiro } from './giro'
 import { faixaDoItem, type Faixa } from './importacao'
 import { partesDosItens } from './incidencia'
-import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
+import { diasAteProva, fatorDePrioridade, VERSAO_PRIORIDADE, pesosDe, temCriterioAtivo, frasesDosCriterios, type FatorPrioridade } from './prioridade'
 import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import type { EstadoApp } from './tipos'
@@ -57,10 +57,16 @@ export interface Assunto {
   dominio: Dominio
   /** Quanto a nota final sobe se o assunto chegar à meta de acerto. */
   ganho: number
-  /** Esforço de referência, em horas. */
+  /** Esforço de referência, em horas (a fatia do tempo ideal da matéria). */
   horas: number
-  /** Pontos de nota por hora (ganho ÷ horas). Estimativa, não garantia. */
+  /** Custo de reavaliar: as questões inéditas que provam que o ganho veio (10, ou 15 se o assunto está crítico), em horas. */
+  custoReavaliacao: number
+  /** Pontos de nota por hora (ganho ÷ (horas + custo de reavaliação)). Estimativa, não garantia. */
   porHora: number
+  /** Faixa do ganho por hora: o domínio estimado varia com a confiança (±5, ±10 ou ±20 pontos); pior e melhor caso. */
+  porHoraFaixa: { min: number; max: number }
+  /** Versão da fórmula de prioridade que gerou os números (para auditar). */
+  versaoCalculo: string
   /** Ajuste dos critérios de prioridade de Ajustes (1 = nenhum). A ordem dos assuntos usa porHora × fator (ver pontuacao). */
   fator: number
   criterios?: FatorPrioridade
@@ -123,7 +129,8 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
       const x = ganhoDe.get(`${a.materiaId}|${a.n}`)
       if (!x) continue // só cai em concurso concluído (ou em nenhum vivo): sai das prioridades
       const serve = x.concursos.length > 1 ? x.concursos : undefined
-      assuntos.push({ ...a, ganho: x.ganho, porHora: x.ganho / a.horas, ...(serve ? { serve } : {}) })
+      const f = a.porHora > 0 && a.ganho > 0 ? x.ganho / a.ganho : x.ganho > 0 ? 0 : 0
+      assuntos.push({ ...a, ganho: x.ganho, porHora: x.ganho / (a.horas + a.custoReavaliacao), porHoraFaixa: { min: a.porHoraFaixa.min * f, max: a.porHoraFaixa.max * f }, ...(serve ? { serve } : {}) })
     }
     if (assuntos.length) out.set(id, { ...d, assuntos })
   }
@@ -228,7 +235,13 @@ function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, AssuntosDaMate
       // Assunto novo do edital (retificação) sem nenhuma prova que o cobrasse: previsão provisória, não "sem incidência".
       const semContagemNova = tend.novos.has(i.n) && !(tend.porItem.get(i.n)?.historica ?? 0)
       const esperado = peso ? parte * peso.questoes : null
-      const ganho = peso && esperado !== null ? esperado * Math.max(0, meta - dominio.estimado) * peso.valorQ : 0
+      const ganhoCom = (est: number) => (peso && esperado !== null ? esperado * Math.max(0, meta - Math.min(1, Math.max(0, est))) * peso.valorQ : 0)
+      const ganho = ganhoCom(dominio.estimado)
+      // Custo de reavaliação = as 10 questões inéditas do plano de recuperação (15 se crítico), as mesmas de recuperacao.ts.
+      // Faixa: quanto menos confiança no domínio, mais largo o intervalo (±5 alta, ±10 média, ±20 baixa ou sem dados).
+      const margem = dominio.confianca === 'alta' ? 0.05 : dominio.confianca === 'média' ? 0.1 : 0.2
+      const custoReavaliacao = ((dominio.estado === 'Crítico' ? 15 : 10) * e.parametros.minPorInedita) / 60
+      const horasTotais = horas + custoReavaliacao
       const zonaDoItem = zona.get(chave(m.nome, i.item)) ?? false
       const criterios = ativo
         ? fatorDePrioridade(
@@ -248,7 +261,10 @@ function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, AssuntosDaMate
         dominio,
         ganho,
         horas,
-        porHora: ganho / horas,
+        custoReavaliacao,
+        porHora: ganho / horasTotais,
+        porHoraFaixa: { min: ganhoCom(dominio.estimado + margem) / horasTotais, max: ganhoCom(dominio.estimado - margem) / horasTotais },
+        versaoCalculo: VERSAO_PRIORIDADE,
         fator: criterios?.fator ?? 1,
         criterios,
         zona: zonaDoItem,
@@ -306,7 +322,10 @@ export function rotuloDoAssunto(a: Assunto): string[] {
     out.push(
       `Incidência: ${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores, ` : 'pela relevância, '}${pct(i.parte)} da matéria, cerca de ${num(i.esperado, 1)} questões na prova${a.zona ? ', dentro da Zona de pontos' : ''}.`,
     )
-  if (a.ganho > 0.0005) out.push(`Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora.`)
+  if (a.ganho > 0.0005)
+    out.push(
+      `Ganho estimado de ${num(a.ganho)} ponto na nota se chegar à meta, cerca de ${num(a.porHora)} por hora (faixa de ${num(a.porHoraFaixa.min)} a ${num(a.porHoraFaixa.max)}, já contando ${Math.round(a.custoReavaliacao * 60)} min de questões inéditas para confirmar o resultado). Cálculo ${a.versaoCalculo}.`,
+    )
   if (a.novo && a.dominio.resolvidas === 0) out.push('Diagnóstico de assunto novo: uma passada curta de questões para saber onde você está, dentro do tempo desta matéria.')
   if (a.fraseTendencia) out.push(a.fraseTendencia)
   if (a.provisorio && !i.desconhecida) out.push('Assunto provisório: poucas questões registradas nele.')

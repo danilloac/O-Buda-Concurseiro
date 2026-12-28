@@ -1,10 +1,11 @@
 import { somarDias as addDias } from './evolucao'
+import { agendarRevisoes } from './agendadas'
 import { assuntosDoEstado, pontuacao, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { infoDaCausa, intervencaoDaTag, resumoDasCausas, sugestoesDeCausa, tagsDe, type SugestaoDeCausa } from './causasErros'
 import { resolvedorDeEquivalencias } from './equivalencia'
 import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
 import { MAX_MATERIAS_POR_DIA, MAX_PASSADA_MIN, MIN_PASSADA_MIN } from './giro'
-import type { CausaErro, EstadoApp } from './tipos'
+import type { CausaErro, EstadoApp, RecuperacaoIniciada, ResultadoRecuperacao } from './tipos'
 
 /**
  * Planos de recuperação dos pontos fracos.
@@ -30,7 +31,10 @@ export interface ProgressoPlano {
   acertos: number
   /** null = ainda não chegou às questões da reavaliação. */
   acerto: number | null
-  situacao: 'andamento' | 'atingida' | 'nao-atingida' | 'vencido'
+  /** 'a-confirmar': acertou a meta, mas as questões são de um dia só; o plano só termina com a meta repetida em outro dia. */
+  situacao: 'andamento' | 'a-confirmar' | 'atingida' | 'nao-atingida' | 'vencido'
+  /** Dias diferentes em que houve questões novas do assunto. */
+  dias: number
 }
 
 export interface PlanoRecuperacao {
@@ -129,23 +133,48 @@ function problemaDe(a: Assunto): string {
 /** Pontos fracos com plano: assunto crítico ou fraco que ainda rende pontos. Não diagnosticados ficam de fora. */
 export const temPlano = (a: Assunto) => a.ganho > 0 && a.faixa !== 'fora' && (a.dominio.estado === 'Crítico' || a.dominio.estado === 'Fraco')
 
-/** Questões do assunto registradas a partir de uma data. */
-function progressoDe(e: EstadoApp, a: Assunto, ini: { desde: string; prazo: string }, hoje: string, nq: number): ProgressoPlano {
+/** Dias seguidos exigidos para fechar com a meta: a melhora precisa aparecer em mais de um dia (não basta uma sessão boa). */
+export const DIAS_PARA_CONFIRMAR = 2
+
+/**
+ * Questões inéditas do assunto registradas a partir de `ini.desde`.
+ * A meta (`meta`) é a do plano: não é um 80% universal, vem da meta de acerto escolhida e fica guardada ao seguir o plano.
+ * Atingida = acerto na meta com as questões da reavaliação feitas em pelo menos 2 dias diferentes; com um dia só fica "a confirmar".
+ */
+export function progressoPorChave(e: EstadoApp, materiaId: string, n: number, ini: { desde: string; prazo: string }, hoje: string, nq: number, meta: number): ProgressoPlano {
   const resolver = resolvedorDeEquivalencias(e)
   let feitas = 0
   let acertos = 0
+  const diasComQuestoes = new Set<string>()
   for (const l of e.log) {
-    if (l.materiaId !== a.materiaId || l.data < ini.desde || resolver(l.materiaId, l.topico).item?.n !== a.n) continue
+    if (l.materiaId !== materiaId || l.data < ini.desde || resolver(l.materiaId, l.topico).item?.n !== n) continue
     // A reavaliação é por questões inéditas: onde a pessoa informou as refeitas, elas ficam de fora; onde não informou, o app
     // não sabe e conta tudo (e o aviso do plano diz isso).
     const refeitas = Math.min(l.refeitas ?? 0, l.resolvidas)
-    feitas += l.resolvidas - refeitas
+    const novas = l.resolvidas - refeitas
+    if (novas > 0) diasComQuestoes.add(l.data)
+    feitas += novas
     acertos += l.acertos - Math.min(l.acertosRefeitas ?? 0, l.acertos)
   }
+  const dias = diasComQuestoes.size
   const acerto = feitas >= nq ? acertos / feitas : null
-  const situacao = acerto !== null ? (acerto >= e.parametros.metaAcerto ? 'atingida' : 'nao-atingida') : hoje > ini.prazo ? 'vencido' : 'andamento'
-  return { ...ini, feitas, acertos, acerto, situacao }
+  const situacao: ProgressoPlano['situacao'] =
+    acerto !== null
+      ? acerto < meta
+        ? 'nao-atingida'
+        : dias >= DIAS_PARA_CONFIRMAR
+          ? 'atingida'
+          : hoje > ini.prazo
+            ? 'vencido'
+            : 'a-confirmar'
+      : hoje > ini.prazo
+        ? 'vencido'
+        : 'andamento'
+  return { ...ini, feitas, acertos, acerto, situacao, dias }
 }
+
+const progressoDe = (e: EstadoApp, a: Assunto, ini: RecuperacaoIniciada, hoje: string, nq: number): ProgressoPlano =>
+  progressoPorChave(e, a.materiaId, a.n, ini, hoje, ini.questoes ?? nq, ini.meta ?? e.parametros.metaAcerto)
 
 /** Planos de recuperação, do que mais rende por hora para o que menos rende. */
 export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<string, AssuntosDaMateria> = assuntosDoEstado(e, hoje)): PlanoRecuperacao[] {
@@ -205,9 +234,43 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
 }
 
 /** Começa a seguir o plano: as questões do assunto passam a contar para a reavaliação a partir de hoje. */
-export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chave' | 'prazo'>, hoje: string): EstadoApp {
+export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chave' | 'prazo'> & Partial<Pick<PlanoRecuperacao, 'questoesReavaliacao' | 'metaPara'>>, hoje: string): EstadoApp {
   const outras = (e.recuperacoes ?? []).filter((r) => r.chave !== p.chave)
-  return { ...e, recuperacoes: [...outras, { chave: p.chave, desde: hoje, prazo: p.prazo }] }
+  const extra: Partial<RecuperacaoIniciada> = { ...(p.questoesReavaliacao ? { questoes: p.questoesReavaliacao } : {}), ...(p.metaPara ? { meta: p.metaPara } : {}) }
+  return { ...e, recuperacoes: [...outras, { chave: p.chave, desde: hoje, prazo: p.prazo, ...extra }] }
+}
+
+/**
+ * Fecha os planos seguidos que chegaram a um resultado: grava o resultado (uma vez, em resultadosRecuperacao), e, se a meta foi
+ * atingida com a confirmação em outro dia, agenda a consolidação: revisões aos 7 e 30 dias, ligadas ao plano (rastreáveis) e
+ * dentro da folga antes da prova. Meta não atingida só registra o resultado (o plano continua na tela para rever a causa).
+ * Sem plano a fechar devolve o mesmo estado (barata o bastante para rodar a cada mudança). Idempotente: `fechada` impede repetir.
+ */
+export function fecharRecuperacoes(e: EstadoApp, hoje: string): EstadoApp {
+  const abertas = (e.recuperacoes ?? []).filter((r) => !r.fechada)
+  if (!abertas.length) return e
+  let n = e
+  const fechadas = new Set<string>()
+  const resultados: ResultadoRecuperacao[] = []
+  for (const r of abertas) {
+    const [materiaId, nItem] = r.chave.split('|')
+    const num = Number(nItem)
+    if (!materiaId || !Number.isFinite(num)) continue
+    const meta = r.meta ?? e.parametros.metaAcerto
+    const pr = progressoPorChave(e, materiaId, num, r, hoje, r.questoes ?? QUESTOES_REAVALIACAO, meta)
+    if (pr.situacao !== 'atingida' && pr.situacao !== 'nao-atingida') continue
+    const item = e.editalItens.find((i) => i.n === num && i.materiaId === materiaId)?.item ?? r.chave
+    resultados.push({ chave: r.chave, item, materiaId, desde: r.desde, fechadoEm: hoje, situacao: pr.situacao, acerto: pr.acerto, feitas: pr.feitas, meta })
+    fechadas.add(r.chave)
+    if (pr.situacao === 'atingida' && !(n.agendadas ?? []).some((x) => x.recuperacao === r.chave && x.estudadoEm === hoje))
+      n = agendarRevisoes(n, { materiaId, topico: item, estudadoEm: hoje, intervalos: [7, 30], origem: 'recuperacao', recuperacao: r.chave })
+  }
+  if (!fechadas.size) return e
+  return {
+    ...n,
+    recuperacoes: (n.recuperacoes ?? []).map((r) => (fechadas.has(r.chave) && !r.fechada ? { ...r, fechada: true } : r)),
+    resultadosRecuperacao: [...(n.resultadosRecuperacao ?? []), ...resultados],
+  }
 }
 
 export function encerrarRecuperacao(e: EstadoApp, chave: string): EstadoApp {

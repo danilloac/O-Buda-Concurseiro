@@ -407,7 +407,7 @@ export function comGanhoCompartilhado(
         if (!s) return a
         extraMateria.set(a.materiaId, (extraMateria.get(a.materiaId) ?? 0) + s.extra)
         const ganho = a.ganho + s.extra
-        return { ...a, ganho, porHora: ganho / a.horas, serve: s.concursos }
+        return { ...a, ganho, porHora: ganho / (a.horas + a.custoReavaliacao), serve: s.concursos }
       }),
     })
   }
