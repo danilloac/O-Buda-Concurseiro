@@ -122,7 +122,7 @@ export function frasesDaReta(reta: RetaFinal, materiaId: string, prioridades?: M
     else
       out.push(`Conteúdo novo (poucas questões) que rende cerca de ${fmt(pr.porHora)} ponto por hora, abaixo da média de ${fmt(media)} das já praticadas: entra depois das outras, só vale se sobrar tempo.`)
   } else if (media !== null) {
-    out.push(`Rende cerca de ${fmt(pr.porHora)} ponto por hora, ${pr.porHora >= media ? 'acima' : 'abaixo'} da média de ${fmt(media)} das matérias já praticadas.`)
+    out.push(`Rende cerca de ${fmt(pr.porHora)} ponto por hora da matéria (pelo tempo ideal dela no ciclo), ${pr.porHora >= media ? 'acima' : 'abaixo'} da média de ${fmt(media)} das matérias já praticadas.`)
   }
   return out
 }

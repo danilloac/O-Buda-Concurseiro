@@ -126,13 +126,14 @@ describe('teste 15: erro recorrente → diagnóstico/intervenção → reavalia�
     // 1) registrar o assunto fraco começa o plano (a partir de amanhã)
     let x = iniciarRecuperacoesPorRegistro(e, { ...e, log: [...e.log, log('Assunto Beta', 5, 2, HOJE, 'a')] }, HOJE)
     expect(planosDeRecuperacao(x, '2026-12-29').find((p) => p.n === 2)!.progresso?.situacao).toBe('andamento')
-    // 2) reavaliação abaixo da meta em 2 dias: resultado "não atingida", sem consolidação agendada, plano segue na tela
+    // 2) reavaliação abaixo da meta em 2 dias: resultado "não atingida", sem consolidação (7 e 30), só uma revisão curta e o plano é refeito
     const nq = planosDeRecuperacao(x, '2026-12-29').find((p) => p.n === 2)!.questoesReavaliacao
     const ruim = { ...x, log: [...x.log, log('Assunto Beta', nq, Math.floor(nq / 3), '2026-12-29', 'b')] }
     const r1 = fecharRecuperacoes(ruim, '2026-12-29')
     expect(r1.resultadosRecuperacao).toHaveLength(1)
     expect(r1.resultadosRecuperacao![0].situacao).toBe('nao-atingida')
-    expect(r1.agendadas ?? []).toHaveLength(0)
+    expect((r1.agendadas ?? []).map((a) => a.intervalo)).toEqual([3])
+    expect(r1.recuperacoes ?? []).toHaveLength(0)
     // 3) com a meta batida em dois dias diferentes (reiniciado o plano depois de rever a causa): atingida, uma vez, com revisões aos 7 e 30 dias
     const novo = { ...x, recuperacoes: [{ ...x.recuperacoes![0], desde: '2026-12-29' }] }
     const bom = { ...novo, log: [...novo.log, log('Assunto Beta', nq, nq, '2026-12-29', 'c'), log('Assunto Beta', 4, 4, '2026-12-30', 'd')] }

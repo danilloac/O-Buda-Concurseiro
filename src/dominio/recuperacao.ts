@@ -233,6 +233,22 @@ export function planosDeRecuperacao(e: EstadoApp, hoje: string, porMateria: Map<
   })
 }
 
+/**
+ * Minutos já dedicados ao assunto do plano desde que ele começou (sessões registradas com tópico ligado ao item), para o
+ * Próximo continuar de onde parou em vez de repetir a primeira atividade. Plano que ainda não começou = 0.
+ */
+export function minutosFeitosDoPlano(e: EstadoApp, p: Pick<PlanoRecuperacao, 'materiaId' | 'n' | 'progresso'>): number {
+  const desde = p.progresso?.desde
+  if (!desde) return 0
+  const resolver = resolvedorDeEquivalencias(e)
+  let min = 0
+  for (const s of e.sessoes ?? []) {
+    if (s.materiaId !== p.materiaId || s.data < desde || !s.topico.trim() || s.frente === 'erros') continue
+    if (resolver(s.materiaId, s.topico).item?.n === p.n) min += s.minutos
+  }
+  return min
+}
+
 /** Começa a seguir o plano: as questões do assunto passam a contar para a reavaliação a partir de hoje. */
 export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chave' | 'prazo'> & Partial<Pick<PlanoRecuperacao, 'questoesReavaliacao' | 'metaPara'>>, hoje: string): EstadoApp {
   const outras = (e.recuperacoes ?? []).filter((r) => r.chave !== p.chave)
@@ -297,15 +313,22 @@ export function fecharRecuperacoes(e: EstadoApp, hoje: string): EstadoApp {
     const pr = progressoPorChave(e, materiaId, num, r, hoje, r.questoes ?? QUESTOES_REAVALIACAO, meta)
     if (pr.situacao !== 'atingida' && pr.situacao !== 'nao-atingida') continue
     const item = e.editalItens.find((i) => i.n === num && i.materiaId === materiaId)?.item ?? r.chave
-    resultados.push({ chave: r.chave, item, materiaId, desde: r.desde, fechadoEm: hoje, situacao: pr.situacao, acerto: pr.acerto, feitas: pr.feitas, meta })
+    const replanejado = pr.situacao === 'nao-atingida'
+    resultados.push({ chave: r.chave, item, materiaId, desde: r.desde, fechadoEm: hoje, situacao: pr.situacao, acerto: pr.acerto, feitas: pr.feitas, meta, ...(replanejado ? { replanejado: true } : {}) })
     fechadas.add(r.chave)
-    if (pr.situacao === 'atingida' && !(n.agendadas ?? []).some((x) => x.recuperacao === r.chave && x.estudadoEm === hoje))
+    const jaAgendado = (n.agendadas ?? []).some((x) => x.recuperacao === r.chave && x.estudadoEm === hoje)
+    if (pr.situacao === 'atingida' && !jaAgendado)
       n = agendarRevisoes(n, { materiaId, topico: item, estudadoEm: hoje, intervalos: [7, 30], origem: 'recuperacao', recuperacao: r.chave })
+    // Meta não atingida: o assunto volta mais cedo (uma revisão em 3 dias) e o plano é refeito, não repetido: sai da lista dos
+    // seguidos, o próximo plano parte da causa e do domínio de agora, e começa quando você registrar questões do assunto.
+    if (replanejado && !jaAgendado)
+      n = agendarRevisoes(n, { materiaId, topico: item, estudadoEm: hoje, intervalos: [3], origem: 'recuperacao', recuperacao: r.chave, motivo: 'Reavaliação abaixo da meta: o assunto volta antes do prazo normal enquanto o plano é refeito.' })
   }
   if (!fechadas.size) return e
+  const replanejadas = new Set(resultados.filter((x) => x.replanejado).map((x) => x.chave))
   return {
     ...n,
-    recuperacoes: (n.recuperacoes ?? []).map((r) => (fechadas.has(r.chave) && !r.fechada ? { ...r, fechada: true } : r)),
+    recuperacoes: (n.recuperacoes ?? []).filter((r) => !replanejadas.has(r.chave) || r.fechada).map((r) => (fechadas.has(r.chave) && !r.fechada ? { ...r, fechada: true } : r)),
     resultadosRecuperacao: [...(n.resultadosRecuperacao ?? []), ...resultados],
   }
 }

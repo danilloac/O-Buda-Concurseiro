@@ -28,7 +28,7 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { chavePlano, etapaDoPlano, planosDeDiagnostico, planosDeRecuperacao } from '../dominio/recuperacao'
+import { chavePlano, etapaDoPlano, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import {
   comAlternativa,
@@ -286,9 +286,9 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         )}
         {planoDoItem && (
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
-            Plano de recuperação: <b>{etapaDoPlano(planoDoItem, x.minutos)?.titulo ?? planoDoItem.atividades[0].titulo}</b>
+            Plano de recuperação: <b>{etapaDoPlano(planoDoItem, x.minutos, minutosFeitosDoPlano(estado, planoDoItem))?.titulo ?? planoDoItem.atividades[0].titulo}</b>
             {(() => {
-              const et = etapaDoPlano(planoDoItem, x.minutos)
+              const et = etapaDoPlano(planoDoItem, x.minutos, minutosFeitosDoPlano(estado, planoDoItem))
               return et ? (
                 <span className="provisorio">
                   {' '}

@@ -7,7 +7,7 @@ import { faixaDaParte, linhasDoGiro, metaEmDestaque, resumoDoGiro } from '../dom
 import { TresTempos } from './TresTempos'
 import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
-import { agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
+import { agendarAutomatico, agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
 import * as Rel from '../dominio/foco'
 import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
@@ -381,7 +381,9 @@ function Folha({
   const [resolvidas, setResolvidas] = useState('')
   const [acertos, setAcertos] = useState('')
   const [continuar, setContinuar] = useState(false)
-  const [agendar, setAgendar] = useState(false)
+  // Revisões nascem sozinhas (datas pelo desempenho e pela prova); escolher os dias à mão é um ajuste.
+  const [agendar, setAgendar] = useState(true)
+  const [diasManuais, setDiasManuais] = useState(false)
   const [intervalos, setIntervalos] = useState<number[]>(() => estado.parametros.intervalosRevisao ?? [1, 7, 30, 60])
   const [erro, setErro] = useState<string | null>(null)
   const painel = useRef<HTMLDivElement>(null)
@@ -469,7 +471,10 @@ function Folha({
       if (!ehErros && linha && parei !== null && parei.trim()) n = definirPareiEm(n, linha.materia.id, parei, hoje)
       if (!ehErros && linha) {
         if (parteValida === 'revisao') n = concluirPelaSessao(n, linha.materia.id, topico, data, minutos)
-        if (agendar) n = agendarRevisoes(n, { materiaId: linha.materia.id, topico, estudadoEm: data, intervalos })
+        if (agendar && parteValida !== 'revisao') {
+          if (diasManuais) n = agendarRevisoes(n, { materiaId: linha.materia.id, topico, estudadoEm: data, intervalos, modo: 'manual' })
+          else if (minutos > 0) n = agendarAutomatico(n, { materiaId: linha.materia.id, topico, estudadoEm: data }, hoje)
+        }
       }
       return n
     })
@@ -480,7 +485,7 @@ function Folha({
     const partes = [
       minutos > 0 ? `${minutos} min ${onde}${dia}` : '',
       r ? `${r.resolvidas} questões no Log` : '',
-      agendar && !ehErros && intervalos.length ? `${intervalos.length} revisões agendadas` : '',
+      agendar && !ehErros && parteValida !== 'revisao' && (diasManuais ? intervalos.length > 0 : minutos > 0) ? 'revisões agendadas' : '',
     ].filter(Boolean)
     if (continuar) {
       setMinutos(30)
@@ -649,28 +654,35 @@ function Folha({
           </div>
         )}
 
-        {!ehErros && linha && (
+        {!ehErros && linha && parteValida !== 'revisao' && (
           <div className="folha-agendar">
             <label className="alternar">
               <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} />
               <span>
-                Agendar revisões <small className="discreto">(aparecem no Hoje na data certa)</small>
+                Agendar revisões <small className="discreto">{diasManuais ? '(nos dias que você escolher)' : '(as datas saem do seu desempenho e da prova)'}</small>
               </span>
             </label>
             {agendar && (
-              <div className="atalhos" role="group" aria-label="Revisar depois de quantos dias">
-                {[1, 3, 7, 15, 30, 60, 120].map((d) => (
-                  <button
-                    type="button"
-                    key={d}
-                    aria-pressed={intervalos.includes(d)}
-                    className={intervalos.includes(d) ? 'ativo' : ''}
-                    onClick={() => setIntervalos((v) => (v.includes(d) ? v.filter((x) => x !== d) : [...v, d].sort((a, b) => a - b)))}
-                  >
-                    {d}d
-                  </button>
-                ))}
-              </div>
+              <>
+                <button type="button" className="link-discreto" aria-expanded={diasManuais} onClick={() => setDiasManuais((v) => !v)}>
+                  {diasManuais ? 'Voltar às datas automáticas' : 'Escolher os dias'}
+                </button>
+                {diasManuais && (
+                  <div className="atalhos" role="group" aria-label="Revisar depois de quantos dias">
+                    {[1, 3, 7, 15, 30, 60, 120].map((d) => (
+                      <button
+                        type="button"
+                        key={d}
+                        aria-pressed={intervalos.includes(d)}
+                        className={intervalos.includes(d) ? 'ativo' : ''}
+                        onClick={() => setIntervalos((v) => (v.includes(d) ? v.filter((x) => x !== d) : [...v, d].sort((a, b) => a - b)))}
+                      >
+                        {d}d
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}

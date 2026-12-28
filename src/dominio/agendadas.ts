@@ -1,5 +1,5 @@
 import { somarDias } from './evolucao'
-import { reajustarSeguintes } from './revisaoAdaptativa'
+import { intervalosAutomaticos, reajustarSeguintes } from './revisaoAdaptativa'
 import type { EstadoApp, RevisaoAgendada, Simulado } from './tipos'
 
 // Revisões com data marcada (1, 7, 30, 60 dias depois do estudo) e simulados.
@@ -7,7 +7,7 @@ import type { EstadoApp, RevisaoAgendada, Simulado } from './tipos'
 const novoId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
-export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: string; estudadoEm: string; intervalos: number[]; origem?: 'estudo' | 'recuperacao'; recuperacao?: string }): EstadoApp {
+export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: string; estudadoEm: string; intervalos: number[]; origem?: 'estudo' | 'recuperacao'; recuperacao?: string; modo?: 'automatico' | 'manual'; motivo?: string }): EstadoApp {
   const ints = [...new Set(a.intervalos.filter((n) => n > 0))].sort((x, y) => x - y)
   if (!ints.length) return e
   const novas: RevisaoAgendada[] = ints.map((n) => ({
@@ -18,9 +18,26 @@ export function agendarRevisoes(e: EstadoApp, a: { materiaId: string; topico: st
     data: somarDias(a.estudadoEm, n),
     intervalo: n,
     status: 'pendente',
+    ...(a.modo ? { modo: a.modo } : {}),
+    ...(a.motivo ? { motivo: a.motivo } : {}),
     ...(a.origem === 'recuperacao' ? { origem: 'recuperacao' as const, recuperacao: a.recuperacao, motivo: 'Consolidação depois de um plano de recuperação concluído.' } : {}),
   }))
   return { ...e, agendadas: [...(e.agendadas ?? []), ...novas] }
+}
+
+const mesmaCadeia = (r: RevisaoAgendada, a: { materiaId: string; topico: string; estudadoEm: string }) =>
+  r.materiaId === a.materiaId && sem(r.topico) === sem(a.topico) && r.estudadoEm === a.estudadoEm && r.origem !== 'recuperacao'
+
+/**
+ * Agenda as revisões de um estudo sem a pessoa escolher os dias: as datas vêm do desempenho no tópico, dos sinais do
+ * assunto e da prova (ver intervalosAutomaticos). Os dias escolhidos à mão continuam valendo como ajuste (agendarRevisoes).
+ * Idempotente: se já existe cadeia do mesmo tópico no mesmo dia de estudo, não cria outra (nada é somado duas vezes).
+ */
+export function agendarAutomatico(e: EstadoApp, a: { materiaId: string; topico: string; estudadoEm: string }, hoje: string): EstadoApp {
+  if ((e.agendadas ?? []).some((r) => mesmaCadeia(r, a))) return e
+  const r = intervalosAutomaticos(e, a, e.parametros.intervalosRevisao ?? [1, 7, 30, 60], hoje)
+  if (!r.intervalos.length) return e
+  return agendarRevisoes(e, { ...a, intervalos: r.intervalos, modo: 'automatico', motivo: r.motivos.join(' ') })
 }
 
 export function marcarAgendada(e: EstadoApp, id: string, status: RevisaoAgendada['status'], hoje: string): EstadoApp {
