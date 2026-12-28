@@ -65,6 +65,34 @@ export interface ProvaAnterior extends FichaProva {
   questoes?: QuestaoDetalhada[]
   /** Contrato detalhado: impressão digital do conjunto (número da questão → item). Cadernos com as mesmas questões repetem a impressão. */
   impressao?: string
+  /** Como a prova entrou (foto do momento da importação): total original, anuladas, classificadas, sem classificação e a convenção declarada. */
+  registroDeImportacao?: RegistroDeImportacao
+  /** Contrato detalhado: quantas questões anuladas há em cada item (subconjunto das contagens quando a convenção é "incluídas"). */
+  anuladasPorItem?: Record<number, number>
+  /** Versões anteriores das contagens, guardadas quando a prova foi substituída por uma importação corrigida. Nunca é apagado. */
+  versoesAnteriores?: VersaoAnteriorDaProva[]
+}
+
+export const ESQUEMA_DA_PROVA = 'prova-esquema-v2'
+
+export interface RegistroDeImportacao {
+  esquema: string
+  em: string
+  totalOriginal: number | null
+  anuladas: number
+  classificadas: number
+  /** total − classificadas; null sem o total. Questões sem classificação não são zero de assunto nenhum. */
+  semClassificacao: number | null
+  convencao: 'sim' | 'nao' | 'nao-sei'
+}
+
+export interface VersaoAnteriorDaProva {
+  em: string
+  motivo: string
+  contagens: Record<number, number>
+  anuladas: number
+  total: number | null
+  hash?: string
 }
 
 export type StatusDaQuestao = 'classificada' | 'anulada' | 'ambigua' | 'fora' | 'nao-classificada'

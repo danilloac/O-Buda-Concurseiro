@@ -10,16 +10,18 @@ import {
   corrigirFicha,
   excluirProva,
   pares,
+  promptDeReanalise,
   previaDoReprocesso,
 } from '../../dominio/centralProvas'
 import type { ImpactoDaAtualizacao } from '../../dominio/central'
 import { hojeISO } from '../../dominio/datas'
 import { provasDoEstado } from '../../dominio/importacao'
 import { criterioDoPlano } from '../../dominio/incidencia'
-import { provasQuePrecisamDeCorrecao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
+import { provasQuePrecisamDeCorrecao, situacaoDaClassificacao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
 import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
 import { AdicionarProva } from './AdicionarProva'
 import { ImpactoLista } from './ImpactoLista'
+import { useCopiar } from './useCopiar'
 
 const num = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',')
 
@@ -120,6 +122,7 @@ export function ProvasCentral() {
             const fora = motivoDeFora(p, criterio.filtro)
             const escala = escalaDaProva(p)
             const situacao = situacaoDaProva(p)
+            const classif = situacaoDaClassificacao(p)
             const conf = Object.values(p.confianca ?? {})
             const confMedia = conf.length ? conf.reduce((s, c) => s + c, 0) / conf.length : null
             return (
@@ -142,6 +145,8 @@ export function ProvasCentral() {
                     {confMedia !== null && confMedia < 0.8 && <span className="chip acento">classificação a conferir</span>}
                     {possivelmenteSemAnuladas(p) && <span className="chip acento" title="A soma das contagens é igual ao total menos as anuladas. Pode ser coincidência: confira se as anuladas entraram nas contagens e marque abaixo, em Gabarito.">conferir anuladas</span>}
                     {situacao.precisaCorrecao && <span className="chip acento" title={situacao.erros.join(' ')}>precisa de correção</span>}
+                    {classif.estado === 'incompleta' && <span className="chip acento" title={classif.motivos.join(' ')}>classificação incompleta</span>}
+                    {classif.estado === 'legado' && <span className="chip acento" title={classif.motivos.join(' ')}>convenção das anuladas desconhecida</span>}
                     {escala < 1 && <span className="chip acento">reduzida a {Math.round(escala * 100)}%</span>}
                     {p.contrato === 'detalhado-v1' && <span className="chip">contrato detalhado</span>}
                   </div>
@@ -228,6 +233,8 @@ function DetalheDaProva({
   fechar: () => void
 }) {
   const { estado } = useEstado()
+  const { estado: copiado, copiar } = useCopiar()
+  const classif = situacaoDaClassificacao(prova)
   const hoje = hojeISO()
   const [anuladas, setAnuladas] = useState(String(prova.anuladas))
   const [confirmar, setConfirmar] = useState(false)
@@ -268,6 +275,17 @@ function DetalheDaProva({
         </select>
       </label>
       <p className="discreto">O app guarda quantas questões foram anuladas, não cada questão: é só informação: questão anulada conta na incidência, porque mostra o interesse da banca no assunto. Total publicado, anuladas e classificadas são números independentes: o app não soma nada sozinho.{prova.versaoPrompt ? ` Convenção do prompt: ${prova.versaoPrompt}.` : ''}</p>
+
+      {classif.reanalisar && (
+        <div className="aviso">
+          <p><b>{classif.estado === 'incompleta' ? 'Classificação incompleta.' : 'Convenção das anuladas desconhecida.'}</b> {classif.motivos.join(' ')} O app não imputa nada às questões que faltam.</p>
+          <button className="botao secundario pequeno" onClick={() => copiar(promptDeReanalise(estado, prova))}>
+            {copiado === 'copiado' ? 'Prompt copiado' : 'Copiar prompt de reanálise'}
+          </button>
+          <p className="discreto">Leve o prompt, junto com o arquivo da prova, a qualquer IA e cole a resposta em “Adicionar prova”: como a identificação é a mesma, o app oferece trocar as contagens, sem duplicar a prova.</p>
+          {copiado === 'falhou' && <p className="erro">Não consegui copiar sozinho.</p>}
+        </div>
+      )}
 
       <h4>Classificação por assunto</h4>
       <p className="discreto">Corrija quantas questões a prova tem em cada assunto. Zere uma linha para tirá-la. O que você muda aqui vira “manual” (confiança máxima).</p>

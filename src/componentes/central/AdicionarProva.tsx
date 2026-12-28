@@ -13,11 +13,14 @@ import {
   provaDaPrevia,
   provasDaPlanilha,
   provasDoTexto,
+  assinaturaDeContagens,
+  substituirProva,
   type PreviaDaProva,
 } from '../../dominio/centralProvas'
 import { hojeISO } from '../../dominio/datas'
 import { impactoDaAtualizacao } from '../../dominio/central'
 import { fichaVazia, normalizarData, type FichaProva } from '../../dominio/provasAnteriores'
+import { provasDoEstado } from '../../dominio/importacao'
 import type { EstadoApp } from '../../dominio/tipos'
 import { useCopiar } from './useCopiar'
 
@@ -35,6 +38,7 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
   const [avisoPlanilha, setAvisoPlanilha] = useState('')
   const [dataRuim, setDataRuim] = useState(false)
   const [somar, setSomar] = useState<Record<number, boolean>>({})
+  const [substituir, setSubstituir] = useState<Record<number, boolean>>({})
   const { estado: copiado, copiar } = useCopiar()
 
   const indice = useMemo(() => indiceDoEdital(estado), [estado])
@@ -81,6 +85,14 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
       if (deFora[k] || p.erros.length || (p.repetida?.motivo === 'lote')) return
       const prova = provaDaPrevia(atual, p, escolhasDoBloco(escolhas, k), hoje)
       if (!prova) return
+      if (substituir[k] && p.repetida) {
+        const r = substituirProva(atual, p.repetida.id, prova, hoje)
+        if (r.erro || r.impacto.semMudanca) return
+        atual = r.estado
+        n++
+        questoes += Math.round(Object.values(prova.contagens).reduce((s, v) => s + v, 0))
+        return
+      }
       const r = incorporarProva(atual, prova, { hoje, somarMesmoAssim: !!somar[k] })
       if (r.repetida || r.erro) return
       atual = r.estado
@@ -97,13 +109,14 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
     setEscolhas({})
     setDeFora({})
     setSomar({})
+    setSubstituir({})
     setBase(fichaVazia())
     setFonte('')
     aoTerminar(resumo, impacto)
   }
 
   // Entra quem não está repetido (ou foi liberado à mão) e não foi deixado de fora; qualquer um deles com erro trava o botão até ser corrigido.
-  const entram = previas.map((p, k) => !deFora[k] && p.repetida?.motivo !== 'lote' && (!p.repetida || (somar[k] && p.repetida.motivo === 'contagens')))
+  const entram = previas.map((p, k) => !deFora[k] && p.repetida?.motivo !== 'lote' && (!p.repetida || (somar[k] && p.repetida.motivo === 'contagens') || (substituir[k] && (p.repetida.motivo === 'identificacao' || p.repetida.motivo === 'questoes'))))
   const comErro = previas.filter((p, k) => entram[k] && p.erros.length > 0).length
   const podeIncorporar = comErro === 0 && previas.some((p, k) => entram[k] && Object.keys(contagensDasLinhas(p.linhas, escolhasDoBloco(escolhas, k)).contagens).length > 0)
 
@@ -248,6 +261,8 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
               escolher={(linha, n) => setEscolhas((x) => ({ ...x, [`${k}:${linha}`]: n }))}
               somarMesmoAssim={!!somar[k]}
               setSomar={(v) => setSomar((x) => ({ ...x, [k]: v }))}
+              substituir={!!substituir[k]}
+              setSubstituir={(v) => setSubstituir((x) => ({ ...x, [k]: v }))}
               deFora={!!deFora[k]}
               setDeFora={(v) => setDeFora((x) => ({ ...x, [k]: v }))}
             />
@@ -287,6 +302,8 @@ function PreviaDeUma(p: {
   escolher: (linha: number, n: number | null) => void
   somarMesmoAssim: boolean
   setSomar: (v: boolean) => void
+  substituir: boolean
+  setSubstituir: (v: boolean) => void
   deFora: boolean
   setDeFora: (v: boolean) => void
 }) {
@@ -295,6 +312,9 @@ function PreviaDeUma(p: {
   const titulo = [f.concurso, f.cargo, f.banca, f.data].filter(Boolean).join(' · ') || 'Prova sem identificação'
   const { contagens } = contagensDasLinhas(previa.linhas, p.escolhas)
   const soma = Math.round(Object.values(contagens).reduce((s, v) => s + v, 0))
+  const { estado } = useEstado()
+  const existente = previa.repetida && previa.repetida.motivo !== 'lote' ? provasDoEstado(estado).find((x) => x.id === previa.repetida!.id) : undefined
+  const diferente = !!existente && (previa.repetida!.motivo === 'identificacao' || previa.repetida!.motivo === 'questoes') && assinaturaDeContagens(existente.contagens) !== assinaturaDeContagens(contagens)
   return (
     <div className="previa-prova">
       <div className="previa-prova-cab">
@@ -326,8 +346,13 @@ function PreviaDeUma(p: {
             {previa.repetida.motivo === 'contagens' && 'As contagens são idênticas às de uma prova já cadastrada'}
             {previa.repetida.motivo === 'questoes' && 'As questões (número e item) são as mesmas de uma prova já cadastrada, talvez de outro caderno'}
             {previa.repetida.motivo === 'lote' && 'Esta prova repete outra do mesmo lote'}
-            : <b>{previa.repetida.rotulo}</b>. Nada será somado de novo.
+            : <b>{previa.repetida.rotulo}</b>. {p.substituir ? 'Ao incorporar, as contagens dela serão trocadas pelas desta prévia (a versão anterior fica guardada).' : 'Nada será somado de novo.'}
           </span>
+          {diferente && (
+            <label className="check-simples">
+              <input type="checkbox" checked={p.substituir} onChange={(e) => p.setSubstituir(e.target.checked)} /> É a versão corrigida desta prova: substituir as contagens (sem duplicar)
+            </label>
+          )}
           {previa.repetida.motivo === 'contagens' && (
             <label className="check-simples">
               <input type="checkbox" checked={p.somarMesmoAssim} onChange={(e) => p.setSomar(e.target.checked)} /> É outra prova, somar mesmo assim
