@@ -1,4 +1,5 @@
-import { rotuloDeGanho, type PrioridadeMateria } from './dominioMateria'
+import { MIN_DIAGNOSTICO, rotuloDeGanho, type PrioridadeMateria } from './dominioMateria'
+import type { RetaFinal } from './retaFinal'
 import { chavePlano, type PlanoRecuperacao } from './recuperacao'
 import { assuntoSugerido, rotuloDoAssunto, type AssuntosDaMateria } from './dominioAssunto'
 import { faixaDaParte, metaEmDestaque, ROTULO_META, type FaseDoGiro, type LinhaGiro } from './giro'
@@ -32,14 +33,16 @@ export const totalDaSessao = (itens: ItemFila[]) => itens.reduce((s, x) => s + x
 /**
  * Por que o Próximo escolheu este item: os motivos, em frases curtas, na ordem do que mais pesou.
  */
-export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = [], prioridades?: Map<string, PrioridadeMateria>, assuntos?: Map<string, AssuntosDaMateria>, planos?: Map<string, PlanoRecuperacao>): string[] {
+export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = [], prioridades?: Map<string, PrioridadeMateria>, assuntos?: Map<string, AssuntosDaMateria>, planos?: Map<string, PlanoRecuperacao>, reta?: RetaFinal | null): string[] {
   const motivos: string[] = []
   if (x.frente === 'erros') {
+    if (reta) motivos.push(`Reta final: o caderno de erros leva ${Math.round(reta.pctErros * 100)}% do dia hoje (${reta.motivoErros}).`)
     motivos.push('É a parte de hoje do caderno de erros, dividida pelos dias da semana para não acumular no fim.')
     motivos.push('Refazer o que você errou é o jeito mais rápido de não errar de novo na prova.')
     return motivos
   }
   if (x.frente === 'revisao') {
+    if (reta) motivos.push(`Reta final: a revisão leva ${Math.round(reta.pctRevisao * 100)}% do dia hoje (${reta.motivoRevisao}).`)
     if (/revisão de \d+ dias?/.test(x.detalhe))
       motivos.push(
         /atrasada/.test(x.detalhe)
@@ -54,6 +57,7 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   if (!l) return motivos
   const r = ritmos.find((y) => y.materiaId === x.materiaId)
   const pr = prioridades?.get(x.materiaId ?? '')
+  if (reta) motivos.push(...frasesDaReta(reta, x.materiaId ?? '', prioridades))
   if (pr) motivos.push(...rotuloDeGanho(pr))
   const parte = x.frente === 'cauda' || x.frente === 'nucleo' ? x.frente : undefined
   const sugerido = parte ? assuntoSugerido(assuntos?.get(x.materiaId ?? ''), l.materia.temCauda ? parte : undefined) : null
@@ -89,5 +93,30 @@ export function frasesDoPlano(p: PlanoRecuperacao): string[] {
   const out = [`Plano de recuperação (${p.prioridade === 'alta' ? 'prioridade alta' : p.prioridade === 'media' ? 'prioridade média' : 'prioridade baixa'}): ${p.causaTexto}`]
   out.push(`Atividade: ${p.atividades[0].titulo}. ${p.atividades[0].como}`)
   if (p.provisorio) out.push('Plano provisório: poucas questões ou poucos erros com causa marcada.')
+  return out
+}
+
+/**
+ * Frases da reta final no "Por que esta?": risco eliminatório e se conteúdo ainda pouco estudado vale a pena.
+ * Não há regra absoluta: o retorno por hora da matéria é comparado com a média das já praticadas.
+ */
+export function frasesDaReta(reta: RetaFinal, materiaId: string, prioridades?: Map<string, PrioridadeMateria>): string[] {
+  const out = [`Reta final: faltam ${reta.dias} ${reta.dias === 1 ? 'dia' : 'dias'} para a prova, então a ordem segue o retorno em pontos por hora.`]
+  const bloco = reta.emRisco[materiaId]
+  if (bloco) out.push(`O bloco ${bloco} está abaixo da nota mínima na Nota simulada (eliminatório), então esta matéria passa na frente.`)
+  const pr = prioridades?.get(materiaId)
+  if (!pr || pr.foraDaProva) return out
+  const fmt = (v: number) => v.toFixed(2).replace('.', ',')
+  const praticadas = [...(prioridades?.values() ?? [])].filter((p) => !p.foraDaProva && p.dominio.resolvidas >= MIN_DIAGNOSTICO)
+  const media = praticadas.length ? praticadas.reduce((s, p) => s + p.porHora, 0) / praticadas.length : null
+  if (pr.dominio.resolvidas < MIN_DIAGNOSTICO) {
+    if (media === null) out.push('Conteúdo ainda sem diagnóstico e sem outra matéria praticada para comparar: o retorno é incerto.')
+    else if (pr.porHora >= media)
+      out.push(`Conteúdo novo (poucas questões), mas vale a pena: rende cerca de ${fmt(pr.porHora)} ponto por hora, acima da média de ${fmt(media)} das matérias já praticadas. Estimativa, não garantia.`)
+    else
+      out.push(`Conteúdo novo (poucas questões) que rende cerca de ${fmt(pr.porHora)} ponto por hora, abaixo da média de ${fmt(media)} das já praticadas: entra depois das outras, só vale se sobrar tempo.`)
+  } else if (media !== null) {
+    out.push(`Rende cerca de ${fmt(pr.porHora)} ponto por hora, ${pr.porHora >= media ? 'acima' : 'abaixo'} da média de ${fmt(media)} das matérias já praticadas.`)
+  }
   return out
 }

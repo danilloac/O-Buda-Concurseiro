@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { migrar } from '../dados/migracao'
 import { linhasDoGiro, planoDoDia } from './giro'
-import { retaFinalDe, situacaoDoSimulado } from './retaFinal'
+import {
+  retaFinalDe,
+  situacaoDoSimulado,
+  percentuaisDaReta,
+  PCT_ERROS_MIN_RETA,
+  PCT_ERROS_MAX_RETA,
+  PCT_REVISAO_MIN_RETA,
+  PCT_REVISAO_MAX_RETA,
+  PCT_ERROS_REVISAO_MAX_RETA,
+} from './retaFinal'
+import { frasesDaReta } from './tenhoMinutos'
+import { prioridadesDasMaterias, pontosPorHora } from './dominioMateria'
 import { lerBackup, montarBackup } from './backup'
 import { definirPareiEm, pareiEmDe } from './pareiEm'
 import { msAteProximoEvento, novoRelogio, iniciar } from './foco'
@@ -63,6 +74,45 @@ describe('reta final', () => {
     const maior = Math.max(...linhasDoGiro(e).map((l) => peso(l.materia.id)))
     expect(primeira).toBeGreaterThan(0)
     expect(maior).toBeGreaterThanOrEqual(primeira)
+  })
+
+  it('erros e revisão variam com o que está pendente, dentro dos limites', () => {
+    const e = base()
+    const vazio = percentuaisDaReta({ ...e, errosTec: undefined as never, agendadas: [] }, '2027-01-01', 16)
+    expect(vazio.pctErros).toBeCloseTo(PCT_ERROS_MIN_RETA)
+    expect(vazio.pctRevisao).toBeCloseTo(PCT_REVISAO_MIN_RETA)
+    const agendadas = Array.from({ length: 20 }, (_, i) => ({
+      id: `a${i}`, materiaId: e.materias[0].id, topico: 't', estudadoEm: '2026-12-01', data: '2026-12-20', intervalo: 7, status: 'pendente' as const,
+    }))
+    const errosTec = { leitura: '2026-12-27', materias: [{ materiaId: e.materias[0].id, noCaderno: 90, pctProva: 0.1, recorrentes: 50, acertoRefazer: null }], topicos: [] }
+    const cheio = percentuaisDaReta({ ...e, agendadas, errosTec }, '2027-01-01', 3)
+    expect(cheio.pctRevisao).toBeLessThanOrEqual(PCT_REVISAO_MAX_RETA + 1e-9)
+    expect(cheio.pctErros).toBeLessThanOrEqual(PCT_ERROS_MAX_RETA + 1e-9)
+    expect(cheio.pctErros).toBeGreaterThanOrEqual(PCT_ERROS_MIN_RETA)
+    expect(cheio.pctErros + cheio.pctRevisao).toBeLessThanOrEqual(PCT_ERROS_REVISAO_MAX_RETA + 1e-9)
+    expect(cheio.pctRevisao).toBeGreaterThan(vazio.pctRevisao)
+    const ultima = percentuaisDaReta({ ...e, errosTec: undefined as never, agendadas: [] }, '2027-01-12', 5)
+    expect(ultima.pctRevisao).toBeCloseTo(PCT_REVISAO_MIN_RETA + 0.05)
+  })
+
+  it('a matéria de maior retorno por hora entra primeiro, sem regra fixa para conteúdo novo', () => {
+    const e = base()
+    const linhas = linhasDoGiro(e)
+    const alvo = linhas[linhas.length - 1].materia.id
+    const mapa = new Map(linhas.map((l) => [l.materia.id, l.materia.id === alvo ? 100 : 1]))
+    const reta = planoDoDia(e, 1, linhas, 0, undefined, '2027-01-05', mapa)
+    expect(reta.materias[0].materia.id).toBe(alvo)
+  })
+
+  it('explica no Por que esta se conteúdo novo vale a pena', () => {
+    const e = base()
+    const linhas = linhasDoGiro(e)
+    const pr = prioridadesDasMaterias(e, linhas, '2027-01-05')
+    const reta = retaFinalDe(e, '2027-01-05')!
+    const id = linhas[0].materia.id
+    const frases = frasesDaReta(reta, id, pr)
+    expect(frases[0]).toContain('Reta final')
+    expect(pontosPorHora(pr).size).toBe(linhas.length)
   })
 
   it('pede simulado depois de uma semana sem fazer', () => {

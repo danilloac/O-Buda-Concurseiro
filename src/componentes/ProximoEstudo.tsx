@@ -26,6 +26,7 @@ import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
 import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria'
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { chavePlano, planosDeRecuperacao } from '../dominio/recuperacao'
+import { retaFinalDe } from '../dominio/retaFinal'
 import { porQueDoItem, sessaoNoTempo, TEMPOS_AGORA, totalDaSessao } from '../dominio/tenhoMinutos'
 
 const chavePulados = (dia: string) => `buda:pulados:${dia}`
@@ -76,7 +77,7 @@ export function useFilaDoDia() {
   const ritmos = ritmoDasMaterias(estado, linhas, hoje)
   const assuntos = assuntosDoEstado(estado, hoje)
   const planos = new Map(planosDeRecuperacao(estado, hoje, assuntos).map((p) => [p.chave, p]))
-  return { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos }
+  return { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos, reta: retaFinalDe(estado, hoje) }
 }
 
 /** Mínimo, ideal e máximo da semana de um item de inéditas da fila (núcleo ou cauda da matéria). */
@@ -100,7 +101,7 @@ export const TEXTO_FASE = {
 /** Card "Próximo estudo": o que fazer agora, com Iniciar (modo foco) em um toque, e a fila do dia. */
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { estado } = useEstado()
-  const { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos } = useFilaDoDia()
+  const { fila, pular, linhas, fase, ritmos, prioridades, assuntos, planos, reta } = useFilaDoDia()
   const { iniciar, abrir, focoAberto } = useRegistrarSessao()
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
@@ -174,7 +175,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         )}
         {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
-        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos)} />
+        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} />
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
             <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}

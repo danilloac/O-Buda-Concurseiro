@@ -526,13 +526,16 @@ export function planoDoDia(
   const novas = abertas
     .filter((l) => !jaHoje.has(l.materia.id))
     .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos), peso: pesos?.get(l.materia.id) }))
-    // Na reta final a Zona de pontos vem primeiro (as maiores da prova antes); depois, a mais longe da meta.
+    // Na reta final: primeiro as matérias de blocos abaixo da nota mínima (eliminatório), depois o maior
+    // ganho de nota por hora (conteúdo novo entra se esse retorno compensar); Zona de pontos só desempata.
+    // Fora da reta final: o maior ganho por hora, e sem ele a mais longe da meta.
     .sort(
       (a, b) =>
-        Number(!!b.peso?.dinheiro) - Number(!!a.peso?.dinheiro) ||
-        (b.peso?.parte ?? 0) - (a.peso?.parte ?? 0) ||
+        Number(!!reta?.emRisco[b.l.materia.id]) - Number(!!reta?.emRisco[a.l.materia.id]) ||
         // Com os pontos por hora, o maior ganho de nota por tempo vem antes; sem eles, a mais longe da meta.
         (pontosPorHora ? (pontosPorHora.get(b.l.materia.id) ?? 0) - (pontosPorHora.get(a.l.materia.id) ?? 0) : 0) ||
+        Number(!!b.peso?.dinheiro) - Number(!!a.peso?.dinheiro) ||
+        (b.peso?.parte ?? 0) - (a.peso?.parte ?? 0) ||
         b.longe - a.longe ||
         a.i - b.i,
     )
