@@ -69,7 +69,7 @@ export interface Parametros {
   /** Quanto cada critério ajusta a prioridade dos assuntos, de 0 a 1 (ausente = 0: o plano segue só o ganho de pontos por hora). */
   criteriosPrioridade?: Partial<Record<'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit', number>>
   /** Quanto vale, no domínio estimado, um acerto de chute (padrão 0,5) e um acerto em questão refeita (padrão 1: igual às inéditas). */
-  pesosDiagnostico?: { chute?: number; refeita?: number }
+  pesosDiagnostico?: { chute?: number; refeita?: number; retencao?: number; velocidade?: number }
 }
 
 /** Três tempos da semana, em minutos. */
@@ -310,7 +310,7 @@ export interface EstadoApp {
   tecBase?: Record<string, [number, number]>
   tecPlanilhaEm?: string // AAAA-MM-DD da última planilha do Tec importada
   /** Tópico do Tec (chave matéria|tópico) → item do edital confirmado à mão ou pela IA. */
-  equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia' }>
+  equivalencias?: Record<string, { n: number; item: string; origem: 'manual' | 'ia'; outros?: { n: number; item: string }[] }>
   /** Horas só de hoje; `tipo` quando vieram de um tipo de dia (cheio, normal, tranquilo ou sem disponibilidade). */
   horasHoje: { data: string; horas: number; tipo?: TipoDeDia } | null
   /** Dias marcados como folga (AAAA-MM-DD): não quebram a sequência de constância. */

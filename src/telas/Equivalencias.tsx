@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEquivalencia } from '../componentes/TopicoTec'
-import { aplicarRespostaIA, definirEquivalencia, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
+import { adicionarItemExtra, aplicarRespostaIA, definirEquivalencia, removerItemExtra, promptEquivalencias, topicosDoTec } from '../dominio/equivalencia'
 import { confirmarSugestoesAltas, pendenciasDoTec, textoDoMotivo } from '../dominio/pendenciasTec'
 import { hojeISO } from '../dominio/datas'
 import { aplicarMapa, lerMapa, previaDoMapa } from '../dominio/mapaPlanilha'
@@ -327,6 +327,40 @@ export function Equivalencias() {
                         </button>
                       )}
                     </div>
+                    {l.eq.item && (
+                      <details className="eq-extras" open={!!l.eq.extras?.length}>
+                        <summary className="discreto">Também cobre outros itens{l.eq.extras?.length ? ` (${l.eq.extras.length})` : ''}</summary>
+                        <p className="discreto cfg-nota">
+                          Para tópico abrangente. As questões do tópico são divididas entre os itens (pela parte de cada um na matéria), nunca contadas em dobro.
+                        </p>
+                        {l.eq.extras?.map((x) => (
+                          <span key={x.n} className="chip">
+                            {x.n} · {x.item.length > 50 ? `${x.item.slice(0, 50)}…` : x.item}{' '}
+                            <button type="button" className="link-discreto" aria-label={`Tirar o item ${x.n}`} onClick={() => atualizar((e) => removerItemExtra(e, l.materiaId, l.topico, x.n))}>
+                              tirar
+                            </button>
+                          </span>
+                        ))}
+                        <select
+                          className="filtro"
+                          value=""
+                          aria-label={`Adicionar outro item para ${l.topico}`}
+                          onChange={(ev) => {
+                            const extra = itens.find((i) => String(i.n) === ev.target.value)
+                            if (extra) atualizar((e) => adicionarItemExtra(e, l.materiaId, l.topico, l.eq.item!, extra))
+                          }}
+                        >
+                          <option value="">Adicionar item…</option>
+                          {itens
+                            .filter((i) => i.n !== l.eq.item!.n && !l.eq.extras?.some((x) => x.n === i.n))
+                            .map((i) => (
+                              <option key={i.n} value={i.n}>
+                                {i.n} · {i.item.length > 70 ? `${i.item.slice(0, 70)}…` : i.item}
+                              </option>
+                            ))}
+                        </select>
+                      </details>
+                    )}
                   </li>
                 )
               })}

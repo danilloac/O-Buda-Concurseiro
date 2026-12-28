@@ -34,6 +34,7 @@ function DetalheItem({ l }: { l: LinhaEdital }) {
   const i = a.incidencia
   const linhas: [string, string][] = [
     ['Domínio', d.resolvidas ? `${d.estado}, ${fmtPct(d.observado ?? 0)} de acerto em ${d.resolvidas} questões (estimado ${fmtPct(d.estimado)}, confiança ${d.confianca})${d.provisorio ? ', provisório' : ''}` : 'Sem questões ainda: precisa de diagnóstico'],
+    ...(d.ajustes.length || d.semDado.length ? ([['Sinais do domínio', [...d.ajustes, ...d.semDado].join(' ')]] as [string, string][]) : []),
     ['Incidência', i.desconhecida ? 'Sem dados de incidência no edital' : `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'Pela relevância'}, ${fmtPct(i.parte)} da matéria${i.esperado !== null ? `, cerca de ${num(i.esperado)} questões na prova` : ''}${a.zona ? ', na Zona de pontos' : ''}`],
     ['Prioridade', `${ROTULO_PRIORIDADE[l.prioridade]}${l.posicao ? `, nº ${l.posicao} em pontos por hora` : ''}`],
     ['Pontos possíveis', a.ganho > 0.0005 ? `até ${num(a.ganho)} na nota se chegar à meta, cerca de ${num(a.porHora)} por hora${a.provisorio ? ' (provisório)' : ''}` : i.esperado === null ? 'Matéria fora da prova objetiva da Nota simulada' : 'Já na meta ou sem ganho calculado'],

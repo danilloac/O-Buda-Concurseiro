@@ -53,6 +53,27 @@ export function CriteriosPrioridade({ p, par }: { p: Parametros; par: (parte: Pa
         sufixo="%"
         onValor={(v) => par({ pesosDiagnostico: { ...(p.pesosDiagnostico ?? {}), refeita: v / 100 } })}
       />
+      <Numero
+        rotulo="Peso da retenção (queda após pausa de 14 dias)"
+        valor={Math.round(diag.retencao * 100)}
+        passo={10}
+        min={0}
+        max={100}
+        sufixo="%"
+        onValor={(v) => par({ pesosDiagnostico: { ...(p.pesosDiagnostico ?? {}), retencao: v / 100 } })}
+      />
+      <Numero
+        rotulo="Peso da velocidade (questões lentas)"
+        valor={Math.round(diag.velocidade * 100)}
+        passo={10}
+        min={0}
+        max={100}
+        sufixo="%"
+        onValor={(v) => par({ pesosDiagnostico: { ...(p.pesosDiagnostico ?? {}), velocidade: v / 100 } })}
+      />
+      <p className="discreto cfg-nota">
+        Retenção e velocidade só entram quando há amostra (retenção: pausa de 14 dias e 8 questões antes e depois; velocidade: 20 questões com tempo de sessão registrado). Começam em 0%: aparecem nas explicações, mas não mudam o plano até você dar peso. A velocidade por assunto só vale em dias em que toda a matéria foi estudada num assunto só; fora isso o app diz que não há dado confiável.
+      </p>
       <p className="discreto cfg-nota">Só vale para registros em que você informou os chutes ou as refeitas; nos antigos o app não supõe nada.</p>
       {mudou && (
         <button className="botao secundario" onClick={() => par({ criteriosPrioridade: undefined, pesosDiagnostico: undefined })}>

@@ -24,6 +24,11 @@ export interface Equivalencia {
   confianca?: ConfiancaSugestao
   /** Marcado à mão (ou pela IA) como assunto que não faz parte do edital: não é pendência. */
   foraDoEscopo?: boolean
+  /**
+   * Outros itens que o mesmo tópico cobre (tópico abrangente). `item` continua sendo o principal; as questões do tópico
+   * são divididas entre todos (ver dominioAssunto), nunca contadas em dobro. Vazio na maioria dos tópicos.
+   */
+  extras?: ItemEdital[]
 }
 
 export const confiancaDaNota = (nota: number): ConfiancaSugestao => (nota >= 0.8 ? 'alta' : nota >= 0.6 ? 'media' : 'baixa')
@@ -165,7 +170,10 @@ export function resolvedorDeEquivalencias(e: Pick<EstadoApp, 'editalItens' | 'eq
     const s = salvas[k]
     const itens = porMateria.get(materiaId) ?? []
     const salvo = s ? itemSalvo(e.editalItens, s) : undefined
-    if (s && salvo !== undefined) r = { item: salvo, origem: s.origem, foraDoEscopo: salvo === null ? true : undefined }
+    if (s && salvo !== undefined) {
+      const extras = salvo ? (s.outros ?? []).map((o) => itemSalvo(e.editalItens, { ...s, n: o.n, item: o.item })).filter((i): i is ItemEdital => !!i && i.n !== salvo.n && i.materiaId === salvo.materiaId) : []
+      r = { item: salvo, origem: s.origem, foraDoEscopo: salvo === null ? true : undefined, extras: extras.length ? extras : undefined }
+    }
     else if (topico.trim()) {
       const sug = sugerirItem(itens, topico, nomes.get(materiaId) ?? '')
       if (sug) r = { item: sug.item, origem: 'auto', nota: sug.nota, confianca: sug.confianca }
@@ -195,8 +203,9 @@ export function topicosDoTec(e: Pick<EstadoApp, 'log' | 'errosTec'>): { materiaI
 export function definirEquivalencia(e: EstadoApp, materiaId: string, topico: string, item: ItemEdital | null | undefined, origem: EquivalenciaSalva['origem'] = 'manual'): EstadoApp {
   const equivalencias = { ...(e.equivalencias ?? {}) }
   const k = chaveTec(materiaId, topico)
+  const outros = item ? equivalencias[k]?.outros?.filter((o) => o.n !== item.n) : undefined
   if (item === undefined) delete equivalencias[k]
-  else equivalencias[k] = item ? { n: item.n, item: item.item, origem } : { n: 0, item: '', origem }
+  else equivalencias[k] = item ? { n: item.n, item: item.item, origem, ...(outros?.length ? { outros } : {}) } : { n: 0, item: '', origem }
   return { ...e, equivalencias }
 }
 
@@ -238,4 +247,28 @@ export function aplicarRespostaIA(e: EstadoApp, materiaId: string, topicos: { to
     }
   }
   return { estado, ligados }
+}
+
+
+/**
+ * Faz o tópico abrangente cobrir mais um item do edital. O item principal (o já ligado) continua; as questões do tópico
+ * passam a ser divididas entre os itens em dominioAssunto, então o total de questões não muda. Só vale para itens da
+ * mesma matéria. Se o tópico ainda só tinha sugestão automática, ela é confirmada junto.
+ */
+export function adicionarItemExtra(e: EstadoApp, materiaId: string, topico: string, principal: ItemEdital, extra: ItemEdital): EstadoApp {
+  if (extra.n === principal.n || extra.materiaId !== principal.materiaId || principal.materiaId !== materiaId) return e
+  const k = chaveTec(materiaId, topico)
+  const atual = e.equivalencias?.[k]
+  const base = atual && atual.n === principal.n ? atual : { n: principal.n, item: principal.item, origem: 'manual' as const }
+  const outros = [...(base.outros ?? []).filter((o) => o.n !== extra.n), { n: extra.n, item: extra.item }]
+  return { ...e, equivalencias: { ...(e.equivalencias ?? {}), [k]: { ...base, outros } } }
+}
+
+export function removerItemExtra(e: EstadoApp, materiaId: string, topico: string, n: number): EstadoApp {
+  const k = chaveTec(materiaId, topico)
+  const atual = e.equivalencias?.[k]
+  if (!atual?.outros) return e
+  const outros = atual.outros.filter((o) => o.n !== n)
+  const { outros: _o, ...resto } = atual
+  return { ...e, equivalencias: { ...(e.equivalencias ?? {}), [k]: outros.length ? { ...resto, outros } : resto } }
 }
