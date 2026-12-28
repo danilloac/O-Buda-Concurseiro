@@ -13,6 +13,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { GraficoLinha, type Ponto } from '../componentes/Graficos'
 import { IconeConfig } from '../componentes/Icones'
 import { useAoAbrir } from '../componentes/useAoAbrir'
+import { RegrasPorPrompt } from '../componentes/RegrasPorPrompt'
 
 const ddmm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 const COTAS = ['PcD', 'Negros(as)', 'Indígenas', 'Quilombolas']
@@ -429,6 +430,7 @@ function Linha({ l, meta, mudaESe, anula }: { l: LinhaNota; meta: number; mudaES
 function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; regras: RegrasNota; fechar: () => void; mudar: (p: Partial<RegrasNota>) => void }) {
   const caixa = useRef<HTMLDivElement>(null)
   useAoAbrir(caixa, fechar)
+  const [porPrompt, setPorPrompt] = useState(false)
   const mudaBloco = (nome: string, p: Partial<RegraBloco>) => {
     const atual: RegraBloco = regras.blocos[nome] ?? { questoes: null, peso: null, minimo: null }
     mudar({ blocos: { ...regras.blocos, [nome]: { ...atual, ...p } } })
@@ -446,6 +448,10 @@ function FolhaRegras({ blocos, regras, fechar, mudar }: { blocos: BlocoNota[]; r
           </button>
         </div>
         <p className="discreto folha-situacao">Copie do edital as regras da prova objetiva. Vale só para este plano e salva na hora.</p>
+        <button type="button" className="botao secundario pequeno" onClick={() => setPorPrompt(true)}>
+          Preencher por prompt (IA)
+        </button>
+        {porPrompt && <RegrasPorPrompt regras={regras} blocos={blocos.map((b) => b.nome)} fechar={() => setPorPrompt(false)} aplicar={mudar} />}
 
         <div className="campo">
           <span id="regra-formula">Como a nota é calculada</span>
