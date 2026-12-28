@@ -1,6 +1,7 @@
 import { diasEntre } from './datas'
 import { acertoDaMateria, type LinhaGiro } from './giro'
 import { calcularNota, regrasDe } from './notaSimulada'
+import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, type FatorPrioridade } from './prioridade'
 import { aplicarSinais, juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, PESO_RETENCAO_PADRAO, PESO_VELOCIDADE_PADRAO, retencaoDeLinhas, velocidadeDe, type PesosSinais, type SinaisDominio } from './sinaisDominio'
 import type { EstadoApp, Materia, Parametros } from './tipos'
@@ -225,8 +226,34 @@ export interface PrioridadeMateria {
 /**
  * Prioridade de cada matéria do Ciclo: ganho estimado de nota por hora. Reaproveita o peso da
  * matéria da Nota simulada (questões na prova × valor de cada questão na nota final).
+ *
+ * Plano com dois ou mais concursos e quadro preenchido para algum: é a mesma regra dos assuntos (assuntosDoEstado). O ganho
+ * da matéria é a soma do ganho dela em cada concurso vivo, com o quadro e as regras dele, × o peso (importância × urgência);
+ * o esforço (horas) é contado uma vez. Concurso concluído não entra. Sem quadro preenchido, vale o quadro único do plano.
  */
 export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Map<string, PrioridadeMateria> {
+  const base = prioridadesDoPlano(e, linhas, hoje)
+  const vivos = concursosVivos(e, hoje)
+  if (!vivos) return base
+  const por = vivos.filter((c) => c.peso > 0).map((c) => ({ peso: c.peso, mapa: prioridadesDoPlano(estadoDoConcurso(e, c.nome, hoje), linhas, hoje) }))
+  const out = new Map<string, PrioridadeMateria>()
+  for (const [id, p] of base) {
+    let ganho = 0
+    let q = 0
+    let pesoQ = 0
+    for (const c of por) {
+      const x = c.mapa.get(id)
+      if (!x || x.foraDaProva) continue
+      ganho += x.ganho * c.peso
+      q += x.questoes * c.peso
+      pesoQ += c.peso
+    }
+    out.set(id, { ...p, ganho, porHora: ganho / p.horas, questoes: pesoQ ? q / pesoQ : 0, foraDaProva: pesoQ === 0 })
+  }
+  return out
+}
+
+function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Map<string, PrioridadeMateria> {
   const naProva = pesosNaProva(e, hoje)
   const meta = e.parametros.metaAcerto
   const out = new Map<string, PrioridadeMateria>()

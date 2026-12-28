@@ -45,6 +45,7 @@ export function NotaSimulada() {
   const pontos = useMemo(() => ondeGanhoMaisPontos(estado, real ?? res), [estado, real, res])
   const semLigacao = useMemo(() => topicosSemLigacao(estado), [estado])
   const doGiro = regras.acertoDe === 'giro'
+  const agregado = concursosDoPlano(estado).length >= 2
   const [nMelhorias, setNMelhorias] = useState(0)
   const melhorias = useMemo(() => assuntosQueMaisElevam(estado, hoje, nMelhorias), [estado, hoje, nMelhorias])
   const projecao = useMemo(() => projetarNota(estado, hoje, melhorias), [estado, hoje, melhorias])
@@ -90,7 +91,7 @@ export function NotaSimulada() {
         <>
           <section className={`cartao ns-hero ${res.situacao}`} aria-label="Nota estimada">
             <div className="ns-nota">
-              <span className="kpi-rotulo">{doGiro ? `Nota do Ciclo ${estado.giro.numero}` : 'Nota com todo o histórico'}</span>
+              <span className="kpi-rotulo">{agregado ? `Índice agregado do plano${doGiro ? ` · Ciclo ${estado.giro.numero}` : ''}` : doGiro ? `Nota do Ciclo ${estado.giro.numero}` : 'Nota com todo o histórico'}</span>
               <div className="ns-numero">
                 <b>{fmtNota(res.nota)}</b>
                 <span>de 10</span>
@@ -119,7 +120,7 @@ export function NotaSimulada() {
                         <b>Prova completa:</b> entre {fmtNota(res.notaPior)} (matérias sem dados zeradas) e {fmtNota(res.nota)} (só se as demais renderem como as medidas, uma suposição). Não é previsão.
                       </>
                     )}
-                    {' '}Total de {fmtQ(res.questoes)} questões: {fmtQ(estrutura.informadas)} informadas em Matérias
+                    {' '}{agregado ? 'Composição estimada do plano, não é uma prova real:' : 'Total de'} {fmtQ(res.questoes)} questões: {fmtQ(estrutura.informadas)} informadas em Matérias
                     {estrutura.questoes - estrutura.informadas > 0.05 && <> e {fmtQ(estrutura.questoes - estrutura.informadas)} estimadas pelos itens do edital ou ajustadas pelas regras do bloco</>}.
                   </>
                 ) : (
@@ -132,7 +133,7 @@ export function NotaSimulada() {
           {concursosDoPlano(estado).length > 0 && (
             <>
               <p className="discreto ns-nota-rodape">
-                A nota de cima é a do <b>plano todo</b>, com um quadro único de questões e uma regra só. Cada concurso tem a sua nota, com o quadro e a regra dele, logo abaixo.
+                {agregado ? (<>O número de cima é um <b>índice agregado de estratégia</b> do plano todo, com um quadro único de questões e uma regra só: não é a nota de uma prova real. As prioridades do dia usam o quadro e a regra de cada concurso.</>) : (<>A nota de cima é a do <b>plano todo</b>, com um quadro único de questões e uma regra só.</>)} Cada concurso tem a sua nota, com o quadro e a regra dele, logo abaixo.
               </p>
               <PorConcurso />
             </>
