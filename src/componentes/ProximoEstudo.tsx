@@ -38,6 +38,8 @@ import {
   porQueDoItem,
   sessaoNoTempo,
   segundosPorQuestaoReal,
+  retomadaDoItem,
+  textoDaRetomada,
   TEMPOS_AGORA,
   totalDaSessao,
   type ObjetivoDaSessao,
@@ -248,6 +250,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeISO()))
   const sugerida = fila[0]
+  const retomada = retomadaDoItem(estado, x, hojeISO())
   const trocada = sugerida && sugerida.chave !== x.chave ? explicarAlternativa(sugerida, x, pontosPorHora(prioridades)) : null
   return (
     <section className="proximo" aria-label="Próximo estudo">
@@ -272,6 +275,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           )}
         </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
+        {retomada && <p className="proximo-assunto">{textoDaRetomada(retomada)}</p>}
         {(x.frente === 'nucleo' || x.frente === 'cauda') && <EtapaDoItem materiaId={x.materiaId} parte={x.frente} />}
         {assuntoDoItem && (
           <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que esta?">

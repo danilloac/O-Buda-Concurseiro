@@ -251,6 +251,30 @@ export function objetivoDaSessao(x: ItemFila, meta: number, assunto?: Assunto | 
   }
 }
 
+// ---------------------------------------------------------------- retomar o que foi interrompido
+
+export interface Retomada {
+  /** Minutos que a matéria já recebeu hoje (sessões registradas, inclusive as encerradas antes da hora). */
+  feito: number
+  /** Onde a pessoa parou na matéria ("Parei em"), se anotou. */
+  parouEm: string | null
+}
+
+/**
+ * Atividade interrompida = a matéria já tem sessão registrada hoje e ainda está na fila (o plano desconta o que foi
+ * feito, então o que sobra é a continuação). Sem inventar estado novo: o tempo já feito está creditado no Ciclo e o
+ * item só diz que é uma continuação. null quando não há nada feito hoje na matéria.
+ */
+export function retomadaDoItem(e: Pick<EstadoApp, 'sessoes' | 'pareiEm'>, x: ItemFila, hoje: string): Retomada | null {
+  if ((x.frente !== 'nucleo' && x.frente !== 'cauda') || !x.materiaId) return null
+  const feito = (e.sessoes ?? []).filter((s) => s.data === hoje && s.materiaId === x.materiaId && (s.frente === 'nucleo' || s.frente === 'cauda')).reduce((n, s) => n + s.minutos, 0)
+  if (feito <= 0) return null
+  const p = e.pareiEm?.[x.materiaId]
+  return { feito, parouEm: p && p.texto.trim() ? p.texto : null }
+}
+
+export const textoDaRetomada = (r: Retomada): string => `Continuação: você já fez ${r.feito} min desta matéria hoje, e eles já contam no Ciclo.${r.parouEm ? ` Retome de: ${r.parouEm}.` : ''}`
+
 // ---------------------------------------------------------------- outra opção
 
 /**
