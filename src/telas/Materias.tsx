@@ -18,6 +18,7 @@ import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/ti
 import { hojeISO } from '../dominio/datas'
 import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
 import { SemData } from './HistoricoDias'
+import { useLembrado } from '../componentes/lembrarDaTela'
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -58,9 +59,9 @@ export function Materias() {
 }
 
 function ListaMaterias({ estado, abrir, adicionar }: { estado: EstadoApp; abrir: (id: string) => void; adicionar: (nome: string) => void }) {
-  const [busca, setBusca] = useState('')
+  const [busca, setBusca] = useLembrado('materias:busca', '')
   const [nova, setNova] = useState('')
-  const [filtro, setFiltro] = useState<'todas' | 'giro' | 'fora'>('todas')
+  const [filtro, setFiltro] = useLembrado<'todas' | 'giro' | 'fora'>('materias:filtro', 'todas', (v): v is 'todas' | 'giro' | 'fora' => v === 'todas' || v === 'giro' || v === 'fora')
   const pesos = useMemo(() => pesosDoGiro(estado), [estado])
   const metas = useMemo(() => metasDoGiro(estado, pesos), [estado, pesos])
   const ordem = new Map(estado.giro.ordem.map((id, i) => [id, i]))

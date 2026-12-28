@@ -34,7 +34,7 @@ export function FolgaDoDia({ hoje }: { hoje: string }) {
       {botao(hoje, 'hoje')}
       {botao(somarDias(hoje, 1), 'amanhã')}
       <span className="discreto">
-        Folgas da semana: {usadas} de {limite}
+        Pausas da semana: {usadas} de {limite}
       </span>
     </div>
   )

@@ -189,7 +189,7 @@ function Comparacao({ a, b }: { a: ProvaAnterior; b: ProvaAnterior }) {
       <p className="discreto">
         Parte de cada prova no total dela, para provas de tamanhos diferentes. A: {rotuloDaProva(a)} ({num(c.totalA)} questões). B: {rotuloDaProva(b)} ({num(c.totalB)} questões).
       </p>
-      <div className="tabela-rolagem">
+      <div className="tabela-rolagem longa">
         <table className="tabela">
           <thead>
             <tr>

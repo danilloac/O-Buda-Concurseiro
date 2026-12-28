@@ -11,6 +11,7 @@ import { ETAPAS, linhasDoEdital, ordenarItens, passaNoFiltro, resumoDoEdital, RO
 import { fmtMin } from '../dominio/evolucao'
 import { hojeISO } from '../dominio/datas'
 import { versaoEmVigor } from '../dominio/centralEdital'
+import { useLembrado } from '../componentes/lembrarDaTela'
 
 
 const CLASSE: Record<StatusEdital, string> = { 'Não visto': 'nao', Teoria: 'teoria', Questões: 'questoes', Revisado: 'revisado' }
@@ -78,8 +79,8 @@ export function Edital() {
   const concursos = useMemo(() => concursosDoEdital(EDITAL), [EDITAL])
   const recortes: { valor: Recorte; nome: string }[] = [{ valor: 'todos', nome: concursos.length === 2 ? 'Os dois' : 'Todos' }, ...concursos.map((c) => ({ valor: c, nome: c }))]
   const recorteValido = recortes.some((r) => r.valor === recorte) ? recorte : 'todos'
-  const [busca, setBusca] = useState('')
-  const [mostrar, setMostrar] = useState<'todos' | 'nao' | 'vistos'>('todos')
+  const [busca, setBusca] = useLembrado('edital:busca', '')
+  const [mostrar, setMostrar] = useLembrado<'todos' | 'nao' | 'vistos'>('edital:mostrar', 'todos', (v): v is 'todos' | 'nao' | 'vistos' => v === 'todos' || v === 'nao' || v === 'vistos')
   const [abertas, setAbertas] = useState<Set<string>>(new Set())
   const [ordem, setOrdem] = useState<OrdemEdital>('edital')
   const [filtroAprend, setFiltroAprend] = useState<FiltroAprendizado>('todos')
@@ -207,7 +208,7 @@ export function Edital() {
         )}
       </section>
 
-      <div className="edital-geral" aria-label={`${itens.length - geral['Não visto']} de ${itens.length} itens vistos`}>
+      <div className="edital-geral" role="img" aria-label={`${itens.length - geral['Não visto']} de ${itens.length} itens vistos`}>
         <Trilho c={geral} total={Math.max(1, itens.length)} />
       </div>
 

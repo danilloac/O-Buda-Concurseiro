@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { gravarRolagem, lerRolagem } from './componentes/lembrarDaTela'
 import { Hoje } from './telas/Hoje'
 import { Giro } from './telas/Giro'
 import { Atencao } from './telas/Atencao'
@@ -46,6 +47,7 @@ import { AvisoMarco } from './componentes/EtapasCadernos'
 import { AvisoCopia } from './componentes/AvisoCopia'
 import { BuscaGlobal } from './componentes/BuscaGlobal'
 import { gravarFlag, lerFlag } from './componentes/Ajuda'
+import { useEstado } from './dados/Estado'
 import { BotaoTema, useTema } from './componentes/Tema'
 import { AREAS, ROTAS, areaDaRota, submenuDaArea, type Area, type AreaId } from './navegacao'
 
@@ -140,7 +142,9 @@ function SubmenuDaArea({ area }: { area: Area }) {
 function Casca() {
   const [maisAberto, setMaisAberto] = useState(false)
   const [buscaAberta, setBuscaAberta] = useState(false)
-  const [tour, setTour] = useState(() => !lerFlag(CHAVE_TOUR))
+  const { estado: estadoDoApp } = useEstado()
+  // O passeio de primeiro uso só aparece para quem ainda não o dispensou E ainda não registrou nenhuma sessão (quem já usa o app, ainda que em outro aparelho, não o vê).
+  const [tour, setTour] = useState(() => !lerFlag(CHAVE_TOUR) && estadoDoApp.sessoes.length === 0)
   const [recolhido, setRecolhido] = useState(() => lerFlag(CHAVE_MENU))
   const estreito = useMaisEstreito(1100)
   const compacto = recolhido || estreito
@@ -148,9 +152,33 @@ function Casca() {
   useTema() // aplica o tema salvo neste aparelho
   const local = useLocation()
   const area = areaDaRota(local.pathname)
+  const tipoDeNavegacao = useNavigationType()
+  const tipoRef = useRef({ tipo: tipoDeNavegacao, key: local.key })
+  tipoRef.current = { tipo: tipoDeNavegacao, key: local.key }
+  // Guarda a rolagem de cada entrada do histórico; ao voltar (botão Voltar do navegador), a tela reabre onde estava.
+  useEffect(() => {
+    const key = local.key
+    let quadro = 0
+    const guardar = () => {
+      cancelAnimationFrame(quadro)
+      quadro = requestAnimationFrame(() => gravarRolagem(key, window.scrollY))
+    }
+    window.addEventListener('scroll', guardar, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', guardar)
+      cancelAnimationFrame(quadro)
+    }
+  }, [local.key])
   useEffect(() => {
     setMaisAberto(false)
-    window.scrollTo?.(0, 0)
+    const salva = tipoRef.current.tipo === 'POP' ? lerRolagem(tipoRef.current.key) : null
+    if (salva === null) {
+      window.scrollTo?.(0, 0)
+      return
+    }
+    // a tela acabou de montar: espera o conteúdo ocupar o lugar antes de rolar
+    const q = requestAnimationFrame(() => window.scrollTo?.(0, salva))
+    return () => cancelAnimationFrame(q)
   }, [local.pathname])
   const fecharTour = useCallback(() => {
     gravarFlag(CHAVE_TOUR, true)
@@ -193,6 +221,16 @@ function Casca() {
 
   return (
     <div className={`casca${compacto ? ' menu-compacto' : ''}`}>
+      <a
+        className="pular-conteudo"
+        href="#conteudo"
+        onClick={(e) => {
+          e.preventDefault()
+          document.getElementById('conteudo')?.focus()
+        }}
+      >
+        Pular para o conteúdo
+      </a>
       {/* Computador e tablet largo: barra lateral com as cinco áreas, recolhível */}
       <nav className="lateral" aria-label="Principal">
         <Link className="marca" to="/" aria-label="O Buda Concurseiro, ir para Hoje">
@@ -285,7 +323,7 @@ function Casca() {
         </>
       )}
 
-      <main className="conteudo">
+      <main className="conteudo" id="conteudo" tabIndex={-1}>
         <SubmenuDaArea area={area} />
         <AvisoCopia />
         <Routes>

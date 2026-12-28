@@ -19,6 +19,7 @@ import {
   type PontaResolvida,
 } from '../dominio/multiConcurso'
 import { todosOsPlanos, trocarPlano } from '../dominio/planos'
+import { EstadoDominio, type DadosDoDominio } from '../componentes/EstadoDominio'
 import type { ConfigConcursos, EstadoApp, PrioridadeConcurso } from '../dominio/tipos'
 
 const num = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',')
@@ -263,7 +264,14 @@ export function Concursos() {
                       {r.provisorio && <span className="chip">provisório</span>}
                     </div>
                     <span className="discreto ma-detalhe">
-                      {r.materia} · {num(r.porHora)} ponto/h · {r.em.map((x) => `${x.nome}: ${x.resolvidas ? `${x.estado.toLowerCase()} (${pct(x.estimado)})` : 'sem questões'}`).join(' · ')}
+                      {r.materia} · {num(r.porHora)} ponto/h
+                    </span>
+                    <span className="ma-detalhe ma-estados">
+                      {r.em.map((x) => (
+                        <span key={x.planoId} className="ma-estado-plano">
+                          <span className="discreto">{x.nome}:</span> <EstadoDominio d={{ estado: x.estado as DadosDoDominio['estado'], estimado: x.estimado, resolvidas: x.resolvidas }} forma="chip" />
+                        </span>
+                      ))}
                     </span>
                     {!noAtivo && (
                       <button

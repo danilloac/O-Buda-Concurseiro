@@ -375,7 +375,7 @@ export function TecPlanilha() {
               A planilha só traz as questões já resolvidas no caderno. Se o caderno tem questões ainda não refeitas, peça a leitura ao Claude, que lê o total do caderno.
             </p>
             {linhasDaTag.length > 0 ? (
-              <div className="tabela-rolagem">
+              <div className="tabela-rolagem longa">
                 <table className="tabela tec-previa">
                   <thead>
                     <tr>
@@ -512,7 +512,7 @@ export function TecPlanilha() {
             </div>
 
             {visiveis.length > 0 ? (
-              <div className="tabela-rolagem">
+              <div className="tabela-rolagem longa">
                 <table className="tabela tec-previa">
                   <thead>
                     <tr>

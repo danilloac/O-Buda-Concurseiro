@@ -56,7 +56,7 @@ export function RecompensaDoDia({ hoje }: { hoje: string }) {
 
   return (
     <section className="cartao recompensa" aria-label="Recompensa do dia">
-      <span className="kpi-rotulo">Meta do dia batida 🎉</span>
+      <span className="kpi-rotulo">Meta do dia batida</span>
       {editando ? (
         <div className="recompensa-edicao">
           <input

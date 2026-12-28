@@ -56,7 +56,7 @@ export function LinhaAssunto({ a, materia, veioDe, acao }: { a: Assunto; materia
           {acao.naTrilha && (
             <>
               {' '}
-              <Link to="/hoje" title="Este é o assunto que o Próximo sugere para a matéria">
+              <Link to="/" title="Este é o assunto que o Próximo sugere para a matéria">
                 Está na trilha de hoje
               </Link>
             </>

@@ -144,7 +144,7 @@ export function IncidenciaCentral() {
                   {est ? ` · peso do edital: ${est.questoes} questões × ${est.valorQuestao.toFixed(2).replace('.', ',')}` : ''}
                 </span>
               </summary>
-              <div className="tabela-rolagem">
+              <div className="tabela-rolagem longa">
                 <table className="tabela tabela-incidencia">
                   <thead>
                     <tr>

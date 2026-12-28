@@ -41,7 +41,7 @@ function CartaoTopico({ t }: { t: TopicoRevisao }) {
     <article className={`cartao topico-revisao${t.recorrente ? ' recorrente' : ''}`}>
       <div className="tr-cabeca">
         <div className="tr-titulo">
-          <h3>{t.topico}</h3>
+          <h2 className="h-menor">{t.topico}</h2>
           <ItemEquivalente materiaId={idDaMateria(estado.materias, t.materia) ?? ""} topico={t.topico} />
           <span className="discreto">
             {t.materia}

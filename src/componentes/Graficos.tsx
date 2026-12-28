@@ -68,9 +68,9 @@ export function GraficoColunas({ pontos, altura = 200, formato, rotuloEixo }: Pr
   const y = (v: number) => M.topo + h - (v / topoEscala) * h
 
   return (
-    <div ref={ref} className="grafico" aria-label={rotuloEixo}>
+    <div ref={ref} className="grafico">
       {largura > 0 && (
-        <svg width={largura} height={altura} role="img" aria-label={rotuloEixo}>
+        <svg width={largura} height={altura} role="group" aria-label={rotuloEixo}>
           {ys.map((t) => (
             <g key={t}>
               <line x1={M.esq} x2={M.esq + w} y1={y(t)} y2={y(t)} className="grade-linha" />
@@ -103,6 +103,7 @@ export function GraficoColunas({ pontos, altura = 200, formato, rotuloEixo }: Pr
                   height={h}
                   fill="transparent"
                   tabIndex={0}
+                  role="img"
                   aria-label={`${p.rotulo}: ${formato(v)}`}
                   onPointerEnter={() => setAtivo(i)}
                   onPointerLeave={() => setAtivo(null)}
@@ -153,9 +154,9 @@ export function GraficoLinha({
   if (atual) trechos.push(atual)
 
   return (
-    <div ref={ref} className="grafico" aria-label={rotuloEixo}>
+    <div ref={ref} className="grafico">
       {largura > 0 && (
-        <svg width={largura} height={altura} role="img" aria-label={rotuloEixo}>
+        <svg width={largura} height={altura} role="group" aria-label={rotuloEixo}>
           {ys.map((t) => (
             <g key={t}>
               <line x1={M.esq} x2={M.esq + w} y1={y(t)} y2={y(t)} className="grade-linha" />
@@ -207,6 +208,7 @@ export function GraficoLinha({
               height={h}
               fill="transparent"
               tabIndex={0}
+              role="img"
               aria-label={`${p.rotulo}: ${p.valor === null ? 'sem questões' : formato(p.valor)}`}
               onPointerEnter={() => setAtivo(i)}
               onPointerLeave={() => setAtivo(null)}

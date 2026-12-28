@@ -274,7 +274,7 @@ function FormSimulado({ inicial, fechar, salvar }: { inicial: Simulado | null; f
             <input type="number" inputMode="numeric" min={0} value={tempo} onChange={(e) => setTempo(e.target.value)} placeholder="240" />
           </label>
         </div>
-        <div className="tabela-rolagem">
+        <div className="tabela-rolagem longa">
           <table className="tabela sim-tabela">
             <thead>
               <tr>
