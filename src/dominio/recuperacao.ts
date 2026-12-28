@@ -241,6 +241,42 @@ export function iniciarRecuperacao(e: EstadoApp, p: Pick<PlanoRecuperacao, 'chav
 }
 
 /**
+ * Começa sozinho a seguir o plano de um assunto fraco quando a pessoa registra questões dele, sem depender do botão "Seguir este plano".
+ * Compara o estado de antes e o de depois da mudança: só olha para registros novos do Log, então não custa nada no resto do tempo.
+ * A contagem da reavaliação começa no dia seguinte ao primeiro registro novo: as questões que geraram o plano (os erros de hoje) não valem como
+ * reavaliação. Plano já seguido, já fechado ou sem registro novo do assunto fica como está. Idempotente.
+ */
+export function iniciarRecuperacoesPorRegistro(antes: EstadoApp, depois: EstadoApp, hoje: string): EstadoApp {
+  if (depois.log.length <= antes.log.length) return depois
+  const vistos = new Set(antes.log.map((l) => l.id))
+  const novos = depois.log.filter((l) => !vistos.has(l.id) && l.resolvidas > 0)
+  if (!novos.length) return depois
+  const jaSeguidos = new Set((depois.recuperacoes ?? []).map((r) => r.chave))
+  const resolver = resolvedorDeEquivalencias(depois)
+  const dataPorChave = new Map<string, string>()
+  for (const l of novos) {
+    const n = resolver(l.materiaId, l.topico).item?.n
+    if (n === undefined) continue
+    const chave = chavePlano(l.materiaId, n)
+    if (jaSeguidos.has(chave)) continue
+    const d = dataPorChave.get(chave)
+    if (!d || l.data < d) dataPorChave.set(chave, l.data)
+  }
+  if (!dataPorChave.size) return depois
+  const planos = planosDeRecuperacao(antes, hoje).filter((p) => dataPorChave.has(p.chave))
+  if (!planos.length) return depois
+  const novas: RecuperacaoIniciada[] = planos.map((p) => ({
+    chave: p.chave,
+    desde: addDias(dataPorChave.get(p.chave)!, 1),
+    prazo: p.prazo,
+    questoes: p.questoesReavaliacao,
+    meta: p.metaPara,
+    automatico: true,
+  }))
+  return { ...depois, recuperacoes: [...(depois.recuperacoes ?? []), ...novas] }
+}
+
+/**
  * Fecha os planos seguidos que chegaram a um resultado: grava o resultado (uma vez, em resultadosRecuperacao), e, se a meta foi
  * atingida com a confirmação em outro dia, agenda a consolidação: revisões aos 7 e 30 dias, ligadas ao plano (rastreáveis) e
  * dentro da folga antes da prova. Meta não atingida só registra o resultado (o plano continua na tela para rever a causa).

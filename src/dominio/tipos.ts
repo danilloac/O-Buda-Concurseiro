@@ -402,6 +402,8 @@ export interface RecuperacaoIniciada {
   meta?: number
   /** O resultado já foi gravado em resultadosRecuperacao: não se grava de novo. */
   fechada?: boolean
+  /** Começou sozinho, ao registrar questões do assunto, sem a pessoa apertar "Seguir este plano". */
+  automatico?: boolean
 }
 
 /** Como terminou um plano de recuperação: guardado para o histórico mesmo depois de o assunto sair dos pontos fracos. */

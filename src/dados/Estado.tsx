@@ -5,7 +5,7 @@ import { aplicarLeituraTec, type LeituraTec, type ResumoImportacao } from '../do
 import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
 import { carimbar, faltandoDaCopia, ficaALocal, idsRegistros, nuvemMudou, reaplicar, recuperarCopia, soDesteAparelho, type CopiaLocal, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
-import { fecharRecuperacoes } from '../dominio/recuperacao'
+import { fecharRecuperacoes, iniciarRecuperacoesPorRegistro } from '../dominio/recuperacao'
 import { hojeISO } from '../dominio/datas'
 import { idDoLinkDoCaderno, tagsDe } from '../dominio/causasErros'
 import { estadoInicial } from './inicial'
@@ -333,7 +333,11 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
   const atualizar = useCallback(
     // Depois de cada mudança, planos de recuperação que chegaram a um resultado são fechados (grava o resultado e agenda a
     // consolidação). Devolve o mesmo estado quando não há nada a fechar, então não custa nada na maioria das vezes.
-    (f: (e: EstadoApp) => EstadoApp) => atualizarCofre((c) => ({ ...c, atual: fecharRecuperacoes(f(c.atual), hojeISO()) })),
+    (f: (e: EstadoApp) => EstadoApp) => atualizarCofre((c) => {
+        const hoje = hojeISO()
+        const depois = f(c.atual)
+        return { ...c, atual: fecharRecuperacoes(iniciarRecuperacoesPorRegistro(c.atual, depois, hoje), hoje) }
+      }),
     [atualizarCofre],
   )
 

@@ -5,10 +5,13 @@ import {
   INTERVENCOES,
   adicionarTag,
   confirmarSugestaoDeCausa,
+  confirmarSugestoesEmLote,
   editarTag,
+  errosSemCausaPorTopico,
   idDoLinkDoCaderno,
   infoDaCausa,
   marcarCausa,
+  marcarCausaEmLote,
   podeRemoverTag,
   removerCausa,
   removerTag,
@@ -45,6 +48,53 @@ export function SeletorCausa({ valor, escolher, rotulo }: { valor: CausaErro | '
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Marca a mesma causa em vários tópicos de uma vez: lista os erros sem causa e só mexe nos escolhidos. Opcional e sem pressa. */
+function CausaEmLote() {
+  const { estado, atualizar } = useEstado()
+  const hoje = hojeISO()
+  const livres = useMemo(() => errosSemCausaPorTopico(estado).slice(0, 12), [estado])
+  const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
+  const [escolhidos, setEscolhidos] = useState<string[]>([])
+  const [causa, setCausa] = useState<CausaErro | ''>('')
+  if (!livres.length) return null
+  const chave = (g: { materiaId: string; topico: string }) => `${g.materiaId}|${g.topico}`
+  const alvos = livres.filter((g) => escolhidos.includes(chave(g)))
+  const total = alvos.reduce((s, g) => s + g.erros, 0)
+  return (
+    <div className="causa-lote">
+      <h3>Vários de uma vez</h3>
+      <p className="discreto">Escolha os tópicos e a causa: ela vale para todos os erros desses tópicos que ainda estão sem causa. Nada é obrigatório.</p>
+      <ul className="causas-recentes">
+        {livres.map((g) => (
+          <li key={chave(g)}>
+            <label>
+              <input
+                type="checkbox"
+                checked={escolhidos.includes(chave(g))}
+                onChange={(ev) => setEscolhidos((x) => (ev.target.checked ? [...x, chave(g)] : x.filter((k) => k !== chave(g))))}
+              />{' '}
+              {nomes.get(g.materiaId) ?? g.materiaId} · {g.topico} · {g.erros} {g.erros === 1 ? 'erro' : 'erros'}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <SeletorCausa valor={causa} escolher={setCausa} rotulo="Causa para os escolhidos" />
+      <button
+        type="button"
+        className="botao"
+        disabled={!alvos.length || !causa}
+        onClick={() => {
+          atualizar((e) => marcarCausaEmLote(e, alvos, causa as CausaErro, hoje))
+          setEscolhidos([])
+          setCausa('')
+        }}
+      >
+        {alvos.length ? `Marcar ${total} ${total === 1 ? 'erro' : 'erros'} em ${alvos.length} ${alvos.length === 1 ? 'tópico' : 'tópicos'}` : 'Marcar causa nos escolhidos'}
+      </button>
     </div>
   )
 }
@@ -163,6 +213,11 @@ export function CartaoCausas() {
               </li>
             ))}
           </ul>
+          {sugestoes.length > 1 && (
+            <button type="button" className="botao secundario pequeno" onClick={() => atualizar((e) => confirmarSugestoesEmLote(e, sugestoes.slice(0, 5), hoje))}>
+              Confirmar as {Math.min(5, sugestoes.length)} de cima
+            </button>
+          )}
         </div>
       )}
 
@@ -230,6 +285,7 @@ export function CartaoCausas() {
             ))}
           </ul>
         )}
+        <CausaEmLote />
       </details>
     </section>
   )
