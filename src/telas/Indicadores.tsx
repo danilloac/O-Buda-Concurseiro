@@ -251,7 +251,7 @@ export function Indicadores() {
         </Cartao>
 
         <Cartao
-          titulo="Cobertura do edital"
+          titulo="Cobertura por questões"
           vazio={cob.totalItens === 0 ? 'O plano não tem itens de edital.' : undefined}
           nota={`Cobertura por questões: o item conta quando tem pelo menos uma questão no Log, ligada pelo Tec × edital${cob.questoesSemItem ? `; ${cob.questoesSemItem} questões estão em tópicos sem item e não entram` : ''}. Estudado não é aprendido: “aprendido” exige acerto na meta com confiança.`}
         >
