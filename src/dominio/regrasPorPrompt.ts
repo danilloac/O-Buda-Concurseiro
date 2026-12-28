@@ -12,6 +12,8 @@ export interface ContextoRegras {
   cargo?: string
   /** Blocos que o plano já usa (ajuda a IA a usar os mesmos nomes). */
   blocos: string[]
+  /** Matérias do plano (só no "Por concurso"): a IA só preenche o nº de questões se o edital trouxer esse número. */
+  materias?: string[]
 }
 
 export function promptRegrasDoEdital(c: ContextoRegras): string {
@@ -19,6 +21,7 @@ export function promptRegrasDoEdital(c: ContextoRegras): string {
     c.concurso?.trim() && `Concurso: ${c.concurso.trim()}`,
     c.banca?.trim() && `Banca: ${c.banca.trim()}`,
     c.cargo?.trim() && `Meu cargo: ${c.cargo.trim()}`,
+    c.materias?.length && `Matérias do meu app (use exatamente estes nomes em "materias"): ${c.materias.join('; ')}`,
     c.blocos.length && `Blocos que meu app já usa (use estes nomes quando o edital tiver os mesmos grupos): ${c.blocos.join('; ')}`,
   ].filter(Boolean)
   return `Você vai ler o edital de um concurso público brasileiro que eu anexei (PDF ou texto) e dizer COMO A PONTUAÇÃO DA PROVA OBJETIVA É FEITA, num JSON que meu app de estudos vai ler.
@@ -28,11 +31,12 @@ O QUE PROCURAR NO EDITAL (só a prova objetiva; ignore discursiva, títulos e ou
 - Se uma questão errada anula uma certa (Cebraspe, certo/errado).
 - Nota mínima geral para ser aprovado (ampla concorrência).
 - Nota mínima de cada bloco, e quantas questões e qual peso cada bloco tem.
+- Total de questões de cada bloco. Se, e SÓ se, o edital disser quantas questões tem CADA MATÉRIA, informe em "materias"; o mais comum é o edital trazer só o total do bloco, e então "materias" fica [].
 - Corte próprio de cota (PcD, negros, indígenas, quilombolas), se o edital trouxer.
 
 REGRAS
 1. Para cada regra, copie em "trechos" o pedaço do edital que a sustenta, com o número do item ou da página (ex.: "item 10.4: …"). Sem trecho, não há regra.
-2. O que o edital NÃO disser deve ser null (ou ficar de fora). Não suponha, não use o costume da banca e não complete com o que é "normal".
+2. O que o edital NÃO disser deve ser null (ou ficar de fora). Não suponha, não use o costume da banca e não complete com o que é "normal". Isso vale em especial para as questões por matéria. O número de questões por matéria é opcional: preencha "materias" só quando o edital trouxer esse número (com o trecho em "trechos.materias"); se trouxer apenas o total do bloco, deixe "materias": [] e não invente nem divida você mesmo (meu app prevê a divisão pelas provas anteriores e marca como previsão).
 3. Notas na escala de 0 a 10. Se o edital pede 60% dos pontos, escreva 6; se pede 50 pontos de 100, escreva 5.
 4. "formula": "blocos" ou "pontos". "erradaAnulaCerta": true ou false (null se o edital não diz).
 5. "cota": { "nome": "PcD", "nota": 5 } ou null.
@@ -50,7 +54,9 @@ Responda SOMENTE com o JSON abaixo, preenchido, dentro de um bloco \`\`\`json. S
     { "nome": "Conhecimentos Gerais", "questoes": 20, "peso": 1, "minimo": 4 },
     { "nome": "Conhecimentos Específicos", "questoes": 40, "peso": 3, "minimo": 5 }
   ],
+  "materias": [],
   "trechos": {
+    "materias": { },
     "formula": "item 10.2: …",
     "erradaAnulaCerta": null,
     "notaMinima": "item 10.5: …",
@@ -82,6 +88,8 @@ export interface LeituraRegras {
   /** Regras do edital que o app não sabe calcular. */
   naoCalculaveis: string[]
   avisos: string[]
+  /** Questões por matéria que o edital informou (com trecho). Vazio = o edital só traz o total do bloco. */
+  materias: { nome: string; questoes: number; trecho: string }[]
 }
 
 export type ResultadoRegras = { ok: true; leitura: LeituraRegras } | { ok: false; erros: string[] }
@@ -208,10 +216,29 @@ export function lerRegrasPorPrompt(bruto: string, atual: RegrasNota): ResultadoR
     if (mexeu) patch.blocos = out
   } else naoInformado.push('Questões, peso e mínimo dos blocos')
 
+  const materias: LeituraRegras['materias'] = []
+  const lm = campo(raiz, 'materias')
+  const trechosMat = ehObj(trechos) ? campo(trechos, 'materias') : undefined
+  if (Array.isArray(lm)) {
+    for (const m of lm) {
+      if (!ehObj(m)) continue
+      const nome = texto(campo(m, 'nome', 'materia'))
+      const q = numero(campo(m, 'questoes'))
+      if (!nome || q === undefined || Number.isNaN(q) || q <= 0) continue
+      const trecho = ehObj(trechosMat) ? texto(campo(trechosMat, nome)) || texto(Object.entries(trechosMat).find(([kk]) => semAcentoNome(kk) === semAcentoNome(nome))?.[1]) : ''
+      const proprio = texto(campo(m, 'trecho'))
+      if (!trecho && !proprio) {
+        avisos.push(`${nome}: a IA deu ${Math.round(q)} questões sem citar o trecho do edital; não vou usar (o app prevê pelas provas).`)
+        continue
+      }
+      materias.push({ nome, questoes: Math.round(q), trecho: trecho || proprio })
+    }
+  }
+
   const nc = campo(raiz, 'naoCalculaveis', 'naoSuportadas')
   const naoCalculaveis = Array.isArray(nc) ? nc.map(texto).filter(Boolean) : []
 
-  if (!mudancas.length && !iguais.length && !naoCalculaveis.length)
+  if (!mudancas.length && !iguais.length && !naoCalculaveis.length && !materias.length)
     return { ok: false, erros: ['A resposta não trouxe nenhuma regra que eu reconheça. Confira se colou o JSON inteiro e se a IA achou as regras no edital.'] }
-  return { ok: true, leitura: { patch, mudancas, iguais, naoInformado, naoCalculaveis, avisos } }
+  return { ok: true, leitura: { patch, mudancas, iguais, naoInformado, naoCalculaveis, avisos, materias } }
 }

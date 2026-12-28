@@ -19,6 +19,9 @@ import { provaDoPlano } from './cartaoProva'
 import { diasEntre } from './datas'
 import { concursosDoEdital, noRecorte } from './edital'
 import { calcularNota, materiasDaObjetiva, regrasDe, type ResultadoNota } from './notaSimulada'
+import { criterioDoPlano } from './incidencia'
+import { provasDoEstado } from './importacao'
+import { incidenciaDasProvas } from './provasAnteriores'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import type { EstadoApp, Materia, PrioridadeConcurso, Prova, RegraBloco, RegrasNota } from './tipos'
 
@@ -30,7 +33,8 @@ export type OrigemQuestoes =
   | 'oficial' // informado pela pessoa como o do edital
   | 'estimado' // informado pela pessoa como estimativa
   | 'plano' // herdado do plano (ninguém confirmou para este concurso)
-  | 'restante' // o que sobra do total oficial do bloco, repartido pelos itens do edital
+  | 'provas' // previsão do app: o que sobra do total oficial do bloco, repartido pela proporção das provas anteriores importadas
+  | 'restante' // divisão provisória: o que sobra do total oficial do bloco, repartido pelos itens do edital (sem provas suficientes)
   | 'itens' // sem nenhum número: pela quantidade de itens do edital
 
 export interface QuadroMateria {
@@ -187,6 +191,45 @@ const ARRED = 1e-6
 
 const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
 
+/**
+ * Questões que as provas anteriores importadas cobraram em cada matéria, com mais peso para as do mesmo órgão, banca e
+ * cargo do concurso (e as mais recentes), pelo critério do plano. Só conta os itens do recorte do concurso.
+ * null = nenhuma prova contada (aí vale a divisão provisória pelos itens do edital). Atualiza sozinho a cada prova importada.
+ */
+export function previsaoPorMateria(e: EstadoApp, concurso: string, hoje: string): Map<string, number> | null {
+  const provas = provasDoEstado(e)
+  if (!provas.length) return null
+  const banca = provaDoConcurso(e, concurso, hoje)?.banca ?? ''
+  const base = criterioDoPlano(e, banca, hoje)
+  const criterio = { ...base, semelhanca: true, alvo: { ...base.alvo, banca: banca || base.alvo.banca } }
+  const r = incidenciaDasProvas(provas, criterio, hoje)
+  if (!r.usadas.length) return null
+  const porMateria = new Map<string, number>()
+  for (const i of noRecorte(e.editalItens, concurso)) {
+    const v = r.porItem.get(i.n) ?? 0
+    if (v > 0) porMateria.set(i.materiaId, (porMateria.get(i.materiaId) ?? 0) + v)
+  }
+  return porMateria.size ? porMateria : null
+}
+
+/** Reparte `total` (inteiro) em partes inteiras proporcionais aos pesos, somando exatamente `total` (maiores restos). */
+export function repartirInteiro(total: number, pesos: number[]): number[] {
+  const t = Math.max(0, Math.round(total))
+  const somaPesos = soma(pesos)
+  if (!pesos.length) return []
+  if (!(somaPesos > 0)) return pesos.map((_, i) => (i === 0 ? t : 0))
+  const exatos = pesos.map((p) => (t * p) / somaPesos)
+  const base = exatos.map(Math.floor)
+  let falta = t - soma(base)
+  const ordem = exatos.map((x, i) => ({ i, resto: x - Math.floor(x) })).sort((a, b) => b.resto - a.resto || a.i - b.i)
+  for (const { i } of ordem) {
+    if (falta <= 0) break
+    base[i] += 1
+    falta -= 1
+  }
+  return base
+}
+
 /** Regras do plano com as do concurso por cima, campo a campo. */
 export function regrasEfetivas(e: Pick<EstadoApp, 'notaSimulada' | 'quadros'>, concurso: string): RegrasNota {
   const base = regrasDe(e)
@@ -206,8 +249,9 @@ export function regrasEfetivas(e: Pick<EstadoApp, 'notaSimulada' | 'quadros'>, c
 
 /**
  * O quadro do concurso como a conta o usa, com a origem de cada número. Por bloco:
- *  - total oficial informado: as matérias informadas ficam como estão e o que sobra do total é repartido, pelos itens
- *    do edital, entre as que não foram informadas (o total do bloco nunca muda);
+ *  - total oficial informado: as matérias informadas ficam como estão e o que sobra do total é repartido, em números
+ *    inteiros, entre as que não foram informadas: pela proporção das provas anteriores (incidência do plano) e, sem
+ *    provas, pelos itens do edital. O total do bloco nunca muda e uma estimativa do app nunca vira conflito;
  *  - sem total: as matérias não informadas valem a quantidade de itens do edital (estimativa, marcada);
  *  - soma das matérias diferente do total oficial: vira conflito apontado, não é escondido.
  */
@@ -225,6 +269,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
 
   const conflitos: string[] = []
   const blocos: BlocoDoQuadro[] = []
+  let previsao: Map<string, number> | undefined
   for (const [nome, ms] of grupos) {
     const doConcurso = q?.regras?.blocos?.[nome]?.questoes ?? null
     const doPlano = planoRegras.blocos[nome]?.questoes ?? null
@@ -254,11 +299,17 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         conflito = `As matérias informadas somam ${fmt(somaInformada)} e passam do total de ${fmt(total)} do bloco ${nome}.`
         sobra = 0
       }
-      for (const r of resolvidas) {
-        if (informadas.has(r.materia.id)) continue
-        r.questoes = itensRestantes ? (sobra * r.itens) / itensRestantes : 0
-        r.origem = 'restante'
-      }
+      // Base da divisão: a incidência das provas anteriores (já filtrada e ponderada pelo critério do plano), só se TODAS as
+      // matérias que faltam têm contagem; senão, os itens do edital. O total do bloco nunca muda e o resultado é inteiro.
+      const faltam = resolvidas.filter((r) => !informadas.has(r.materia.id))
+      previsao ??= previsaoPorMateria(e, concurso, hoje) ?? new Map<string, number>()
+      const incid = faltam.map((r) => previsao!.get(r.materia.id) ?? 0)
+      const dasProvas = incid.every((x) => x > 0)
+      const partes = repartirInteiro(sobra, dasProvas ? incid : faltam.map((r) => r.itens))
+      faltam.forEach((r, k) => {
+        r.questoes = itensRestantes || dasProvas ? partes[k] : 0
+        r.origem = dasProvas ? 'provas' : 'restante'
+      })
     } else {
       for (const r of resolvidas) if (!informadas.has(r.materia.id)) r.questoes = r.itens
       if (total !== null && Math.abs(somaInformada - total) > ARRED) conflito = `As matérias somam ${fmt(somaInformada)} e o total do bloco ${nome} é ${fmt(total)}: confira o quadro.`
@@ -269,8 +320,12 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
 
   const regrasOrigem: OrigemDasRegras = q?.regras ? (q.regrasConfirmadas ? 'informadas' : 'hipotese') : 'plano'
   const pendencias: PendenciaDoConcurso[] = []
-  const semNumero = blocos.flatMap((b) => b.materias).filter((m) => m.origem === 'itens' || m.origem === 'restante' || m.origem === 'plano')
-  if (semNumero.length) pendencias.push({ acao: 'quadro', texto: `${semNumero.length} ${semNumero.length === 1 ? 'matéria sem' : 'matérias sem'} número de questões confirmado para ${concurso}: ficam estimadas pelos itens do edital.` })
+  const semNumero = blocos.flatMap((b) => b.materias).filter((m) => m.origem === 'itens' || m.origem === 'restante' || m.origem === 'provas' || m.origem === 'plano')
+  if (semNumero.length)
+    pendencias.push({
+      acao: 'quadro',
+      texto: `Questões por matéria são opcionais: o edital pode trazer só o total do bloco. ${semNumero.length} ${semNumero.length === 1 ? 'matéria está' : 'matérias estão'} com divisão estimada pelo app em ${concurso}, e a nota diz isso.`,
+    })
   for (const b of blocos) if (b.totalOrigem !== 'informado') pendencias.push({ acao: 'quadro', texto: b.totalOrigem === 'plano' ? `Total do bloco ${b.nome} vem do plano, não foi confirmado para ${concurso}.` : `Total de questões do bloco ${b.nome} não informado: vale a soma das matérias.` })
   if (regrasOrigem !== 'informadas') pendencias.push({ acao: 'regras', texto: regrasOrigem === 'hipotese' ? `As regras de pontuação de ${concurso} estão como hipótese, ainda não conferidas no edital.` : `As regras de pontuação de ${concurso} ainda não foram informadas: vale a regra do plano.` })
   if (!provaDoConcurso(e, concurso, hoje)?.data) pendencias.push({ acao: 'data', texto: `Data da prova de ${concurso} não informada.` })

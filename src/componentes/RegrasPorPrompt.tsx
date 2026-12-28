@@ -2,10 +2,24 @@ import { useMemo, useRef, useState } from 'react'
 import { useAoAbrir } from './useAoAbrir'
 import { useCopiar } from './central/useCopiar'
 import { lerRegrasPorPrompt, promptRegrasDoEdital, type LeituraRegras } from '../dominio/regrasPorPrompt'
+import { semAcentoNome } from '../dominio/notaSimulada'
 import type { RegrasNota } from '../dominio/tipos'
 
 /** Folha "Preencher por prompt": copia o prompt, recebe a resposta da IA, mostra a prévia e aplica. */
-export function RegrasPorPrompt({ regras, blocos, fechar, aplicar }: { regras: RegrasNota; blocos: string[]; fechar: () => void; aplicar: (p: Partial<RegrasNota>) => void }) {
+export function RegrasPorPrompt({
+  regras,
+  blocos,
+  materias,
+  fechar,
+  aplicar,
+}: {
+  regras: RegrasNota
+  blocos: string[]
+  /** Só no "Por concurso": matérias do plano, para a IA devolver as questões por matéria quando o edital as trouxer. */
+  materias?: { id: string; nome: string }[]
+  fechar: () => void
+  aplicar: (p: Partial<RegrasNota>, materias?: { id: string; questoes: number }[]) => void
+}) {
   const caixa = useRef<HTMLDivElement>(null)
   useAoAbrir(caixa, fechar)
   const [resposta, setResposta] = useState('')
@@ -14,7 +28,7 @@ export function RegrasPorPrompt({ regras, blocos, fechar, aplicar }: { regras: R
   const [verPrompt, setVerPrompt] = useState(false)
   const [cargo, setCargo] = useState('')
   const { estado, copiar } = useCopiar()
-  const prompt = useMemo(() => promptRegrasDoEdital({ cargo, blocos }), [cargo, blocos])
+  const prompt = useMemo(() => promptRegrasDoEdital({ cargo, blocos, materias: materias?.map((m) => m.nome) }), [cargo, blocos, materias])
 
   const conferir = () => {
     const r = lerRegrasPorPrompt(resposta, regras)
@@ -26,7 +40,10 @@ export function RegrasPorPrompt({ regras, blocos, fechar, aplicar }: { regras: R
     setErros([])
     setLeitura(r.leitura)
   }
-  const mudou = leitura ? leitura.mudancas.length > 0 : false
+  const porNome = (nome: string) => materias?.find((m) => semAcentoNome(m.nome) === semAcentoNome(nome))
+  const materiasLidas = leitura && materias ? leitura.materias.filter((m) => porNome(m.nome)) : []
+  const semPar = leitura && materias ? leitura.materias.filter((m) => !porNome(m.nome)) : []
+  const mudou = leitura ? leitura.mudancas.length > 0 || materiasLidas.length > 0 : false
 
   return (
     <div className="folha-fundo centro" onClick={fechar}>
@@ -101,6 +118,24 @@ export function RegrasPorPrompt({ regras, blocos, fechar, aplicar }: { regras: R
                 ))}
               </ul>
             )}
+            {materiasLidas.length > 0 && (
+              <>
+                <p>
+                  <b>Questões por matéria que o edital informa</b> (valem como oficiais; o resto do bloco o app prevê):
+                </p>
+                <ul className="regras-previa-lista">
+                  {materiasLidas.map((m) => (
+                    <li key={m.nome}>
+                      <b>{m.nome}</b>
+                      <span>{m.questoes} questões</span>
+                      <small className="discreto">Edital: {m.trecho}</small>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {semPar.length > 0 && <p className="discreto">Não reconheci estas matérias e deixei de fora: {semPar.map((m) => m.nome).join('; ')}.</p>}
+            {materias && leitura.materias.length === 0 && <p className="discreto">O edital só traz o total de cada bloco: as questões por matéria serão previstas pelas provas anteriores importadas.</p>}
             {leitura.iguais.length > 0 && <p className="discreto">Já estava igual: {leitura.iguais.join('; ')}.</p>}
             {leitura.naoInformado.length > 0 && <p className="discreto">O edital não informou (fica como está): {leitura.naoInformado.join('; ')}.</p>}
             {leitura.naoCalculaveis.length > 0 && (
@@ -127,7 +162,7 @@ export function RegrasPorPrompt({ regras, blocos, fechar, aplicar }: { regras: R
                   type="button"
                   className="botao"
                   onClick={() => {
-                    aplicar(leitura.patch)
+                    aplicar(leitura.patch, materiasLidas.map((m) => ({ id: porNome(m.nome)!.id, questoes: m.questoes })))
                     fechar()
                   }}
                 >

@@ -25,8 +25,9 @@ const ROTULO_ORIGEM: Record<OrigemQuestoes, string> = {
   oficial: 'oficial',
   estimado: 'estimado por você',
   plano: 'do plano, não confirmado',
-  restante: 'o que sobra do total oficial',
-  itens: 'estimado pelos itens do edital',
+  provas: 'previsão pelas provas anteriores',
+  restante: 'divisão provisória (sem provas): pelos itens do edital',
+  itens: 'provisório: sem total do bloco, vale a soma dos itens',
 }
 
 const lerNumero = (v: string): number | null => {
@@ -241,6 +242,9 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
         </div>
 
         <h3>Questões da prova</h3>
+        <p className="discreto">
+          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Sem provas, usa uma divisão provisória pelos itens do edital. Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
+        </p>
         {q.blocos.map((b) => (
           <fieldset key={b.nome} className="pc-bloco">
             <legend>{b.nome}</legend>
@@ -346,8 +350,15 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
           <RegrasPorPrompt
             regras={q.regras}
             blocos={q.blocos.map((b) => b.nome)}
+            materias={q.blocos.flatMap((b) => b.materias.map((m) => ({ id: m.materia.id, nome: m.materia.nome })))}
             fechar={() => setPorPrompt(false)}
-            aplicar={(p) => atualizar((e) => definirRegrasDoConcurso(e, concurso, p, true, 'Regras lidas do prompt e conferidas na prévia'))}
+            aplicar={(p, ms) =>
+              atualizar((e) => {
+                let x = Object.keys(p).length ? definirRegrasDoConcurso(e, concurso, p, true, 'Regras lidas do prompt e conferidas na prévia') : e
+                for (const m of ms ?? []) x = definirQuestoesDaMateria(x, concurso, m.id, m.questoes, 'oficial')
+                return x
+              })
+            }
           />
         )}
         <div className="campo">
