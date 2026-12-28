@@ -4,6 +4,7 @@ import { provasDoPlano } from './cartaoProva'
 import { assuntosDoEstado, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { type PrioridadeMateria } from './dominioMateria'
 import { raizes, resolvedorDeEquivalencias, sugerirItem } from './equivalencia'
+import { retornoPorHora } from './custoIntervencao'
 import { semAcento } from './importacao'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import { todosOsPlanos, type Cofre } from './planos'
@@ -407,7 +408,7 @@ export function comGanhoCompartilhado(
         if (!s) return a
         extraMateria.set(a.materiaId, (extraMateria.get(a.materiaId) ?? 0) + s.extra)
         const ganho = a.ganho + s.extra
-        return { ...a, ganho, porHora: ganho / (a.horas + a.custoReavaliacao), serve: s.concursos }
+        return { ...a, ganho, porHora: retornoPorHora(ganho, a.horasAteReavaliar), serve: s.concursos }
       }),
     })
   }
@@ -419,7 +420,7 @@ export function comGanhoCompartilhado(
       continue
     }
     const ganho = p.ganho + extra
-    novasPrioridades.set(id, { ...p, ganho, porHora: ganho / p.horas })
+    novasPrioridades.set(id, { ...p, ganho, porHora: retornoPorHora(ganho, p.horas) })
   }
   return { assuntos: novosAssuntos, prioridades: novasPrioridades }
 }
@@ -434,7 +435,7 @@ export interface LinhaRanking {
   em: { planoId: string; nome: string; n: number; estado: string; estimado: number; resolvidas: number; ganho: number }[]
   /** Soma dos ganhos pelo fator de cada concurso. */
   ganho: number
-  /** Esforço de referência, uma vez só. */
+  /** Horas até reavaliar, uma vez só. */
   horas: number
   porHora: number
   compartilhado: boolean
@@ -466,7 +467,7 @@ export function rankingDosConcursos(v: VisaoConcursos, hoje: string): LinhaRanki
           if (!o) continue
           vistos.add(nodo(q.id, m.n))
           em.push({ planoId: q.id, nome: q.nome, n: o.n, estado: o.dominio.estado, estimado: o.dominio.estimado, resolvidas: o.dominio.resolvidas, ganho: o.ganho * q.fator })
-          horas = Math.max(horas, o.horas)
+          horas = Math.max(horas, o.horasAteReavaliar)
           provisorio = provisorio || o.provisorio
         }
         if (!em.length) continue

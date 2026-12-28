@@ -9,6 +9,7 @@
 
 import { hojeISO } from './datas'
 import { assuntosDoEstado, type Assunto } from './dominioAssunto'
+import { concursosVivos } from './quadroConcurso'
 import type { EstadoApp } from './tipos'
 
 export const VERSAO_CENTRAL = 1
@@ -161,22 +162,27 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
 
   // 0. a população comparada e o que é igual dos dois lados
   const mesmoQuadro = fotoDoQuadroEDasRegras(antes) === fotoDoQuadroEDasRegras(depois)
-  if (saiu.length || entrou.length || !mesmoQuadro) {
+  const mudouQuadro = !mesmoQuadro
+  // O ganho tem dois modos: um quadro só para o plano, ou um por concurso (ver `concursosVivos`). Trocar de modo muda a escala
+  // dos pontos (a soma passa a ser ponderada por concurso), então os pontos de antes e de depois deixam de ser comparáveis.
+  const modoMudou = (concursosVivos(antes, hoje) === null) !== (concursosVivos(depois, hoje) === null)
+  if (saiu.length || entrou.length || !mesmoQuadro || modoMudou) {
     linhas.push({
       tipo: 'escopo',
       titulo: 'População comparada',
       antes: `${a.assuntos.size} assuntos`,
       depois: `${d.assuntos.size} assuntos`,
-      motivo: `${comuns.length} em comum são comparados; ${entrou.length} novo${entrou.length === 1 ? '' : 's'} e ${saiu.length} retirado${saiu.length === 1 ? '' : 's'} aparecem à parte. Quadro de questões e regras da nota: ${mesmoQuadro ? 'iguais antes e depois' : 'mudaram, e isso também mexe no ganho'}.`,
+      motivo: `${comuns.length} em comum são comparados; ${entrou.length} novo${entrou.length === 1 ? '' : 's'} e ${saiu.length} retirado${saiu.length === 1 ? '' : 's'} aparecem à parte. Quadro de questões e regras da nota: ${mesmoQuadro ? 'iguais antes e depois' : 'mudaram, e isso também mexe no ganho'}.${modoMudou ? ' Atenção: com esta mudança o plano passa a calcular o ganho por concurso (antes era um quadro só para o plano); os pontos de antes e de depois estão em escalas diferentes e não são comparáveis.' : ''}`,
     })
   }
 
   // 1. prioridade (parte do ganho potencial) de cada matéria, só dos assuntos que existem dos dois lados
+  // A parte de cada matéria é medida na população inteira de cada lado: tirar os assuntos novos do depois (ou os retirados do
+  // antes) faria a matéria que ganhou o item parecer encolher e as outras, que não mudaram, parecerem crescer.
   const ganhoPorMateria = (e: { assuntos: Map<string, Assunto> }) => {
     const m = new Map<string, number>()
     let total = 0
-    for (const k of comuns) {
-      const x = e.assuntos.get(k)!
+    for (const x of e.assuntos.values()) {
       m.set(x.materiaId, (m.get(x.materiaId) ?? 0) + x.ganho)
       total += x.ganho
     }
@@ -186,7 +192,13 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
   const gd = ganhoPorMateria(d)
   const materias = new Set([...ga.m.keys(), ...gd.m.keys()])
   const parte = (g: Map<string, number>, total: number, id: string) => (total > 0 ? (g.get(id) ?? 0) / total : 0)
+  const tocadas = new Set([...entrou, ...saiu].map((x) => x.materiaId))
+  const porItens = (id: string) => depois.materias.find((m) => m.id === id)?.questoesProva === null
   const motivoDaMateria = (id: string, subiu: boolean): string | undefined => {
+    // Matéria sem número oficial de questões: a nota estima pelo nº de itens do edital. Um item a mais em outra matéria
+    // desloca essa estimativa, sem que o texto da retificação ou a prova tenham dito nada sobre esta matéria.
+    if (!tocadas.has(id) && porItens(id) && !mudouQuadro && (entrou.length || saiu.length))
+      return 'o texto não alterou esta matéria: a parte dela mudou porque o número de questões é estimado pelo nº de itens do edital e outra matéria ganhou ou perdeu itens (redistribuição da estimativa, não de incidência)'
     const mudancas: { texto: string; delta: number }[] = []
     for (const k of comuns) {
       const x = d.assuntos.get(k)!
@@ -271,7 +283,11 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
       titulo: 'Ganho potencial dos assuntos que já existiam',
       antes: `${pontos(ganhoComumAntes)} pts`,
       depois: `${pontos(ganhoComumDepois)} pts`,
-      motivo: alguemProvisorio ? 'mesmos assuntos nos dois lados; parte da mudança vem da divisão provisória entre os itens, não de evidência nova' : 'mesmos assuntos nos dois lados',
+      motivo: modoMudou
+        ? 'mesmos assuntos nos dois lados, mas o cálculo mudou de um quadro só para um por concurso: a diferença é de escala, não de prioridade'
+        : alguemProvisorio
+          ? 'mesmos assuntos nos dois lados; parte da mudança vem da divisão provisória entre os itens, não de evidência nova'
+          : 'mesmos assuntos nos dois lados',
     })
   }
   const ganhoNovos = soma(entrou)

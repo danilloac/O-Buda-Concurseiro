@@ -34,11 +34,12 @@ function base() {
 }
 
 describe('P1.1 motor: custo de reavaliação, faixa e versão do cálculo', () => {
-  it('o ganho por hora conta a reavaliação e traz faixa e versão', () => {
+  it('o ganho por hora divide pelas horas até reavaliar (teoria + reavaliação, sem a cota do ciclo) e traz faixa e versão', () => {
     const { e, id } = base()
     const beta = assuntosDoEstado(e, HOJE).get(id)!.assuntos.find((a) => a.n === 2)!
     expect(beta.custoReavaliacao).toBeGreaterThan(0)
-    expect(beta.porHora).toBeCloseTo(beta.ganho / (beta.horas + beta.custoReavaliacao), 9)
+    expect(beta.porHora).toBeCloseTo(beta.ganho / beta.horasAteReavaliar, 9)
+    expect(beta.horasAteReavaliar).toBeGreaterThan(beta.custoReavaliacao)
     expect(beta.porHoraFaixa.min).toBeLessThanOrEqual(beta.porHora)
     expect(beta.porHoraFaixa.max).toBeGreaterThanOrEqual(beta.porHora)
     expect(beta.versaoCalculo).toBe(VERSAO_PRIORIDADE)
