@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmtRelogio, minutosEstudados, mostrador, pausaTotalMs, progresso, type ModoFoco, type Relogio } from '../dominio/foco'
 import type { TipoFoco } from '../dominio/focoSessao'
 import type { SituacaoAviso } from './avisoFoco'
@@ -297,7 +297,7 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
             {r.modo !== 'pomodoro' && (
               <div className="foco-ajuste-linha">
                 <span>Meta da sessão</span>
-                <Passo valor={r.alvoMin} rotulo="meta" menos={() => ajustar('alvoMin', -5)} mais={() => ajustar('alvoMin', 5)} passo={5} />
+                <Passo valor={r.alvoMin} rotulo="meta" menos={() => ajustar('alvoMin', -1)} mais={() => ajustar('alvoMin', 1)} passo={1} />
               </div>
             )}
             {r.modo === 'pomodoro' && (
@@ -375,14 +375,57 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
 function Passo({ valor, rotulo, menos, mais, passo }: { valor: number; rotulo: string; menos: () => void; mais: () => void; passo: number }) {
   return (
     <div className="passo">
-      <button type="button" aria-label={`Menos ${passo} min de ${rotulo}`} onClick={menos}>
+      <BotaoRepete rotulo={`Menos ${passo} min de ${rotulo}`} acao={menos}>
         −
-      </button>
+      </BotaoRepete>
       <output>{valor} min</output>
-      <button type="button" aria-label={`Mais ${passo} min de ${rotulo}`} onClick={mais}>
+      <BotaoRepete rotulo={`Mais ${passo} min de ${rotulo}`} acao={mais}>
         +
-      </button>
+      </BotaoRepete>
     </div>
+  )
+}
+
+/** Botão que repete enquanto está segurado (e acelera): um toque muda 1 passo, segurar corre rápido. */
+function BotaoRepete({ rotulo, acao, children }: { rotulo: string; acao: () => void; children: ReactNode }) {
+  const acaoRef = useRef(acao)
+  acaoRef.current = acao
+  const timer = useRef<number | null>(null)
+  const parar = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => parar, [])
+  const iniciar = () => {
+    parar()
+    acaoRef.current()
+    let n = 0
+    const passo = () => {
+      acaoRef.current()
+      n++
+      timer.current = window.setTimeout(passo, n > 15 ? 40 : n > 6 ? 80 : 150)
+    }
+    timer.current = window.setTimeout(passo, 400)
+  }
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      onPointerDown={(ev) => {
+        ev.preventDefault()
+        iniciar()
+      }}
+      onPointerUp={parar}
+      onPointerLeave={parar}
+      onPointerCancel={parar}
+      onKeyDown={(ev) => {
+        if ((ev.key === 'Enter' || ev.key === ' ') && !ev.repeat) acaoRef.current()
+        if (ev.key === 'Enter' || ev.key === ' ') ev.preventDefault()
+      }}
+      onContextMenu={(ev) => ev.preventDefault()}
+    >
+      {children}
+    </button>
   )
 }
 
