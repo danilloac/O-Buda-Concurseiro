@@ -1,4 +1,5 @@
-import type { LogQuestao } from './tipos'
+import { resolvedorDeEquivalencias } from './equivalencia'
+import type { EstadoApp, LogQuestao } from './tipos'
 
 /**
  * Falsa aprendizagem e estagnação (seção 9.3, T21 e T38). Tudo conta, sem IA, e nunca afirma a causa.
@@ -93,4 +94,49 @@ export function sinalDeEstagnacao(linhas: L[], minutos: number | null): SinalEst
     return { ...comTaxas, estado: 'estagnado', frase: `Acerto em inéditas foi de ${Math.round(inicio * 100)}% para ${Math.round(fim * 100)}% em ${aval.length} avaliações e ${minutos} min. Sem melhora clara: troque o método (teoria direcionada, comparação de conceitos, questões comentadas ou cronometradas) e reavalie. Pode também ser dificuldade da amostra.` }
   }
   return { ...comTaxas, estado: 'progredindo', frase: `Acerto em inéditas subiu de ${Math.round(inicio * 100)}% para ${Math.round(fim * 100)}%.` }
+}
+
+export interface SinaisDaMateria {
+  mem: SinalMemorizacao
+  est: SinalEstagnacao
+}
+
+/** Sinais de uma matéria a partir do Log e das sessões do plano (só minutos de estudo da mesma matéria). */
+export function sinaisDaMateria(e: Pick<EstadoApp, 'log' | 'sessoes'>, materiaId: string): SinaisDaMateria {
+  const linhas = e.log.filter((l) => l.materiaId === materiaId)
+  const minutos = (e.sessoes ?? []).filter((s) => s.materiaId === materiaId).reduce((a, s) => a + s.minutos, 0)
+  return { mem: sinalDeMemorizacao(linhas), est: sinalDeEstagnacao(linhas, minutos > 0 ? minutos : null) }
+}
+
+/** Sinais de UM assunto do edital: só as linhas do Log (e as sessões) cujo tópico está ligado a ele. Evita misturar assuntos diferentes. */
+export function sinaisDoAssunto(e: EstadoApp, materiaId: string, n: number): SinaisDaMateria {
+  const resolver = resolvedorDeEquivalencias(e)
+  const doAssunto = (t: string) => resolver(materiaId, t).item?.n === n
+  const linhas = e.log.filter((l) => l.materiaId === materiaId && doAssunto(l.topico))
+  const minutos = (e.sessoes ?? []).filter((s) => s.materiaId === materiaId && s.topico.trim() && doAssunto(s.topico)).reduce((a, s) => a + s.minutos, 0)
+  return { mem: sinalDeMemorizacao(linhas), est: sinalDeEstagnacao(linhas, minutos > 0 ? minutos : null) }
+}
+
+/**
+ * Como os sinais mudam a ATIVIDADE (nunca a ordem do ganho de pontos): estagnação troca o método antes da reavaliação;
+ * possível memorização manda reavaliar só com inéditas. Devolve as atividades com o mesmo total de minutos mais o bloco
+ * de troca de método (10 min), que entra no custo do plano.
+ */
+export const MIN_TROCA_DE_METODO = 10
+
+export function ajustarAtividades<A extends { titulo: string; como: string; minutos: number }>(atividades: A[], s: SinaisDaMateria): { atividades: A[]; frases: string[] } {
+  const frases: string[] = []
+  let out = atividades
+  if (s.mem.estado === 'possivel' && out.length) {
+    const i = out.length - 1
+    out = out.map((a, k) => (k === i ? { ...a, como: `${a.como} Só questões inéditas: o acerto nas refeitas pode ser memorização.` } : a))
+    frases.push(s.mem.frase)
+  }
+  if (s.est.estado === 'estagnado' && out.length) {
+    const i = out.length - 1
+    const troca = { titulo: 'Trocar o método', como: 'O método até aqui não melhorou o acerto em inéditas. Mude: teoria direcionada, comparação de conceitos ou questões comentadas, em vez de repetir o mesmo.', minutos: MIN_TROCA_DE_METODO } as A
+    out = [...out.slice(0, i), troca, out[i]]
+    frases.push(s.est.frase)
+  }
+  return { atividades: out, frases }
 }

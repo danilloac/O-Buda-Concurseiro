@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { PrevistoXReal } from '../componentes/PrevistoXReal'
+import { ResultadoOficial } from '../componentes/ResultadoOficial'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { apagarSimulado, materiasNosSimulados, salvarSimulado, totaisSimulado } from '../dominio/agendadas'
 import { faixaAcerto, fmtPct } from '../dominio/log'
@@ -49,6 +50,7 @@ export function Simulados() {
           <IconeSomar /> Novo simulado
         </button>
       </header>
+      <ResultadoOficial />
       <IntroTela id="simulados" titulo="Como você vai na prova inteira">
         <p>Registre cada simulado com as questões e acertos por matéria. O app soma os pontos com o peso de cada bloco e mostra a evolução e onde você perde mais pontos.</p>
       </IntroTela>
