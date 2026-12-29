@@ -38,7 +38,7 @@ export interface MateriaRascunho {
   questoes: number | null // questões na prova (quadro de provas)
   peso: number // peso da questão (1 ou 2…)
   /** De onde veio `questoes`: 'edital' e 'digitado' ficam como estão; 'provas', 'itens' e 'plausivel' são sugestões do app (refeitas sozinhas). */
-  origemQuestoes?: 'edital' | 'digitado' | 'provas' | 'itens' | 'plausivel'
+  origemQuestoes?: 'edital' | 'digitado' | 'provas' | 'fraca' | 'itens' | 'plausivel'
   /** Matéria do app que recebe esta: id, '' = criar nova, ausente = automático (nome igual ou parecido). */
   vinculo?: string
   /** Para quais cargos o edital diz que é esta parte ("Para os cargos: A01 – Analista…"); '' = todos. */
@@ -528,23 +528,7 @@ export function aplicarQuadro(materias: MateriaRascunho[], quadro: Map<string, {
   return out
 }
 
-/** Reparte `total` (inteiro) em partes inteiras proporcionais aos pesos, somando exatamente `total` (maiores restos). */
-export function repartirInteiro(total: number, pesos: number[]): number[] {
-  const t = Math.max(0, Math.round(total))
-  const somaPesos = pesos.reduce((s, x) => s + x, 0)
-  if (!pesos.length) return []
-  if (!(somaPesos > 0)) return pesos.map((_, i) => (i === 0 ? t : 0))
-  const exatos = pesos.map((p) => (t * p) / somaPesos)
-  const base = exatos.map(Math.floor)
-  let falta = t - base.reduce((s, x) => s + x, 0)
-  const ordem = exatos.map((x, i) => ({ i, resto: x - Math.floor(x) })).sort((a, b) => b.resto - a.resto || a.i - b.i)
-  for (const { i } of ordem) {
-    if (falta <= 0) break
-    base[i] += 1
-    falta -= 1
-  }
-  return base
-}
+export { repartirInteiro } from './divisaoDoBloco'
 
 /** Peso relativo de cada matéria pela incidência (questões contadas) ou, sem ela, pelo nº de itens. */
 export function forcaDaMateria(m: MateriaRascunho): { valor: number; fonte: 'incidencia' | 'relevancia' | 'itens' } {
