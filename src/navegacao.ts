@@ -58,6 +58,7 @@ export const AREAS: Area[] = [
       { rota: '/raio-x', nome: 'Raio-X', descricao: 'Seu acerto em cada tópico, do pior ao melhor' },
       { rota: '/simulados', nome: 'Simulados', descricao: 'Provas completas e evolução' },
       { rota: '/nota-simulada', nome: 'Nota simulada', descricao: 'Sua nota na prova e o que mais a faria subir' },
+      { rota: '/eficacia-metodos', nome: 'Eficácia dos métodos', descricao: 'O que mudou no seu acerto depois de cada método de estudo' },
       { rota: '/historico', nome: 'Histórico', descricao: 'Sessões dia a dia e ciclos fechados' },
     ],
   },

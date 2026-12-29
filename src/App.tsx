@@ -29,6 +29,7 @@ import { Concursos } from './telas/Concursos'
 import { TecPlanilha } from './telas/TecPlanilha'
 import { Equivalencias } from './telas/Equivalencias'
 import { PerfilAprendizagem } from './telas/PerfilAprendizagem'
+import { EficaciaDosMetodos } from './telas/EficaciaDosMetodos'
 import { SeletorPlano } from './componentes/SeletorPlano'
 import {
   IconeAjuda,
@@ -87,6 +88,7 @@ const ELEMENTOS: Record<string, ReactNode> = {
   '/planos': <Planos />,
   '/equivalencias': <Equivalencias />,
   '/perfil-aprendizagem': <PerfilAprendizagem />,
+  '/eficacia-metodos': <EficaciaDosMetodos />,
   '/tec-planilha': <TecPlanilha />,
   '/configuracao': <Configuracao />,
   '/conta': <Conta />,
