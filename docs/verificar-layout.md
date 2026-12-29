@@ -49,7 +49,7 @@ Cada tela é conferida no topo e no fim da rolagem (é no fim que o relógio e o
 
 - Larguras: 320, 360, 390, 412, 768, 1024, 1280, 1440 e celular deitado (844 × 360).
 - Fonte do sistema a 130% e 200%: o script reescreve os `font-size` em px das folhas de estilo (como o Android faz com o texto).
-- Estados (montados com o código do app, em `montarSementes`): `padrao`, `foco-rodando`, `foco-pausado`, `foco-mesma-materia`, `recuperacao`, `dois-concursos`, `plano-em-espera`, `dia-sem-tempo`, `vazio`, `nomes-longos` (matéria, assunto, plano e concurso com mais de 100 caracteres).
+- Estados (montados com o código do app, em `montarSementes`): `padrao`, `foco-rodando`, `foco-pausado`, `foco-mesma-materia`, `recuperacao`, `dois-concursos`, `plano-em-espera`, `dia-sem-tempo`, `vazio`, `cartoes-novos` e `cartoes-novos-longos` (Baixa energia hoje ligada, duração da prova preenchida e dois simulados, um com resultado oficial: o script confere que "Baixa energia hoje", "Tempo durante a prova" e "Previsto × resultado" aparecem e acusa `cartao-ausente` se não), `nomes-longos` (matéria, assunto, plano e concurso com mais de 100 caracteres).
 - Aberturas: depois de cada tela, toca em cada botão (um por vez, sem os que apagam ou zeram dados) e confere de novo com a folha, o menu ou a janela aberta.
 
 ### Exceção marcada

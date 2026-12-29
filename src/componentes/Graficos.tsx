@@ -202,9 +202,9 @@ export function GraficoLinha({
           {pontos.map((p, i) => (
             <rect
               key={i}
-              x={x(i) - (passo || w) / 2}
+              x={Math.max(M.esq, x(i) - (passo || w) / 2)}
               y={M.topo}
-              width={passo || w}
+              width={Math.max(0, Math.min(M.esq + w, x(i) + (passo || w) / 2) - Math.max(M.esq, x(i) - (passo || w) / 2))}
               height={h}
               fill="transparent"
               tabIndex={0}
