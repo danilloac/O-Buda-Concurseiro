@@ -17,18 +17,20 @@ import {
   type OrigemQuestoes,
 } from '../dominio/quadroConcurso'
 import type { PrioridadeConcurso } from '../dominio/tipos'
+import { ComoFoiCalculado } from './ComoFoiCalculado'
 import { RegrasPorPrompt } from './RegrasPorPrompt'
 import { useAoAbrir } from './useAoAbrir'
 
 const ddmmaaaa = (iso: string) => (iso ? iso.split('-').reverse().join('/') : 'sem data')
 
 const ROTULO_ORIGEM: Record<OrigemQuestoes, string> = {
-  oficial: 'oficial',
-  estimado: 'estimado por você',
-  plano: 'do plano, não confirmado',
-  provas: 'previsão pelas provas anteriores',
-  restante: 'divisão provisória pelos itens do edital (nenhuma prova importada cobriu esta matéria)',
-  itens: 'provisório: sem total do bloco, vale a soma dos itens',
+  oficial: 'oficial (informado por você como do edital)',
+  estimado: 'ajuste manual seu',
+  plano: 'número antigo do plano, origem desconhecida (não confirmado)',
+  provas: 'previsto pelas provas anteriores completas',
+  restante: 'provisório: divisão igual do que sobra, nenhuma prova completa comprova (baixa confiança)',
+  desconhecido: 'sem total oficial do bloco: nenhuma quantidade é inventada',
+  itens: 'legado: pelos itens do edital (não é mais usado)',
 }
 
 const lerNumero = (v: string): number | null => {
@@ -317,7 +319,7 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                       key={`${m.materia.id}-${informado?.questoes ?? ''}-${informado?.origem ?? ''}`}
                       inputMode="numeric"
                       defaultValue={informado ? String(informado.questoes) : ''}
-                      placeholder={fmtQ(m.questoes)}
+                      placeholder={m.origem === 'desconhecido' ? '?' : fmtQ(m.questoes)}
                       onBlur={(ev) => {
                         const v = lerNumero(ev.target.value)
                         if (v === (informado?.questoes ?? null)) return
@@ -334,7 +336,12 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                         <option value="estimado">estimado por mim</option>
                       </select>
                     ) : (
-                      <span className="discreto pc-origem">{ROTULO_ORIGEM[m.origem]}</span>
+                      <span className="discreto pc-origem">
+                        {ROTULO_ORIGEM[m.origem]}
+                        {m.esperado != null && ` · expectativa ${m.esperado.toFixed(2).replace('.', ',')}`}
+                        {m.participacao != null && m.esperado == null && ` · participação ${Math.round(m.participacao * 100)}%`}
+                        {m.confianca && ` · confiança ${m.confianca === 'media' ? 'média' : m.confianca === 'provisoria' ? 'provisória' : m.confianca === 'nenhuma' ? 'sem base' : m.confianca}`}
+                      </span>
                     )}
                   </li>
                 )
@@ -349,6 +356,7 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                 {b.conflito}
               </p>
             )}
+            {b.dpq && <ComoFoiCalculado dpq={b.dpq} titulo={`(${b.nome})`} />}
           </fieldset>
         ))}
 

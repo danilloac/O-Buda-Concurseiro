@@ -48,7 +48,8 @@ import { fmtNota } from '../dominio/notaSimulada'
 import { centralDe, impactoDaAtualizacao } from '../dominio/central'
 import { aplicarRetificacao, compararEditais, promptDeRetificacao } from '../dominio/centralEdital'
 import { concursosDoPlano } from '../dominio/quadroConcurso'
-import { evidenciaDasProvas, EXPLICA_ORIGEM_QUESTOES, preencherQuadro, ROTULO_ORIGEM_QUESTOES } from '../dominio/sugestaoQuadro'
+import { evidenciaDasProvas, EXPLICA_ORIGEM_QUESTOES, preencherQuadro, resolverQuadro, ROTULO_ORIGEM_QUESTOES } from '../dominio/sugestaoQuadro'
+import { ComoFoiCalculado } from '../componentes/ComoFoiCalculado'
 import type { Cofre } from '../dominio/planos'
 import type { EstadoApp } from '../dominio/tipos'
 import { ImpactoLista } from '../componentes/central/ImpactoLista'
@@ -765,15 +766,26 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
   }, [assinatura, fonte, provas, materias.map((m) => `${m.questoes}|${m.origemQuestoes}`).join(',')])
 
   const muda = (nome: string, patch: Partial<MateriaRascunho>) => mudar(materias.map((m) => (m.nome === nome ? { ...m, ...patch } : m)))
-  const sugeridas = materias.filter((m) => m.origemQuestoes === 'provas' || m.origemQuestoes === 'fraca' || m.origemQuestoes === 'itens' || m.origemQuestoes === 'plausivel').length
+  const sugeridas = materias.filter((m) => m.origemQuestoes === 'provas' || m.origemQuestoes === 'fraca' || m.origemQuestoes === 'neutro').length
+  const detalhes = useMemo(() => resolverQuadro(materias, { fonte, r, provas }).blocos, [materias, fonte, r, provas])
+  const semTotal = detalhes.filter((d) => d.total === null && d.bloco && materias.some((m) => m.bloco === d.bloco && m.questoes === null))
+  const aplicarTotal = (nomeBloco: string, n: number) =>
+    mudar(
+      repartir(
+        materias,
+        materias.filter((m) => m.bloco === nomeBloco).map((m) => m.nome),
+        n,
+      ).map((m) => (m.bloco === nomeBloco ? { ...m, origemQuestoes: 'digitado' as const } : m)),
+    )
   const digitadas = materias.filter((m) => m.origemQuestoes === 'digitado').length
 
   return (
     <section className="cartao formulario">
       <h2>Quantas questões tem cada matéria?</h2>
       <p className="discreto">
-        Já deixei os números preenchidos. Vale primeiro o que o edital diz (quando ele dá só o total de um bloco, o app divide entre as matérias sozinho). O que o edital não diz,
-        o app prevê pelas provas anteriores já importadas (as de mesma banca e as mais recentes pesam mais) e, sem provas, sugere algo plausível pelos itens.
+        Já deixei preenchido o que dá para saber. Vale primeiro o que o edital diz (quando ele dá só o total de um bloco, o app divide entre as matérias sozinho). O que o edital não diz,
+        o app prevê pelas provas anteriores completas já importadas (as de mesma banca e as mais recentes pesam mais). Sem provas completas, a divisão é igual e marcada como provisória.
+        Se o edital não trouxe nem o total do bloco, o app não inventa números: ele mostra o que falta.
       </p>
       <p className="aviso-ok" role="note">
         O que está marcado como previsto, provisório ou sugestão é <b>só uma sugestão</b>: mude o número que quiser. O que você digitar não é mais alterado, e o resto do bloco se ajusta.
@@ -795,6 +807,22 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
           )}
         </div>
       )}
+
+      {semTotal.map((d) => (
+        <p key={d.bloco} className="aviso-ok" role="note">
+          Sem o total oficial de questões de <b>{d.bloco}</b>, o app não inventa quantidades.{' '}
+          {d.cenario ? (
+            <>
+              Cenário possível: <b>{d.cenario.total}</b> questões, como na prova “{d.cenario.prova}” (é uma hipótese sua, não dado do edital).{' '}
+              <button className="botao secundario pequeno" onClick={() => aplicarTotal(d.bloco, d.cenario!.total)}>
+                Usar {d.cenario.total} como cenário
+              </button>
+            </>
+          ) : (
+            <>Dados insuficientes. Use “Repartir um bloco à mão” com o total do edital, ou traga o edital por prompt.</>
+          )}
+        </p>
+      ))}
 
       {blocos.length > 0 && (
         <details className="repartir-detalhe">
@@ -844,7 +872,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
               <span className="discreto">
                 {m.itens.length} itens{m.bloco ? ` · ${m.bloco}` : ''}
               </span>
-              {m.origemQuestoes && <small className={`discreto origem-${m.origemQuestoes}`} title={EXPLICA_ORIGEM_QUESTOES[m.origemQuestoes]}>{ROTULO_ORIGEM_QUESTOES[m.origemQuestoes]}</small>}
+              {m.origemQuestoes && <small className={`discreto origem-${m.origemQuestoes}`} title={EXPLICA_ORIGEM_QUESTOES[m.origemQuestoes]}>{ROTULO_ORIGEM_QUESTOES[m.origemQuestoes]}{m.esperado != null ? ` · esperado ${m.esperado.toFixed(2).replace('.', ',')}` : m.participacao != null ? ` · participação ${Math.round(m.participacao * 100)}%` : ''}</small>}
               {doApp.length > 0 && (
                 <select
                   className={`tq-vinculo${vinc[mi] ? '' : ' nova'}`}
@@ -883,8 +911,9 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
         ))}
       </div>
       <p className="discreto">
-        {totalProva} questões no total{semNumero ? ` · ${semNumero} matéria(s) sem número usam o nº de itens do edital como peso` : ''}.
+        {totalProva} questões no total{semNumero ? ` · ${semNumero} matéria(s) sem número: o app não inventa, e o peso de estudo delas usa só a quantidade de itens` : ''}.
       </p>
+      {detalhes.filter((d) => d.dpq.provas.length > 0 || d.total !== null).map((d) => <ComoFoiCalculado key={d.bloco} dpq={d.dpq} titulo={d.bloco ? `(${d.bloco})` : ''} />)}
     </section>
   )
 }

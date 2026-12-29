@@ -101,10 +101,10 @@ describe('nota simulada', () => {
       giro: { numero: 2, inicio: '2026-11-28', ordem: [], marcacoes: {}, errosMin: 0 },
     } as Partial<EstadoApp>)
     const r = calcularNota(e, '2026-12-04')
-    expect(r.blocos[0].linhas.map((l) => l.questoes)).toEqual([30, 10])
+    expect(r.blocos[0].linhas.map((l) => l.questoes)).toEqual([20, 20]) // divisão igual provisória (motor DPQ), nunca pelos itens (3 x 1)
     expect(r.blocos[0].linhas[0].pct).toBeCloseTo(0.8)
     expect(r.nota).toBeCloseTo(8)
-    expect(r.notaPior).toBeCloseTo(6) // 24 de 40
+    expect(r.notaPior).toBeCloseTo(4) // 16 de 40
     expect(ondeRendeMais(r)[0].materia.id).toBe('a')
   })
 

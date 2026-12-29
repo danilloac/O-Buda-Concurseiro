@@ -86,7 +86,7 @@ export function mapaDoEstado(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'no
   const materias = rascunhoDoEstado(e as EstadoApp).materias
   // Matéria com questões na prova mas sem itens do edital não vem no rascunho; entra aqui para o total bater com a Nota simulada.
   for (const x of est.materias.values()) {
-    if (x.questoes > 0 && !x.baseEhItens && !materias.some((m) => m.nome === x.materia.nome)) materias.push({ nome: x.materia.nome, bloco: x.bloco, itens: [], questoes: x.questoes, peso: x.peso })
+    if (x.questoes > 0 && !materias.some((m) => m.nome === x.materia.nome)) materias.push({ nome: x.materia.nome, bloco: x.bloco, itens: [], questoes: x.questoes, peso: x.peso })
   }
   return mapaDePontos(materias, est)
 }
