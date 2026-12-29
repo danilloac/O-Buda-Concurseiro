@@ -2,7 +2,7 @@ import { somarDias as addDias } from './evolucao'
 import { agendarRevisoes } from './agendadas'
 import { assuntosDoEstado, pontuacao, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { infoDaCausa, intervencaoDaTag, resumoDasCausas, sugestoesDeCausa, tagsDe, type SugestaoDeCausa } from './causasErros'
-import { resolvedorDeEquivalencias } from './equivalencia'
+import { resolvedorDeEquivalencias, topicosDoTec } from './equivalencia'
 import { MIN_DIAGNOSTICO, QUESTOES_CONFIANCA_MEDIA } from './dominioMateria'
 import { ganhoProvavel, type GanhoProvavel } from './ganhoProvavel'
 import { retornoPorHora } from './custoIntervencao'
@@ -288,6 +288,41 @@ export function minutosFeitosDoPlano(e: EstadoApp, p: Pick<PlanoRecuperacao, 'ma
     if (resolver(s.materiaId, s.topico).item?.n === p.n) min += s.minutos
   }
   return min
+}
+
+/** Piso do que falta de um plano ao medir o retorno: evita que um plano quase pronto dispare o ganho por hora. */
+const MIN_RESTANTE_PLANO = 10
+
+/**
+ * Retorno do que FALTA nos planos que a pessoa já segue: ganho ÷ minutos restantes do plano. O assunto com plano em andamento
+ * compete pelo mesmo critério dos demais (ganho de pontos por hora), só que pelo custo que ainda resta, então um plano quase
+ * pronto tende a continuar e perde a vez quando outro assunto rende mais. Não muda a ordem entre as matérias nem o tempo do dia.
+ */
+export function comRetornoDoPlano(e: EstadoApp, porMateria: Map<string, AssuntosDaMateria>, planos: PlanoRecuperacao[]): Map<string, AssuntosDaMateria> {
+  const seguidos = new Map(planos.filter((p) => p.progresso && !p.recusado).map((p) => [p.chave, p]))
+  if (!seguidos.size) return porMateria
+  const out = new Map<string, AssuntosDaMateria>()
+  for (const [id, d] of porMateria) {
+    out.set(id, {
+      ...d,
+      assuntos: d.assuntos.map((a) => {
+        const p = seguidos.get(chavePlano(a.materiaId, a.n))
+        if (!p) return a
+        const restante = Math.max(MIN_RESTANTE_PLANO, p.minutos - minutosFeitosDoPlano(e, p))
+        return { ...a, porHora: retornoPorHora(a.ganho, restante / 60) }
+      }),
+    })
+  }
+  return out
+}
+
+/** Tópico para registrar o estudo do plano: o do Tec que já aponta para o assunto, ou o próprio nome do assunto. */
+export function topicoDoPlano(e: EstadoApp, p: Pick<PlanoRecuperacao, 'materiaId' | 'n' | 'item'>): string {
+  const resolver = resolvedorDeEquivalencias(e)
+  const tec = topicosDoTec(e)
+    .filter((t) => t.materiaId === p.materiaId && resolver(t.materiaId, t.topico).item?.n === p.n)
+    .sort((a, b) => b.resolvidas - a.resolvidas)[0]
+  return tec?.topico ?? p.item
 }
 
 /** Começa a seguir o plano: as questões do assunto passam a contar para a reavaliação a partir de hoje. */
