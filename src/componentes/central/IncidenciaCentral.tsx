@@ -10,6 +10,7 @@ import type { TendenciaDoAssunto } from '../../dominio/tendencia'
 import { analiseDaIncidencia, type IncidenciaDoAssunto } from '../../dominio/incidencia'
 import { mapaDoEstado } from '../../dominio/mapaPontos'
 import { estruturaDaProva } from '../../dominio/notaSimulada'
+import { ValidacaoEstatistica } from './ValidacaoEstatistica'
 
 const q = (v: number | null) => (v === null ? '—' : (Math.round(v * 10) / 10).toString().replace('.', ','))
 const pc = (v: number) => `${Math.round(v * 100)}%`
@@ -126,6 +127,8 @@ export function IncidenciaCentral() {
           </select>
         </label>
       </section>
+
+      <ValidacaoEstatistica />
 
       {estado.materias
         .filter((m) => estado.editalItens.some((i) => i.materiaId === m.id))
