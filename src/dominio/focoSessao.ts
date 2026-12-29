@@ -77,6 +77,11 @@ export function tipoDoPreset(p: { alvo?: string; parte?: string }): TipoFoco {
   return 'nucleo'
 }
 
+/** Os dois presets são o mesmo item de estudo (mesma matéria e mesmo tipo, ou o caderno de erros)? */
+export function mesmoItemDeFoco(a: { alvo?: string; parte?: string }, b: { alvo?: string; parte?: string }): boolean {
+  return (a.alvo ?? '') === (b.alvo ?? '') && tipoDoPreset(a) === tipoDoPreset(b)
+}
+
 /** Tipos entre os quais dá para trocar no meio da sessão: só quando ela nasceu de uma matéria (erros e revisão geral não têm matéria para trocar). */
 export function tiposPossiveis(origem: { alvo?: string }, temCauda: boolean): TipoFoco[] {
   if (!origem.alvo || origem.alvo === 'erros' || origem.alvo === 'revisao') return []

@@ -441,7 +441,7 @@ const lerPos = (): Pos | null => {
 }
 
 /** Pílula do relógio minimizado: aparece em qualquer tela; toque para voltar, arraste para posicionar (a posição fica guardada). */
-export function PilulaFoco({ foco, abrir }: { foco: TelaFoco; abrir: () => void }) {
+export function PilulaFoco({ foco, abrir, dispensar }: { foco: TelaFoco; abrir: () => void; dispensar: () => void }) {
   const m = mostrador(foco.relogio)
   const ref = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<Pos | null>(lerPos)
@@ -502,6 +502,27 @@ export function PilulaFoco({ foco, abrir }: { foco: TelaFoco; abrir: () => void 
         {fmtRelogio(m.ms)}
       </span>
       <span className="pf-nome" data-vl-ignorar="nome do usuario: ate 2 linhas na pilula; o nome inteiro fica no aria-label e na tela do foco">{foco.titulo}</span>
+      <span
+        role="button"
+        tabIndex={0}
+        className="pf-fechar"
+        aria-label={`Tirar o relógio de ${foco.titulo}`}
+        title="Tirar o relógio"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          dispensar()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            e.stopPropagation()
+            dispensar()
+          }
+        }}
+      >
+        ×
+      </span>
     </button>
   )
 }

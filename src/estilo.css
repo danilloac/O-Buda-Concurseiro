@@ -2883,3 +2883,12 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* Trocar o tipo de estudo no modo foco */
 .foco-obj-editar { margin-top: 4px; padding: 0; }
 .foco-tipos { flex-wrap: wrap; margin-top: var(--e2); }
+
+/* Relógio: botão de tirar na pílula, diálogo de troca e espaço entre as linhas do "Tempo disponível" */
+.pf-fechar { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: -6px; border-radius: 50%; font-size: 20px; line-height: 1; background: rgb(0 0 0 / 14%); cursor: pointer; }
+.pf-fechar:hover { background: rgb(0 0 0 / 26%); }
+.troca-relogio { padding: var(--e4); }
+.troca-relogio h2 { margin: 0 0 var(--e2); font-size: var(--t-lg, 18px); }
+.troca-acoes { display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e3); }
+.tenho-agora .atalhos { row-gap: var(--e2); }
+.tenho-agora .atalhos + .tenho-outro, .tenho-agora .atalhos + .atalhos, .tenho-agora .tenho-outro + .atalhos { margin-top: var(--e3); }

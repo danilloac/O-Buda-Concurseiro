@@ -1,3 +1,4 @@
+import { mesmoItemDeFoco } from '../dominio/focoSessao'
 import { emojiDoTitulo } from '../dominio/materias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -154,7 +155,7 @@ export const TEXTO_FASE = {
 export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const { estado } = useEstado()
   const { fila, pular, adiar, desfazerAdiar, adiadas, semDisp, linhas, fase, ritmos, prioridades, assuntos, planos, diagnosticos, aviso, reta } = useFilaDoDia()
-  const { iniciar, abrir, focoAberto } = useRegistrarSessao()
+  const { iniciar, abrir, focoPreset } = useRegistrarSessao()
   const { atualizar } = useEstado()
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
@@ -289,7 +290,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         )}
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x, topicoPlano))}>
-            <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
+            <IconePlay /> {focoPreset && mesmoItemDeFoco(focoPreset, presetDaFila(x, topicoPlano)) ? 'Voltar ao relógio' : 'Iniciar estudo'}
           </button>
           <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x, topicoPlano))}>
             <IconeSomar /> Já estudei
