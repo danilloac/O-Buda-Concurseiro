@@ -120,7 +120,7 @@ export function resumoDoPorQue(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGir
   })()
   if (rende) out.push('É das que mais rendem pontos agora.')
   const d = sugerido?.dominio ?? pr?.dominio
-  if (d && d.resolvidas > 0) out.push(`${sugerido ? `Em ${sugerido.item}` : 'Aqui'} você acerta ${Math.round(d.estimado * 100)}%.`)
+  if (d && d.resolvidas > 0) out.push(`${sugerido ? `Em ${sugerido.item}` : 'Aqui'} você acerta ${Math.round((d.observado ?? d.estimado) * 100)}%.`)
   else if (sugerido) out.push(`Ainda não há questões em ${sugerido.item}: vale um diagnóstico.`)
   if (sugerido && planos?.get(chavePlano(sugerido.materiaId, sugerido.n))) out.push('Este assunto tem um plano de recuperação.')
   const r = ritmos.find((y) => y.materiaId === x.materiaId)
