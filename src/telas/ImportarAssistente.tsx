@@ -27,6 +27,7 @@ import {
   editarProvaDoRascunho,
   textoParaArvore,
   tirarProvaDoRascunho,
+  tirarTodasAsProvasDoRascunho,
   trechoAPartirDe,
   zerarContagensDoRascunho,
   type Contagem,
@@ -1043,7 +1044,17 @@ function PassoIncidencia({
 
       {((r.provas?.length ?? 0) > 0 || noPlano.length > 0) && (
         <section className="cartao formulario">
-          <h2>Provas anteriores ({(r.provas ?? []).length})</h2>
+          <div className="secao-titulo">
+            <h2>Provas anteriores ({(r.provas ?? []).length})</h2>
+            {(r.provas ?? []).length > 1 && (
+              <button
+                className="botao perigo pequeno"
+                onClick={() => window.confirm(`Retirar as ${(r.provas ?? []).length} provas deste rascunho? As questões delas saem da incidência dos itens.`) && mudarR(tirarTodasAsProvasDoRascunho(r))}
+              >
+                Retirar todas
+              </button>
+            )}
+          </div>
           <p className="discreto">
             Cada prova guarda concurso, órgão, cargo, banca, data, total de questões e fonte. Corrija o que a IA errou ou deixou em branco: depois, na tela{' '}
             <b>Pontos da prova</b>, dá para filtrar por banca, cargo e período e dar mais peso às provas recentes e parecidas com o seu concurso. Prova sem
