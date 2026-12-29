@@ -9,6 +9,7 @@ import { CONTEXTOS } from '../dominio/aprendizado/metodos'
 import { ESTADOS_PREFERENCIA, estadoDoMetodo, podeRecomendarSozinho } from '../dominio/aprendizado/perfil'
 import { PROTOCOLOS_BASE, protocoloPorId } from '../dominio/aprendizado/protocolos'
 import { eficaciaPorProtocolo, type LinhaDeEficacia } from '../dominio/aprendizado/intervencoes'
+import { montarPainel } from '../dominio/aprendizado/painel'
 import type { ContextoExecucao } from '../dominio/aprendizado/metodos'
 
 const EVIDENCIA: Record<string, string> = { 'sem-evidencia': 'sem evidência', provisoria: 'provisória', limitada: 'limitada', moderada: 'moderada', alta: 'alta' }
@@ -38,9 +39,8 @@ export function EficaciaDosMetodos() {
     () => eficaciaPorProtocolo(estado, { ...(materia ? { materiaId: materia } : {}), ...(contexto ? { contexto } : {}), ...(periodo !== '0' ? { de: somarDias(hoje, -Number(periodo)) } : {}) }),
     [estado, materia, contexto, periodo, hoje],
   )
-  const comparaveis = linhas.filter((l) => l.comparavel && l.deltaPp !== null).sort((a, b) => (b.retornoPpPorHora ?? -Infinity) - (a.retornoPpPorHora ?? -Infinity))
-  const demais = linhas.filter((l) => !comparaveis.includes(l))
-  const maxPp = Math.max(1, ...linhas.map((l) => Math.abs(l.deltaPp ?? 0)))
+  const painel = useMemo(() => montarPainel(linhas), [linhas])
+  const maxPp = painel.maxPp
   const usados = new Set(linhas.map((l) => l.protocoloId))
   const semDados = PROTOCOLOS_BASE.filter((p) => !p.arquivado && !usados.has(p.id))
   const sugestoes = semDados.filter((p) => p.etapas.every((e) => podeRecomendarSozinho(perfil, e.metodoId) || estadoDoMetodo(perfil, e.metodoId).estado === 'experimentar')).slice(0, 5)
@@ -105,15 +105,15 @@ export function EficaciaDosMetodos() {
         <h2>Ranking</h2>
         {total === 0 ? (
           <p className="discreto">Ainda sem dados: nenhuma tentativa de método foi registrada. Comece por um método sugerido no Hoje; o resultado aparece aqui depois que você resolver questões inéditas do assunto.</p>
-        ) : comparaveis.length < 2 ? (
+        ) : !painel.temRanking ? (
           <p className="discreto">Ainda não há tentativas válidas suficientes para comparar métodos entre si. Cada método precisa de pelo menos 3 tentativas válidas, cada uma com 10 questões inéditas antes e depois. Abaixo estão os dados que já existem, sem ranking.</p>
         ) : (
-          <ol className="lista-sem-marcador">{comparaveis.map(Linha)}</ol>
+          <ol className="lista-sem-marcador">{painel.ranking.map(Linha)}</ol>
         )}
-        {(comparaveis.length < 2 ? linhas : demais).length > 0 && (
+        {painel.semRanking.length > 0 && (
           <>
-            <h3>{comparaveis.length < 2 ? 'Dados até agora' : 'Ainda sem comparação'}</h3>
-            <ul className="lista-sem-marcador">{(comparaveis.length < 2 ? linhas : demais).map(Linha)}</ul>
+            <h3>{painel.temRanking ? 'Ainda sem comparação' : 'Dados até agora'}</h3>
+            <ul className="lista-sem-marcador">{painel.semRanking.map(Linha)}</ul>
           </>
         )}
         <p className="discreto">Áudio em paralelo com outra atividade nunca é comparado com estudo concentrado: aparecem em linhas separadas.</p>

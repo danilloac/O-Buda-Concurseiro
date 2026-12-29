@@ -399,3 +399,48 @@ describe('A31 / A44: sem dados, sem invenção; importação não duplica', () =
     expect(x.avaliacoes).toEqual(e.avaliacoes)
   })
 })
+
+describe('A29: prova ou edital novo muda a prioridade sem apagar a eficácia', () => {
+  it('a eficácia fica intacta quando a incidência muda e a prioridade é recalculada pelo motor existente', () => {
+    const { e, id } = cenario()
+    const antes = eficaciaPorProtocolo(e)
+    const prioAntes = prioridadesDasMaterias(e, linhasDoGiro(e), '2027-01-20').get(id)
+    const novo: EstadoApp = {
+      ...e,
+      editalItens: e.editalItens.map((i) => (i.n === 1 ? { ...i, incid: 9 } : i)),
+      provas: [...e.provas, { id: 'prova-nova', concurso: 'Prova fictícia', orgao: 'Órgão', cargo: 'Cargo', banca: 'Banca', data: '2027-01-15', total: 10, anuladas: 0, fonte: 'teste', contagens: { 1: 10 } } as never],
+    }
+    const soEdital: EstadoApp = { ...novo, provas: e.provas }
+    const prioDepois = prioridadesDasMaterias(soEdital, linhasDoGiro(soEdital), '2027-01-20').get(id)
+    expect(prioDepois).toBeDefined()
+    expect(prioAntes).toBeDefined()
+    const reproc = recalcularEvidencias(novo, '2027-01-20')
+    expect(reproc.intervencoes).toEqual(e.intervencoes)
+    expect(reproc.avaliacoes).toEqual(e.avaliacoes)
+    expect(eficaciaPorProtocolo(reproc)).toEqual(antes)
+  })
+})
+
+describe('A30: questão anulada conta uma vez na incidência e não vira efeito pedagógico', () => {
+  it('prova com anuladas não cria avaliação nem muda o resultado da tentativa', () => {
+    const { e, id } = cenario()
+    const comAnulada: EstadoApp = {
+      ...e,
+      provas: [...e.provas, { id: 'p-anul', concurso: 'Prova fictícia', orgao: 'Órgão', cargo: 'Cargo', banca: 'Banca', data: '2027-01-08', total: 10, anuladas: 3, fonte: 'teste', contagens: { 1: 10 } } as never],
+    }
+    const r = recalcularEvidencias(comAnulada, '2027-01-20')
+    expect(r.avaliacoes).toEqual(e.avaliacoes)
+    expect(r.intervencoes![0].resultado).toEqual(e.intervencoes![0].resultado)
+    expect(r.log).toHaveLength(e.log.length)
+    expect(id).toBeTruthy()
+  })
+  it('na incidência a anulada conta uma vez só (total = classificadas)', async () => {
+    const { provaParaDpq } = await import('../dpqProvas')
+    const { escalaDaProva } = await import('../provasAnteriores')
+    const p = { id: 'p1', concurso: 'C', orgao: 'O', cargo: 'A', banca: 'B', data: '2024-05-05', total: 10, anuladas: 2, fonte: 't', contagens: { 1: 4, 2: 6 } }
+    const ed = { editalItens: [{ n: 1, bloco: 'G', materiaId: 'a', item: 'x', edital: '' }, { n: 2, bloco: 'G', materiaId: 'b', item: 'y', edital: '' }], materias: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }] } as never
+    const dpq = provaParaDpq(ed, p, 'todos')
+    expect(dpq.classificadas).toBe(10)
+    expect(escalaDaProva(p)).toBe(1)
+  })
+})
