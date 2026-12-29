@@ -12,6 +12,8 @@ import { fichaVazia, oportunidadesDaProva, type ProvaAnterior } from './provasAn
 import { coberturaDaProva, situacaoDaClassificacao, textoDaCobertura } from './validacaoProva'
 import { solicitacoesDeDados } from './filaDeDados'
 import type { EstadoApp } from './tipos'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 function plano(id = 'a'): EstadoApp {
   const base = estadoInicial()
@@ -39,9 +41,9 @@ function importar(e: EstadoApp, texto: string): EstadoApp {
   for (const b of provasDoTexto(texto, fichaVazia())) {
     const previa = previaDaProva(atual, b.ficha, b.texto, 'teste', {}, b.erros)
     expect(previa.erros).toEqual([])
-    const prova = provaDaPrevia(atual, previa, {})
+    const prova = provaDaPrevia(atual, previa, {}, HOJE_TESTE)
     expect(prova).not.toBeNull()
-    atual = incorporarProva(atual, prova!, {}).estado
+    atual = incorporarProva(atual, prova!, { hoje: HOJE_TESTE }).estado
   }
   return atual
 }
@@ -106,13 +108,13 @@ describe('questões sem item, com nome', () => {
     const e0 = importar(plano(), PROVA_A)
     const cloud = chaveDoAssunto('Cloud computing')
     const imp = chaveDoAssunto('Improbidade administrativa')
-    const r = resolverAssuntos(e0, { [cloud]: { tipo: 'ligar', n: 3, textoItem: '', em: '2026-12-29' }, [imp]: { tipo: 'fora', em: '2026-12-29' } })
+    const r = resolverAssuntos(e0, { [cloud]: { tipo: 'ligar', n: 3, textoItem: '', em: '2026-12-29' }, [imp]: { tipo: 'fora', em: '2026-12-29' } }, HOJE_TESTE)
     const p = r.estado.provasAnteriores![0]
     expect(p.contagens[3]).toBe(7)
     expect(p.semClassificacao).toEqual({ ignoradas: 3, foraEscopo: 3, ambiguas: 0 })
     expect(assuntosNaoMapeados(r.estado).map((x) => x.assunto)).toEqual(['Lei de licitações'])
     expect(r.estado.editalItens.find((i) => i.n === 3)?.incid).toBe(7)
-    const volta = desfazerAssunto(r.estado, cloud)
+    const volta = desfazerAssunto(r.estado, cloud, HOJE_TESTE)
     expect(volta.estado.provasAnteriores![0].contagens[3]).toBe(5)
     expect(volta.estado.decisoesAssuntos?.[cloud]).toBeUndefined()
     expect(assuntosNaoMapeados(volta.estado).map((x) => x.assunto)).toContain('Cloud computing')
@@ -121,7 +123,7 @@ describe('questões sem item, com nome', () => {
   it('a escolha é lembrada nas próximas provas do plano', () => {
     const cloud = chaveDoAssunto('Cloud computing')
     let e = importar(plano(), PROVA_A)
-    e = resolverAssuntos(e, { [cloud]: { tipo: 'ligar', n: 3, textoItem: '', em: '2026-12-29' } }).estado
+    e = resolverAssuntos(e, { [cloud]: { tipo: 'ligar', n: 3, textoItem: '', em: '2026-12-29' } }, HOJE_TESTE).estado
     e = importar(e, PROVA_A.replace('TRT 18 | TRT 18', 'TRT 7 | TRT 7').replace('2023-02-12', '2024-09-01').replace('1.1: 4', '1.1: 5').replace('1.2: 3', '1.2: 2'))
     const nova = e.provasAnteriores![1]
     expect(nova.contagens[3]).toBe(7)
@@ -144,10 +146,10 @@ describe('questões sem item, com nome', () => {
     const g = assuntosNaoMapeados(e)
     const prompt = promptDeAssuntos(e, g)
     expect(prompt).toContain('A1 | Direito Administrativo | Improbidade administrativa | 3 questões')
-    const lido = lerRespostaAssuntos(e, '**A1**: fora\n- A2: 3.1\nA3: -\nA9: 1.1', g)
+    const lido = lerRespostaAssuntos(e, '**A1**: fora\n- A2: 3.1\nA3: -\nA9: 1.1', g, HOJE_TESTE)
     expect(Object.values(lido.escolhas).map((d) => d.tipo)).toEqual(['fora'])
     expect(lido.invalidos.length).toBe(2) // A2: 3.1 (código inexistente) e A9
-    const ok = lerRespostaAssuntos(e, 'A1: fora\nA2: 1.2\nA3: -', g)
+    const ok = lerRespostaAssuntos(e, 'A1: fora\nA2: 1.2\nA3: -', g, HOJE_TESTE)
     expect(Object.keys(ok.escolhas)).toHaveLength(2)
     expect(ok.deixados).toEqual([g[2].assunto])
   })
@@ -177,7 +179,7 @@ describe('aproveitar de outro plano mantém o nome do que ficou sem lugar', () =
   it('assunto sem lugar vai para a lista, pelo nome do edital de origem', () => {
     const origem = { ...plano('o'), editalItens: [...plano().editalItens, { n: 5, bloco: '', materiaId: 'mat-x', item: 'Ato administrativo e poder de polícia', edital: '' }], provasAnteriores: [{ id: 'p1', concurso: 'TRT 8', orgao: '', cargo: 'TI', banca: 'FCC', data: '2022-01-01', total: 10, anuladas: 0, fonte: 'x', contagens: { 1: 6, 5: 4 } } as ProvaAnterior] }
     const destino = plano('d')
-    const r = aproveitarProvas(destino, origem, [{ id: 'p1' }])
+    const r = aproveitarProvas(destino, origem, [{ id: 'p1' }], { hoje: HOJE_TESTE })
     expect(r.entraram).toBe(1)
     const lista = assuntosNaoMapeados(r.estado)
     expect(lista.map((x) => [x.assunto, x.questoes])).toEqual([['Ato administrativo e poder de polícia', 4]])
@@ -196,13 +198,13 @@ describe('o aviso de prova incompleta some quando nada fica pendente', () => {
       [chaveDoAssunto('Improbidade administrativa')]: { tipo: 'fora', em: '2026-12-29' },
       [chaveDoAssunto('Cloud computing')]: { tipo: 'ligar', n: 3, textoItem: '', em: '2026-12-29' },
       [chaveDoAssunto('Lei de licitações')]: { tipo: 'fora', em: '2026-12-29' },
-    }).estado
+    }, HOJE_TESTE).estado
     expect(incompleta(resolvido)).toBe(false)
     const c = coberturaDaProva(resolvido.provasAnteriores![0])
     expect(c.pendentes).toBe(0)
     expect(c.aceitas).toBe(6)
     expect(textoDaCobertura(c)).toContain('aceitas sem item')
-    const volta = desfazerAssunto(resolvido, chaveDoAssunto('Improbidade administrativa')).estado
+    const volta = desfazerAssunto(resolvido, chaveDoAssunto('Improbidade administrativa'), HOJE_TESTE).estado
     expect(incompleta(volta)).toBe(true)
   })
 
@@ -220,7 +222,7 @@ describe('o aviso de prova incompleta some quando nada fica pendente', () => {
 
   it('prova só em parte pendente continua avisando, com o número que falta', () => {
     const e0 = importar(plano(), PROVA_A)
-    const r = resolverAssuntos(e0, { [chaveDoAssunto('Improbidade administrativa')]: { tipo: 'fora', em: '2026-12-29' } }).estado
+    const r = resolverAssuntos(e0, { [chaveDoAssunto('Improbidade administrativa')]: { tipo: 'fora', em: '2026-12-29' } }, HOJE_TESTE).estado
     const s = situacaoDaClassificacao(r.provasAnteriores![0])
     expect(s.estado).toBe('incompleta')
     expect(s.motivos[0]).toContain('5 de 20')

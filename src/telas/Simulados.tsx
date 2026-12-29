@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { PrevistoXReal } from '../componentes/PrevistoXReal'
 import { ResultadoOficial } from '../componentes/ResultadoOficial'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { apagarSimulado, materiasNosSimulados, salvarSimulado, totaisSimulado } from '../dominio/agendadas'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import type { LinhaSimulado, Simulado } from '../dominio/tipos'
@@ -233,7 +234,7 @@ export function Simulados() {
 function FormSimulado({ inicial, fechar, salvar }: { inicial: Simulado | null; fechar: () => void; salvar: (s: Omit<Simulado, 'id'> & { id?: string }) => void }) {
   const { estado } = useEstado()
   const caixa = useRef<HTMLDivElement>(null)
-  const [data, setData] = useState(inicial?.data ?? hojeISO())
+  const [data, setData] = useState(inicial?.data ?? hojeDoApp())
   const [nomeSim, setNome] = useState(inicial?.nome ?? '')
   const [banca, setBanca] = useState(inicial?.banca ?? (estado.provas[0]?.banca || ''))
   const [tempo, setTempo] = useState(String(inicial?.tempoMin ?? ''))
@@ -268,7 +269,7 @@ function FormSimulado({ inicial, fechar, salvar }: { inicial: Simulado | null; f
           </label>
           <label className="campo">
             <span>Data</span>
-            <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} />
+            <input type="date" value={data} max={hojeDoApp()} onChange={(e) => setData(e.target.value)} />
           </label>
           <label className="campo">
             <span>Banca</span>

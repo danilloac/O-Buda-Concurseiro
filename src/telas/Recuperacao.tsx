@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { somarDias } from '../dominio/evolucao'
 import { SinaisEPrerequisitos } from '../componentes/SinaisEPrerequisitos'
 import { adiarRecuperacao, encerrarRecuperacao, iniciarRecuperacao, recusarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, type PlanoDiagnostico, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
@@ -22,7 +23,7 @@ const numH = (v: number) => num(v, v > 0 && v < 0.1 ? 3 : 2)
 
 function CartaoPlano({ p, materia }: { p: PlanoRecuperacao; materia: string }) {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const pr = PRIORIDADE[p.prioridade]
   const g = p.progresso
   const naRevisao = estaNaRevisao(estado.revisao, materia, p.item)
@@ -156,7 +157,7 @@ function CartaoDiagnostico({ p, materia }: { p: PlanoDiagnostico; materia: strin
 /** Planos de recuperação dos assuntos fracos que mais rendem pontos, ligados ao motor do Próximo. */
 export function Recuperacao() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const planos = useMemo(() => planosDeRecuperacao(estado, hoje), [estado, hoje])
   const diagnosticos = useMemo(() => planosDeDiagnostico(estado, assuntosDoEstado(estado, hoje)), [estado, hoje])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])

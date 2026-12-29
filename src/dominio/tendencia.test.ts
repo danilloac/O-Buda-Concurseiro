@@ -12,7 +12,6 @@ import { criterioPadrao, fichaVazia, incidenciaDasProvas, pesoDaProva, type Prov
 import { incorporarProva, previaDaProva, provaDaPrevia } from './centralProvas'
 import { rotuloDoAssunto } from './dominioAssunto'
 import type { EstadoApp, ItemEdital } from './tipos'
-
 const HOJE = '2026-12-28'
 
 // O que falta para o total, se a fixture não disser, é "fora do edital" (conta no denominador); só "ignoradas" não conta.
@@ -91,7 +90,7 @@ describe('teste 5: tendências opostas com a mesma incidência histórica', () =
   })
 
   it('o plano grava a previsão: parte e questões esperadas de B passam as de A, e o Próximo explica', () => {
-    const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio)
+    const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE)
     const incid = new Map(com.editalItens.map((i) => [i.n, i.incid ?? 0]))
     expect(incid.get(2)!).toBeGreaterThan(incid.get(1)!)
     const mapa = mapaDoEstado(com, HOJE)
@@ -99,7 +98,7 @@ describe('teste 5: tendências opostas com a mesma incidência histórica', () =
     const esp = (nome: string) => topicos.find((x) => x.texto === nome)?.esperado ?? 0
     expect(esp('Beta')).toBeGreaterThan(esp('Alfa'))
     // sem a recência (critério antigo) A e B são idênticos: é a tendência que separa os dois
-    const antigo = aplicarCriterioDasProvas(e, criterioPadrao())
+    const antigo = aplicarCriterioDasProvas(e, criterioPadrao(), HOJE)
     const ant = new Map(antigo.editalItens.map((i) => [i.n, i.incid ?? 0]))
     expect(ant.get(1)).toBe(ant.get(2))
   })
@@ -170,20 +169,20 @@ describe('critério por padrão: tendência só com base, e o que a pessoa escol
 
   it('estado antigo (incidência somada, sem recência) é refeito ao abrir e o recálculo é idempotente', () => {
     const { e } = plano(PROVAS_AB())
-    const antigo = aplicarCriterioDasProvas(e, criterioPadrao())
+    const antigo = aplicarCriterioDasProvas(e, criterioPadrao(), HOJE)
     expect(incidenciaDesatualizada(antigo, HOJE)).toBe(true)
-    const novo = aplicarCriterioDasProvas(antigo, criterioEfetivo(antigo.criterioProvas, antigo.provasAnteriores!, '', HOJE).criterio)
+    const novo = aplicarCriterioDasProvas(antigo, criterioEfetivo(antigo.criterioProvas, antigo.provasAnteriores!, '', HOJE).criterio, HOJE)
     expect(incidenciaDesatualizada(novo, HOJE)).toBe(false)
     // nenhuma prova nem contagem é perdida
     expect(novo.provasAnteriores).toEqual(antigo.provasAnteriores)
     // a pessoa que escolheu o critério antigo não é mexida
-    const escolhido = aplicarCriterioDasProvas(e, { ...criterioPadrao(), origem: 'usuario' })
+    const escolhido = aplicarCriterioDasProvas(e, { ...criterioPadrao(), origem: 'usuario' }, HOJE)
     expect(incidenciaDesatualizada(escolhido, HOJE)).toBe(false)
   })
 
   it('analiseDaIncidencia (Central) usa o mesmo critério e marca a previsão como ponderada', () => {
     const { e } = plano(PROVAS_AB())
-    const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio)
+    const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE)
     const a = analiseDaIncidencia(com, HOJE)
     expect(a.escopo.filtroAplicado).toBe(true)
     const A = a.assuntos.get(1)!
@@ -211,7 +210,7 @@ describe('teste 7: assunto novo no edital', () => {
     const { e, id } = plano(PROVAS_AB())
     const m = e.materias.find((x) => x.id === id)!
     const base = comVersoes(e, m.nome)
-    const com = aplicarCriterioDasProvas(base, criterioEfetivo(undefined, base.provasAnteriores!, '', HOJE).criterio)
+    const com = aplicarCriterioDasProvas(base, criterioEfetivo(undefined, base.provasAnteriores!, '', HOJE).criterio, HOJE)
     const delta = com.editalItens.find((i) => i.n === 4)!
     expect(delta.incid).toBeGreaterThan(0)
     const a = assuntosDoEstado(com, HOJE).get(id)!.assuntos.find((x) => x.n === 4)!
@@ -230,7 +229,7 @@ describe('teste 7: assunto novo no edital', () => {
 
   it('sem a retificação registrada não há como saber: nenhum assunto é chamado de novo', () => {
     const { e, id } = plano(PROVAS_AB())
-    const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio)
+    const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE)
     expect(assuntosDoEstado(com, HOJE).get(id)!.assuntos.some((x) => x.novo)).toBe(false)
     expect(tendenciaDoPlano(com, HOJE).novos.size).toBe(0)
   })
@@ -306,7 +305,7 @@ describe('teste 8: backtest temporal sem vazamento', () => {
 
   it('a soma prevista dos assuntos de uma matéria respeita o total da matéria no quadro de provas', () => {
     const { e, id } = plano(SERIE())
-    const com = aplicarCriterioDasProvas({ ...e, criterioProvas: { ...criterio, tendencia: 'ligado' } }, { ...criterio, tendencia: 'ligado' })
+    const com = aplicarCriterioDasProvas({ ...e, criterioProvas: { ...criterio, tendencia: 'ligado' } }, { ...criterio, tendencia: 'ligado' }, HOJE)
     const m = mapaDoEstado(com, HOJE).materias.find((x) => x.topicos.some((t) => t.texto === 'Alfa'))!
     const soma = m.topicos.reduce((s, t) => s + (t.esperado ?? 0), 0)
     expect(m.questoes).not.toBeNull()
@@ -345,7 +344,7 @@ describe('teste 20: da prova nova à recomendação do Hoje, sem reconectar nada
       log: [log(id, 'Alfa', 20, 10), log(id, 'Beta', 20, 10), log(id, 'Gama', 60, 58), log(id, 'Delta', 60, 58)],
       equivalencias: Object.fromEntries(['alfa', 'beta', 'gama', 'delta'].map((t, k) => [`${id}|${t}`, { n: k + 1, item: t, origem: 'manual' as const }])),
     }
-    e = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio)
+    e = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE)
     const ordem = (x: EstadoApp) => {
       const d = assuntosDoEstado(x, HOJE).get(id)!
       const por = (n: number) => d.assuntos.find((a) => a.n === n)!
@@ -400,7 +399,7 @@ describe('cobertura parcial não vira queda', () => {
     const { e } = plano(provas)
     const t = tendenciaDoPlano(e, HOJE)
     expect(t.porItem.get(1)!.ponderada!).toBeCloseTo(0.2, 6)
-    const com = aplicarCriterioDasProvas(e, criterioComTendencia())
+    const com = aplicarCriterioDasProvas(e, criterioComTendencia(), HOJE)
     const inc = new Map(com.editalItens.map((i) => [i.n, i.incid ?? 0]))
     expect(inc.get(1)! / inc.get(3)!).toBeCloseTo(12 / 42, 3)
     expect(incidenciaPrevista(provas, criterioComTendencia(), HOJE).ajustes.size).toBe(0)
@@ -425,8 +424,12 @@ describe('pós-correções etapa 2: peso por banca, cargo e órgão; recência c
     const semOrgao = pesoDaProva(prova('s', '2026-01-01', 50, {}, { banca: 'FCC', cargo: 'Analista TI', orgao: '' }), c, HOJE)
     expect(igual.semelhanca).toBe(1)
     expect(outraBanca.semelhanca).toBeLessThan(igual.semelhanca)
-    expect(nada.semelhanca).toBeCloseTo(0.25, 9)
-    expect(semOrgao.semelhanca).toBe(1) // órgão desconhecido não pune a prova
+    // Cargo incompatível (Médico × Analista TI): mesma regra do motor por matéria (peso 0 e a prova fica de fora), em vez do piso 0,25 antigo.
+    expect(nada.semelhanca).toBe(0)
+    expect(nada.incompativel).toBe(true)
+    // Órgão desconhecido: o motor por matéria não presume que seja o mesmo (0,6, conservador) e a incidência por assunto passou a usar a mesma regra.
+    expect(semOrgao.semelhanca).toBeCloseTo(0.6, 9)
+    expect(semOrgao.semelhanca).toBeGreaterThan(nada.semelhanca)
     expect(outraBanca.semelhanca).toBeGreaterThan(nada.semelhanca)
   })
 

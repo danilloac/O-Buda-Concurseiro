@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../../dados/Estado'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { provasDoEstado } from '../../dominio/importacao'
 import { rotuloDaProva } from '../../dominio/provasAnteriores'
 import { indiceDoEdital, promptDeReanalise } from '../../dominio/centralProvas'
@@ -37,14 +37,14 @@ export function QuestoesSemItem() {
 
   const materias = [...new Set(indice.itens.map((x) => x.materia))]
   const decisaoDe = (v: string): DecisaoDeAssunto | null => {
-    if (v === FORA) return { tipo: 'fora', em: hojeISO() }
+    if (v === FORA) return { tipo: 'fora', em: hojeDoApp() }
     const x = indice.itens.find((i) => String(i.item.n) === v)
-    return x ? { tipo: 'ligar', n: x.item.n, textoItem: x.item.item, em: hojeISO() } : null
+    return x ? { tipo: 'ligar', n: x.item.n, textoItem: x.item.item, em: hojeDoApp() } : null
   }
   const aplicarEscolhas = (mapa: Record<string, DecisaoDeAssunto>) => {
-    const r = resolverAssuntos(lerEstado(), mapa)
+    const r = resolverAssuntos(lerEstado(), mapa, hojeDoApp())
     if (!r.assuntos && !Object.keys(mapa).length) return
-    atualizar((e) => resolverAssuntos(e, mapa).estado)
+    atualizar((e) => resolverAssuntos(e, mapa, hojeDoApp()).estado)
     setAviso(r.assuntos ? `${r.assuntos} ${r.assuntos === 1 ? 'assunto resolvido' : 'assuntos resolvidos'} (${q(r.questoes)}). A escolha vale também para as próximas provas deste plano.` : 'Escolha guardada para as próximas provas deste plano.')
     setEscolhas({})
     setLido(null)
@@ -59,7 +59,7 @@ export function QuestoesSemItem() {
     }
     aplicarEscolhas(mapa)
   }
-  const conferir = () => setLido(lerRespostaAssuntos(lerEstado(), resposta, grupos))
+  const conferir = () => setLido(lerRespostaAssuntos(lerEstado(), resposta, grupos, hojeDoApp()))
   const nomeItem = (d: DecisaoDeAssunto) => (d.tipo === 'fora' ? 'Não está no meu edital' : `${indice.itens.find((x) => x.item.n === d.n)?.codigo ?? '?'} ${d.textoItem.slice(0, 80)}`)
   const selecionadas = grupos.filter((g) => escolhas[g.chave]).length
 
@@ -163,7 +163,7 @@ export function QuestoesSemItem() {
             {lembradas.map(([chave, d]) => (
               <li key={chave}>
                 <span><b>{chave}</b> → {nomeItem(d)}</span>
-                <button className="botao secundario pequeno" onClick={() => { atualizar((e) => desfazerAssunto(e, chave).estado); setAviso('Escolha desfeita: o assunto voltou para a lista.') }}>Desfazer</button>
+                <button className="botao secundario pequeno" onClick={() => { atualizar((e) => desfazerAssunto(e, chave, hojeDoApp()).estado); setAviso('Escolha desfeita: o assunto voltou para a lista.') }}>Desfazer</button>
               </li>
             ))}
           </ul>

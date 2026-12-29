@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { definirTipoDeDia, editarTipoDeDia, minutosDoTipo, NOME_DO_TIPO, tipoDeHoje, TIPOS_DE_DIA } from '../dominio/tiposDeDia'
 import type { TipoDeDia } from '../dominio/tipos'
 
@@ -9,7 +9,7 @@ const fmt = (min: number) => (min === 0 ? 'nenhuma atividade' : min >= 60 ? `${M
 /** Tipo de dia só para hoje (cheio, normal, tranquilo ou sem disponibilidade). Os minutos de cada tipo são editáveis. */
 export function TiposDeDia() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const atual = tipoDeHoje(estado, hoje)
   const [editando, setEditando] = useState(false)
   const escolher = (t: TipoDeDia) => atualizar((e) => (tipoDeHoje(e, hoje) === t ? { ...e, horasHoje: null } : definirTipoDeDia(e, t, hoje)))

@@ -11,7 +11,6 @@ import { calcularNota, estruturaDaProva } from './notaSimulada'
 import { criterioPadrao, filtroVazio, incidenciaDasProvas, motivoDeFora, type ProvaAnterior } from './provasAnteriores'
 import { definirQuestoesDaMateria, definirRegrasDoConcurso, estadoDoConcurso, notaDoConcurso, quadroResolvido } from './quadroConcurso'
 import type { EstadoApp, ItemEdital, Materia } from './tipos'
-
 // Regressão da auditoria técnica independente de 29/12/2026. Todos os dados são fictícios: nenhum backup real entra no repositório.
 
 const GERAIS = 'Conhecimentos Gerais'
@@ -284,7 +283,6 @@ describe('achado F: prova com data futura não é histórico', () => {
   it('a incidência por prova também deixa a prova futura de fora, com o motivo', () => {
     const p = { ...ficha('futura', '2027-06-01', { 1: 5 }), total: 5 }
     expect(motivoDeFora(p, filtroVazio(), HOJE)).toBe('futura')
-    expect(motivoDeFora(p, filtroVazio())).toBeNull() // sem data de referência a regra antiga vale
     const r = incidenciaDasProvas([p], criterioPadrao('FCC'), HOJE)
     expect(r.usadas).toHaveLength(0)
     expect(r.fora[0].motivo).toBe('futura')

@@ -17,7 +17,7 @@ import {
   previaDoReprocesso,
 } from '../../dominio/centralProvas'
 import type { ImpactoDaAtualizacao } from '../../dominio/central'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { provasDoEstado } from '../../dominio/importacao'
 import { criterioDoPlano } from '../../dominio/incidencia'
 import { provasQuePrecisamDeCorrecao, situacaoDaClassificacao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
@@ -36,7 +36,7 @@ const num = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ','
 export function ProvasCentral() {
   const { estado, lerEstado, atualizar } = useEstado()
   const provas = useMemo(() => provasDoEstado(estado), [estado])
-  const criterio = criterioDoPlano(estado)
+  const criterio = criterioDoPlano(estado, '', hojeDoApp())
   const [adicionando, setAdicionando] = useState(provas.length === 0)
   const [params] = useSearchParams()
   const [aproveitando, setAproveitando] = useState(params.get('aproveitar') === '1')
@@ -45,7 +45,7 @@ export function ProvasCentral() {
   const [comparar, setComparar] = useState<string[]>([])
   const [ultimo, setUltimo] = useState<{ titulo: string; impacto: ImpactoDaAtualizacao } | null>(null)
   const sobrepostas = useMemo(() => pares(provas), [provas])
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
 
   const aplicar = (titulo: string, f: (e: ReturnType<typeof lerEstado>) => { estado: ReturnType<typeof lerEstado>; impacto: ImpactoDaAtualizacao; erro?: string }) => {
     const r = f(lerEstado())
@@ -159,7 +159,7 @@ export function ProvasCentral() {
             {comLigacaoFraca.map(({ prova, n }) => (
               <li key={prova.id}>
                 <b>{rotuloDaProva(prova)}</b>: {n} {n === 1 ? 'assunto' : 'assuntos'}{' '}
-                <button className="botao secundario pequeno" onClick={() => atualizar((e) => tirarLigacoesFracas(e, prova.id))}>
+                <button className="botao secundario pequeno" onClick={() => atualizar((e) => tirarLigacoesFracas(e, prova.id, hojeDoApp()))}>
                   Tirar as ligações fracas
                 </button>
               </li>
@@ -203,7 +203,7 @@ export function ProvasCentral() {
       {provas.length > 0 && (
         <ul className="lista-provas">
           {provas.map((p) => {
-            const fora = motivoDeFora(p, criterio.filtro)
+            const fora = motivoDeFora(p, criterio.filtro, hojeDoApp())
             const escala = escalaDaProva(p)
             const situacao = situacaoDaProva(p)
             const classif = situacaoDaClassificacao(p)
@@ -319,7 +319,7 @@ function DetalheDaProva({
   const { estado } = useEstado()
   const { estado: copiado, copiar } = useCopiar()
   const classif = situacaoDaClassificacao(prova)
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [anuladas, setAnuladas] = useState(String(prova.anuladas))
   const [confirmar, setConfirmar] = useState(false)
   const [contagens, setContagens] = useState<Record<number, string>>(() => Object.fromEntries(Object.entries(prova.contagens).map(([n, q]) => [n, String(q)])))

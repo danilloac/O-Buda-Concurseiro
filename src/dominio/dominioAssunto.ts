@@ -1,4 +1,5 @@
 import { diasEntre } from './datas'
+import { comIncidenciaVigente } from './incidencia'
 import { juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, retencaoDeLinhas, velocidadeDe } from './sinaisDominio'
 import {
   dominioDeContagens,
@@ -157,7 +158,9 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   return out
 }
 
-export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
+export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
+  // A incidência por assunto vem da fonte única (as provas, pelo critério e pela data de hoje), não da foto gravada nos itens.
+  const e = comIncidenciaVigente(estadoBruto, hoje)
   const resolver = resolvedorDeEquivalencias(e)
   const meta = e.parametros.metaAcerto
   const naProva = pesosNaProva(e, hoje)

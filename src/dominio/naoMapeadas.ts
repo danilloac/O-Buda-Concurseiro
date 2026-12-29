@@ -13,7 +13,6 @@
 //    taxa na tendência), então os assuntos que caem deixam de parecer mais raros do que são;
 //  - pendente ou ignorada: segue “sem classificação”, fora do denominador (destino desconhecido).
 
-import { hojeISO } from './datas'
 import { comEvento } from './central'
 import { citamVersoesDiferentes, indiceDoEdital, recalcular } from './centralProvas'
 import { parecenca, provasDoEstado } from './importacao'
@@ -282,7 +281,7 @@ function mexer(e: EstadoApp, f: (p: ProvaAnterior, r: RestanteNomeado, i: number
 }
 
 /** Aplica as escolhas (assunto → item ou fora) a todas as provas do plano e lembra para as próximas. */
-export function resolverAssuntos(e: EstadoApp, escolhas: Record<string, DecisaoDeAssunto>): ResultadoDaResolucao {
+export function resolverAssuntos(e: EstadoApp, escolhas: Record<string, DecisaoDeAssunto>, hoje: string): ResultadoDaResolucao {
   const itens = new Set(e.editalItens.map((i) => i.n))
   const validas: Record<string, DecisaoDeAssunto> = {}
   for (const [k, d] of Object.entries(escolhas)) if (d.tipo === 'fora' || itens.has(d.n)) validas[k] = d
@@ -294,7 +293,7 @@ export function resolverAssuntos(e: EstadoApp, escolhas: Record<string, DecisaoD
   })
   if (!m.assuntos.size && !Object.keys(validas).length) return { estado: e, assuntos: 0, questoes: 0 }
   const base = { ...e, decisoesAssuntos: { ...(e.decisoesAssuntos ?? {}), ...validas } }
-  const depois = m.assuntos.size ? recalcular(base, m.provas) : base
+  const depois = m.assuntos.size ? recalcular(base, m.provas, hoje) : base
   const estado = comEvento(depois, {
     tipo: 'prova-corrigida',
     titulo: `Assuntos de prova resolvidos: ${m.assuntos.size}`,
@@ -306,12 +305,12 @@ export function resolverAssuntos(e: EstadoApp, escolhas: Record<string, DecisaoD
 }
 
 /** Volta um assunto resolvido para pendente e esquece a escolha. */
-export function desfazerAssunto(e: EstadoApp, chave: string): ResultadoDaResolucao {
+export function desfazerAssunto(e: EstadoApp, chave: string, hoje: string): ResultadoDaResolucao {
   const m = mexer(e, (_p, r) => (r.estado && r.estado.tipo !== 'ignorada' && chaveDoAssunto(r.assunto) === chave ? undefined : 'nada'))
   const { [chave]: _x, ...resto } = e.decisoesAssuntos ?? {}
   const base = { ...e, decisoesAssuntos: resto }
   if (!m.assuntos.size) return { estado: base, assuntos: 0, questoes: 0 }
-  return { estado: recalcular(base, m.provas), assuntos: m.assuntos.size, questoes: m.questoes }
+  return { estado: recalcular(base, m.provas, hoje), assuntos: m.assuntos.size, questoes: m.questoes }
 }
 
 /** Marca todos os pendentes como ignorados (continuam “sem classificação”; some da lista). */
@@ -364,7 +363,7 @@ export interface LeituraDasRespostas {
   semResposta: string[]
 }
 
-export function lerRespostaAssuntos(e: EstadoApp, resposta: string, grupos: AssuntoNaoMapeado[]): LeituraDasRespostas {
+export function lerRespostaAssuntos(e: EstadoApp, resposta: string, grupos: AssuntoNaoMapeado[], hoje: string): LeituraDasRespostas {
   const indice = indiceDoEdital(e)
   const escolhas: Record<string, DecisaoDeAssunto> = {}
   const deixados: string[] = []
@@ -383,9 +382,9 @@ export function lerRespostaAssuntos(e: EstadoApp, resposta: string, grupos: Assu
     const v = m[2].toLowerCase()
     if (/^[0-9]/.test(v)) {
       const x = indice.porCodigo.get(v)
-      if (x) escolhas[g.chave] = { tipo: 'ligar', n: x.item.n, textoItem: x.item.item, em: hojeISO() }
+      if (x) escolhas[g.chave] = { tipo: 'ligar', n: x.item.n, textoItem: x.item.item, em: hoje }
       else invalidos.push(`A${m[1]}: ${v} (código que não existe no edital)`)
-    } else if (v === 'fora') escolhas[g.chave] = { tipo: 'fora', em: hojeISO() }
+    } else if (v === 'fora') escolhas[g.chave] = { tipo: 'fora', em: hoje }
     else deixados.push(g.assunto)
   }
   const semResposta = grupos.filter((_, i) => !vistos.has(i + 1)).map((g) => g.assunto)

@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { retornoReal } from '../dominio/retornoReal'
 import { indicadoresDeEvolucao, LIMITES_INDICADORES, PERIODOS, type Comparacao, type Medida } from '../dominio/indicadores'
 
@@ -59,7 +60,7 @@ function Comp({ c, titulo, formato, sufixo, variacao, melhorSobe = true, nota, v
 
 export function Indicadores() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [dias, setDias] = useState<number>(30)
   const ind = useMemo(() => indicadoresDeEvolucao(estado, hoje, dias), [estado, hoje, dias])
   const retorno = useMemo(() => retornoReal(estado, hoje, dias), [estado, hoje, dias])

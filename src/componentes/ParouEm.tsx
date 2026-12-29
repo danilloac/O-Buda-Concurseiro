@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO, diasEntre } from '../dominio/datas'
+import { diasEntre } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 
 function quando(em: string, hoje: string) {
@@ -18,7 +19,7 @@ export function ParouEm({ materiaId, soLer, className = '' }: { materiaId?: stri
   const [texto, setTexto] = useState('')
   if (!materiaId) return null
   const p = pareiEmDe(estado, materiaId)
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const salvar = () => {
     atualizar((e) => definirPareiEm(e, materiaId, texto, hoje))
     setEditando(false)

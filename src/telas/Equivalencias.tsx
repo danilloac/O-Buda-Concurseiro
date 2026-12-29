@@ -5,7 +5,7 @@ import { IntroTela } from '../componentes/Ajuda'
 import { useEquivalencia } from '../componentes/TopicoTec'
 import { adicionarItemExtra, aplicarRespostaIA, definirEquivalencia, rejeitarSugestao, removerItemExtra, promptEquivalencias, ROTULO_SITUACAO, situacaoDaEquivalencia, topicosDoTec, type ConfiancaSugestao } from '../dominio/equivalencia'
 import { confirmarSugestoes as confirmarEscolhidas, pendenciasDoTec, sugestoesParaConfirmar, textoDoMotivo } from '../dominio/pendenciasTec'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { aplicarMapa, lerMapa, previaDoMapa } from '../dominio/mapaPlanilha'
 import type { EstadoApp } from '../dominio/tipos'
 
@@ -48,7 +48,7 @@ export function Equivalencias() {
     setAntes(null)
   }
 
-  const resumo = useMemo(() => pendenciasDoTec(estado, hojeISO()), [estado])
+  const resumo = useMemo(() => pendenciasDoTec(estado, hojeDoApp()), [estado])
   const [lote, setLote] = useState<string | null>(null)
   const [minimo, setMinimo] = useState<ConfiancaSugestao>('alta')
   const [previaLote, setPreviaLote] = useState(false)

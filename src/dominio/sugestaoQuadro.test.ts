@@ -6,8 +6,10 @@ import type { ProvaAnterior } from './provasAnteriores'
 import type { EstadoApp, ItemEdital, Materia } from './tipos'
 import { evidenciaDasProvas, preencherQuadro, resolverQuadro, type EvidenciaDasProvas } from './sugestaoQuadro'
 import { MATERIAS_TRT23, cofreTrt23, rascunhoTrt23 } from './cenarioTrt23.test.helpers'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
-const SEM_PROVAS: EvidenciaDasProvas = { provas: [] }
+const SEM_PROVAS: EvidenciaDasProvas = { provas: [], hoje: HOJE_TESTE }
 const mat = (nome: string, bloco: string, n: number): MateriaRascunho => ({ nome, bloco, itens: Array.from({ length: n }, (_, k) => ({ texto: `${nome} assunto ${k + 1}`, nivel: 1, relev: null, incid: 0 })), questoes: null, peso: 1 })
 const rasc = (materias: MateriaRascunho[], extra: Partial<Rascunho> = {}): Rascunho => ({ concurso: 'Concurso fictício', banca: 'FCC', data: '', materias, ...extra })
 const soma = (ms: MateriaRascunho[], bloco?: string) => ms.filter((m) => !bloco || m.bloco === bloco).reduce((s, m) => s + (m.questoes ?? 0), 0)
@@ -16,7 +18,7 @@ const de = (ms: MateriaRascunho[], nome: string) => ms.find((m) => m.nome === no
 describe('caso TRT 23 (FCC, Analista Judiciário, TI): prova de outra área ligada em parte, mesma prova em dois planos', () => {
   const { cofre, estado } = cofreTrt23()
   const r = rascunhoTrt23()
-  const ev = evidenciaDasProvas(r, estado, cofre)
+  const ev = evidenciaDasProvas(r, estado, cofre, HOJE_TESTE)
   const comTotais = rasc(r.materias, { regras: { blocos: { 'Conhecimentos Gerais': { questoes: 20, peso: 1, minimo: null }, 'Conhecimentos Específicos': { questoes: 40, peso: 2, minimo: null } } } })
 
   it('a mesma prova guardada em dois planos conta uma vez', () => {
@@ -109,7 +111,7 @@ describe('quadros publicados de TRT da FCC', () => {
     const cofre: Cofre = { atual, outros: [outro] }
     const r0 = rascunhoTrt23()
     const r = rasc(r0.materias, { regras: { blocos: { 'Conhecimentos Gerais': { questoes: 30, peso: 1, minimo: null }, 'Conhecimentos Específicos': { questoes: 30, peso: 2, minimo: null } } } })
-    const ev = evidenciaDasProvas(r, atual, cofre)
+    const ev = evidenciaDasProvas(r, atual, cofre, HOJE_TESTE)
     const o = preencherQuadro(r.materias, { fonte: '', r, provas: ev })
     expect([soma(o, 'Conhecimentos Gerais'), soma(o, 'Conhecimentos Específicos')]).toEqual([30, 30])
     // uma única prova completa: previsão marcada com confiança baixa e suavizada com o neutro (6); fica entre o neutro e a prova (10)

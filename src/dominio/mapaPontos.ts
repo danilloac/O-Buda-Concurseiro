@@ -1,4 +1,5 @@
 import { rascunhoDoEstado, type MateriaRascunho } from './importacao'
+import { comIncidenciaVigente } from './incidencia'
 import { partesDosItens, type FonteIncidencia } from './incidencia'
 import { maioresRestos } from './dpq'
 import { estruturaDaProva, type EstruturaProva } from './notaSimulada'
@@ -101,7 +102,7 @@ export function repartirInteiros(fracoes: number[], totalBruto: number): number[
 /** Mapa de pontos do plano, sobre a estrutura única da prova (mesmas questões, pesos e blocos da Nota simulada). */
 export function mapaDoEstado(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada' | 'provas' | 'parametros'> & Partial<EstadoApp>, hoje: string): MapaPontos {
   const est = estruturaDaProva(e, hoje)
-  const materias = rascunhoDoEstado(e as EstadoApp).materias
+  const materias = rascunhoDoEstado(comIncidenciaVigente(e, hoje) as EstadoApp).materias
   // Matéria com questões na prova mas sem itens do edital não vem no rascunho; entra aqui para o total bater com a Nota simulada.
   for (const x of est.materias.values()) {
     if (x.questoes > 0 && !materias.some((m) => m.nome === x.materia.nome)) materias.push({ nome: x.materia.nome, bloco: x.bloco, itens: [], questoes: x.questoes, peso: x.peso })

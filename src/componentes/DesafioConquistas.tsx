@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { concluirDesafio, criarDesafio, desafioAtual, desafioPerdido, progressoDoDesafio, trocarDesafio } from '../dominio/desafio'
 import { conquistas, GRUPOS, proximasConquistas, type Conquista } from '../dominio/conquistas'
 import { fmtPct } from '../dominio/log'
@@ -11,7 +11,7 @@ import { IconeCheck } from './Icones'
 /** Uma meta por ciclo, criada a partir do ponto mais fraco. */
 export function DesafioDoCiclo() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const d = desafioAtual(estado)
   const perdido = desafioPerdido(estado)
   const p = d ? progressoDoDesafio(estado, d, hoje) : null
@@ -128,7 +128,7 @@ function Barra({ c }: { c: Conquista }) {
 /** Marcos sóbrios, calculados do que já está registrado. */
 export function Conquistas() {
   const { estado } = useEstado()
-  const lista = conquistas(estado, hojeISO())
+  const lista = conquistas(estado, hojeDoApp())
   const feitas = lista.filter((c) => c.alcancada)
   const [aberto, setAberto] = useState(false)
   const [vistas, setVistas] = useState<string[] | null>(() => lerVistas())

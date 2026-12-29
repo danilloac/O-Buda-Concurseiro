@@ -12,7 +12,7 @@ import { impactoDaTendencia } from '../dominio/tendenciaImpacto'
 import { itensNovos, materiaDosItens } from '../dominio/itensNovos'
 import { ProvasDaPrevisao } from '../componentes/ProvasDaPrevisao'
 import { aplicarCriterioDasProvas, provasBancaDe, provasDoEstado } from '../dominio/importacao'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { concursosDoPlano } from '../dominio/quadroConcurso'
 import { mapaDoEstado } from '../dominio/mapaPontos'
 import { chaveItem, criterioPadrao, criteriosIguais, origemDoItem, type CriterioProvas, type FichaProva } from '../dominio/provasAnteriores'
@@ -21,7 +21,7 @@ import { chaveItem, criterioPadrao, criteriosIguais, origemDoItem, type Criterio
 export function PontosDaProva() {
   const { estado, atualizar } = useEstado()
   const provas = useMemo(() => provasDoEstado(estado), [estado])
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const salvo = useMemo(() => criterioDoPlano(estado, provasBancaDe(estado), hoje), [estado, hoje])
   const plano = useMemo(() => tendenciaDoPlano(estado, hoje), [estado, hoje])
   const [filtroTendencia, setFiltroTendencia] = useState('')
@@ -66,7 +66,7 @@ export function PontosDaProva() {
   }, [estado.editalItens, estado.materias, uso])
 
   const gravar = (f: (lista: ReturnType<typeof provasDoEstado>) => ReturnType<typeof provasDoEstado>) =>
-    atualizar((e) => aplicarCriterioDasProvas({ ...e, provasAnteriores: f(provasDoEstado(e)) }, criterioDoPlano(e, provasBancaDe(e), hojeISO())))
+    atualizar((e) => aplicarCriterioDasProvas({ ...e, provasAnteriores: f(provasDoEstado(e)) }, criterioDoPlano(e, provasBancaDe(e), hojeDoApp()), hojeDoApp()))
   const corrigir = (id: string, m: Partial<FichaProva>) => gravar((l) => l.map((p) => (p.id === id ? { ...p, ...m, semDados: false } : p)))
   const tirar = (id: string) => gravar((l) => l.filter((p) => p.id !== id))
 
@@ -98,9 +98,9 @@ export function PontosDaProva() {
         <AvisoTendenciaPadrao
           impacto={impacto}
           provas={plano.base.datadas}
-          aoEntender={() => atualizar((e) => ({ ...e, tendencia: { ...e.tendencia, avisoVisto: hojeISO() } }))}
+          aoEntender={() => atualizar((e) => ({ ...e, tendencia: { ...e.tendencia, avisoVisto: hojeDoApp() } }))}
           aoVoltar={() =>
-            atualizar((e) => aplicarCriterioDasProvas({ ...e, tendencia: { ...e.tendencia, avisoVisto: hojeISO() } }, { ...criterioPadrao(provasBancaDe(e)), origem: 'usuario' }))
+            atualizar((e) => aplicarCriterioDasProvas({ ...e, tendencia: { ...e.tendencia, avisoVisto: hojeDoApp() } }, { ...criterioPadrao(provasBancaDe(e)), origem: 'usuario' }, hojeDoApp()))
           }
         />
       )}
@@ -113,7 +113,7 @@ export function PontosDaProva() {
           salvo={salvo}
           igualAoSalvo={igualAoSalvo}
           uso={uso}
-          usar={() => atualizar((e) => aplicarCriterioDasProvas(e, { ...criterio, origem: 'usuario' }))}
+          usar={() => atualizar((e) => aplicarCriterioDasProvas(e, { ...criterio, origem: 'usuario' }, hojeDoApp()))}
           backtest={backtest}
           semBase={plano.base.motivo}
           corrigir={corrigir}

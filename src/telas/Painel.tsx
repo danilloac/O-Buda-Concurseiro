@@ -3,7 +3,7 @@ import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
 import { Constancia } from '../componentes/Ritmo'
 import { IntroTela } from '../componentes/Ajuda'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { bloco } from '../componentes/catalogo'
 import { BlocosOrganizaveis } from '../componentes/BlocosOrganizaveis'
 
@@ -16,7 +16,7 @@ export function Painel() {
           <h1>Painel</h1>
           <BotaoTec />
         </header>
-        <Constancia hoje={hojeISO()} />
+        <Constancia hoje={hojeDoApp()} />
         <section className="cartao">
           <p className="vazio">Os gráficos aparecem quando houver questões no Log.</p>
           <Link to="/registrar" className="botao">

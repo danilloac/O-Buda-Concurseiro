@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { fmtNota, fmtQ, notasPorGiro, ondeRendeMais } from '../dominio/notaSimulada'
 import { NOME_PRIORIDADE } from '../dominio/pesoConcurso'
 import {
@@ -53,7 +53,7 @@ const TEXTO_SITUACAO: Record<string, string> = {
  */
 export function PorConcurso() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const nomes = useMemo(() => concursosDoPlano(estado), [estado])
   const notas = useMemo(() => nomes.map((n) => notaDoConcurso(estado, n, hoje)), [estado, nomes, hoje])
   const [aberto, setAberto] = useState<string | null>(null)
@@ -77,7 +77,7 @@ export function PorConcurso() {
 
 function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: () => void; concluir: (v: boolean) => void }) {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const { res, quadro, prova } = n
   const rende = useMemo(() => (res.nota !== null ? ondeRendeMais(res, 3) : []), [res])
   const giros = useMemo(() => notasPorGiro(estadoDoConcurso(estado, n.concurso, hoje), hoje).filter((g) => g.res.nota !== null).slice(-4), [estado, n.concurso, hoje])
@@ -208,7 +208,7 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
 
 function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () => void }) {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const caixa = useRef<HTMLDivElement>(null)
   useAoAbrir(caixa, fechar)
   const [porPrompt, setPorPrompt] = useState(false)

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { cartoesDasProvas } from '../dominio/cartaoProva'
 import { horasDoDia, linhasDoGiro, metaEmDestaque, oQueFazerAgora, faseDoGiro, resumoDoGiro } from '../dominio/giro'
 import { faixaAcerto, fmtPct, totais } from '../dominio/log'
@@ -87,7 +87,7 @@ function TrilhaDeHoje({ horas, daRotina, ajustado, diaSemana }: { horas: number;
   const { atualizar } = useEstado()
   const { iniciar } = useRegistrarSessao()
   const { fila, fase, semDisp, adiadas, desfazerAdiar } = useFilaDoDia()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const definirHoras = (h: number) => atualizar((e) => ({ ...e, horasHoje: { data: hoje, horas: Math.min(16, Math.max(0, h)) } }))
   const total = fila.reduce((a, x) => a + x.minutos, 0)
   return (
@@ -174,13 +174,13 @@ function horasDeHoje(estado: ReturnType<typeof useEstado>['estado'], hoje: strin
 
 export function BlocoTrilha() {
   const { estado } = useEstado()
-  const h = horasDeHoje(estado, hojeISO())
+  const h = horasDeHoje(estado, hojeDoApp())
   return <TrilhaDeHoje horas={h.horas} daRotina={h.daRotina} ajustado={h.ajustado} diaSemana={h.diaSemana} />
 }
 
 export function BlocoNumeros() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   return (
     <NumeroDeHoje hoje={hoje} metaMin={horasDeHoje(estado, hoje).horas * 60}>
       <RegistradoHoje hoje={hoje} dentro />
@@ -190,7 +190,7 @@ export function BlocoNumeros() {
 
 export function BlocoProvas({ contagem = true }: { contagem?: boolean }) {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const cartoes = cartoesDasProvas(estado.provas, hoje, estado.parametros.concurso)
   return (
     <>
@@ -236,7 +236,7 @@ export function BlocoProvas({ contagem = true }: { contagem?: boolean }) {
 
 export function BlocoSemana() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
   return (
@@ -355,7 +355,7 @@ export function BlocoProgressoGiro() {
             <Passo
               rotulo="caderno de erros"
               valor={resumo.errosMin}
-              onDelta={(d) => atualizar((e) => ajustarNoGiro(e, null, 'erros', d, hojeISO()))}
+              onDelta={(d) => atualizar((e) => ajustarNoGiro(e, null, 'erros', d, hojeDoApp()))}
             />
           </div>
         </section>
@@ -378,7 +378,7 @@ function usePainel() {
   const { estado } = useEstado()
   const meta = estado.parametros.metaAcerto
   const r = resumoGeral(estado)
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const semanas = porSemana(estado.log, semanasDoLog(estado.log, hoje))
   const materias = porMateria(estado, hoje)
   const fracas = [...materias].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0))

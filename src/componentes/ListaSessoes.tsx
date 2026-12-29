@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { fmtMin, NOME_FRENTE } from '../dominio/evolucao'
 import { editar as editarLinha, remover as removerLinha, validar } from '../dominio/log'
 import { editarSessao, removerSessao } from '../dominio/sessoes'
@@ -129,7 +129,7 @@ export function EditarSessao({
         </div>
         <label className="campo">
           <span>Data</span>
-          <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} />
+          <input type="date" value={data} max={hojeDoApp()} onChange={(e) => setData(e.target.value)} />
         </label>
       </div>
       {precisaMateria && (
@@ -240,7 +240,7 @@ function EditarQuestoes({ l, fechar, salvar, apagar }: { l: LogQuestao; fechar: 
         </label>
         <label className="campo">
           <span>Data</span>
-          <input type="date" value={r.data} max={hojeISO()} onChange={(e) => setR({ ...r, data: e.target.value })} />
+          <input type="date" value={r.data} max={hojeDoApp()} onChange={(e) => setR({ ...r, data: e.target.value })} />
         </label>
       </div>
       <label className="campo">

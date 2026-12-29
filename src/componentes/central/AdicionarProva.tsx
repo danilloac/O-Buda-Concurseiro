@@ -17,7 +17,7 @@ import {
   substituirProva,
   type PreviaDaProva,
 } from '../../dominio/centralProvas'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { impactoDaAtualizacao } from '../../dominio/central'
 import { fichaVazia, normalizarData, type FichaProva } from '../../dominio/provasAnteriores'
 import { provasDoEstado } from '../../dominio/importacao'
@@ -79,7 +79,7 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
   const incorporar = () => {
     let atual: EstadoApp = lerEstado()
     const antes = atual
-    const hoje = hojeISO()
+    const hoje = hojeDoApp()
     let n = 0
     let questoes = 0
     previas.forEach((p, k) => {

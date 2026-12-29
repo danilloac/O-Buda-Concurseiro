@@ -12,7 +12,6 @@
 //   - nada do histórico, das sessões, das ligações feitas à mão, das provas ou do quadro por concurso é tocado;
 //   - tudo local, sem IA; o que muda aparece antes (antes e depois) e dá para desfazer.
 
-import { hojeISO } from './datas'
 import { comEvento } from './central'
 import { aplicarCriterioDasProvas, provasBancaDe, type MateriaRascunho, type Rascunho } from './importacao'
 import { regrasDe } from './notaSimulada'
@@ -61,7 +60,7 @@ export interface FotoDoRecalculo {
 }
 
 /** O que as provas já importadas (deste plano e dos outros planos) dizem de cada matéria. Pesado: calcule uma vez por abertura. */
-export function evidenciaDoRecalculo(e: EstadoApp, cofre: Cofre, hoje = hojeISO()): EvidenciaDasProvas {
+export function evidenciaDoRecalculo(e: EstadoApp, cofre: Cofre, hoje: string): EvidenciaDasProvas {
   const r = rascunhoDoEstado(e, new Set())
   return evidenciaDasProvas(r, e, cofre, hoje)
 }
@@ -99,7 +98,7 @@ export function situacaoDoNumero(m: Materia): 'sem-numero' | 'edital' | 'digitad
  * O que o botão mudaria. `permitidas` = ids das matérias de origem incerta que a pessoa aceitou refazer (as outras ficam).
  * Função pura: não grava nada.
  */
-export function planejarRecalculo(e: EstadoApp, evidencia: EvidenciaDasProvas, permitidas: Set<string> = new Set(), hoje = hojeISO()): PlanoDeRecalculo {
+export function planejarRecalculo(e: EstadoApp, evidencia: EvidenciaDasProvas, permitidas: Set<string> = new Set(), hoje: string): PlanoDeRecalculo {
   const protegidas: PlanoDeRecalculo['protegidas'] = []
   for (const m of e.materias) {
     const s = situacaoDoNumero(m)
@@ -135,7 +134,7 @@ export function planejarRecalculo(e: EstadoApp, evidencia: EvidenciaDasProvas, p
     .map((m) => ({ materiaId: m.id, nome: m.nome, antes: m.itensEdital, depois: contados.get(m.id)! }))
 
   // incidência gravada nos itens (derivada das provas e do critério do plano)
-  const recalc = aplicarCriterioDasProvas(e, criterioDoPlano(e, provasBancaDe(e), hoje)).editalItens
+  const recalc = aplicarCriterioDasProvas(e, criterioDoPlano(e, provasBancaDe(e), hoje), hoje).editalItens
   const antes = new Map(e.editalItens.map((i) => [i.n, i]))
   const materiasTocadas = new Set<string>()
   let nItens = 0
@@ -159,7 +158,7 @@ export function planejarRecalculo(e: EstadoApp, evidencia: EvidenciaDasProvas, p
 }
 
 /** Há algo desatualizado agora? Para o aviso ao lado do botão. Não olha números de origem incerta (isso é decisão da pessoa). */
-export function avisosDeDesatualizado(e: EstadoApp, evidencia: EvidenciaDasProvas, hoje = hojeISO()): string[] {
+export function avisosDeDesatualizado(e: EstadoApp, evidencia: EvidenciaDasProvas, hoje: string): string[] {
   const p = planejarRecalculo(e, evidencia, new Set(), hoje)
   const avisos: string[] = []
   if (p.questoes.length) avisos.push(`${p.questoes.length} número${p.questoes.length === 1 ? '' : 's'} de questões por matéria estimado${p.questoes.length === 1 ? '' : 's'} pelo app mudaria${p.questoes.length === 1 ? '' : 'm'} com as provas e o edital de agora`)
@@ -169,8 +168,7 @@ export function avisosDeDesatualizado(e: EstadoApp, evidencia: EvidenciaDasProva
 }
 
 /** Aplica o plano: troca só o que ele lista, guarda a foto do antes (para desfazer) e registra na Central. */
-export function aplicarRecalculo(e: EstadoApp, plano: PlanoDeRecalculo, permitidas: Set<string> = new Set(), agora = new Date().toISOString()): EstadoApp {
-  const hoje = hojeISO()
+export function aplicarRecalculo(e: EstadoApp, plano: PlanoDeRecalculo, permitidas: Set<string> = new Set(), hoje: string, agora = new Date().toISOString()): EstadoApp {
   const foto: FotoDoRecalculo = { em: agora, resumo: '', materias: {}, itens: {} }
   const guardar = (m: Materia) => {
     foto.materias[m.id] ??= { questoesProva: m.questoesProva, questoesOrigem: m.questoesOrigem, itensEdital: m.itensEdital }
@@ -186,7 +184,7 @@ export function aplicarRecalculo(e: EstadoApp, plano: PlanoDeRecalculo, permitid
   })
   const comMaterias: EstadoApp = { ...e, materias }
   // a incidência é recalculada sobre o estado já com as matérias novas; só os itens mudam
-  const recalc = aplicarCriterioDasProvas(comMaterias, criterioDoPlano(e, provasBancaDe(e), hoje)).editalItens
+  const recalc = aplicarCriterioDasProvas(comMaterias, criterioDoPlano(e, provasBancaDe(e), hoje), hoje).editalItens
   const antes = new Map(e.editalItens.map((i) => [i.n, i]))
   const editalItens = e.editalItens.map((a, k) => {
     const i = recalc.find((x) => x.n === a.n) ?? recalc[k]

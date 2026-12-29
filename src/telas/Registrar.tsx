@@ -7,7 +7,8 @@ import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 import { ExemploVazio } from '../componentes/ExemploVazio'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import {
   daSemana,
   doDia,
@@ -64,7 +65,7 @@ const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => {
 
 export function Registrar() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const meta = estado.parametros.metaAcerto
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
 

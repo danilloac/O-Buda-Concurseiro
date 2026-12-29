@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { estadoInicial } from '../dados/inicial'
 import { IntroTela } from '../componentes/Ajuda'
-import { contagemRegressiva, hojeISO } from '../dominio/datas'
+import { contagemRegressiva } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { CORTE_FACILIDADE } from '../dominio/giro'
 import {
   apagarPlano,
@@ -23,7 +24,7 @@ const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 /** Planos de estudo: um por edital, cada um com matérias, giro e histórico próprios. */
 export function Planos() {
   const { cofre, atualizarCofre } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const todos = todosOsPlanos(cofre).map((e, i) => resumoDoPlano(e, i === 0, hoje))
   const planos = [...todos.filter((p) => !p.emEspera), ...todos.filter((p) => p.emEspera)]
   // Para pôr o plano ativo em espera é preciso outro plano que não esteja em espera para ficar no lugar.
@@ -242,7 +243,7 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
   )
 
   const criar = () => {
-    const novo = planoNovo(origem, { nome, origemId, copiarMaterias, copiarParametros, historico: temHistorico ? historico : 'nao' }, hojeISO(), estadoInicial().parametros)
+    const novo = planoNovo(origem, { nome, origemId, copiarMaterias, copiarParametros, historico: temHistorico ? historico : 'nao' }, hojeDoApp(), estadoInicial().parametros)
     if (deixarEmEspera) {
       // Entra guardado: o plano ativo continua o mesmo e o novo não se mistura com nada.
       atualizarCofre((c) => ({ ...c, outros: [...c.outros, { ...novo, emEspera: true }] }))

@@ -1,4 +1,5 @@
 import { ItemEquivalente } from '../componentes/TopicoTec'
+import { hojeDoApp } from '../dados/hoje'
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
@@ -116,7 +117,7 @@ export function RaioX() {
                         ) : (
                           <button
                             className="botao secundario pequeno"
-                            onClick={() => atualizar((e) => adicionarNaRevisao(e, { materia: nome, topico: l.topico, acumulado: l.pct }))}
+                            onClick={() => atualizar((e) => adicionarNaRevisao(e, { materia: nome, topico: l.topico, acumulado: l.pct }, hojeDoApp()))}
                           >
                             + Revisão
                           </button>

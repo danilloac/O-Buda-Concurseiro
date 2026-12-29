@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { sinalDeEstagnacao, sinalDeMemorizacao } from '../dominio/aprendizagem'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { beneficiosIndiretos, lerRelacoes, promptDePrerequisitos } from '../dominio/prerequisitos'
 
 /** Sinais de aprendizagem por matéria (memorização e estagnação) e mapa de pré-requisitos, na tela de recuperação. */
 export function SinaisEPrerequisitos() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [colado, setColado] = useState('')
   const [msg, setMsg] = useState<string[]>([])
   const [copiado, setCopiado] = useState(false)

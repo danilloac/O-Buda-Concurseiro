@@ -3,7 +3,7 @@ import { emojiDoTitulo } from '../dominio/materias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { filaDeBaixaEnergia } from '../dominio/baixaEnergia'
 import { somarDias } from '../dominio/evolucao'
 import {
@@ -96,7 +96,7 @@ export function presetDaFila(x: ItemFila, topico?: string): Preset {
 /** A fila do dia, na ordem do plano de hoje (as mesmas horas da tela Hoje). */
 export function useFilaDoDia() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [pulados, setPulados] = useListaDoDia(chavePulados(hoje))
   const [adiados, setAdiados] = useListaDoDia(chaveAdiados(hoje))
   const horas = horasDoDiaReal(estado, hoje, hoje)
@@ -254,9 +254,9 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const topicoPlano = planoDoItem ? topicoDoPlano(estado, planoDoItem) : undefined
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
-  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeISO()))
+  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeDoApp()))
   const sugerida = fila[0]
-  const retomada = retomadaDoItem(estado, x, hojeISO())
+  const retomada = retomadaDoItem(estado, x, hojeDoApp())
   const trocada = sugerida && sugerida.chave !== x.chave ? explicarAlternativa(sugerida, x, pontosPorHora(prioridades)) : null
   return (
     <section className="proximo" aria-label="Próximo estudo">
@@ -350,11 +350,11 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             {!planoDoItem.progresso && (
               <span className="proximo-plano-acoes">
                 {' '}
-                <button type="button" className="link-discreto" onClick={() => atualizar((e) => iniciarRecuperacao(e, planoDoItem, hojeISO()))}>
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => iniciarRecuperacao(e, planoDoItem, hojeDoApp()))}>
                   Seguir este plano
                 </button>
                 {' · '}
-                <button type="button" className="link-discreto" onClick={() => atualizar((e) => adiarRecuperacao(e, planoDoItem.chave, somarDias(hojeISO(), 7)))}>
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => adiarRecuperacao(e, planoDoItem.chave, somarDias(hojeDoApp(), 7)))}>
                   Adiar 7 dias
                 </button>
                 {' · '}
@@ -474,14 +474,14 @@ const CHAVE_BAIXA = 'buda:baixa-energia'
 /** Baixa energia vale só para o dia em que foi ligada, neste aparelho (não muda rotina nem Ciclo). */
 function lerBaixaEnergia(): boolean {
   try {
-    return localStorage.getItem(CHAVE_BAIXA) === hojeISO()
+    return localStorage.getItem(CHAVE_BAIXA) === hojeDoApp()
   } catch {
     return false
   }
 }
 function gravarBaixaEnergia(ligada: boolean) {
   try {
-    if (ligada) localStorage.setItem(CHAVE_BAIXA, hojeISO())
+    if (ligada) localStorage.setItem(CHAVE_BAIXA, hojeDoApp())
     else localStorage.removeItem(CHAVE_BAIXA)
   } catch {
     /* sem armazenamento: só não lembra */

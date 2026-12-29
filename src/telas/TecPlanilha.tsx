@@ -6,7 +6,8 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { tagsDe } from '../dominio/causasErros'
 import { semAcento } from '../dominio/importacao'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { fmtPct } from '../dominio/log'
 import {
   COLUNAS_VAZIAS,
@@ -60,7 +61,7 @@ export function TecPlanilha() {
   const [carregando, setCarregando] = useState(false)
   const [manual, setManual] = useState<{ indice: number; colunas: Colunas } | null>(null)
   const [escolhas, setEscolhas] = useState<Destinos>(lerDestinos)
-  const [data, setData] = useState(hojeISO())
+  const [data, setData] = useState(hojeDoApp())
   const primeiraVez = !estado.tecBase || Object.keys(estado.tecBase).length === 0
   const [modo, setModo] = useState<OpcoesPlanilha['modo']>('diferenca')
   const [todos, setTodos] = useState(false)
@@ -513,7 +514,7 @@ export function TecPlanilha() {
             <div className="filtros">
               <label className="campo tec-data">
                 <span>Data dos lançamentos</span>
-                <input type="date" value={data} max={hojeISO()} onChange={(ev) => setData(ev.target.value || hojeISO())} />
+                <input type="date" value={data} max={hojeDoApp()} onChange={(ev) => setData(ev.target.value || hojeDoApp())} />
               </label>
             </div>
 

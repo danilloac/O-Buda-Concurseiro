@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../../dados/Estado'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { promptDeReanalise } from '../../dominio/centralProvas'
 import { provasParaReclassificar } from '../../dominio/dpqProvas'
 import { rotuloDaProva } from '../../dominio/provasAnteriores'
@@ -12,7 +12,7 @@ import { rotuloDaProva } from '../../dominio/provasAnteriores'
  */
 export function ProvasParaReclassificar() {
   const { estado, lerEstado } = useEstado()
-  const lista = useMemo(() => provasParaReclassificar(estado, 'todos', hojeISO()), [estado])
+  const lista = useMemo(() => provasParaReclassificar(estado, 'todos', hojeDoApp()), [estado])
   const [copiada, setCopiada] = useState('')
   if (!lista.length) return null
   return (

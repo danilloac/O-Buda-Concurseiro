@@ -2,7 +2,6 @@
 // O texto do edital (ou da retificação) entra pelo mesmo assistente de importação; a IA, quando preciso, é
 // uma conversa por fora (prompt aqui, resposta colada lá).
 
-import { hojeISO } from './datas'
 import { centralDe, comEvento, impactoDaAtualizacao, type ItemDaVersao, type VersaoEdital } from './central'
 import { citamVersoesDiferentes } from './centralProvas'
 import { aplicarCriterioDasProvas, aplicarRascunho, casarItens, escopoDe, itemDoConcurso, parecenca, provasBancaDe, provasDoEstado, semAcento, vinculos, type EscopoRetificacao, type OpcoesAplicar, type Rascunho } from './importacao'
@@ -246,7 +245,7 @@ export interface OpcoesRetificacao {
   /** Escopo pontual: nº dos itens não citados que a pessoa marcou para sair. */
   remover?: number[]
   novasNoGiro?: boolean
-  hoje?: string
+  hoje: string
   agora?: string
 }
 
@@ -256,12 +255,13 @@ export interface OpcoesRetificacao {
  * traz são atualizados e a incidência é recalculada das provas guardadas.
  */
 export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificacao): ResultadoDaAtualizacao & { diferenca: DiferencaDeEdital } {
-  const hoje = o.hoje ?? hojeISO()
+  const hoje = o.hoje
   const escopo = escopoDe(o)
   const alvo = o.concursoAlvo
   const diferenca = compararEditais(e, r, { escopo, concursoAlvo: alvo, remover: o.remover })
   const ponto = registrarVersaoAtual(e, { rotulo: 'Edital anterior', fonte: 'Edital em uso antes desta atualização', agora: o.agora })
   const op: OpcoesAplicar = {
+    hoje,
     modo: 'atualizar',
     novasNoGiro: o.novasNoGiro ?? true,
     retificacao: true,
@@ -286,7 +286,7 @@ export function aplicarRetificacao(e: EstadoApp, r: Rascunho, o: OpcoesRetificac
   }
   // as provas voltam a valer pelo número do item: a incidência é derivada delas, pelo critério do plano
   const provas = provasDoEstado(e)
-  const recalculado = provas.length ? aplicarCriterioDasProvas({ ...aplicado, provasAnteriores: provas }, criterioDoPlano(e, provasBancaDe(e))) : aplicado
+  const recalculado = provas.length ? aplicarCriterioDasProvas({ ...aplicado, provasAnteriores: provas }, criterioDoPlano(e, provasBancaDe(e), hoje), hoje) : aplicado
 
   const c = centralDe(recalculado)
   const anterior = c.versoes.at(-1) ?? null

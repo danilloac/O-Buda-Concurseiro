@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { hojeDoApp } from '../../dados/hoje'
 import { useEstado } from '../../dados/Estado'
 import { avisosDeDesatualizado, desfazerRecalculo, aplicarRecalculo, evidenciaDoRecalculo, planejarRecalculo } from '../../dominio/recalcular'
 import { ImpactoLista } from './ImpactoLista'
@@ -10,9 +11,9 @@ export function RecalcularTudo() {
   const [permitidas, setPermitidas] = useState<Set<string>>(new Set())
   const [feito, setFeito] = useState<string | null>(null)
 
-  const evidencia = useMemo(() => evidenciaDoRecalculo(estado, cofre), [estado.provasAnteriores, estado.editalItens, estado.materias, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
-  const avisos = useMemo(() => avisosDeDesatualizado(estado, evidencia), [estado, evidencia])
-  const plano = useMemo(() => (aberto ? planejarRecalculo(estado, evidencia, permitidas) : null), [aberto, estado, evidencia, permitidas])
+  const evidencia = useMemo(() => evidenciaDoRecalculo(estado, cofre, hojeDoApp()), [estado.provasAnteriores, estado.editalItens, estado.materias, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
+  const avisos = useMemo(() => avisosDeDesatualizado(estado, evidencia, hojeDoApp()), [estado, evidencia])
+  const plano = useMemo(() => (aberto ? planejarRecalculo(estado, evidencia, permitidas, hojeDoApp()) : null), [aberto, estado, evidencia, permitidas])
 
   const fechar = () => {
     setAberto(false)
@@ -20,7 +21,7 @@ export function RecalcularTudo() {
   }
   const aplicar = () => {
     if (!plano) return
-    const novo = aplicarRecalculo(estado, plano, permitidas)
+    const novo = aplicarRecalculo(estado, plano, permitidas, hojeDoApp())
     setFeito(novo.ultimoRecalculo?.resumo ?? null)
     atualizar(() => novo)
     fechar()

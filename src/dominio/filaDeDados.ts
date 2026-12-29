@@ -45,7 +45,7 @@ export const IMPACTO_DO_NIVEL: Record<NivelDaSolicitacao, string> = {
 export function solicitacoesDeDados(e: EstadoApp, hoje: string): Solicitacao[] {
   const out: Omit<Solicitacao, 'status' | 'ate'>[] = []
   const provas = provasDoEstado(e)
-  const criterio = criterioDoPlano(e)
+  const criterio = criterioDoPlano(e, '', hoje)
   const ativas = provas.filter((p) => !motivoDeFora(p, criterio.filtro, hoje))
   const analise = analiseDaIncidencia(e, hoje)
   const itens = e.editalItens.length

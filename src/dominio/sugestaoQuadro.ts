@@ -7,7 +7,6 @@
 // Nunca se estima por quantidade de itens, nem se inventa total de prova (o antigo "60 questões, um terço de gerais" saiu).
 // O que a pessoa digitou ou o que o edital trouxe nunca é sobrescrito; o resto é refeito a cada mudança. O app não chama IA.
 
-import { hojeISO } from './datas'
 import { fontesDeProvas, religarProva } from './reaproveitarProvas'
 import { indiceDoEdital } from './centralProvas'
 import { semAcento, sugerirQuadro, type MateriaRascunho, type Rascunho } from './importacao'
@@ -43,7 +42,7 @@ export interface EvidenciaDasProvas {
   provas: ProvaLigada[]
   /** Concurso-alvo (para a semelhança) e a data de referência do cálculo. */
   alvo?: { banca: string; orgao: string; cargo: string }
-  hoje?: string
+  hoje: string
 }
 
 const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
@@ -68,7 +67,7 @@ function destinoDoRascunho(base: EstadoApp, r: Rascunho): { destino: EstadoApp; 
  * e de outros planos, religadas aos itens do rascunho pelo texto (a ligação definitiva é feita depois de salvar, na Central).
  * A mesma prova que aparece em dois planos conta uma vez. Peso maior para mesma banca, cargo e órgão e para as mais recentes.
  */
-export function evidenciaDasProvas(r: Rascunho, estado: EstadoApp, cofre: Cofre, hoje = hojeISO()): EvidenciaDasProvas {
+export function evidenciaDasProvas(r: Rascunho, estado: EstadoApp, cofre: Cofre, hoje: string): EvidenciaDasProvas {
   const provas: ProvaLigada[] = []
   // provas deste rascunho: cada uma com a ficha e as contagens por matéria + item
   const proprias = (r.provas ?? []).filter((p) => !p.semDados)
@@ -112,7 +111,7 @@ export function evidenciaDasProvas(r: Rascunho, estado: EstadoApp, cofre: Cofre,
         const porMateria = new Map<string, number>()
         const bruta = new Map<string, number>()
         let ligadas = 0
-        for (const l of religarProva(destino, f.origem, p, indice).linhas) {
+        for (const l of religarProva(destino, f.origem, p, hoje, indice).linhas) {
           if (l.n === null) continue
           const nome = materiaDoN.get(l.n) ?? ''
           porMateria.set(nome, (porMateria.get(nome) ?? 0) + l.questoes * Math.max(0.3, l.confianca))
@@ -213,7 +212,7 @@ export function resolverQuadro(materias: MateriaRascunho[], opc: { fonte: string
     const provas = ev.provas.map((p, k) => provaParaMotor(p, nomes, k))
     const dpq = calcularDpq({
       alvo: ev.alvo ?? { banca: opc.r.banca, orgao: '', cargo: '' },
-      hoje: ev.hoje ?? hojeISO(),
+      hoje: ev.hoje,
       total,
       fixas: Object.fromEntries(fixas.map((m) => [nomeId(m), { valor: m.questoes ?? 0, origem: m.origemQuestoes === 'digitado' ? ('manual' as const) : ('oficial' as const) }])),
       livres: livres.map((m) => ({ id: nomeId(m), nome: m.nome })),

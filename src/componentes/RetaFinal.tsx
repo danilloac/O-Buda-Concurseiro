@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { retaFinalDe, situacaoDoSimulado } from '../dominio/retaFinal'
 
 /** Card da tela Hoje nas últimas semanas antes da prova do plano. Some fora da reta final. */
 export function CartaoRetaFinal() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const reta = retaFinalDe(estado, hoje)
   if (!reta) return null
   const sim = situacaoDoSimulado(estado, hoje)

@@ -7,7 +7,6 @@ import { HOJE, plano } from './concursos.test.helpers'
 import { definirRegrasDoConcurso } from './quadroConcurso'
 import { promptEditalExterno } from './iaExterna'
 import { promptDeProvas } from './centralProvas'
-
 const ALVO = { banca: 'FCC', orgao: 'TRT 4', cargo: 'Analista Judiciário TI' }
 const M4 = [
   { id: 'dev', nome: 'Desenvolvimento' },
@@ -150,7 +149,7 @@ describe('DPQ 6: anuladas, repetidas e matéria sem tópico', () => {
   })
   it('caderno equivalente do mesmo exame não vira amostra independente', () => {
     const b = { ...base, id: 'p1-b', caderno: 'B' }
-    const ps = provasParaDpq(e, 'todos').length ? [] : []
+    const ps = provasParaDpq(e, 'todos', HOJE).length ? [] : []
     void ps
     const lista = [provaParaDpq(e, base, 'todos'), provaParaDpq(e, b, 'todos')]
     expect(lista[0].exame).toBe(lista[1].exame)
