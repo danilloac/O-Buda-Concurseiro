@@ -17,6 +17,7 @@ import { aplicarCriterioDasProvas } from './importacao'
 import { criterioDoPlano } from './incidencia'
 import { comEvento } from './central'
 import type { EmprestimoDeIncidencia } from './emprestimos'
+import { juntarRestantes } from './naoMapeadas'
 
 const PARECIDO_MINIMO = 0.34
 /** Abaixo disto a confiança é “baixa”: só vale sozinha quando o assunto está na mesma matéria e o número da versão não difere. */
@@ -158,8 +159,17 @@ function provaCandidata(destino: EstadoApp, p: ProvaAnterior, linhas: LinhaRelig
     if (n !== undefined) anuladasPorItem[n] = (anuladasPorItem[n] ?? 0) + q
   }
   const antes = p.semClassificacao ?? { ignoradas: 0, foraEscopo: 0, ambiguas: 0 }
-  const semClassificacao = { ...antes, ignoradas: antes.ignoradas + semLugar.reduce((t, l) => t + l.questoes, 0) }
-  const cob = coberturaDaProva({ total: p.total, anuladas: p.anuladas, contagens, semClassificacao })
+  // Os assuntos sem lugar mantêm o NOME (o do edital de origem), para irem à lista “Questões sem item” e serem resolvidos uma vez só.
+  // Os que já estavam pendentes na prova de origem vêm junto, sem o estado: a decisão da pessoa vale por plano.
+  const trazidas = (p.naoMapeadas ?? []).filter((r) => !r.estado || r.estado.tipo === 'ignorada').map(({ estado: _x, ...r }) => r)
+  const restantes = [
+    ...trazidas,
+    ...semLugar.map((l) => ({ materia: l.materia, assunto: l.texto, questoes: l.questoes, motivo: 'sem assunto parecido no edital deste plano' })),
+  ]
+  const base = { ...antes, ignoradas: Math.max(0, antes.ignoradas - trazidas.reduce((t, r) => t + r.questoes, 0)) }
+  const junto = juntarRestantes(contagens, confianca, base, restantes, destino.decisoesAssuntos, new Set(destino.editalItens.map((i) => i.n)))
+  const semClassificacao = junto.sem
+  const cob = coberturaDaProva({ total: p.total, anuladas: p.anuladas, contagens: junto.contagens, semClassificacao })
   const ids = new Set(provasDoEstado(destino).map((x) => x.id))
   let k = ids.size + 1
   while (ids.has(`prova-${k}`)) k++
@@ -167,8 +177,9 @@ function provaCandidata(destino: EstadoApp, p: ProvaAnterior, linhas: LinhaRelig
     concurso: p.concurso, orgao: p.orgao, cargo: p.cargo, banca: p.banca, data: p.data, total: p.total, anuladas: p.anuladas,
     anuladasNasContagens: p.anuladasNasContagens, especialidade: p.especialidade, escolaridade: p.escolaridade, caderno: p.caderno,
     id: `prova-${k}`,
-    contagens,
-    confianca,
+    contagens: junto.contagens,
+    confianca: junto.confianca,
+    naoMapeadas: junto.restantes.length ? junto.restantes : undefined,
     hash: p.hash,
     // sem `bruto`, `questoes` e `impressao`: os códigos deles são do edital de origem
     adicionadaEm: hoje,

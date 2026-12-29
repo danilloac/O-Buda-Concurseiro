@@ -10,7 +10,7 @@
 //  - questões que você praticou: o Log (dominioAssunto).
 
 /** Convenção do prompt de provas: anulada conta no assunto dela, uma vez só. */
-export const VERSAO_PROMPT_PROVAS = 'prompt-provas-v2-anulada-conta'
+export const VERSAO_PROMPT_PROVAS = 'prompt-provas-v3-restantes-nomeados'
 
 export interface FichaProva {
   concurso: string
@@ -61,6 +61,10 @@ export interface ProvaAnterior extends FichaProva {
   contrato?: 'agregado' | 'detalhado-v1'
   /** Questões da prova que NÃO entraram em nenhum assunto, por motivo (só o que a importação soube dizer). */
   semClassificacao?: { ignoradas: number; foraEscopo: number; ambiguas: number }
+  /** Questões que não entraram em nenhum item, COM o nome do assunto (linhas "SEM ITEM:" da resposta ou assuntos sem lugar ao aproveitar de outro plano). */
+  naoMapeadas?: RestanteNomeado[]
+  /** A pessoa aceitou que as questões sem nome desta prova ficam como “não identificadas” (some o lembrete). */
+  semNomeAceito?: boolean
   /** Contrato detalhado: uma entrada por questão, com status, item primário, confiança, justificativa e fonte. */
   questoes?: QuestaoDetalhada[]
   /** Contrato detalhado: impressão digital do conjunto (número da questão → item). Cadernos com as mesmas questões repetem a impressão. */
@@ -71,6 +75,16 @@ export interface ProvaAnterior extends FichaProva {
   anuladasPorItem?: Record<number, number>
   /** Versões anteriores das contagens, guardadas quando a prova foi substituída por uma importação corrigida. Nunca é apagado. */
   versoesAnteriores?: VersaoAnteriorDaProva[]
+}
+
+/** Um assunto que a prova cobrou e que ainda não tem item do edital. `estado` ausente = pendente. */
+export interface RestanteNomeado {
+  materia: string
+  assunto: string
+  questoes: number
+  /** Por que ficou de fora, segundo a IA (fora do edital, ambígua, item parecido…). */
+  motivo?: string
+  estado?: { tipo: 'ligada'; n: number } | { tipo: 'fora' } | { tipo: 'ignorada' }
 }
 
 export const ESQUEMA_DA_PROVA = 'prova-esquema-v2'

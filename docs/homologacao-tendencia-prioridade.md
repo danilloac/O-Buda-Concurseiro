@@ -9,7 +9,7 @@ Gerado por `src/dominio/homologacaoV3.test.ts` (`npm test`). Não tem data nem h
 | Prioridade (ganho por hora, custo da intervenção) | prioridade-v3 |
 | Tendência dos assuntos | tendencia-v1 |
 | Incidência pelas provas anteriores | incidencia-v2 |
-| Prompt das provas anteriores | prompt-provas-v2-anulada-conta |
+| Prompt das provas anteriores | prompt-provas-v3-restantes-nomeados |
 | Contrato detalhado da prova | detalhado-v1 |
 
 ## Resultado: 23 de 23 cenários passaram
