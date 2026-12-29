@@ -518,6 +518,30 @@ export function excluirProva(e: EstadoApp, id: string, hoje = hojeISO()): Result
   return comImpacto(e, depois, { tipo: 'prova-removida', titulo: `Prova excluída: ${rotuloDaProva(p)}`, detalhe: `${Math.round(somaDaProva(p))} questões deixaram a base` }, hoje)
 }
 
+/** Quantas provas e questões saem com "Retirar todas": só para a confirmação mostrar. */
+export function resumoDeRetirarTodas(e: EstadoApp): { provas: number; questoes: number } {
+  const lista = provasDoEstado(e)
+  return { provas: lista.length, questoes: Math.round(lista.reduce((s, p) => s + somaDaProva(p), 0)) }
+}
+
+/**
+ * Tira TODAS as provas do plano de uma vez. A incidência que elas geraram sai junto (fica "sem dados", nunca zero);
+ * ligações emprestadas entre concursos ficam guardadas, mas sem prova de origem não emprestam nada.
+ * Recalcula a partir do estado recebido, para a sincronia refazer a retirada sobre a nuvem sem trazer as provas de volta.
+ */
+export function retirarTodasAsProvas(e: EstadoApp, hoje = hojeISO()): ResultadoDaAtualizacao {
+  const lista = provasDoEstado(e)
+  if (!lista.length) return { estado: e, impacto: { linhas: [], resumo: 'Não há provas no plano.', semMudanca: true } }
+  const depois: EstadoApp = {
+    ...e,
+    provasAnteriores: [],
+    editalItens: e.editalItens.map((i) => (i.incid === undefined && i.pct === undefined ? i : { ...i, incid: undefined, pct: undefined })),
+  }
+  const n = lista.length
+  const q = Math.round(lista.reduce((s, p) => s + somaDaProva(p), 0))
+  return comImpacto(e, depois, { tipo: 'prova-removida', titulo: `Todas as provas retiradas (${n})`, detalhe: `${q} questões deixaram a base` }, hoje)
+}
+
 export function corrigirFicha(e: EstadoApp, id: string, mudar: Partial<FichaProva>, hoje = hojeISO()): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }

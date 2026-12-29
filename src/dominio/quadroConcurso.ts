@@ -20,7 +20,8 @@ import { diasEntre } from './datas'
 import { concursosDoEdital, noRecorte } from './edital'
 import { calcularNota, materiasDaObjetiva, regrasDe, type ResultadoNota } from './notaSimulada'
 import { criterioDoPlano } from './incidencia'
-import { provasDoEstado, repartirInteiro } from './importacao'
+import { provasDoEstado } from './importacao'
+import { alfaEfetivo, CONFIANCA_MINIMA, confiancaDoBloco, dividirBloco, repartirInteiro } from './divisaoDoBloco'
 import { incidenciaDasProvas } from './provasAnteriores'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import type { EstadoApp, Materia, PrioridadeConcurso, Prova, RegraBloco, RegrasNota } from './tipos'
@@ -192,11 +193,12 @@ const ARRED = 1e-6
 const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
 
 /**
- * Questões que as provas anteriores importadas cobraram em cada matéria, com mais peso para as do mesmo órgão, banca e
- * cargo do concurso (e as mais recentes), pelo critério do plano. Só conta os itens do recorte do concurso.
- * null = nenhuma prova contada (aí vale a divisão provisória pelos itens do edital). Atualiza sozinho a cada prova importada.
+ * Questões que as provas anteriores importadas cobraram em cada matéria (só os itens do recorte do concurso), com mais peso
+ * para as do mesmo órgão, banca e cargo e as mais recentes, pelo critério do plano. `provas` é o nº efetivo de provas (soma dos
+ * pesos), para saber quantas questões foram ligadas por prova. null = nenhuma prova contada. Atualiza sozinho a cada prova importada.
+ * São contagens PARCIAIS (só o que casou com o edital): nunca valem como a prova inteira; quem as usa passa por `dividirBloco`.
  */
-export function previsaoPorMateria(e: EstadoApp, concurso: string, hoje: string): Map<string, number> | null {
+export function previsaoDasProvas(e: EstadoApp, concurso: string, hoje: string): { porMateria: Map<string, number>; provas: number } | null {
   const provas = provasDoEstado(e)
   if (!provas.length) return null
   const banca = provaDoConcurso(e, concurso, hoje)?.banca ?? ''
@@ -209,8 +211,10 @@ export function previsaoPorMateria(e: EstadoApp, concurso: string, hoje: string)
     const v = r.porItem.get(i.n) ?? 0
     if (v > 0) porMateria.set(i.materiaId, (porMateria.get(i.materiaId) ?? 0) + v)
   }
-  return porMateria.size ? porMateria : null
+  return porMateria.size ? { porMateria, provas: r.usadas.reduce((s, u) => s + u.peso.peso, 0) || r.usadas.length } : null
 }
+
+export const previsaoPorMateria = (e: EstadoApp, concurso: string, hoje: string): Map<string, number> | null => previsaoDasProvas(e, concurso, hoje)?.porMateria ?? null
 
 export { repartirInteiro }
 
@@ -253,7 +257,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
 
   const conflitos: string[] = []
   const blocos: BlocoDoQuadro[] = []
-  let previsao: Map<string, number> | undefined
+  let previsao: { porMateria: Map<string, number>; provas: number } | undefined
   for (const [nome, ms] of grupos) {
     const doConcurso = q?.regras?.blocos?.[nome]?.questoes ?? null
     const doPlano = planoRegras.blocos[nome]?.questoes ?? null
@@ -282,30 +286,19 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         conflito = `As matérias informadas somam ${fmt(somaInformada)} e passam do total de ${fmt(total)} do bloco ${nome}.`
         sobra = 0
       }
-      // Base da divisão: a previsão pelas provas anteriores (mesma banca, cargo e órgão pesam mais), matéria a matéria;
-      // sem provas, os itens do edital. O total do bloco nunca muda e o resultado é inteiro.
+      // Base da divisão: provas anteriores (mesma banca, cargo e órgão pesam mais) misturadas com os itens do edital, com
+      // teto por matéria e mínimo de 1 questão (ver divisaoDoBloco). O total do bloco nunca muda e o resultado é inteiro.
       const faltam = resolvidas.filter((r) => !informadas.has(r.materia.id))
-      previsao ??= previsaoPorMateria(e, concurso, hoje) ?? new Map<string, number>()
-      const incid = faltam.map((r) => previsao!.get(r.materia.id) ?? 0)
-      const comDados = faltam.filter((_, k) => incid[k] > 0)
-      const semDados = faltam.filter((_, k) => !(incid[k] > 0))
-      // A previsão vale para as matérias que as provas cobriram. A que nenhuma prova cobriu (ausência não é zero) fica com
-      // uma parte provisória pelos itens do edital, marcada na tela; o resto do bloco é previsto. A soma fecha no total.
-      let reserva = 0
-      if (comDados.length && semDados.length) {
-        const itensSem = soma(semDados.map((r) => r.itens))
-        const itensTodas = soma(faltam.map((r) => r.itens))
-        reserva = Math.min(sobra, Math.max(semDados.length, Math.round((sobra * itensSem) / (itensTodas || 1))))
-      } else if (!comDados.length) reserva = sobra
-      const parteSem = repartirInteiro(reserva, semDados.map((r) => r.itens))
-      semDados.forEach((r, k) => {
-        r.questoes = parteSem[k]
-        r.origem = 'restante'
-      })
-      const parteCom = repartirInteiro(sobra - reserva, comDados.map((r) => previsao!.get(r.materia.id) ?? 0))
-      comDados.forEach((r, k) => {
-        r.questoes = parteCom[k]
-        r.origem = 'provas'
+      previsao ??= previsaoDasProvas(e, concurso, hoje) ?? { porMateria: new Map<string, number>(), provas: 1 }
+      const forcas = faltam.map((r) => previsao!.porMateria.get(r.materia.id) ?? 0)
+      const ligadasNoBloco = soma(resolvidas.map((r) => previsao!.porMateria.get(r.materia.id) ?? 0))
+      const alfa = confiancaDoBloco(ligadasNoBloco / (previsao.provas || 1), total)
+      const livresDiv = faltam.map((r, k) => ({ itens: r.itens, forca: forcas[k] }))
+      const partes = dividirBloco(sobra, livresDiv, alfa)
+      const alfaFinal = alfaEfetivo(alfa, livresDiv)
+      faltam.forEach((r, k) => {
+        r.questoes = partes[k]
+        r.origem = forcas[k] > 0 && alfaFinal >= CONFIANCA_MINIMA ? 'provas' : 'restante'
       })
     } else {
       for (const r of resolvidas) if (!informadas.has(r.materia.id)) r.questoes = r.itens

@@ -106,17 +106,24 @@ describe('prompt das regras: questões por matéria são opcionais', () => {
 })
 
 describe('matéria que nenhuma prova cobriu e edital já importado', () => {
-  it('a previsão vale para as outras e só a matéria sem dados fica provisória, somando o total', () => {
-    // provas só cobrem Direito (7); TI (10 a 15) fica sem dados
+  it('prova que só tocou em uma matéria não sustenta previsão: provisório, sem 0, soma o total', () => {
     const e = soTotais({ ...plano(), provasAnteriores: [prova('f', 'FCC', { 7: 10 })] }, 'TRT 4')
     const esp = quadroResolvido(e, 'TRT 4', HOJE).blocos.find((b) => b.nome.includes('Específicos'))!
     const dir = esp.materias.find((m) => m.materia.id === 'dir')!
     const ti = esp.materias.find((m) => m.materia.id === 'ti')!
-    expect(dir.origem).toBe('provas')
-    expect(ti.origem).toBe('restante')
-    expect(ti.questoes).toBeGreaterThan(0)
+    expect(dir.origem).toBe('restante') // poucos dados: nunca "previsto pelas provas"
+    expect(dir.questoes).toBeGreaterThanOrEqual(1)
+    expect(ti.questoes).toBeGreaterThanOrEqual(1)
     expect(dir.questoes + ti.questoes).toBe(40)
     expect(esp.conflito).toBeNull()
+  })
+
+  it('várias provas cobrindo as duas matérias sustentam a previsão', () => {
+    const ps = [prova('a', 'FCC', { 7: 10, 10: 20 }), prova('b', 'FCC', { 8: 10, 11: 20 }), prova('c', 'FCC', { 9: 10, 12: 20 })]
+    const e = soTotais({ ...plano(), provasAnteriores: ps }, 'TRT 4')
+    const esp = quadroResolvido(e, 'TRT 4', HOJE).blocos.find((b) => b.nome.includes('Específicos'))!
+    expect(esp.materias.every((m) => m.origem === 'provas')).toBe(true)
+    expect(esp.materias.reduce((s, m) => s + m.questoes, 0)).toBe(40)
   })
 
   it('traz para o concurso as regras do plano sem sobrescrever o que ele já tem', () => {

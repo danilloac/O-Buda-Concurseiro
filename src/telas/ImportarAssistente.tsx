@@ -27,6 +27,7 @@ import {
   editarProvaDoRascunho,
   textoParaArvore,
   tirarProvaDoRascunho,
+  tirarTodasAsProvasDoRascunho,
   trechoAPartirDe,
   zerarContagensDoRascunho,
   type Contagem,
@@ -47,7 +48,7 @@ import { fmtNota } from '../dominio/notaSimulada'
 import { centralDe, impactoDaAtualizacao } from '../dominio/central'
 import { aplicarRetificacao, compararEditais, promptDeRetificacao } from '../dominio/centralEdital'
 import { concursosDoPlano } from '../dominio/quadroConcurso'
-import { forcasDasProvas, preencherQuadro, ROTULO_ORIGEM_QUESTOES } from '../dominio/sugestaoQuadro'
+import { evidenciaDasProvas, EXPLICA_ORIGEM_QUESTOES, preencherQuadro, ROTULO_ORIGEM_QUESTOES } from '../dominio/sugestaoQuadro'
 import type { Cofre } from '../dominio/planos'
 import type { EstadoApp } from '../dominio/tipos'
 import { ImpactoLista } from '../componentes/central/ImpactoLista'
@@ -753,7 +754,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
   const semNumero = materias.filter((m) => m.questoes === null).length
   const totalProva = materias.reduce((s, m) => s + (m.questoes ?? 0), 0)
   const assinatura = JSON.stringify([r.materias.map((m) => [m.nome, m.bloco, m.itens.length, m.itens.reduce((t, i) => t + i.incid, 0)]), r.provas?.map((p) => p.id), r.regras?.blocos, r.banca])
-  const provas = useMemo(() => forcasDasProvas(r, estado, cofre), [assinatura, estado.provasAnteriores, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
+  const provas = useMemo(() => evidenciaDasProvas(r, estado, cofre), [assinatura, estado.provasAnteriores, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Os números já vêm preenchidos: edital, senão as provas anteriores, senão uma sugestão plausível. O que o edital trouxe ou a
   // pessoa digitou não é mexido; o resto é refeito quando algo muda (outra prova, outro total, outro número digitado).
@@ -764,7 +765,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
   }, [assinatura, fonte, provas, materias.map((m) => `${m.questoes}|${m.origemQuestoes}`).join(',')])
 
   const muda = (nome: string, patch: Partial<MateriaRascunho>) => mudar(materias.map((m) => (m.nome === nome ? { ...m, ...patch } : m)))
-  const sugeridas = materias.filter((m) => m.origemQuestoes === 'provas' || m.origemQuestoes === 'itens' || m.origemQuestoes === 'plausivel').length
+  const sugeridas = materias.filter((m) => m.origemQuestoes === 'provas' || m.origemQuestoes === 'fraca' || m.origemQuestoes === 'itens' || m.origemQuestoes === 'plausivel').length
   const digitadas = materias.filter((m) => m.origemQuestoes === 'digitado').length
 
   return (
@@ -843,6 +844,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
               <span className="discreto">
                 {m.itens.length} itens{m.bloco ? ` · ${m.bloco}` : ''}
               </span>
+              {m.origemQuestoes && <small className={`discreto origem-${m.origemQuestoes}`} title={EXPLICA_ORIGEM_QUESTOES[m.origemQuestoes]}>{ROTULO_ORIGEM_QUESTOES[m.origemQuestoes]}</small>}
               {doApp.length > 0 && (
                 <select
                   className={`tq-vinculo${vinc[mi] ? '' : ' nova'}`}
@@ -869,8 +871,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
                 placeholder="?"
                 onChange={(e) => muda(m.nome, e.target.value === '' ? { questoes: null, origemQuestoes: undefined } : { questoes: Math.max(0, Number(e.target.value)), origemQuestoes: 'digitado' })}
               />
-              {m.origemQuestoes && <small className={`discreto origem-${m.origemQuestoes}`}>{ROTULO_ORIGEM_QUESTOES[m.origemQuestoes]}</small>}
-            </span>
+                          </span>
             <span role="cell" className="segmentado mini" aria-label={`Peso de ${m.nome}`}>
               {[1, 2, 3].map((v) => (
                 <button key={v} role="radio" aria-checked={m.peso === v} onClick={() => muda(m.nome, { peso: v })}>
@@ -1043,7 +1044,17 @@ function PassoIncidencia({
 
       {((r.provas?.length ?? 0) > 0 || noPlano.length > 0) && (
         <section className="cartao formulario">
-          <h2>Provas anteriores ({(r.provas ?? []).length})</h2>
+          <div className="secao-titulo">
+            <h2>Provas anteriores ({(r.provas ?? []).length})</h2>
+            {(r.provas ?? []).length > 1 && (
+              <button
+                className="botao perigo pequeno"
+                onClick={() => window.confirm(`Retirar as ${(r.provas ?? []).length} provas deste rascunho? As questões delas saem da incidência dos itens.`) && mudarR(tirarTodasAsProvasDoRascunho(r))}
+              >
+                Retirar todas
+              </button>
+            )}
+          </div>
           <p className="discreto">
             Cada prova guarda concurso, órgão, cargo, banca, data, total de questões e fonte. Corrija o que a IA errou ou deixou em branco: depois, na tela{' '}
             <b>Pontos da prova</b>, dá para filtrar por banca, cargo e período e dar mais peso às provas recentes e parecidas com o seu concurso. Prova sem

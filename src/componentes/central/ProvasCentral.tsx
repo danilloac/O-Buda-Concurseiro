@@ -10,6 +10,8 @@ import {
   corrigirClassificacao,
   corrigirFicha,
   excluirProva,
+  resumoDeRetirarTodas,
+  retirarTodasAsProvas,
   pares,
   promptDeReanalise,
   previaDoReprocesso,
@@ -36,6 +38,7 @@ export function ProvasCentral() {
   const [adicionando, setAdicionando] = useState(provas.length === 0)
   const [params] = useSearchParams()
   const [aproveitando, setAproveitando] = useState(params.get('aproveitar') === '1')
+  const [retirando, setRetirando] = useState(false)
   const [aberta, setAberta] = useState<string | null>(null)
   const [comparar, setComparar] = useState<string[]>([])
   const [ultimo, setUltimo] = useState<{ titulo: string; impacto: ImpactoDaAtualizacao } | null>(null)
@@ -67,6 +70,11 @@ export function ProvasCentral() {
           <button className="botao secundario pequeno" onClick={() => setAproveitando(!aproveitando)}>
             {aproveitando ? 'Fechar' : 'Aproveitar de outro plano'}
           </button>
+          {provas.length > 0 && (
+            <button className="botao perigo pequeno" onClick={() => setRetirando(!retirando)}>
+              Retirar todas
+            </button>
+          )}
         </div>
         <p className="discreto">
           É daqui que sai a incidência de cada assunto. Adicionar, corrigir, desativar ou excluir uma prova recalcula as prioridades na hora; os filtros e
@@ -74,6 +82,37 @@ export function ProvasCentral() {
         </p>
         {provas.length === 0 && <p className="vazio-texto">Nenhuma prova cadastrada. Sem provas, as recomendações por incidência ficam provisórias e nada é estimado por conta própria.</p>}
       </section>
+
+      {retirando && provas.length > 0 && (
+        <section className="cartao" role="alertdialog" aria-label="Retirar todas as provas">
+          <h3>
+            Retirar {provas.length === 1 ? 'a prova' : `as ${provas.length} provas`} deste plano?
+          </h3>
+          <p>
+            Saem {resumoDeRetirarTodas(lerEstado()).questoes} questões da base. A incidência que elas geraram sai junto: incidência, tendência e questões
+            estimadas por matéria passam a usar só os itens do edital até você importar provas de novo. Estudos, registros e as outras partes do plano
+            não mudam, e os outros planos também não. Vale em todos os seus aparelhos.
+          </p>
+          <div className="acoes">
+            <button
+              className="botao perigo pequeno"
+              onClick={() => {
+                const r = retirarTodasAsProvas(lerEstado(), hoje)
+                atualizar((e) => retirarTodasAsProvas(e, hoje).estado)
+                setUltimo({ titulo: 'Todas as provas retiradas', impacto: r.impacto })
+                setRetirando(false)
+                setAberta(null)
+                setComparar([])
+              }}
+            >
+              Sim, retirar todas
+            </button>
+            <button className="botao secundario pequeno" onClick={() => setRetirando(false)}>
+              Cancelar
+            </button>
+          </div>
+        </section>
+      )}
 
       <AjudaProvas provas={provas} />
 

@@ -27,6 +27,7 @@ export type TipoDeEvento =
   | 'retificacao'
   | 'versao'
   | 'criterio'
+  | 'recalculo'
 
 export interface LinhaImpacto {
   tipo: 'escopo' | 'materia' | 'assunto' | 'faixa' | 'ganho' | 'saiu' | 'entrou'

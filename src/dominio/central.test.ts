@@ -10,6 +10,8 @@ import {
   compararProvas,
   corrigirClassificacao,
   excluirProva,
+  retirarTodasAsProvas,
+  resumoDeRetirarTodas,
   incorporarProva,
   previaDaProva,
   provaDaPrevia,
@@ -175,6 +177,18 @@ describe('gerenciar provas', () => {
     expect(provasDoEstado(fora)).toHaveLength(0)
     expect(fora.log).toEqual(e.log)
     expect(fora.central?.eventos.map((x) => x.tipo)).toContain('prova-removida')
+  })
+
+  it('retira todas as provas de uma vez e a incidência sai junto', () => {
+    const { e } = plano()
+    const com = incorporarProva(e, nova(e), { hoje: HOJE }).estado
+    expect(com.editalItens.some((i) => (i.incid ?? 0) > 0)).toBe(true)
+    expect(resumoDeRetirarTodas(com).provas).toBeGreaterThan(0)
+    const r = retirarTodasAsProvas(com, HOJE).estado
+    expect(provasDoEstado(r)).toHaveLength(0)
+    expect(r.editalItens.every((i) => i.incid === undefined)).toBe(true)
+    expect(r.log).toEqual(com.log)
+    expect(retirarTodasAsProvas(r, HOJE).impacto.semMudanca).toBe(true)
   })
 
   it('compara duas provas pela parte de cada uma', () => {
