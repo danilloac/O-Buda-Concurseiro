@@ -518,21 +518,30 @@ export function planoDoDia(
   const ineditas = Math.max(0, total - erros - revisao - Math.max(0, ineditasFeitasHoje))
 
   const alvos: QualMeta[] = fase === 'descanso' ? [] : METAS.slice(METAS.indexOf(fase))
+  const hoje = feitoHoje.porMateria ?? {}
+  const jaHoje = new Set(Object.keys(hoje).filter((id) => hoje[id] > 0))
+  const meta0 = alvos[0] ?? 'minimo'
+  // Matéria com ramos que já teve registro hoje: se a raiz passou do tempo (ou a conta do total já bateu a meta)
+  // mas os ramos ainda não chegaram à meta da fase, ela continua no dia até fechar os ramos.
+  const faltaRamos = (l: LinhaGiro): number => {
+    if (!l.materia.temCauda || !jaHoje.has(l.materia.id) || fase === 'descanso') return 0
+    const alvoCauda = meta0 === 'minimo' ? l.metas.caudaMin : meta0 === 'ideal' ? l.metas.caudaIdeal : l.metas.caudaMax
+    const alvoRaiz = meta0 === 'minimo' ? l.metas.nucleoMin : meta0 === 'ideal' ? l.metas.nucleoIdeal : l.metas.nucleoMax
+    if (l.marcacao.nucleo < alvoRaiz) return 0 // a raiz ainda não chegou na meta: a divisão normal já cuida dos dois
+    return Math.max(0, alvoCauda - l.marcacao.cauda)
+  }
   const abertas =
     fase === 'minimo'
-      ? linhas.filter((l) => !concluida(l.status))
-      : ordemPorDificuldade(estado, linhas.filter((l) => l.minutos < l.metas.maximo))
+      ? linhas.filter((l) => !concluida(l.status) || faltaRamos(l) > 0)
+      : ordemPorDificuldade(estado, linhas.filter((l) => l.minutos < l.metas.maximo || faltaRamos(l) > 0))
   // Balanceamento do dia: até 5 matérias diferentes (as que já tiveram registro hoje contam
   // e não voltam a aparecer), uma passada por matéria de até 60 min, as mais longe da meta
   // da fase primeiro e depois alternando fáceis e difíceis. O que passar de 60 min fica
   // para os próximos dias. Passada mínima de 15 min.
-  const hoje = feitoHoje.porMateria ?? {}
-  const jaHoje = new Set(Object.keys(hoje).filter((id) => hoje[id] > 0))
   const vagas = Math.max(0, MAX_MATERIAS_POR_DIA - jaHoje.size)
-  const meta0 = alvos[0] ?? 'minimo'
   // Quem já teve registro hoje segue na lista só até fechar a passada de hoje (a meta da fase);
   // as vagas que sobram vão para as matérias mais longe da meta.
-  const continuam = abertas.filter((l) => jaHoje.has(l.materia.id) && l.metas[meta0] > l.minutos && hoje[l.materia.id] < MAX_PASSADA_MIN)
+  const continuam = abertas.filter((l) => jaHoje.has(l.materia.id) && (l.metas[meta0] > l.minutos || faltaRamos(l) > 0) && hoje[l.materia.id] < MAX_PASSADA_MIN)
   const pesos = reta ? pesosDasMaterias(estado) : null
   const novas = abertas
     .filter((l) => !jaHoje.has(l.materia.id))
@@ -573,8 +582,10 @@ export function planoDoDia(
       const continua = jaHoje.has(id)
       if (continua && k > 0) continue // passada de hoje dela já fechou na meta da fase
       const ja = dado.get(id) ?? 0
-      const espaco = Math.min(MAX_PASSADA_MIN - (hoje[id] ?? 0) - ja, l.metas.maximo - l.minutos - ja)
-      let quer = Math.min(Math.max(0, l.metas[q] - l.minutos - ja), espaco)
+      const fr = continua ? faltaRamos(l) : 0
+      const espaco = Math.min(MAX_PASSADA_MIN - (hoje[id] ?? 0) - ja, Math.max(l.metas.maximo - l.minutos, fr) - ja)
+      let quer = Math.min(Math.max(0, l.metas[q] - l.minutos, fr) - ja, espaco)
+      quer = Math.max(0, quer)
       // Passada de menos de 15 min não vale: vai até 15 (a meta já foi, segue rumo ao máximo).
       if (!continua && quer > 0 && ja === 0 && quer < MIN_PASSADA_MIN) quer = Math.min(MIN_PASSADA_MIN, espaco)
       const v = Math.min(quer, resta)
@@ -593,7 +604,10 @@ export function planoDoDia(
       // o que já foi feito de núcleo sai da parte de núcleo, e o resto vai para a cauda.
       // Aula/áudio fica fora dessa conta: só questões entram na divisão.
       const alvoNucleo = arred((l.marcacao.nucleo + l.marcacao.cauda + minutos) * p.pctNucleo)
-      const nucleo = l.materia.temCauda ? Math.min(minutos, Math.max(0, alvoNucleo - l.marcacao.nucleo)) : minutos
+      let nucleo = l.materia.temCauda ? Math.min(minutos, Math.max(0, alvoNucleo - l.marcacao.nucleo)) : minutos
+      // Ramos ainda abaixo da meta depois de uma raiz longa: o tempo que falta dos ramos sai da parte da raiz.
+      const fr = faltaRamos(l)
+      if (fr > 0) nucleo = Math.min(nucleo, Math.max(0, minutos - fr))
       return {
         materia: l.materia,
         minutos,
