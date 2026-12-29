@@ -24,6 +24,8 @@ import {
 } from './giro'
 import { contagemRegressiva } from './datas'
 import type { EstadoApp } from './tipos'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 // Os valores esperados são os que a planilha mostra em 30/11/2026
 // (Formulário inicial, Configuração inicial e Diário, já com metas em minutos).
@@ -148,7 +150,7 @@ describe('Diário do ciclo', () => {
   })
 
   it('programa o dia com 3 horas como o "Plano de hoje"', () => {
-    const p = planoDoDia(estado, 3)
+    const p = planoDoDia(estado, 3, undefined, undefined, undefined, HOJE_TESTE)
     expect([p.erros, p.revisao, p.ineditas]).toEqual([20, 35, 125])
     expect(p.materias.map((m) => [m.materia.nome, m.nucleo, m.cauda])).toEqual([
       ['Direito Administrativo', 30, 0],
@@ -160,31 +162,31 @@ describe('Diário do ciclo', () => {
 
   it('a raiz já registrado sai da divisão (sobra só os ramos)', () => {
     // Redes: 25 + 15 no plano; registrou os 25 de núcleo e o resto do dia é só cauda.
-    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
+    const antes = planoDoDia(estado, 3, undefined, undefined, undefined, HOJE_TESTE).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
     const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
     const depois: EstadoApp = {
       ...estado,
       giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, nucleo: marc.nucleo + antes.nucleo } } },
     }
-    const redes = planoDoDia(depois, 3, undefined, antes.nucleo, { erros: 0, revisao: 0, porMateria: { [id]: antes.nucleo } }).materias.find((m) => m.materia.id === id)!
+    const redes = planoDoDia(depois, 3, undefined, antes.nucleo, { erros: 0, revisao: 0, porMateria: { [id]: antes.nucleo } }, HOJE_TESTE).materias.find((m) => m.materia.id === id)!
     expect([redes.nucleo, redes.cauda]).toEqual([0, antes.cauda])
   })
 
   it('os ramos já registrada também sai da divisão (sobra só a raiz)', () => {
-    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Dev. Sistemas')!
+    const antes = planoDoDia(estado, 3, undefined, undefined, undefined, HOJE_TESTE).materias.find((m) => m.materia.nome === 'Dev. Sistemas')!
     const id = antes.materia.id
     const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
     const depois: EstadoApp = {
       ...estado,
       giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, cauda: marc.cauda + antes.cauda } } },
     }
-    const dev = planoDoDia(depois, 3, undefined, antes.cauda, { erros: 0, revisao: 0, porMateria: { [id]: antes.cauda } }).materias.find((m) => m.materia.id === id)!
+    const dev = planoDoDia(depois, 3, undefined, antes.cauda, { erros: 0, revisao: 0, porMateria: { [id]: antes.cauda } }, HOJE_TESTE).materias.find((m) => m.materia.id === id)!
     expect([dev.nucleo, dev.cauda]).toEqual([antes.nucleo, 0])
   })
 
   it('raiz acima do previsto não tira os ramos: a matéria continua até fechar os ramos', () => {
-    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
+    const antes = planoDoDia(estado, 3, undefined, undefined, undefined, HOJE_TESTE).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
     const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
     for (const extra of [0, 10, antes.cauda + 5]) {
@@ -193,7 +195,7 @@ describe('Diário do ciclo', () => {
         ...estado,
         giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, nucleo: marc.nucleo + feito } } },
       }
-      const plano = planoDoDia(depois, 3, undefined, feito, { erros: 0, revisao: 0, porMateria: { [id]: feito } })
+      const plano = planoDoDia(depois, 3, undefined, feito, { erros: 0, revisao: 0, porMateria: { [id]: feito } }, HOJE_TESTE)
       const redes = plano.materias.find((m) => m.materia.id === id)
       expect(redes, `extra ${extra}`).toBeDefined()
       expect(redes!.nucleo).toBe(0)
@@ -202,7 +204,7 @@ describe('Diário do ciclo', () => {
   })
 
   it('aula/áudio conta no tempo da matéria, mas fica fora da raiz e dos ramos', () => {
-    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
+    const antes = planoDoDia(estado, 3, undefined, undefined, undefined, HOJE_TESTE).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
     const linhaAntes = linhasDoGiro(estado).find((l) => l.materia.id === id)!
     const depois = somarMinutos(estado, id, 'aula', 20)
@@ -211,7 +213,7 @@ describe('Diário do ciclo', () => {
     expect([l.marcacao.nucleo, l.marcacao.cauda]).toEqual([linhaAntes.marcacao.nucleo, linhaAntes.marcacao.cauda])
     expect(faixaDaParte(l, 'nucleo').feito).toBe(linhaAntes.marcacao.nucleo)
     // A matéria pede 20 min a menos hoje, e a divisão núcleo/cauda olha só as questões.
-    const redes = planoDoDia(depois, 3, undefined, 0, { erros: 0, revisao: 0, porMateria: { [id]: 20 } }).materias.find((m) => m.materia.id === id)!
+    const redes = planoDoDia(depois, 3, undefined, 0, { erros: 0, revisao: 0, porMateria: { [id]: 20 } }, HOJE_TESTE).materias.find((m) => m.materia.id === id)!
     expect(redes.minutos).toBe(antes.minutos - 20)
     const p = depois.parametros.pctNucleo
     expect(redes.nucleo).toBe(Math.min(redes.minutos, Math.max(0, arred((l.marcacao.nucleo + l.marcacao.cauda + redes.minutos) * p) - l.marcacao.nucleo)))

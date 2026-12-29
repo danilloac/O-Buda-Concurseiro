@@ -2,7 +2,6 @@
 // Telas e o motor (dominioAssunto) leem daqui; nada é gravado.
 
 import { emprestimosValidos } from './emprestimos'
-import { hojeISO } from './datas'
 import { provasBancaDe, provasDoEstado } from './importacao'
 import { itensNovos } from './itensNovos'
 import {
@@ -39,7 +38,7 @@ type Fonte = Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProva
 
 const cache = new WeakMap<object, Map<string, TendenciaDoPlano>>()
 
-export function tendenciaDoPlano(e: Fonte, hoje = hojeISO()): TendenciaDoPlano {
+export function tendenciaDoPlano(e: Fonte, hoje: string): TendenciaDoPlano {
   const chaveObj = (e.provasAnteriores ?? e.editalItens) as object
   const chave = `${hoje}|${e.criterioProvas ? JSON.stringify(e.criterioProvas) : ''}|${e.editalItens.length}|${e.central?.versoes.length ?? 0}|${e.provas.length}`
   let porChave = cache.get(chaveObj)
@@ -102,7 +101,7 @@ export function fraseDaTendencia(t: TendenciaDoAssunto | undefined, plano: Pick<
  * dias e a base de provas muda quando entra prova nova; esta conta só pede recálculo quando a parte de algum assunto na
  * matéria mudaria mais de meio ponto percentual (para não regravar o plano todo dia). Critério escolhido pela pessoa nunca é refeito aqui.
  */
-export function incidenciaDesatualizada(e: Fonte, hoje = hojeISO()): boolean {
+export function incidenciaDesatualizada(e: Fonte, hoje: string): boolean {
   if (!e.provasAnteriores?.length) return false
   const provas = e.provasAnteriores
   const ef = criterioEfetivo(e.criterioProvas, provas, provasBancaDe(e), hoje)

@@ -5,7 +5,7 @@ import { entrarComGoogle, sair, supabase } from '../dados/supabase'
 import { tempoDoGiro } from '../dominio/giro'
 import { EscolhaPaleta, EscolhaTema, useAparencia } from '../componentes/Tema'
 import { PALETA_PADRAO } from '../componentes/aparencia'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { BackupDados } from '../componentes/Backup'
 import { ZerarQuestoes } from '../componentes/ZerarQuestoes'
 import { contarRegistros, PARTES_ZERAR, zerarRegistros, type ParteZerar } from '../dominio/zerar'
@@ -230,7 +230,7 @@ function ZerarRegistros() {
               className="botao perigo"
               disabled={!pode}
               onClick={() => {
-                atualizar((e) => zerarRegistros(e, partes, hojeISO()))
+                atualizar((e) => zerarRegistros(e, partes, hojeDoApp()))
                 const nomes = PARTES_ZERAR.filter((p) => partes.includes(p.id)).map((p) => p.nome.toLowerCase())
                 setFeito(`Pronto: ${nomes.join(', ')} zerados.`)
                 fechar()

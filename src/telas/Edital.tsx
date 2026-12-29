@@ -9,7 +9,7 @@ import type { ItemEdital, StatusEdital } from '../dominio/tipos'
 import { CORTE_NUCLEO } from '../dominio/importacao'
 import { ETAPAS, linhasDoEdital, ordenarItens, passaNoFiltro, resumoDoEdital, ROTULO_PRIORIDADE, type FiltroAprendizado, type LinhaEdital, type OrdemEdital } from '../dominio/editalInteligente'
 import { fmtMin } from '../dominio/evolucao'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { versaoEmVigor } from '../dominio/centralEdital'
 import { useLembrado } from '../componentes/lembrarDaTela'
 
@@ -85,7 +85,7 @@ export function Edital() {
   const [ordem, setOrdem] = useState<OrdemEdital>('edital')
   const [filtroAprend, setFiltroAprend] = useState<FiltroAprendizado>('todos')
   const [detalhes, setDetalhes] = useState<Set<number>>(new Set())
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const linhasEdital = useMemo(() => linhasDoEdital(lido, hoje), [lido, hoje])
   // Último estudo e questões por item, quando o tópico registrado é o texto do item.
   const porItem = useMemo(() => {

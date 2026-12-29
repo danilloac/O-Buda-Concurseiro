@@ -2,7 +2,8 @@ import { ItemEquivalente } from '../componentes/TopicoTec'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { dataCurta, diasEntre, hojeISO } from '../dominio/datas'
+import { dataCurta, diasEntre } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { eficaciaDaRevisao, revisoesDoDia, ROTULO_TIPO_REVISAO, tipoDaRevisao } from '../dominio/revisaoAdaptativa'
 import { apagarAgendada, gruposAgendadas, marcarAgendada, type GruposAgendadas } from '../dominio/agendadas'
 import type { RevisaoAgendada } from '../dominio/tipos'
@@ -32,7 +33,7 @@ export function quando(r: RevisaoAgendada, hoje: string): string {
 export function LinhaAgendada({ r, compacta = false }: { r: RevisaoAgendada; compacta?: boolean }) {
   const { estado, atualizar } = useEstado()
   const { iniciar } = useRegistrarSessao()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const nome = estado.materias.find((m) => m.id === r.materiaId)?.nome ?? r.materiaId
   const pendente = r.status === 'pendente'
   return (
@@ -101,7 +102,7 @@ export function LinhaAgendada({ r, compacta = false }: { r: RevisaoAgendada; com
 export function Agendadas({ abas }: { abas: ReactNode }) {
   const { estado } = useEstado()
   const { abrir } = useRegistrarSessao()
-  const g = gruposAgendadas(estado, hojeISO())
+  const g = gruposAgendadas(estado, hojeDoApp())
   const [aba, setAba] = useState<Aba>(g.hoje.length ? 'hoje' : g.atrasadas.length ? 'atrasadas' : 'proximas')
   const lista = g[aba]
   return (
@@ -157,7 +158,7 @@ const semAgendamento = (a: { status: string }[] | undefined) => !(a ?? []).some(
 /** Card do Hoje: as revisões agendadas para hoje e as atrasadas. */
 export function RevisoesDoDia() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const g = gruposAgendadas(estado, hoje)
   const vencidas = [...g.atrasadas, ...g.hoje]
   const dia = revisoesDoDia(estado, hoje)

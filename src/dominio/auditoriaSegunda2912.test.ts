@@ -9,7 +9,8 @@ import { linhasDoGiro } from './giro'
 import { mapaDePontos, mapaDoEstado } from './mapaPontos'
 import { repartir } from './importacao'
 import { calcularNota, estruturaDaProva } from './notaSimulada'
-import { criterioPadrao, type ProvaAnterior } from './provasAnteriores'
+import { criterioPadrao, incidenciaDasProvas, pesoDaProva, type ProvaAnterior } from './provasAnteriores'
+import { recenciaDpq, similaridadeDpq } from './dpq'
 import { definirQuestoesDaMateria, definirRegrasDoConcurso, estadoDoConcurso, notaDoConcurso, quadroResolvido } from './quadroConcurso'
 import type { EstadoApp } from './tipos'
 
@@ -363,5 +364,37 @@ describe('consistência entre telas: a mesma estrutura alimenta nota, mapa, prio
     expect(estruturaDaProva(st, HOJE).questoes).toBeCloseTo(total, 9)
     expect(calcularNota(st, HOJE).questoes).toBeCloseTo(total, 9)
     expect(mapaDoEstado(st, HOJE).totalQuestoes).toBeCloseTo(total, 6)
+  })
+})
+
+describe('P1.8 (conciliação): matéria e assunto usam o mesmo peso de prova', () => {
+  const alvo = { banca: 'FCC', orgao: 'TRT 4', cargo: 'Analista Judiciário TI' }
+  const casos: [string, Partial<ProvaAnterior>][] = [
+    ['igual', {}],
+    ['outra banca', { banca: 'Cebraspe' }],
+    ['outro órgão da mesma família', { orgao: 'TRT 15' }],
+    ['outra instituição', { orgao: 'Prefeitura X' }],
+    ['órgão desconhecido', { orgao: '' }],
+    ['cargo parecido', { cargo: 'Analista Judiciário Área Administrativa' }],
+    ['cargo incompatível', { cargo: 'Médico' }],
+    ['sem data', { data: '' }],
+    ['antiga', { data: '2016-01-01' }],
+  ]
+  for (const [nome, extra] of casos) {
+    it(`${nome}: recência e semelhança da incidência por assunto = as do motor por matéria`, () => {
+      const p = ficha('x', '2025-06-01', { 1: 5 }, extra)
+      const c = { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 3, semelhanca: true, alvo }
+      const peso = pesoDaProva(p, c, HOJE)
+      expect(peso.recencia).toBeCloseTo(recenciaDpq(p.data, HOJE, 3).valor, 12)
+      expect(peso.semelhanca).toBeCloseTo(similaridadeDpq(alvo, p).valor, 12)
+      // cargo incompatível sai da conta nos dois lados, com o motivo dito
+      const r = incidenciaDasProvas([p], c, HOJE)
+      expect(r.fora.map((f) => f.motivo)).toEqual(nome === 'cargo incompatível' ? ['cargo incompatível'] : [])
+    })
+  }
+  it('prova sem ficha (contagens antigas somadas) segue neutra nos dois critérios', () => {
+    const p: ProvaAnterior = { ...ficha('legado', '', { 1: 5 }), semDados: true, concurso: '', orgao: '', cargo: '', banca: '' }
+    const c = { ...criterioPadrao('FCC'), recencia: true, semelhanca: true, alvo }
+    expect(pesoDaProva(p, c, HOJE).peso).toBe(1)
   })
 })

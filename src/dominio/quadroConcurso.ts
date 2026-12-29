@@ -318,7 +318,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         fixas,
         livres: restantes.map((m) => ({ id: m.id, nome: m.nome })),
         materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
-        provas: provasParaDpq(e, concurso),
+        provas: provasParaDpq(e, concurso, hoje),
         parametros: parametrosDoCriterio(e),
       })
       for (const c of dpq.conflitos) conflito = conflito ? `${conflito} ${c}` : c

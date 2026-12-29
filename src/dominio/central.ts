@@ -7,7 +7,6 @@
 // Reversível: nenhum campo antigo muda de forma. Um app que não conhece `central` simplesmente a ignora, e
 // apagar o campo devolve o plano ao que era (as provas só ganham campos opcionais).
 
-import { hojeISO } from './datas'
 import { assuntosDoEstado, type Assunto } from './dominioAssunto'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import { estruturaDaProva } from './notaSimulada'
@@ -168,7 +167,7 @@ function escopoDoConcurso(antes: EstadoApp, depois: EstadoApp, alvo?: string): s
  * linha diz isso em vez de falar em "aumento de incidência".
  * "Prioridade" aqui é a parte do ganho potencial de cada matéria.
  */
-export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje = hojeISO(), concursoAlvo?: string): ImpactoDaAtualizacao {
+export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje: string, concursoAlvo?: string): ImpactoDaAtualizacao {
   const a = achatar(antes, hoje)
   const d = achatar(depois, hoje)
   const nomeMateria = (id: string) => depois.materias.find((m) => m.id === id)?.nome ?? antes.materias.find((m) => m.id === id)?.nome ?? id

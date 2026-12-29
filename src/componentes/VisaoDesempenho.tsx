@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO, dataCurta } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { acertoDaVisao, dominioDasMaterias, janelaDaVisao, type PeriodoVisao } from '../dominio/visaoDesempenho'
 import { EstadoDominio } from './EstadoDominio'
 
@@ -20,7 +21,7 @@ const PERIODOS: { id: PeriodoVisao; nome: string }[] = [
  */
 export function VisaoDesempenho() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [periodo, setPeriodo] = useState<PeriodoVisao>(7)
   const janela = useMemo(() => janelaDaVisao(estado, hoje, periodo), [estado, hoje, periodo])
   const acerto = useMemo(() => acertoDaVisao(estado, hoje, periodo), [estado, hoje, periodo])

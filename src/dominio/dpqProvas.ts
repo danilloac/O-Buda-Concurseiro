@@ -73,13 +73,13 @@ const TEXTO_DO_FILTRO: Record<string, string> = { banca: 'banca', cargo: 'cargo'
  * continua na lista, marcada com o motivo, para a tela explicar por que não entra. Prova sem ficha (contagens antigas somadas) não serve
  * de amostra: fica de fora.
  */
-export function provasParaDpq(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias' | 'criterioProvas'>>, concurso: string | 'todos'): ProvaDpq[] {
+export function provasParaDpq(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias' | 'criterioProvas'>>, concurso: string | 'todos', hoje: string): ProvaDpq[] {
   const filtro = e.criterioProvas?.filtro
   return provasDoEstado(e)
     .filter((p) => !semDadosDaProva(p))
     .map((p) => {
       const d = provaParaDpq(e, p, concurso)
-      const motivo = filtro ? motivoDeFora(p, filtro) : null
+      const motivo = filtro ? motivoDeFora(p, filtro, hoje) : null
       return motivo && motivo !== 'desativada' ? { ...d, excluidaPor: TEXTO_DO_FILTRO[motivo] ?? motivo } : d
     })
 }
@@ -130,7 +130,7 @@ export function provasParaReclassificar(e: Pick<EstadoApp, 'provasAnteriores' | 
   const par: ParametrosDpq = { ...PARAMETROS_DPQ, ...parametrosDoCriterio(e) }
   const alvo = alvoDoPlano(e, hoje)
   const out: ProvaParaReclassificar[] = []
-  for (const d of provasParaDpq(e, concurso)) {
+  for (const d of provasParaDpq(e, concurso, hoje)) {
     const p = originais.get(d.id)
     if (!p || d.ativa === false || d.excluidaPor || d.total === null || !(d.total > 0) || provaNoFuturo(d.data, hoje)) continue
     const conhecidas = d.classificadas + d.foraEscopo

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { ExemploVazio } from '../componentes/ExemploVazio'
 import { fmtMin, NOME_FRENTE } from '../dominio/evolucao'
 import type { FrenteSessao, SessaoEstudo } from '../dominio/tipos'
@@ -21,7 +21,7 @@ export function HistoricoDias() {
   const { abrir } = useRegistrarSessao()
   const [materia, setMateria] = useState('')
   const [frente, setFrente] = useState<FrenteSessao | ''>('')
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const nome = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const sessoes = estado.sessoes ?? []
 

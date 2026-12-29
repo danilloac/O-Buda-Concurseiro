@@ -6,7 +6,7 @@ import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
 import { carimbar, faltandoDaCopia, ficaALocal, idsRegistros, nuvemMudou, reaplicar, recuperarCopia, soDesteAparelho, type CopiaLocal, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { fecharRecuperacoes, iniciarRecuperacoesPorRegistro } from '../dominio/recuperacao'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from './hoje'
 import { idDoLinkDoCaderno, tagsDe } from '../dominio/causasErros'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
@@ -334,7 +334,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     // Depois de cada mudança, planos de recuperação que chegaram a um resultado são fechados (grava o resultado e agenda a
     // consolidação). Devolve o mesmo estado quando não há nada a fechar, então não custa nada na maioria das vezes.
     (f: (e: EstadoApp) => EstadoApp) => atualizarCofre((c) => {
-        const hoje = hojeISO()
+        const hoje = hojeDoApp()
         const depois = f(c.atual)
         return { ...c, atual: fecharRecuperacoes(iniciarRecuperacoesPorRegistro(c.atual, depois, hoje), hoje) }
       }),
@@ -390,7 +390,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
   // para não marcar o aparelho como mais novo antes da hora.
   useEffect(() => {
     if (sessao && !pronto.current) return
-    const hoje = hojeISO()
+    const hoje = hojeDoApp()
     if (fecharRevisoesNaMeta(estado, hoje) === estado) return
     atualizarCofre((c) => {
       const n = fecharRevisoesNaMeta(c.atual, hoje)

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { assuntosDoEstado } from '../../dominio/dominioAssunto'
 import { ChipTendencia } from '../Tendencia'
 import { ResumoDoBacktest } from '../Tendencia'
@@ -19,7 +19,7 @@ const ROTULO = { medida: 'medida pelas provas', provisoria: 'provisória (só re
 /** Incidência de cada assunto com o rastro de onde veio. Cada medida em sua coluna: nenhuma é somada à outra. */
 export function IncidenciaCentral() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const analise = useMemo(() => analiseDaIncidencia(estado, hoje, undefined), [estado, hoje])
   const mapa = useMemo(() => mapaDoEstado(estado, hoje), [estado, hoje])
   const assuntos = useMemo(() => assuntosDoEstado(estado, hoje), [estado, hoje])

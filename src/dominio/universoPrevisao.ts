@@ -30,7 +30,7 @@ export function universoDaPrevisao(e0: Base, hoje: string, provas: ProvaAnterior
       alvo: alvoDoPlano(e, hoje),
       hoje,
       materias: (e.materias ?? []).map((m) => ({ id: m.id, nome: m.nome })),
-      provas: provasParaDpq(e, 'todos'),
+      provas: provasParaDpq(e, 'todos', hoje),
       parametros: parametrosDoCriterio(e),
     }).map((u) => [u.id, u]),
   )

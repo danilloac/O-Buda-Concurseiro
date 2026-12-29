@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { analisePosProva } from '../dominio/posProva'
 import { projetarNota } from '../dominio/projecaoNota'
 import type { Simulado } from '../dominio/tipos'
@@ -11,7 +11,7 @@ const pc = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`
 export function PrevistoXReal({ simulado }: { simulado: Simulado }) {
   const { estado } = useEstado()
   const analise = useMemo(() => {
-    const proj = projetarNota(estado, hojeISO())
+    const proj = projetarNota(estado, hojeDoApp())
     if (!proj) return null
     const nome = (id: string) => estado.materias.find((m) => m.id === id)?.nome ?? id
     const real = simulado.linhas.filter((l) => l.questoes > 0).map((l) => ({ materia: nome(l.materiaId), acertos: l.certas, questoes: l.questoes }))

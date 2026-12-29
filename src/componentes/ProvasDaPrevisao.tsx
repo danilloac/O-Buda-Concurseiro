@@ -157,8 +157,8 @@ export function ProvasDaPrevisao(p: {
       <label className="marcar">
         <input type="checkbox" checked={criterio.semelhanca} onChange={(e) => setCriterio({ ...criterio, semelhanca: e.target.checked })} />
         <span>
-          Dar mais peso às provas parecidas com o meu concurso. Peso = 0,25 + 0,75 × (pontos de semelhança ÷ pontos possíveis): banca vale 50%, cargo 30% e
-          órgão 20%. Cargo só parecido (outra área ou especialidade) vale metade dos 30%. Campo que a prova não tem não conta contra ela.
+          Dar mais peso às provas parecidas com o meu concurso. É a mesma tabela da previsão por matéria: mesma banca, cargo e órgão pesa 1; órgão
+          parecido, 0,8; outra instituição ou ficha incompleta, 0,6; outra banca, 0,3. Cargo incompatível tira a prova da conta (e diz o motivo).
         </span>
       </label>
       {criterio.semelhanca && (

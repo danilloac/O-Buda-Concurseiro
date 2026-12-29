@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { qualidadeDosDados } from '../dominio/qualidadeDados'
 import { fmtMin, tempoAteProva, tempoConjunto } from '../dominio/tempoAteProva'
 import { simularCargas } from '../dominio/simulacaoCarga'
@@ -44,7 +44,7 @@ function CartaoIndicador({ i }: { i: Indicador }) {
 /** Visão única da preparação: cada indicador, o que está errado e a tela que resolve. */
 export function Saude() {
   const { estado, cofre } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const saude = useMemo(() => saudeDaPreparacao(estado, hoje), [estado, hoje])
   const c = saude.contagem
   const pedem = c.problema + c.atencao

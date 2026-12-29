@@ -4,7 +4,7 @@ import { HistoricoDias } from './HistoricoDias'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
 import { GraficoColunas, GraficoLinha, type Ponto } from '../componentes/Graficos'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { resumoDoGiro } from '../dominio/giro'
 import { duracaoMedia, linhasDoHistorico } from '../dominio/historico'
 import { faixaAcerto, fmtPct } from '../dominio/log'
@@ -14,7 +14,7 @@ const pct0 = (v: number) => `${Math.round(v * 100)}%`
 
 export function Historico() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const meta = estado.parametros.metaAcerto
   const resumo = resumoDoGiro(estado)
   const linhas = useMemo(

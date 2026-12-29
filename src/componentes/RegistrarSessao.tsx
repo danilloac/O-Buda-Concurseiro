@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useEstado } from '../dados/Estado'
 import { desfazer } from '../dados/sincronia'
 import { dataCurta, hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { sugestoesDeTopico } from '../dominio/edital'
 import { faixaDaParte, linhasDoGiro, metaEmDestaque, resumoDoGiro } from '../dominio/giro'
 import { TresTempos } from './TresTempos'
@@ -299,7 +300,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       const pomo = lerJSON<{ focoMin: number; pausaMin: number }>(CHAVE_POMODORO)
       const alvo = p.minutos && p.minutos > 0 ? p.minutos : 30
       // Microjanelas: o que já foi registrado hoje neste mesmo objetivo soma com esta janela.
-      const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeISO(), p.alvo === 'erros' ? null : (p.alvo ?? null), frenteDoFoco(p.alvo, p.parte))
+      const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeDoApp(), p.alvo === 'erros' ? null : (p.alvo ?? null), frenteDoFoco(p.alvo, p.parte))
       return {
         id: novoFocoId(),
         preset: p,
@@ -560,7 +561,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
               const origem = x.presetOrigem ?? x.preset
               const preset = presetDoTipo(origem, tipo)
               // O relógio segue de onde está; só o que já foi registrado hoje na nova frente entra na soma.
-              const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeISO(), preset.alvo === 'erros' ? null : (preset.alvo ?? null), frenteDoFoco(preset.alvo, preset.parte))
+              const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeDoApp(), preset.alvo === 'erros' ? null : (preset.alvo ?? null), frenteDoFoco(preset.alvo, preset.parte))
               return { ...x, presetOrigem: origem, preset, feitoAntes }
             })
           }
@@ -573,7 +574,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           }
           salvarParei={(texto) => {
             const m = estado.materias.find((x) => x.id === foco.preset.alvo)
-            if (m) atualizar((e) => definirPareiEm(e, m.id, texto, hojeISO()))
+            if (m) atualizar((e) => definirPareiEm(e, m.id, texto, hojeDoApp()))
           }}
           descartar={() => {
             setAlerta(null)
@@ -673,7 +674,7 @@ function Folha({
   const primeiraNaFila = linhas.find((l) => l.naFilaDeRevisao) ?? linhas[0]
   const alvoInicial =
     preset.alvo === 'revisao' ? (primeiraNaFila?.materia.id ?? 'erros') : (preset.alvo ?? linhas.find((l) => l.status === 'a-fazer' || l.status === 'andamento')?.materia.id ?? 'erros')
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const ontem = ontemISO()
   const [alvo, setAlvo] = useState(alvoInicial)
   const [parte, setParte] = useState<Parte>(preset.alvo === 'revisao' ? 'revisao' : (preset.parte ?? 'nucleo'))

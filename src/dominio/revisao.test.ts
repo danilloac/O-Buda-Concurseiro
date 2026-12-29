@@ -9,6 +9,8 @@ import {
   removerDaRevisao,
   sugestoesDeRevisao,
 } from './revisao'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 describe('fila de revisão', () => {
   it('calcula o % acumulado do tópico a partir do Log', () => {
@@ -31,7 +33,7 @@ describe('fila de revisão', () => {
   it('não duplica e reabre um tópico compreendido', () => {
     let e = estadoInicial()
     const n = e.revisao.length
-    e = adicionarNaRevisao(e, { materia: 'Redes', topico: 'Máscara e Endereçamento IP' })
+    e = adicionarNaRevisao(e, { materia: 'Redes', topico: 'Máscara e Endereçamento IP' }, HOJE_TESTE)
     expect(e.revisao).toHaveLength(n)
     const id = e.revisao[0].id
     e = mudarStatus(e, id, 'Compreendido', '2026-11-27')

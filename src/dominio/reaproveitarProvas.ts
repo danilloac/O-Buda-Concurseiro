@@ -3,7 +3,6 @@
 // Regras: a origem nunca muda; o que não casa aparece para conferir (nunca some); a mesma prova não entra
 // duas vezes; e o app não chama IA: se quiser ajuda para ligar o que sobrou, gera um prompt e cola a resposta.
 
-import { hojeISO } from './datas'
 import { citamVersoesDiferentes, indiceDoEdital, incorporarProva, nivelDaConfianca, type IndiceDoEdital, type NivelDeConfianca } from './centralProvas'
 import { parecenca, provasBancaDe, provasDoEstado } from './importacao'
 import { coberturaDaProva, errosDaFicha, errosDasContagens } from './validacaoProva'
@@ -104,7 +103,7 @@ function melhorItem(indice: IndiceDoEdital, materia: string, texto: string): { n
 }
 
 /** Liga as contagens de uma prova do plano de origem aos itens do plano de destino. Não grava nada. */
-export function religarProva(destino: EstadoApp, origem: EstadoApp, prova: ProvaAnterior, indice = indiceDoEdital(destino)): PreviaDoReaproveitamento {
+export function religarProva(destino: EstadoApp, origem: EstadoApp, prova: ProvaAnterior, hoje: string, indice = indiceDoEdital(destino)): PreviaDoReaproveitamento {
   const nomeDe = new Map(origem.materias.map((m) => [m.id, m.nome]))
   const itens = new Map(origem.editalItens.map((i) => [i.n, i]))
   const linhas: LinhaReligada[] = []
@@ -118,7 +117,7 @@ export function religarProva(destino: EstadoApp, origem: EstadoApp, prova: Prova
     const r = it ? melhorItem(indice, materia, texto) : { n: null, confianca: 0, versaoDiferente: false, outraMateria: false }
     linhas.push({ id: id++, nOrigem, materia, texto, questoes: q, n: r.n, confianca: r.confianca, nivel: nivelDaConfianca(r.confianca, r.n !== null), versaoDiferente: r.versaoDiferente, outraMateria: r.outraMateria, automatica: r.n !== null && ligacaoAutomatica(r.confianca, r.outraMateria, r.versaoDiferente) })
   }
-  const candidata = provaCandidata(destino, prova, linhas, {})
+  const candidata = provaCandidata(destino, prova, linhas, {}, hoje)
   const repetida = provaJaCadastrada(destino, candidata)
   const sobrepostas = repetida ? [] : sobreposicoesDe(candidata, provasDoEstado(destino)).map((s) => ({ id: s.id, rotulo: rotuloDaProva(s) }))
   return { prova, linhas, repetida: repetida ? { id: repetida.id, rotulo: rotuloDaProva(repetida) } : undefined, sobrepostas }
@@ -145,7 +144,7 @@ export function contagensReligadas(linhas: LinhaReligada[], escolhas: Escolhas):
   return { contagens, confianca, semLugar }
 }
 
-function provaCandidata(destino: EstadoApp, p: ProvaAnterior, linhas: LinhaReligada[], escolhas: Escolhas, hoje = hojeISO()): ProvaAnterior {
+function provaCandidata(destino: EstadoApp, p: ProvaAnterior, linhas: LinhaReligada[], escolhas: Escolhas, hoje: string): ProvaAnterior {
   const { contagens, confianca, semLugar } = contagensReligadas(linhas, escolhas)
   const nDeOrigem = new Map<number, number>()
   for (const l of linhas) {
@@ -197,7 +196,7 @@ function provaCandidata(destino: EstadoApp, p: ProvaAnterior, linhas: LinhaRelig
 const origemNome = (p: ProvaAnterior) => rotuloDaProva(p)
 
 /** A prova pronta para guardar no destino, com as escolhas da pessoa. `fonteNome` = nome do plano de origem. */
-export function provaReaproveitada(destino: EstadoApp, previa: PreviaDoReaproveitamento, escolhas: Escolhas, fonteNome: string, hoje = hojeISO()): ProvaAnterior | null {
+export function provaReaproveitada(destino: EstadoApp, previa: PreviaDoReaproveitamento, escolhas: Escolhas, fonteNome: string, hoje: string): ProvaAnterior | null {
   const c = provaCandidata(destino, previa.prova, previa.linhas, escolhas, hoje)
   if (!Object.keys(c.contagens).length) return null
   return { ...c, fonte: `Aproveitada do plano “${fonteNome}” (${rotuloDaProva(previa.prova)})` }
@@ -218,9 +217,9 @@ export function aproveitarProvas(
   destino: EstadoApp,
   origem: EstadoApp,
   quais: { id: string; escolhas?: Escolhas }[],
-  o: { hoje?: string; agora?: string } = {},
+  o: { hoje: string; agora?: string },
 ): ResultadoDoReaproveitamento {
-  const hoje = o.hoje ?? hojeISO()
+  const hoje = o.hoje
   const indice = indiceDoEdital(destino)
   const fonteNome = origem.parametros.concurso || origem.planoId || 'outro plano'
   let atual = destino
@@ -231,7 +230,7 @@ export function aproveitarProvas(
   for (const q of quais) {
     const p = lista.find((x) => x.id === q.id)
     if (!p) continue
-    const previa = religarProva(atual, origem, p, indice)
+    const previa = religarProva(atual, origem, p, hoje, indice)
     const prova = provaReaproveitada(atual, previa, q.escolhas ?? {}, fonteNome, hoje)
     const rotulo = rotuloDaProva(p)
     if (!prova) {
@@ -364,8 +363,8 @@ export function sugerirEmprestimos(e: EstadoApp, concurso?: string): LinhaEmpres
  * Grava as ligações escolhidas (item novo → item de onde usa a incidência). `escolhas`: nº do item novo → nº de origem,
  * ou null para deixar sem incidência. Sem escolha, vale a sugestão. Nenhuma prova é copiada nem somada de novo.
  */
-export function aplicarEmprestimos(e: EstadoApp, linhas: LinhaEmprestada[], escolhas: Escolhas = {}, o: { hoje?: string; agora?: string } = {}): { estado: EstadoApp; ligados: number; semLugar: number } {
-  const hoje = o.hoje ?? hojeISO()
+export function aplicarEmprestimos(e: EstadoApp, linhas: LinhaEmprestada[], escolhas: Escolhas = {}, o: { hoje: string; agora?: string }): { estado: EstadoApp; ligados: number; semLugar: number } {
+  const hoje = o.hoje
   const itens = new Map(e.editalItens.map((i) => [i.n, i.item]))
   const novo: Record<number, EmprestimoDeIncidencia> = { ...(e.incidenciaEmprestada ?? {}) }
   let ligados = 0
@@ -382,7 +381,7 @@ export function aplicarEmprestimos(e: EstadoApp, linhas: LinhaEmprestada[], esco
   }
   if (!ligados) return { estado: e, ligados, semLugar }
   const antes = { ...e, incidenciaEmprestada: novo }
-  const depois = aplicarCriterioDasProvas(antes, criterioDoPlano(antes))
+  const depois = aplicarCriterioDasProvas(antes, criterioDoPlano(antes, '', hoje), hoje)
   const estado = comEvento(depois, {
     em: o.agora,
     tipo: 'prova',
@@ -395,12 +394,12 @@ export function aplicarEmprestimos(e: EstadoApp, linhas: LinhaEmprestada[], esco
 }
 
 /** Desfaz a ligação de um item (ele volta a ficar sem incidência). */
-export function desfazerEmprestimo(e: EstadoApp, n: number): EstadoApp {
+export function desfazerEmprestimo(e: EstadoApp, n: number, hoje: string): EstadoApp {
   if (!e.incidenciaEmprestada?.[n]) return e
   const { [n]: _tirado, ...resto } = e.incidenciaEmprestada
   const antes = { ...e, incidenciaEmprestada: resto }
   const zerada = { ...antes, editalItens: antes.editalItens.map((i) => (i.n === n ? { ...i, incid: undefined, pct: undefined } : i)) }
-  return aplicarCriterioDasProvas(zerada, criterioDoPlano(zerada))
+  return aplicarCriterioDasProvas(zerada, criterioDoPlano(zerada, '', hoje), hoje)
 }
 
 // ---------------------------------------------------------------- provas já trazidas com ligação fraca
@@ -417,7 +416,7 @@ export function ligacoesFracasDaProva(p: ProvaAnterior): number[] {
  * Tira de uma prova aproveitada as ligações fracas: as questões deles saem dos assuntos e passam a “sem classificação”.
  * A prova continua no plano; as ligações boas e as confirmadas à mão ficam.
  */
-export function tirarLigacoesFracas(e: EstadoApp, id: string): EstadoApp {
+export function tirarLigacoesFracas(e: EstadoApp, id: string, hoje: string): EstadoApp {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return e
   const fracas = new Set(ligacoesFracasDaProva(p))
@@ -433,6 +432,6 @@ export function tirarLigacoesFracas(e: EstadoApp, id: string): EstadoApp {
   const antes = p.semClassificacao ?? { ignoradas: 0, foraEscopo: 0, ambiguas: 0 }
   const lista = provasDoEstado(e).map((x) => (x.id === id ? { ...x, contagens, confianca, semClassificacao: { ...antes, ignoradas: antes.ignoradas + saiu } } : x))
   const base = { ...e, provasAnteriores: lista }
-  const depois = aplicarCriterioDasProvas(base, criterioDoPlano(base))
+  const depois = aplicarCriterioDasProvas(base, criterioDoPlano(base, '', hoje), hoje)
   return comEvento(depois, { tipo: 'prova-corrigida', titulo: `Ligações fracas tiradas de ${rotuloDaProva(p)}`, detalhe: `${fracas.size} assuntos (${Math.round(saiu)} questões) voltaram para “sem classificação”`, fonte: 'Aproveitar provas', impacto: [] })
 }

@@ -5,7 +5,6 @@ import { regrasDe } from './notaSimulada'
 import { idDoNome, materiaNova, ordenarProvas } from './config'
 import { concursoDoItem, materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
-import { hojeISO } from './datas'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
 import {
@@ -754,6 +753,8 @@ export function vinculos(materias: Pick<Materia, 'id' | 'nome'>[], rascunho: Mat
 }
 
 export interface OpcoesAplicar {
+  /** Data de referência dos cálculos desta aplicação (vem do app; o domínio não lê o relógio). */
+  hoje: string
   /** substituir: troca o edital; acrescentar: outro concurso (itens iguais viram "Ambos"); atualizar: o mesmo edital revisto (mantém o status dos itens). */
   modo: 'substituir' | 'acrescentar' | 'atualizar'
   novasNoGiro: boolean
@@ -944,7 +945,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   // delas pelo critério do plano (sem filtro nem peso, dá a soma de sempre).
   // (Retificação: as provas continuam as de antes, guardadas pelo número do item; quem recalcula é o chamador.)
   const provasAnt = o.retificacao ? (e.provasAnteriores ?? []) : provasDoRascunho(r, baseProvas, ligados, numeroDaChave)
-  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, criterioEfetivo(e.criterioProvas, provasAnt, r.banca.trim() || provasBancaDe(e), hojeISO()).criterio)
+  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, criterioEfetivo(e.criterioProvas, provasAnt, r.banca.trim() || provasBancaDe(e), o.hoje).criterio, o.hoje)
 
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
   return religar({
@@ -1040,9 +1041,9 @@ function provasDoRascunho(r: Rascunho, base: ProvaAnterior[], ligados: { alvo: I
  * A incidência de cada item passa a ser a derivada das provas pelo critério do plano (com o critério
  * padrão é a soma das contagens). Se o critério deixasse todos os itens sem contagem, mantém as contagens.
  */
-function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; incid: number }[], provas: ProvaAnterior[], criterio: CriterioProvas) {
+function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; incid: number }[], provas: ProvaAnterior[], criterio: CriterioProvas, hoje: string) {
   if (!provas.length) return
-  const inc = incidenciaPrevista(provas, criterio, hojeISO())
+  const inc = incidenciaPrevista(provas, criterio, hoje)
   const valor = (l: { alvo: ItemEdital }) => inc.porItem.get(l.alvo.n) ?? 0
   const antes = ligados.reduce((t, l) => t + l.incid, 0)
   const depois = ligados.reduce((t, l) => t + valor(l), 0)
@@ -1064,9 +1065,9 @@ function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; inci
  * das provas guardadas. Só é chamado quando a pessoa pede; mudar o filtro na tela não passa por aqui.
  * Devolve o estado como estava se o critério deixasse o plano sem nenhuma contagem.
  */
-export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas): EstadoApp {
+export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas, hoje: string): EstadoApp {
   const provas = provasDoEstado(e)
-  const inc = incidenciaPrevista(provas, criterio, hojeISO(), { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
+  const inc = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
   if (!inc.porItem.size && provas.length) return e
   const soma = new Map<string, number>()
   for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + (inc.porItem.get(i.n) ?? 0))

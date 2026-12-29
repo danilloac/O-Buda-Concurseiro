@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { hojeDoApp } from '../dados/hoje'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { linhasDoPdf } from '../dados/pdf'
@@ -191,11 +192,11 @@ export function ImportarAssistente() {
 
   const salvar = () => {
     if (retif) {
-      atualizar((e) => aplicarRetificacao(e, r, { rotulo: dadosRetif.rotulo.trim(), fonte: dadosRetif.fonte.trim(), publicadoEm: dadosRetif.publicadoEm, escopo: dadosRetif.escopo, concursoAlvo: dadosRetif.concursoAlvo, remover: dadosRetif.remover }).estado)
+      atualizar((e) => aplicarRetificacao(e, r, { rotulo: dadosRetif.rotulo.trim(), fonte: dadosRetif.fonte.trim(), publicadoEm: dadosRetif.publicadoEm, escopo: dadosRetif.escopo, hoje: hojeDoApp(), concursoAlvo: dadosRetif.concursoAlvo, remover: dadosRetif.remover }).estado)
       navegar('/central?aba=editais')
       return
     }
-    atualizar((e) => aplicarRascunho(e, r, { modo, novasNoGiro, tirarForaDoEdital: tirar }))
+    atualizar((e) => aplicarRascunho(e, r, { hoje: hojeDoApp(), modo, novasNoGiro, tirarForaDoEdital: tirar }))
     gravarSalvo(null)
     navegar(temProvasParaAproveitar && aproveitar ? '/central?aba=provas&aproveitar=1' : '/giro')
   }
@@ -397,8 +398,8 @@ function PassoDiferencas({ r, dados, mudar }: { r: Rascunho; dados: DadosRetif; 
   const { estado } = useEstado()
   const dif = useMemo(() => compararEditais(estado, r, { escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }), [estado, r, dados.escopo, dados.concursoAlvo, dados.remover])
   const impacto = useMemo(() => {
-    const depois = aplicarRetificacao(estado, r, { rotulo: dados.rotulo || 'Retificação', fonte: dados.fonte, escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }).estado
-    return impactoDaAtualizacao(estado, depois, undefined, dados.concursoAlvo)
+    const depois = aplicarRetificacao(estado, r, { hoje: hojeDoApp(), rotulo: dados.rotulo || 'Retificação', fonte: dados.fonte, escopo: dados.escopo, concursoAlvo: dados.concursoAlvo, remover: dados.remover }).estado
+    return impactoDaAtualizacao(estado, depois, hojeDoApp(), dados.concursoAlvo)
   }, [estado, r, dados])
   const lista = (titulo: string, itens: string[], max = 12) =>
     itens.length > 0 && (
@@ -755,7 +756,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
   const semNumero = materias.filter((m) => m.questoes === null).length
   const totalProva = materias.reduce((s, m) => s + (m.questoes ?? 0), 0)
   const assinatura = JSON.stringify([r.materias.map((m) => [m.nome, m.bloco, m.itens.length, m.itens.reduce((t, i) => t + i.incid, 0)]), r.provas?.map((p) => p.id), r.regras?.blocos, r.banca])
-  const provas = useMemo(() => evidenciaDasProvas(r, estado, cofre), [assinatura, estado.provasAnteriores, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
+  const provas = useMemo(() => evidenciaDasProvas(r, estado, cofre, hojeDoApp()), [assinatura, estado.provasAnteriores, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Os números já vêm preenchidos: edital, senão as provas anteriores, senão uma sugestão plausível. O que o edital trouxe ou a
   // pessoa digitou não é mexido; o resto é refeito quando algo muda (outra prova, outro total, outro número digitado).
@@ -1202,7 +1203,7 @@ function PassoPrevia(p: {
 }) {
   const { estado } = useEstado()
   const depois = useMemo(
-    () => aplicarRascunho(estado, p.r, { modo: p.modo, novasNoGiro: p.novasNoGiro, tirarForaDoEdital: p.tirar }),
+    () => aplicarRascunho(estado, p.r, { hoje: hojeDoApp(), modo: p.modo, novasNoGiro: p.novasNoGiro, tirarForaDoEdital: p.tirar }),
     [estado, p.r, p.modo, p.novasNoGiro, p.tirar],
   )
   const metasAntes = useMemo(() => metasDoGiro(estado), [estado])

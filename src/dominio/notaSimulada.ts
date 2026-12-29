@@ -241,7 +241,7 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
         fixas,
         livres: ms.filter((m) => m.questoesProva === null).map((m) => ({ id: m.id, nome: m.nome })),
         materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
-        provas: provasParaDpq(e, 'todos'),
+        provas: provasParaDpq(e, 'todos', hoje),
         parametros: parametrosDoCriterio(e),
       })
       // fixas passando do total = conflito: o motor não estima e a conta NÃO segue (nada de redistribuir em silêncio).

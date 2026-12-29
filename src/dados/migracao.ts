@@ -1,4 +1,5 @@
 import type { EstadoApp, GiroAtual, Materia, Parametros } from '../dominio/tipos'
+import { hojeDoApp } from './hoje'
 import { MATERIAS, PESOS_PLANILHA, giroInicial, historicoInicial, lembretesIniciais, logInicial, parametrosIniciais } from './inicial'
 import { errosIniciais } from './erros-inicial'
 import { EDITAL } from './edital'
@@ -8,6 +9,8 @@ import { criterioDoPlano } from '../dominio/incidencia'
 
 /** Atualiza um estado salvo por uma versão anterior do app. */
 export function migrar(bruto: unknown): EstadoApp {
+  // A migração também é da camada de dados: lê a data pela mesma fonte única das telas (`hojeDoApp`).
+  const hoje = hojeDoApp()
   let e = bruto as Omit<Partial<EstadoApp>, 'versao'> & { versao?: number }
   if (!e.versao || e.versao < 2) {
     // v1 não tinha o Log: entra o Log copiado da planilha.
@@ -69,13 +72,13 @@ export function migrar(bruto: unknown): EstadoApp {
   const provas = (e as Partial<EstadoApp>).provasAnteriores
   if (provas?.some((p) => p.anuladas > 0 && p.total !== null)) {
     const antes = e as EstadoApp
-    e = aplicarCriterioDasProvas(antes, criterioDoPlano(antes))
+    e = aplicarCriterioDasProvas(antes, criterioDoPlano(antes, '', hoje), hoje)
   }
   // Tendência por padrão (prompt de correção, P0.3): com provas datadas suficientes e sem critério escolhido, a recência de
   // 2 anos vale; a incidência gravada nos itens é refeita só quando a parte de algum assunto mudaria mais de 0,5 ponto.
   // Só deriva das provas guardadas, não apaga nada e volta ao anterior com o botão "Voltar ao critério anterior".
   const depois = e as EstadoApp
-  if (depois.editalItens && incidenciaDesatualizada(depois)) e = aplicarCriterioDasProvas(depois, criterioDoPlano(depois, provasBancaDe(depois)))
+  if (depois.editalItens && incidenciaDesatualizada(depois, hoje)) e = aplicarCriterioDasProvas(depois, criterioDoPlano(depois, provasBancaDe(depois), hoje), hoje)
   return e as EstadoApp
 }
 

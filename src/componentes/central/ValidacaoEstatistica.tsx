@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useEstado } from '../../dados/Estado'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { provasDoEstado } from '../../dominio/importacao'
 import { estruturaDaProva } from '../../dominio/notaSimulada'
 import { backtestDeTopicos, backtestDoRetorno, type SituacaoValidacao } from '../../dominio/validacaoEstatistica'
@@ -14,7 +14,7 @@ function Selo({ s }: { s: SituacaoValidacao }) {
 /** Mostra se a previsão por tópico e o retorno em pontos por hora passaram num teste com dados que o app ainda não tinha visto. */
 export function ValidacaoEstatistica() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const topicos = useMemo(() => backtestDeTopicos(provasDoEstado(estado), estado.editalItens), [estado])
   const retorno = useMemo(() => {
     const est = estruturaDaProva(estado, hoje)

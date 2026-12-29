@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { cartoesDasProvas } from '../dominio/cartaoProva'
-import { dataPorExtenso, hojeISO } from '../dominio/datas'
+import { dataPorExtenso } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { linhasDoGiro, resumoDoGiro } from '../dominio/giro'
 import { Dica } from '../componentes/Ajuda'
 import { BlocosOrganizaveis } from '../componentes/BlocosOrganizaveis'
@@ -29,7 +30,7 @@ export function Hoje() {
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
   const nome = primeiroNome(sessao)
-  const contagens = cartoesDasProvas(estado.provas, hojeISO(), estado.parametros.concurso).filter((c) => c.fase === 'contagem')
+  const contagens = cartoesDasProvas(estado.provas, hojeDoApp(), estado.parametros.concurso).filter((c) => c.fase === 'contagem')
   const blocos = BLOCOS_DO_HOJE.map(bloco)
 
   return (

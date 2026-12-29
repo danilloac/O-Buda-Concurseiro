@@ -13,7 +13,6 @@
 // "provisória", se só tem relevância) e as partes dos assuntos são iguais, marcadas como provisórias.
 
 import { emprestimosValidos } from './emprestimos'
-import { hojeISO } from './datas'
 import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
@@ -71,7 +70,7 @@ export function partesDosItens(itens: { incid?: number | null; relev?: number | 
 }
 
 /** Critério do plano (ou o padrão, com a banca do concurso). */
-export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens'>, banca = '', hoje = hojeISO()): CriterioProvas => criterioEfetivo(e.criterioProvas, provasDoEstado(e), banca, hoje).criterio
+export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens'>, banca: string, hoje: string): CriterioProvas => criterioEfetivo(e.criterioProvas, provasDoEstado(e), banca, hoje).criterio
 
 export type EstadoDaIncidencia = 'medida' | 'provisoria' | 'sem-dados'
 
@@ -144,7 +143,7 @@ export interface EscopoDaIncidencia {
  * Lê a incidência de cada assunto do plano. Não grava nada: a incidência gravada nos itens (ItemEdital.incid)
  * é a ponderada, derivada das mesmas provas pelo mesmo critério.
  */
-export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje = hojeISO(), provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
+export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje: string, provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
   const criterio = criterioDoPlano(e, provasBancaDe(e), hoje)
   const universo = universoDaPrevisao(e, hoje, provas, criterio)
   const calculada = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })

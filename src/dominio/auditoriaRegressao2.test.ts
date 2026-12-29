@@ -30,7 +30,6 @@ import { ritmoDasMaterias } from './ritmoMaterias'
 import { mapaDoEstado } from './mapaPontos'
 import { criterioEfetivo } from './tendencia'
 import type { EstadoApp, ItemEdital } from './tipos'
-
 const HOJE = '2026-12-28'
 
 // ============================================================ anuladas e importação idempotente
@@ -254,7 +253,7 @@ function planoDeTendencia(): { e: EstadoApp; id: string; nome: string } {
     log: [log(m.id, 'Alfa', 20, 10), log(m.id, 'Beta', 20, 10), log(m.id, 'Gama', 60, 58), log(m.id, 'Delta', 60, 58)],
   }
   const e: EstadoApp = { ...base, equivalencias: Object.fromEntries(['alfa', 'beta', 'gama', 'delta'].map((t, k) => [`${m.id}|${t}`, { n: k + 1, item: t, origem: 'manual' as const }])) }
-  return { e: aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio), id: m.id, nome: m.nome }
+  return { e: aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE), id: m.id, nome: m.nome }
 }
 
 /** A mesma cadeia que a tela Hoje percorre: prioridades → plano do dia → fila → motivos do item → assunto sugerido. */

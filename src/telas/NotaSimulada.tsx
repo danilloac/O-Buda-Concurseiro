@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { ondeGanhoMaisPontos, topicosSemLigacao, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '../dominio/pontos'
 import type { Assunto } from '../dominio/dominioAssunto'
@@ -32,7 +32,7 @@ const lerNumero = (v: string): number | null => {
 
 export function NotaSimulada() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [eSe, setESe] = useState<Record<string, number>>({})
   const [regrasAbertas, setRegrasAbertas] = useState(false)
   const regras = regrasDe(estado)
@@ -176,7 +176,7 @@ export function NotaSimulada() {
             simulados={eSe}
             simular={(l) => l.pctMateriaSimulado !== null && mudaESe(l.materiaId, Math.round(l.pctMateriaSimulado * 1000) / 10)}
             naRevisao={(l) => estaNaRevisao(estado.revisao, l.materia, l.topico)}
-            mandarParaRevisao={(l) => atualizar((e) => adicionarNaRevisao(e, { materia: l.materia, topico: l.topico, acumulado: l.pct }))}
+            mandarParaRevisao={(l) => atualizar((e) => adicionarNaRevisao(e, { materia: l.materia, topico: l.topico, acumulado: l.pct }, hojeDoApp()))}
           />
 
           {res.blocos.map((b) => (

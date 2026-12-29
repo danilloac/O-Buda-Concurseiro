@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { revisoesPendentes } from '../dominio/blocosDoDia'
 import { qualidadeDosDados } from '../dominio/qualidadeDados'
 import { materiasEmAtencao, ritmoDasMaterias } from '../dominio/ritmoMaterias'
@@ -27,7 +27,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  */
 export function Pendencias() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const { linhas, planos, diagnosticos } = useFilaDoDia()
   const dados = useMemo(() => {
     const rev = revisoesPendentes(estado, hoje)
