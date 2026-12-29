@@ -583,13 +583,14 @@ export function lerContagens(texto: string): { porCodigo: Map<string, number>; p
   const porTexto: Contagem[] = []
   let materia = ''
   for (const bruta of texto.replace(/\r/g, '').split('\n')) {
-    const t = bruta.trim()
+    // a IA costuma devolver listas com marcador, negrito, crases ou tabela: tudo isso sai antes de ler a linha
+    const t = bruta.replace(/\*\*|__|`/g, '').replace(/^[\s>*•\-–—]+(?=[\[\d\p{L}])/u, '').replace(/^\|\s*/, '').replace(/\s*\|\s*$/, '').trim()
     if (!t) continue
     if (t.startsWith('#')) {
       materia = t.replace(/^#+\s*/, '').trim()
       continue
     }
-    const cod = t.match(/^\[?(\d{1,3}\.\d{1,3})\]?\s*[:;=\-–>]+\s*(\d{1,5})\b/)
+    const cod = t.match(/^\[?(\d{1,3}\.\d{1,3})\]?\s*(?:[:;=\-–>→|]+|\()\s*(\d{1,5})\b/)
     if (cod) {
       porCodigo.set(cod[1], (porCodigo.get(cod[1]) ?? 0) + Number(cod[2]))
       continue
