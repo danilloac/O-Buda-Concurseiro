@@ -533,18 +533,18 @@ export function aplicarQuadro(materias: MateriaRascunho[], quadro: Map<string, {
 
 export { repartirInteiro } from './divisaoDoBloco'
 
-/** Peso relativo de cada matéria pela incidência (questões contadas) ou, sem ela, pelo nº de itens. */
-export function forcaDaMateria(m: MateriaRascunho): { valor: number; fonte: 'incidencia' | 'relevancia' | 'itens' } {
+/** Peso relativo de cada matéria pela incidência (questões contadas) ou pela relevância; sem nenhuma das duas, partes iguais (nunca o nº de itens do edital). */
+export function forcaDaMateria(m: MateriaRascunho): { valor: number; fonte: 'incidencia' | 'relevancia' | 'igual' } {
   const incid = m.itens.reduce((s, i) => s + i.incid, 0)
   if (incid > 0) return { valor: incid, fonte: 'incidencia' }
   const relev = m.itens.reduce((s, i) => s + (i.relev ?? 0), 0)
   if (m.itens.some((i) => i.relev !== null) && relev > 0) return { valor: relev, fonte: 'relevancia' }
-  return { valor: m.itens.length, fonte: 'itens' }
+  return { valor: 1, fonte: 'igual' }
 }
 
 /**
  * Reparte N questões de um bloco ("Conhecimentos Específicos: 40") entre as matérias
- * escolhidas, na proporção da incidência delas (ou do nº de itens, sem incidência).
+ * escolhidas, na proporção da incidência delas (ou em partes iguais, sem incidência: o nº de itens do edital não vira questão).
  * Usa o maior resto, para a soma dar exatamente N.
  */
 export function repartir(materias: MateriaRascunho[], nomes: string[], total: number, peso?: number): MateriaRascunho[] {

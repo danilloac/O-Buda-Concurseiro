@@ -38,7 +38,7 @@ function DetalheItem({ l }: { l: LinhaEdital }) {
     ...(d.ajustes.length || d.semDado.length ? ([['Sinais do domínio', [...d.ajustes, ...d.semDado].join(' ')]] as [string, string][]) : []),
     ['Incidência', i.desconhecida ? 'Sem dados de incidência no edital' : `${i.fonte === 'incidencia' ? `${i.contadas} questões nas provas anteriores` : 'Pela relevância'}, ${fmtPct(i.parte)} da matéria${i.esperado !== null ? `, cerca de ${num(i.esperado)} questões na prova` : ''}${a.zona ? ', na Zona de pontos' : ''}`],
     ['Prioridade', `${ROTULO_PRIORIDADE[l.prioridade]}${l.posicao ? `, nº ${l.posicao} em pontos por hora` : ''}`],
-    ['Pontos possíveis', a.ganho > 0.0005 ? `até ${num(a.ganho)} na nota se chegar à meta, cerca de ${num(a.porHora)} por hora${a.provisorio ? ' (provisório)' : ''}` : i.esperado === null ? 'Matéria fora da prova objetiva da Nota simulada' : 'Já na meta ou sem ganho calculado'],
+    ['Pontos possíveis', a.ganho > 0.0005 ? `até ${num(a.ganho)} na nota se chegar à meta, cerca de ${num(a.porHora)} por hora${a.provisorio ? ' (provisório)' : ''}` : a.indisponivel === 'conflito' ? 'Indisponível: o quadro de questões contradiz o total oficial do bloco' : a.indisponivel === 'sem-total' ? 'Indisponível: sem total oficial nem previsão de questões desta matéria' : i.esperado === null ? 'Matéria fora da prova objetiva da Nota simulada' : 'Já na meta ou sem ganho calculado'],
     ...(a.ganho > 0.0005
       ? ([['Ganho provável', `cerca de ${num(a.ganho * a.captura.central)} ponto ao reavaliar (faixa de ${num(a.ganho * a.captura.min)} a ${num(a.ganho * a.captura.max)}), ${a.captura.origem === 'observada' ? `taxa calibrada com ${a.captura.amostra} planos fechados` : 'taxa provisória, sem calibração'}`]] as [string, string][])
       : []),

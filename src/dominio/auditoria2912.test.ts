@@ -349,7 +349,7 @@ describe('achado H: filtro do plano vale também para o motor de questões', () 
 })
 
 describe('reclassificação: quais provas valem o prompt de reanálise', () => {
-  it('lista as provas fora da estatística por cobertura real, da mais desconhecida para a menos', () => {
+  it('lista as provas fora da estatística por cobertura real, das que mais ampliam a amostra por questão reclassificada (segunda auditoria, P1.8)', () => {
     const e = {
       ...comProvas(),
       provasAnteriores: [
@@ -360,9 +360,15 @@ describe('reclassificação: quais provas valem o prompt de reanálise', () => {
       ],
     }
     const lista = provasParaReclassificar(e, 'TRT 4', HOJE)
-    expect(lista.map((x) => x.prova.id)).toEqual(['x', 'y'])
-    expect(lista[0].desconhecidas).toBe(20)
-    expect(lista[0].coberturaReal).toBeCloseTo(1 / 3, 6)
+    // antes a ordem era só pela quantidade desconhecida (x primeiro); a segunda auditoria pede oportunidade de informação: y volta à previsão
+    // classificando só 2 questões (27 de 30 = 90%), x exige 17. Pesos de semelhança e recência parecidos: y rende mais por questão.
+    expect(lista.map((x) => x.prova.id)).toEqual(['y', 'x'])
+    expect(lista[0].custoParaVoltar).toBe(2)
+    expect(lista[1].custoParaVoltar).toBe(17)
+    expect(lista[0].valorDaInformacao).toBeGreaterThan(lista[1].valorDaInformacao)
+    const x = lista.find((l) => l.prova.id === 'x')!
+    expect(x.desconhecidas).toBe(20)
+    expect(x.coberturaReal).toBeCloseTo(1 / 3, 6)
   })
 })
 

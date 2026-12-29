@@ -6,7 +6,7 @@ import { noRecorte } from './edital'
 import { coberturaDaProva } from './validacaoProva'
 import { provasDoEstado } from './importacao'
 import { escalaDaProva, identificada, motivoDeFora, norm, normalizarData, provaNoFuturo, semDadosDaProva, type ProvaAnterior } from './provasAnteriores'
-import { PARAMETROS_DPQ, type AlvoDpq, type ParametrosDpq, type ProvaDpq } from './dpq'
+import { PARAMETROS_DPQ, recenciaDpq, similaridadeDpq, type AlvoDpq, type ParametrosDpq, type ProvaDpq } from './dpq'
 import type { EstadoApp } from './tipos'
 
 /** Identidade do exame: cadernos equivalentes (mesma data, banca, cargo, órgão e concurso) repetem a mesma. */
@@ -112,22 +112,35 @@ export interface ProvaParaReclassificar {
   coberturaReal: number
   /** Total de questões da prova. */
   total: number
+  /** Quantas questões precisam ser classificadas (no mínimo) para a prova voltar à previsão: o custo mínimo da reclassificação. */
+  custoParaVoltar: number
+  /** Peso que a prova teria na previsão ao voltar (semelhança × recência do critério do plano). */
+  pesoAoVoltar: number
+  /** Informação ganha por questão reclassificada: pesoAoVoltar ÷ custoParaVoltar. A lista é ordenada por isto. */
+  valorDaInformacao: number
 }
 
 /**
- * As provas que ficaram fora da composição por cobertura real insuficiente, das que mais ganhariam com uma reclassificação (mais questões
- * desconhecidas) para as que menos ganhariam. A tela oferece o prompt de reanálise (`promptDeReanalise`) para colar em qualquer IA.
+ * As provas que ficaram fora da composição por cobertura real insuficiente, das que mais ampliam a amostra por questão reclassificada
+ * (peso que ganhariam na previsão ÷ questões que faltam classificar para voltar) para as que menos ampliam. A tela oferece o prompt de reanálise (`promptDeReanalise`) para colar em qualquer IA.
  * Só olha o que a estatística precisa: prova desativada, futura ou sem total não entra na lista.
  */
-export function provasParaReclassificar(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias' | 'criterioProvas'>>, concurso: string | 'todos', hoje: string): ProvaParaReclassificar[] {
+export function provasParaReclassificar(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias' | 'criterioProvas' | 'provas'>>, concurso: string | 'todos', hoje: string): ProvaParaReclassificar[] {
   const originais = new Map(provasDoEstado(e).map((p) => [p.id, p]))
+  const par: ParametrosDpq = { ...PARAMETROS_DPQ, ...parametrosDoCriterio(e) }
+  const alvo = alvoDoPlano(e, hoje)
   const out: ProvaParaReclassificar[] = []
   for (const d of provasParaDpq(e, concurso)) {
     const p = originais.get(d.id)
     if (!p || d.ativa === false || d.excluidaPor || d.total === null || !(d.total > 0) || provaNoFuturo(d.data, hoje)) continue
-    const cobertura = Math.min(1, (d.classificadas + d.foraEscopo) / d.total)
+    const conhecidas = d.classificadas + d.foraEscopo
+    const cobertura = Math.min(1, conhecidas / d.total)
     if (cobertura >= PARAMETROS_DPQ.coberturaMinima) continue
-    out.push({ prova: p, desconhecidas: Math.max(0, Math.round(d.total - d.classificadas - d.foraEscopo)), coberturaReal: cobertura, total: d.total })
+    const custoParaVoltar = Math.max(1, Math.ceil(PARAMETROS_DPQ.coberturaMinima * d.total - 1e-9) - conhecidas)
+    const sim = par.usarSemelhanca ? similaridadeDpq(alvo, d, par).valor : 1
+    const rec = par.usarRecencia ? recenciaDpq(d.data, hoje, par.meiaVidaAnos).valor : 1
+    const pesoAoVoltar = sim * rec
+    out.push({ prova: p, desconhecidas: Math.max(0, Math.round(d.total - conhecidas)), coberturaReal: cobertura, total: d.total, custoParaVoltar, pesoAoVoltar, valorDaInformacao: pesoAoVoltar / custoParaVoltar })
   }
-  return out.sort((a, b) => b.desconhecidas - a.desconhecidas || a.prova.id.localeCompare(b.prova.id))
+  return out.sort((a, b) => b.valorDaInformacao - a.valorDaInformacao || b.desconhecidas - a.desconhecidas || a.prova.id.localeCompare(b.prova.id))
 }

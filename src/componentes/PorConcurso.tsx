@@ -275,7 +275,7 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
         )}
         <h3>Questões da prova</h3>
         <p className="discreto">
-          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Matéria que nenhuma prova cobriu, ou sem provas, fica com uma divisão provisória pelos itens do edital, indicada ao lado. Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
+          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Matéria que nenhuma prova cobriu, ou sem provas, fica com uma divisão provisória igual entre as matérias do bloco, indicada ao lado (os itens do edital nunca viram questões). Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
         </p>
         {q.blocos.map((b) => (
           <fieldset key={b.nome} className="pc-bloco">

@@ -174,6 +174,7 @@ export function PrioridadesCentral() {
                       <span className="discreto">
                         {ac?.minutos != null ? `cerca de ${ac.minutos} min` : 'sem estimativa de tempo'}
                         {a.ganho > 0.0005 ? ` · ${num(a.porHora, 2)} ponto/h` : ''}
+                        {a.indisponivel ? ` · pontos indisponíveis (${a.indisponivel === 'conflito' ? 'quadro em conflito' : 'sem total de questões'})` : ''}
                         {a.provisorio ? ' · provisório' : ''}
                       </span>
                     </button>

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { AGORA, HOJE, plano } from './concursos.test.helpers'
+import { assuntosDoPlano } from './dominioAssunto'
 import { backtestDpq, calcularDpq, type EntradaDpq, type ProvaDpq } from './dpq'
 import { parametrosDoCriterio } from './dpqProvas'
 import { prioridadesDasMaterias, pesosNaProva } from './dominioMateria'
 import { analiseDaIncidencia } from './incidencia'
 import { linhasDoGiro } from './giro'
 import { mapaDePontos, mapaDoEstado } from './mapaPontos'
+import { repartir } from './importacao'
 import { calcularNota, estruturaDaProva } from './notaSimulada'
 import { criterioPadrao, type ProvaAnterior } from './provasAnteriores'
 import { definirQuestoesDaMateria, definirRegrasDoConcurso, estadoDoConcurso, notaDoConcurso, quadroResolvido } from './quadroConcurso'
@@ -102,6 +104,30 @@ describe('P0.1: o conflito chega ao Mapa de Pontos e a todos os consumidores', (
   })
 })
 
+describe('P0.1 (matriz de assuntos): o assunto de matéria sem número confiável não exibe questões nem pontos por hora', () => {
+  const log = [['port', 'Sintaxe'], ['port', 'Ortografia'], ['ti', 'Redes'], ['ti', 'Java']].flatMap(([m, t], k) => [0, 1].map((d) => ({ id: `l${k}${d}`, data: `2026-12-2${d}`, materiaId: m, topico: t, resolvidas: 10, acertos: 4, obs: '' })))
+  it('em conflito: esperado null, ganho 0, motivo declarado; o bloco válido segue com pontos por hora', () => {
+    const e = { ...comConflitoSoEmGerais(), log }
+    const m = assuntosDoPlano(estadoDoConcurso(e, 'TRT 4', HOJE), HOJE)
+    const port = m.get('port')!.assuntos
+    expect(port.length).toBeGreaterThan(0)
+    for (const a of port) {
+      expect(a.indisponivel).toBe('conflito')
+      expect(a.incidencia.esperado).toBeNull()
+      expect(a.ganho).toBe(0)
+      expect(a.porHora).toBe(0)
+    }
+    const ti = m.get('ti')!.assuntos
+    expect(ti.every((a) => a.indisponivel === undefined)).toBe(true)
+    expect(ti.some((a) => a.ganho > 0 && a.incidencia.esperado !== null)).toBe(true)
+  })
+  it('sem total: esperado null (nunca "0,0 questões"), ganho 0, motivo sem-total', () => {
+    const e = { ...semTotais(), log }
+    const port = assuntosDoPlano(estadoDoConcurso(e, 'TRT 4', HOJE), HOJE).get('port')!.assuntos
+    expect(port.every((a) => a.indisponivel === 'sem-total' && a.incidencia.esperado === null && a.ganho === 0)).toBe(true)
+  })
+})
+
 describe('P0.2: desconhecido nunca vira zero; o mapa não declara quadro completo sem total', () => {
   it('sem totais nem números: matéria sem número (null), mapa incompleto, nenhum zero inventado', () => {
     const e = semTotais()
@@ -148,6 +174,25 @@ describe('P0.3: o assistente de importação não fabrica pontos pelos itens do 
     const m = mapaDePontos([{ nome: 'A', bloco: 'G', questoes: 5, peso: 2, itens }])
     expect(m.totalPontos).toBe(10)
     expect(m.quadroCompleto).toBe(true)
+  })
+})
+
+describe('P0.3 (assistente): ao repartir o total oficial de um bloco, o nº de itens do edital não pesa', () => {
+  const itensDe = (n: number) => Array.from({ length: n }, (_, k) => ({ texto: `i${k}`, nivel: 1, incid: 0, relev: null }))
+  it('sem incidência nem relevância: partes iguais, mesmo com 2 e 20 itens', () => {
+    const ms = [
+      { nome: 'A', bloco: 'G', questoes: null, peso: 1, itens: itensDe(2) },
+      { nome: 'B', bloco: 'G', questoes: null, peso: 1, itens: itensDe(20) },
+    ]
+    const r = repartir(ms, ['A', 'B'], 10, 1)
+    expect(r.map((m) => m.questoes)).toEqual([5, 5])
+  })
+  it('com incidência medida, ela continua mandando', () => {
+    const ms = [
+      { nome: 'A', bloco: 'G', questoes: null, peso: 1, itens: [{ texto: 'x', nivel: 1, incid: 6, relev: null }] },
+      { nome: 'B', bloco: 'G', questoes: null, peso: 1, itens: [{ texto: 'y', nivel: 1, incid: 2, relev: null }] },
+    ]
+    expect(repartir(ms, ['A', 'B'], 8, 1).map((m) => m.questoes)).toEqual([6, 2])
   })
 })
 

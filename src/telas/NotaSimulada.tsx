@@ -193,8 +193,8 @@ export function NotaSimulada() {
             </p>
           )}
           <p className="discreto ns-nota-rodape">
-            <b>Como é calculado.</b> As questões de cada matéria vêm de "Questões na prova" (em Matérias) ou, sem esse número, dos itens do edital, reescaladas para
-            somar o total de cada bloco nas regras do edital. É uma estimativa, não a distribuição oficial da banca.{' '}
+            <b>Como é calculado.</b> As questões de cada matéria vêm de "Questões na prova" (em Matérias) ou, sem esse número, da previsão pelas provas anteriores quando o bloco tem total oficial. Sem
+            total nem previsão a matéria fica fora da conta (os itens do edital nunca viram questões), e número que contradiz o total oficial bloqueia a nota. É uma estimativa, não a distribuição oficial da banca.{' '}
             {regras.formula === 'blocos'
               ? 'Cada bloco tem nota de 0 a 10, e a nota final é a média dos blocos pelo peso.'
               : 'A nota é a soma de acertos × peso, levada para 0 a 10.'}
