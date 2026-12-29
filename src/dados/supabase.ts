@@ -42,14 +42,22 @@ export async function enviarEstado(userId: string, estado: EstadoApp & { outrosP
  * Grava só se a nuvem ainda está na versão que este aparelho conhece (carimbo igual à base).
  * Devolve false quando outro aparelho gravou no meio tempo: aí quem chamou baixa a versão
  * nova, refaz as mudanças daqui em cima e tenta de novo, em vez de gravar por cima.
+ *
+ * Sem base (a nuvem estava vazia quando este aparelho olhou), a gravação é uma CRIAÇÃO condicional (insert): se outro aparelho
+ * criou o documento no meio tempo, a chave primária recusa (23505) e o retorno é false, em vez de um upsert que apagaria o dele.
+ * `cliente` existe para os testes.
  */
-export async function enviarSeNaoMudou(userId: string, estado: EstadoApp & { outrosPlanos?: EstadoApp[] }, base: string | null): Promise<boolean> {
-  if (!supabase) return true
+export async function enviarSeNaoMudou(userId: string, estado: EstadoApp & { outrosPlanos?: EstadoApp[] }, base: string | null, cliente: SupabaseClient | null = supabase): Promise<boolean> {
+  if (!cliente) return true
   if (!base) {
-    await enviarEstado(userId, estado)
+    const { error } = await cliente.from('estado_app').insert({ user_id: userId, dados: estado, atualizado_em: estado.atualizadoEm })
+    if (error) {
+      if (error.code === '23505') return false
+      throw error
+    }
     return true
   }
-  const { data, error } = await supabase
+  const { data, error } = await cliente
     .from('estado_app')
     .update({ dados: estado, atualizado_em: estado.atualizadoEm })
     .eq('user_id', userId)

@@ -5,14 +5,30 @@ export async function linhasDoPdf(arquivo: File, aoAvancar?: (pagina: number, to
   const pdfjs = await import('pdfjs-dist')
   const { default: worker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = worker
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise
+  const tarefa = pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) })
+  try {
+    const doc = await tarefa.promise
+    return await linhasDoDocumento(doc, aoAvancar)
+  } finally {
+    await tarefa.destroy()
+  }
+}
+
+/** Só o que o app precisa do documento do pdf.js (separado para testar a leitura sem navegador). */
+export interface DocumentoPdf {
+  numPages: number
+  getPage(n: number): Promise<{ getTextContent(): Promise<{ items: unknown[] }> }>
+}
+
+export async function linhasDoDocumento(doc: DocumentoPdf, aoAvancar?: (pagina: number, total: number) => void): Promise<string[][]> {
   const paginas: string[][] = []
   for (let p = 1; p <= doc.numPages; p++) {
     const pagina = await doc.getPage(p)
     const conteudo = await pagina.getTextContent()
     const pedacos: { x: number; y: number; t: string }[] = []
-    for (const item of conteudo.items) {
-      if (!('str' in item) || !item.str.trim()) continue
+    for (const bruto of conteudo.items) {
+      const item = bruto as { str?: string; transform?: number[] }
+      if (typeof item.str !== 'string' || !item.str.trim() || !item.transform) continue
       pedacos.push({ x: item.transform[4], y: item.transform[5], t: item.str })
     }
     // Agrupa por linha (mesma altura, com folga de 2 pontos), de cima para baixo.
@@ -35,6 +51,5 @@ export async function linhasDoPdf(arquivo: File, aoAvancar?: (pagina: number, to
     )
     aoAvancar?.(p, doc.numPages)
   }
-  await doc.destroy()
   return paginas
 }
