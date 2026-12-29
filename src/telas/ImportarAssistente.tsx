@@ -67,6 +67,7 @@ interface Salvo {
   modo: OpcoesAplicar['modo']
   fonte: string
   arvore: string
+  origemIA?: boolean
 }
 
 function lerSalvo(): Salvo | null {
@@ -107,6 +108,8 @@ export function ImportarAssistente() {
   const [modo, setModo] = useState<OpcoesAplicar['modo']>(retif ? 'atualizar' : (salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir')))
   const [fonte, setFonte] = useState((!retif && salvo?.fonte) || '') // texto inteiro do edital (para o quadro)
   const [arvore, setArvore] = useState((!retif && salvo?.arvore) || '')
+  // A árvore veio da resposta da IA (etapa Concurso): a etapa Edital vira conferência, sem pedir o PDF de novo.
+  const [origemIA, setOrigemIA] = useState(!retif && !!salvo?.origemIA && !!salvo?.arvore)
   const [novasNoGiro, setNovasNoGiro] = useState(true)
   const [tirar, setTirar] = useState(true)
   // Já há provas guardadas (neste plano ou em outro): oferece aproveitá-las no concurso novo, com conferência, logo depois de salvar.
@@ -116,8 +119,8 @@ export function ImportarAssistente() {
   const mapa = useMemo(() => (janela ? mapaDePontos(r.materias) : null), [janela, r.materias])
 
   useEffect(() => {
-    if (!retif) gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore })
-  }, [retif, passo, r, modo, fonte, arvore])
+    if (!retif) gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore, origemIA })
+  }, [retif, passo, r, modo, fonte, arvore, origemIA])
 
   const mudarArvore = (texto: string) => {
     setArvore(texto)
@@ -153,6 +156,7 @@ export function ImportarAssistente() {
     setR(novo)
     setArvore(arvoreParaTexto(novo.materias))
     setFonte('')
+    setOrigemIA(novo.materias.some((m) => m.itens.length))
     setDaIA({ resumo: resumoDaResposta(res), avisos: res.avisos })
     setPasso(1)
     if (novo.materias.some((m) => m.itens.length)) setJanela('Edital e provas lidos pela IA')
@@ -162,6 +166,7 @@ export function ImportarAssistente() {
   const recomecar = () => {
     gravarSalvo(null)
     setDaIA(null)
+    setOrigemIA(false)
     setPasso(0)
     setR({ ...VAZIO })
     setFonte('')
@@ -174,6 +179,7 @@ export function ImportarAssistente() {
     setR(atual)
     setArvore(arvoreParaTexto(atual.materias))
     setFonte('')
+    setOrigemIA(false)
     setModo('atualizar')
     setPasso(2)
   }
@@ -253,9 +259,9 @@ export function ImportarAssistente() {
           <CartaoIAExterna r={r} aberto={pedirIA} usar={usarRespostaIA} />
         </>
       )}
-      {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
-      {nomePasso === 'Quadro de provas' && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
-      {nomePasso === 'Incidência' && <PassoIncidencia r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
+      {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={(t) => { setFonte(t); setOrigemIA(false) }} daIA={origemIA} trocarPeloPdf={() => setOrigemIA(false)} conhecidas={estado.materias.map((m) => m.nome)} />}
+      {nomePasso === 'Quadro de provas' && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} />}
+      {nomePasso === 'Incidência' && <PassoIncidencia daIA={origemIA} r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
       {nomePasso === 'Incidência' && temProvasParaAproveitar && (
         <section className="cartao formulario">
           <h3>Provas que você já importou</h3>
@@ -516,7 +522,7 @@ function PassoConcurso(p: {
 
 // ---------------------------------------------------------------- 2. Edital
 
-function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) => void; fonte: string; setFonte: (t: string) => void; conhecidas: string[] }) {
+function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) => void; fonte: string; setFonte: (t: string) => void; daIA: boolean; trocarPeloPdf: () => void; conhecidas: string[] }) {
   const [lendo, setLendo] = useState('')
   const [erro, setErro] = useState('')
   const [busca, setBusca] = useState('')
@@ -567,57 +573,80 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
 
   return (
     <>
-      <section className="cartao formulario">
-        <h2>O edital</h2>
-        <p className="discreto">
-          Suba o PDF do edital: o app acha o conteúdo programático e monta as matérias e os itens. Você confere e corrige logo abaixo. Também dá para
-          colar só o texto do conteúdo programático na caixa da árvore.
-        </p>
-        <label className="botao arquivo">
-          Escolher o PDF do edital
-          <input type="file" accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => abrir(e.target.files?.[0])} />
-        </label>
-        <details className="colar-edital">
-          <summary>Ou cole o texto do edital</summary>
-          <textarea rows={6} value={colado} onChange={(e) => setColado(e.target.value)} placeholder="Cole aqui o edital inteiro ou só o conteúdo programático" aria-label="Texto do edital" />
-          <button
-            className="botao secundario pequeno"
-            disabled={colado.trim().length < 20}
-            onClick={() => {
-              p.setFonte(colado)
-              ler(colado, inicioProvavel(colado))
-              setColado('')
-            }}
-          >
-            Ler o texto
-          </button>
-        </details>
-        {lendo && <p className="discreto" aria-live="polite">{lendo}</p>}
-        {erro && <p className="erro">{erro}</p>}
-
-        {p.fonte && (
-          <div className="recorte-edital">
-            <p className="discreto">
-              Li {p.fonte.length.toLocaleString('pt-BR')} caracteres.{' '}
-              {inicio !== null && inicio > 0 ? 'Comecei no último “Conteúdo programático”.' : 'Comecei do início do texto.'} Se o edital tem vários
-              cargos, procure o nome do seu cargo (ou da primeira matéria) e escolha onde começa:
+      {p.daIA && (
+        <section className="cartao formulario">
+          <h2>Confira a árvore da IA</h2>
+          <p className="discreto">
+            A resposta da IA já trouxe as matérias e os itens do edital, então não precisa subir o PDF de novo. Confira a árvore logo abaixo, corrija o
+            que for preciso e siga.
+          </p>
+          <details className="colar-edital">
+            <summary>Prefiro usar o PDF ou o texto do edital</summary>
+            <p className="aviso">
+              Ao ler o PDF ou o texto, a árvore pronta da IA (com as correções que você fez nela) é substituída pela que o app montar do arquivo. As
+              questões e a incidência vindas da IA ficam guardadas nas matérias de mesmo nome, mas confira depois.
             </p>
-            <input className="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: Analista Judiciário – Tecnologia" aria-label="Procurar no edital" />
-            {busca.trim().length >= 3 && (
-              <ul className="ocorrencias">
-                {achados.length === 0 && <li className="discreto">Nada encontrado.</li>}
-                {achados.map((o) => (
-                  <li key={o.pos}>
-                    <button type="button" className={inicio === o.pos ? 'ativo' : ''} onClick={() => ler(p.fonte, o.pos)}>
-                      …{o.trecho}…
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
+            <button className="botao secundario pequeno" onClick={p.trocarPeloPdf}>
+              Entendi, quero enviar o PDF ou o texto
+            </button>
+          </details>
+        </section>
+      )}
+
+      {!p.daIA && (
+      <section className="cartao formulario">
+          <h2>O edital</h2>
+          <p className="discreto">
+            Suba o PDF do edital: o app acha o conteúdo programático e monta as matérias e os itens. Você confere e corrige logo abaixo. Também dá para
+            colar só o texto do conteúdo programático na caixa da árvore.
+          </p>
+          <label className="botao arquivo">
+            Escolher o PDF do edital
+            <input type="file" accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => abrir(e.target.files?.[0])} />
+          </label>
+          <details className="colar-edital">
+            <summary>Ou cole o texto do edital</summary>
+            <textarea rows={6} value={colado} onChange={(e) => setColado(e.target.value)} placeholder="Cole aqui o edital inteiro ou só o conteúdo programático" aria-label="Texto do edital" />
+            <button
+              className="botao secundario pequeno"
+              disabled={colado.trim().length < 20}
+              onClick={() => {
+                p.setFonte(colado)
+                ler(colado, inicioProvavel(colado))
+                setColado('')
+              }}
+            >
+              Ler o texto
+            </button>
+          </details>
+          {lendo && <p className="discreto" aria-live="polite">{lendo}</p>}
+          {erro && <p className="erro">{erro}</p>}
+  
+          {p.fonte && (
+            <div className="recorte-edital">
+              <p className="discreto">
+                Li {p.fonte.length.toLocaleString('pt-BR')} caracteres.{' '}
+                {inicio !== null && inicio > 0 ? 'Comecei no último “Conteúdo programático”.' : 'Comecei do início do texto.'} Se o edital tem vários
+                cargos, procure o nome do seu cargo (ou da primeira matéria) e escolha onde começa:
+              </p>
+              <input className="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: Analista Judiciário – Tecnologia" aria-label="Procurar no edital" />
+              {busca.trim().length >= 3 && (
+                <ul className="ocorrencias">
+                  {achados.length === 0 && <li className="discreto">Nada encontrado.</li>}
+                  {achados.map((o) => (
+                    <li key={o.pos}>
+                      <button type="button" className={inicio === o.pos ? 'ativo' : ''} onClick={() => ler(p.fonte, o.pos)}>
+                        …{o.trecho}…
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+  
+      )}
 
       {mostrarPartes && (
         <section className="cartao formulario partes-edital">
@@ -714,7 +743,7 @@ function Resumo({ materias }: { materias: MateriaRascunho[] }) {
 
 // ---------------------------------------------------------------- 3. Quadro de provas
 
-function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascunho[]; mudar: (m: MateriaRascunho[]) => void; fonte: string; doApp: { id: string; nome: string }[] }) {
+function PassoQuadro({ materias, mudar, fonte, daIA, doApp }: { materias: MateriaRascunho[]; mudar: (m: MateriaRascunho[]) => void; fonte: string; daIA: boolean; doApp: { id: string; nome: string }[] }) {
   const vinc = vinculos(doApp, materias)
   const sugestao = useMemo(() => (fonte ? sugerirQuadro(fonte, materias) : new Map()), [fonte, materias])
   const blocos = [...new Set(materias.map((m) => m.bloco).filter(Boolean))]
@@ -742,6 +771,8 @@ function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascu
         Embaixo de cada nome está a matéria do app que vai recebê-la. Nomes parecidos já vêm ligados (Língua Portuguesa → Português), e o que
         você já estudou nela continua valendo.
       </p>
+      {daIA && !fonte && semNumero < materias.length && <p className="aviso-ok">A IA já trouxe as questões e os pesos do quadro de provas ({materias.length - semNumero} de {materias.length} matérias). Confira.</p>}
+      {!fonte && semNumero > 0 && <p className="discreto">{semNumero} matéria(s) sem número: sem o texto do edital o app não sugere o quadro. Digite à mão ou, se preferir, volte ao passo Edital e cole o texto do quadro de provas.</p>}
       {sugestao.size > 0 && <p className="aviso-ok">Preenchi {sugestao.size} número(s) a partir do quadro do edital. Confira.</p>}
 
       {blocos.length > 0 && (
@@ -837,11 +868,13 @@ function PassoQuadro({ materias, mudar, fonte, doApp }: { materias: MateriaRascu
 // ---------------------------------------------------------------- 4. Incidência
 
 function PassoIncidencia({
+  daIA,
   r,
   mudarR,
   noPlano,
   verPontos,
 }: {
+  daIA: boolean
   r: Rascunho
   mudarR: (r: Rascunho) => void
   noPlano: ProvaAnterior[]
@@ -916,6 +949,7 @@ function PassoIncidencia({
           A incidência diz quanto cada item pesa dentro da matéria. Item com 3% ou mais das questões é <b>raiz</b>, abaixo disso é <b>ramos</b>,
           como na planilha. Use uma fonte ou várias: as contagens se somam. Sem nenhuma, vale a relevância [0 a 5] da árvore.
         </p>
+        {daIA && total > 0 && <p className="aviso-ok">A IA já trouxe a incidência dos itens ({total} questões ligadas). Só use as fontes abaixo se quiser somar mais provas.</p>}
         {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
         {erro && <p className="erro">{erro}</p>}
       </section>
