@@ -100,7 +100,7 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
 
       <div className="pc-nota">
         <b>{fmtNota(res.nota)}</b>
-        <span>{n.leitura === 'parcial' ? 'nota parcial' : 'de 10'}</span>
+        <span>{n.leitura === 'parcial' ? 'nota parcial' : n.leitura === 'conflito' ? 'indisponível' : 'de 10'}</span>
       </div>
       {res.cobertas > 0 ? (
         <p className="discreto">
@@ -115,6 +115,19 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
         </p>
       ) : (
         <p className="discreto">Nenhuma matéria deste concurso tem questões feitas.</p>
+      )}
+      {n.leitura === 'conflito' && (
+        <div className="pc-parcial" role="alert">
+          <p>
+            <b>Nota indisponível:</b> o quadro de questões não fecha com o total oficial. Nada foi redistribuído sozinho.
+          </p>
+          <ul>
+            {n.motivoParcial.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          <p className="discreto">Corrija o total do bloco ou o número da matéria abaixo, ou deixe a matéria como estimada para o app recalcular. O estudo continua, mas sem promessa de nota nem de pontos por hora.</p>
+        </div>
       )}
       {n.leitura === 'conclusiva' ? (
         <p className={`pc-situacao ${res.situacao}`}>
@@ -330,10 +343,11 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                       <select
                         aria-label={`Origem do número de ${m.materia.nome}`}
                         value={informado.origem}
-                        onChange={(ev) => atualizar((e) => definirQuestoesDaMateria(e, concurso, m.materia.id, informado.questoes, ev.target.value as 'oficial' | 'estimado'))}
+                        onChange={(ev) => atualizar((e) => definirQuestoesDaMateria(e, concurso, m.materia.id, informado.questoes, ev.target.value as 'oficial' | 'estimado' | 'manual'))}
                       >
                         <option value="oficial">oficial</option>
-                        <option value="estimado">estimado por mim</option>
+                        <option value="estimado">estimado por mim (o app pode recalcular)</option>
+                        <option value="manual">travado por mim (o app não muda)</option>
                       </select>
                     ) : (
                       <span className="discreto pc-origem">

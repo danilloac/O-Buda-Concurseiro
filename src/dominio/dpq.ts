@@ -19,7 +19,7 @@
 //   R = total_oficial − Σ fixas;  E_m = R · p_m / Σ_(livres) p      (expectativa fracionária)
 //   inteiros: maiores restos (piso + restos, desempate pela ordem da entrada), fixas intactas, soma = total.
 
-import { idadeEmAnos } from './provasAnteriores'
+import { idadeEmAnos, provaNoFuturo } from './provasAnteriores'
 
 export const VERSAO_DPQ = 'dpq-v1'
 
@@ -86,8 +86,13 @@ export interface ProvaDpq {
   classificadas: number
   /** Questões marcadas como fora do escopo do edital atual. */
   foraEscopo: number
-  /** Questões sem item que a pessoa já resolveu (aceitas como não identificadas ou ignoradas): saem do denominador, mas contam como resolvidas na cobertura. */
+  /**
+   * Questões sem item que a pessoa já resolveu (aceitas como não identificadas ou ignoradas). Resolvidas NA TELA (a pendência some),
+   * mas continuam DESCONHECIDAS para a estatística: NÃO entram na cobertura real nem no denominador. Só informam o motivo.
+   */
   aceitasSemItem?: number
+  /** A prova ficou fora do universo escolhido (filtro de banca, cargo, órgão ou período): o motivo, em palavras. */
+  excluidaPor?: string
   /** Prova desativada pela pessoa: fica guardada e não entra. */
   ativa?: boolean
   /** Identidade canônica do exame (cadernos equivalentes repetem a mesma). Ausente = a própria id. */
@@ -132,6 +137,10 @@ export interface UsoDaProvaDpq {
   peso: number
   /** Participação de cada matéria elegível do bloco nesta prova (só prova usada). */
   participacao: Record<string, number>
+  /** Questões aceitas sem item: desconhecidas para a estatística (não contam como cobertura). */
+  desconhecidas: number
+  /** Cobertura real: (classificadas + fora do edital comprovado) ÷ total. */
+  coberturaReal: number | null
 }
 
 export interface LinhaDpq {
@@ -296,19 +305,28 @@ function prepararProvas(e: EntradaDpq, par: ParametrosDpq): Preparada[] {
     if (p.ativa === false) continue
     const k = exameDe(p)
     const atual = melhorPorExame.get(k)
-    if (!atual || p.classificadas + p.foraEscopo + (p.aceitasSemItem ?? 0) > atual.classificadas + atual.foraEscopo + (atual.aceitasSemItem ?? 0)) melhorPorExame.set(k, p)
+    if (!atual || p.classificadas + p.foraEscopo > atual.classificadas + atual.foraEscopo) melhorPorExame.set(k, p)
   }
   return e.provas.map((p): Preparada => {
-    const base = { id: p.id, rotulo: p.rotulo, data: p.data, usada: false, similaridade: 0, qualidade: 0, recencia: 0, peso: 0, participacao: {} as Record<string, number> }
+    const coberturaReal = p.total !== null && p.total > 0 ? Math.min(1, (p.classificadas + p.foraEscopo) / p.total) : null
+    const base = { id: p.id, rotulo: p.rotulo, data: p.data, usada: false, similaridade: 0, qualidade: 0, recencia: 0, peso: 0, participacao: {} as Record<string, number>, desconhecidas: p.aceitasSemItem ?? 0, coberturaReal }
     const sem = (motivo: string): Preparada => ({ prova: p, uso: { ...base, motivo }, shares: null })
     if (p.ativa === false) return sem('desativada pela pessoa')
+    if (p.excluidaPor) return sem(`fora do universo escolhido (${p.excluidaPor})`)
+    if (provaNoFuturo(p.data, e.hoje)) return sem('prova com data posterior à data de referência: ainda não aconteceu, não vale como histórico nem entra na previsão')
     if (melhorPorExame.get(exameDe(p)) !== p) return sem('caderno equivalente de um exame já contado (não é amostra independente)')
     const sim = similaridadeDpq(e.alvo, p, par)
     if (sim.valor <= 0) return sem(`${sim.nota}: não entra`)
     if (p.total === null || !(p.total > 0)) return sem('sem o total de questões: não dá para saber se a prova está completa')
-    const cobertura = Math.min(1, (p.classificadas + p.foraEscopo + (p.aceitasSemItem ?? 0)) / p.total)
-    if (cobertura < par.coberturaMinima - ARRED)
-      return sem(`prova incompleta (${Math.round(cobertura * 100)}% classificada): as questões sem classificação poderiam mudar a distribuição, então ela não entra na composição`)
+    // Cobertura REAL: questão aceita sem item é "resolvida" na tela, mas segue desconhecida para a estatística (ausência de classificação
+    // não é zero de incidência). Só classificadas e fora do edital comprovado contam.
+    const cobertura = Math.min(1, (p.classificadas + p.foraEscopo) / p.total)
+    if (cobertura < par.coberturaMinima - ARRED) {
+      const aceitas = p.aceitasSemItem ?? 0
+      return sem(
+        `prova incompleta: cobertura real de ${Math.round(cobertura * 100)}% (mínimo ${Math.round(par.coberturaMinima * 100)}%): as questões sem classificação poderiam mudar a distribuição, então ela não entra na composição${aceitas ? `; as ${aceitas} aceitas sem item estão resolvidas na tela, mas continuam desconhecidas para a estatística` : ''}`,
+      )
+    }
     const denom = soma(ids.map((id) => Math.max(0, p.porMateria[id] ?? 0)))
     if (!(denom > 0)) return sem('nenhuma questão nas matérias deste bloco')
     const rec = recenciaDpq(p.data, e.hoje, par.meiaVidaAnos)
@@ -339,7 +357,9 @@ export function tendenciaDaSerie(pontos: { ano: number; share: number; peso: num
   const resid = pontos.map((p) => p.share - (a + b * p.ano))
   const s2 = soma(pontos.map((_, i) => w[i] * resid[i] ** 2)) / Math.max(1, sw * (1 - 1 / pontos.length))
   const erro = Math.sqrt(s2 / sxx)
-  if (!(erro > 0) || Math.abs(b) < 2 * erro) return { classe: Math.abs(b) < 1e-9 ? 'estavel' : 'inconclusiva', inclinacao: 0 }
+  // Reta perfeita (resíduo numericamente nulo) com inclinação não nula é a tendência mais clara possível, não "inconclusiva".
+  const perfeita = !(erro > 1e-12) && Math.abs(b) >= 1e-9
+  if (!perfeita && (!(erro > 0) || Math.abs(b) < 2 * erro)) return { classe: Math.abs(b) < 1e-9 ? 'estavel' : 'inconclusiva', inclinacao: 0 }
   return { classe: b > 0 ? 'alta' : 'queda', inclinacao: b }
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { linhasDoGiro } from './giro'
 import { prioridadesDasMaterias } from './dominioMateria'
+import { assuntosDoEstado } from './dominioAssunto'
 import { estadoDoConcurso, pesoDoConcurso, definirQuestoesDaMateria } from './quadroConcurso'
 import { AGORA, HOJE, comTrt4, comTrt8, plano } from './concursos.test.helpers'
 
@@ -17,16 +18,27 @@ describe('pós-correções, etapa 2, item 3: o motor da matéria usa o quadro e 
     const p4 = prio({ ...estadoDoConcurso(e, 'TRT 4', HOJE) })
     for (const id of ['port', 'mat', 'dir', 'ti']) {
       expect(com.get(id)!.ganho).toBeCloseTo(p8.get(id)!.ganho * w8 + p4.get(id)!.ganho * w4, 9)
-      expect(com.get(id)!.horas).toBe(sem.get(id)!.horas)
+      // o esforço é um só: a soma dos assuntos que rendem em algum concurso vivo (a conta do assunto), não o custo do quadro único do plano
+      const doAssunto = (assuntosDoEstado(e, HOJE).get(id)?.assuntos ?? []).filter((a) => a.ganho > 0.0005).reduce((s, a) => s + a.horasAteReavaliar, 0)
+      expect(com.get(id)!.horas).toBeCloseTo(doAssunto, 9)
+      expect(sem.get(id)!.horas).toBeGreaterThan(0)
       expect(com.get(id)!.porHora).toBeCloseTo(com.get(id)!.ganho / com.get(id)!.horas, 9)
     }
     // os dois quadros diferem de verdade (o teste não passa por acaso)
     expect(p8.get('ti')!.ganho).not.toBeCloseTo(p4.get('ti')!.ganho, 3)
   })
 
-  it('sem quadro nenhum a conta é a de sempre', () => {
-    const e = plano()
+  it('sem quadro nenhum a conta é a de sempre (com o número de questões do plano)', () => {
+    // (29/12, achado C) o ganho em pontos exige questões conhecidas: sem número nenhum o app não usa os itens do edital no lugar
+    const base = plano()
+    const e = { ...base, materias: base.materias.map((m) => ({ ...m, questoesProva: 10, questoesOrigem: 'digitado' as const })) }
     expect(prio(e).get('ti')!.ganho).toBeGreaterThan(0)
+  })
+
+  it('sem nenhum número de questões o ganho em pontos fica indisponível, não inventado pelos itens', () => {
+    const p = prio(plano()).get('ti')!
+    expect(p.ganho).toBe(0)
+    expect(p.retornoIndisponivel).toBe(true)
   })
 
   it('matéria que só tem questões num concurso já concluído não puxa o dia', () => {

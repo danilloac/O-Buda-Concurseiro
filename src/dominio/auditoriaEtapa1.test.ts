@@ -134,7 +134,9 @@ describe('Saúde: parcial não é "Em dia"', () => {
   it('a projeção acima do corte mas com só metade da prova medida e regras por conferir é parcial, não "em dia"', () => {
     const e0 = comTrt4(comTrt8(planoDeConcursos()))
     // Português e Direito com acerto alto; Matemática e TI sem questões: 50% da prova medida
-    const e = { ...e0, log: e0.log.filter((l) => l.materiaId === 'port' || l.materiaId === 'dir').map((l) => ({ ...l, resolvidas: 100, acertos: 95 })) }
+    // (29/12) o plano precisa ter o total oficial dos blocos: sem ele as matérias sem número ficam desconhecidas, não "pelos itens do edital"
+    const comTotais = { ...e0.notaSimulada!, blocos: { 'Conhecimentos Gerais': { questoes: 30, peso: 1, minimo: null }, 'Conhecimentos Específicos': { questoes: 60, peso: 2, minimo: null } } }
+    const e = { ...e0, notaSimulada: comTotais, log: e0.log.filter((l) => l.materiaId === 'port' || l.materiaId === 'dir').map((l) => ({ ...l, resolvidas: 100, acertos: 95 })) }
     const s = saudeDaPreparacao(e, HOJE)
     const p = ind(s, 'projecao')
     expect(p.situacao).toBe('parcial')

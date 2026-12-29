@@ -23,7 +23,7 @@ import { criterioDoPlano } from './incidencia'
 import { provasDoEstado } from './importacao'
 import { repartirInteiro } from './divisaoDoBloco'
 import { calcularDpq, type ConfiancaDpq, type LinhaDpq, type SaidaDpq } from './dpq'
-import { alvoDoConcurso, provasParaDpq } from './dpqProvas'
+import { alvoDoConcurso, parametrosDoCriterio, provasParaDpq } from './dpqProvas'
 import { incidenciaDasProvas } from './provasAnteriores'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import type { EstadoApp, Materia, PrioridadeConcurso, Prova, RegraBloco, RegrasNota } from './tipos'
@@ -43,7 +43,12 @@ export type OrigemQuestoes =
 
 export interface QuadroMateria {
   questoes: number
-  origem: 'oficial' | 'estimado'
+  /**
+   * 'oficial' = conferido no edital (congela). 'manual' = ajuste que a pessoa TRAVOU de propósito (congela, nunca vira oficial).
+   * 'estimado' = hipótese ou número antigo: NÃO congela. Havendo total oficial no bloco, o motor recalcula a matéria e o número
+   * antigo fica guardado só como referência (nada é apagado).
+   */
+  origem: 'oficial' | 'estimado' | 'manual'
 }
 
 /** Regras próprias do concurso: o que vier aqui vale no lugar do que o plano tem; o resto continua o do plano. */
@@ -160,6 +165,8 @@ export interface MateriaDoQuadro {
   participacao?: number | null
   confianca?: ConfiancaDpq
   linha?: LinhaDpq
+  /** Número que a pessoa (ou a importação) tinha guardado como estimativa e que o motor soltou para recalcular. Só referência. */
+  estimativaAnterior?: number
 }
 
 export interface BlocoDoQuadro {
@@ -275,10 +282,16 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
     const total = doConcurso ?? doPlano
     const totalOrigem: BlocoDoQuadro['totalOrigem'] = doConcurso ? 'informado' : doPlano ? 'plano' : 'soma'
     const informadas = new Map<string, { questoes: number; origem: OrigemQuestoes }>()
+    const soltas = new Map<string, number>()
     for (const m of ms) {
       const dele = q?.materias[m.id]
-      if (dele) informadas.set(m.id, { questoes: dele.questoes, origem: dele.origem })
-      else if (!q && m.questoesProva !== null) informadas.set(m.id, { questoes: m.questoesProva, origem: 'plano' })
+      // Estimativa (hipótese ou número antigo) só congela quando NÃO há total oficial para recalcular. Com total, o motor assume.
+      if (dele && dele.origem === 'estimado' && total !== null) soltas.set(m.id, dele.questoes)
+      else if (dele) informadas.set(m.id, { questoes: dele.questoes, origem: dele.origem === 'manual' ? 'estimado' : dele.origem })
+      else if (!q && m.questoesProva !== null) {
+        if (m.questoesOrigem === 'estimado' && total !== null) soltas.set(m.id, m.questoesProva)
+        else informadas.set(m.id, { questoes: m.questoesProva, origem: 'plano' })
+      }
     }
     const somaInformada = soma([...informadas.values()].map((x) => x.questoes))
     const restantes = ms.filter((m) => !informadas.has(m.id))
@@ -306,6 +319,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         livres: restantes.map((m) => ({ id: m.id, nome: m.nome })),
         materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
         provas: provasParaDpq(e, concurso),
+        parametros: parametrosDoCriterio(e),
       })
       for (const c of dpq.conflitos) conflito = conflito ? `${conflito} ${c}` : c
       for (const r of resolvidas) {
@@ -317,6 +331,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         r.confianca = l?.confianca
         r.questoes = l?.inteiro ?? 0
         r.origem = l?.origem === 'previsto' ? 'provas' : l?.origem === 'provisorio' ? 'restante' : 'desconhecido'
+        if (soltas.has(r.materia.id)) r.estimativaAnterior = soltas.get(r.materia.id)
       }
     } else {
       if (total !== null && Math.abs(somaInformada - total) > ARRED) conflito = `As matérias somam ${fmt(somaInformada)} e o total do bloco ${nome} é ${fmt(total)}: confira o quadro.`
@@ -332,6 +347,12 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
     pendencias.push({
       acao: 'quadro',
       texto: `Questões por matéria são opcionais: o edital pode trazer só o total do bloco. ${semNumero.length} ${semNumero.length === 1 ? 'matéria está' : 'matérias estão'} com divisão estimada pelo app em ${concurso}, e a nota diz isso.`,
+    })
+  const soltasNomes = blocos.flatMap((b) => b.materias).filter((m) => m.estimativaAnterior !== undefined)
+  if (soltasNomes.length)
+    pendencias.push({
+      acao: 'quadro',
+      texto: `${soltasNomes.length} ${soltasNomes.length === 1 ? 'número antigo estava' : 'números antigos estavam'} guardado${soltasNomes.length === 1 ? '' : 's'} como estimativa (${soltasNomes.map((m) => `${m.materia.nome} ${fmt(m.estimativaAnterior!)}`).join(', ')}). Com o total oficial do bloco, o app recalcula essas matérias; o número antigo fica só como referência. Para fixar um, confirme-o como oficial.`,
     })
   for (const b of blocos) if (b.totalOrigem !== 'informado') pendencias.push({ acao: 'quadro', texto: b.totalOrigem === 'plano' ? `Total do bloco ${b.nome} vem do plano, não foi confirmado para ${concurso}.` : `Total de questões do bloco ${b.nome} não informado: vale a soma das matérias.` })
   if (regrasOrigem !== 'informadas') pendencias.push({ acao: 'regras', texto: regrasOrigem === 'hipotese' ? `As regras de pontuação de ${concurso} estão como hipótese, ainda não conferidas no edital.` : `As regras de pontuação de ${concurso} ainda não foram informadas: vale a regra do plano.` })
@@ -361,7 +382,9 @@ export function estadoDoConcurso(e: EstadoApp, concurso: string, hoje: string): 
     .map((m) => {
       const x = porId.get(m.id)
       // sem total oficial do bloco, a matéria fica SEM número (null): o peso de estudo cai nos itens, mas nenhuma questão é inventada
-      return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: x ? (x.origem === 'desconhecido' ? null : x.questoes) : m.questoesProva }
+      // A expectativa fracionária do motor é o que alimenta nota, mapa e prioridade; o inteiro é só apresentação (ver docs/auditoria-2026-12-29.md).
+      const q = x ? (x.origem === 'desconhecido' ? null : x.esperado ?? x.questoes) : m.questoesProva
+      return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: q }
     })
   const blocos: Record<string, RegraBloco> = { ...r.regras.blocos }
   for (const b of r.blocos) if (b.total !== null) blocos[b.nome] = { ...(blocos[b.nome] ?? { questoes: null, peso: null, minimo: null }), questoes: b.total }
@@ -378,7 +401,7 @@ export interface NotaDoConcurso {
    * O que se pode dizer da situação. 'parcial' = faltam dados ou regra confirmada: nada de "apto" nem "abaixo".
    * 'sem-dados' = nenhuma matéria medida.
    */
-  leitura: 'conclusiva' | 'parcial' | 'sem-dados'
+  leitura: 'conclusiva' | 'parcial' | 'sem-dados' | 'conflito'
   motivoParcial: string[]
 }
 
@@ -387,6 +410,9 @@ export function notaDoConcurso(e: EstadoApp, concurso: string, hoje: string, eSe
   const quadro = quadroResolvido(e, concurso, hoje)
   const res = calcularNota(estadoDoConcurso(e, concurso, hoje), hoje, eSe)
   const motivoParcial: string[] = []
+  // Conflito entre os totais oficiais e o quadro: nenhuma nota, nenhum ganho. A tela diz o que corrigir; nada é redistribuído em silêncio.
+  const conflitos = [...new Set([...quadro.conflitos, ...res.conflitos])]
+  if (conflitos.length) return { concurso, quadro, res, prova: situacaoDaProva(e, concurso, hoje), peso: pesoDoConcurso(e, concurso, hoje), leitura: 'conflito', motivoParcial: conflitos }
   if (res.nota === null) return { concurso, quadro, res, prova: situacaoDaProva(e, concurso, hoje), peso: pesoDoConcurso(e, concurso, hoje), leitura: 'sem-dados', motivoParcial: ['Nenhuma matéria com desempenho medido.'] }
   if (!res.conclusiva) motivoParcial.push(`Só ${Math.round(res.cobertura * 100)}% das questões da prova têm desempenho medido (precisa de ${Math.round(0.8 * 100)}%).`)
   if (quadro.regrasOrigem !== 'informadas') motivoParcial.push('As regras de pontuação deste concurso não foram conferidas no edital.')
@@ -421,7 +447,7 @@ export function salvarQuadro(e: EstadoApp, concurso: string, patch: Partial<Omit
 }
 
 /** Número de questões de uma matéria no quadro do concurso. `questoes` null tira o número (volta a ser estimado). */
-export function definirQuestoesDaMateria(e: EstadoApp, concurso: string, materiaId: string, questoes: number | null, origem: 'oficial' | 'estimado' = 'oficial', agora = agoraISO()): EstadoApp {
+export function definirQuestoesDaMateria(e: EstadoApp, concurso: string, materiaId: string, questoes: number | null, origem: 'oficial' | 'estimado' | 'manual' = 'oficial', agora = agoraISO()): EstadoApp {
   const atual = e.quadros?.[concurso]?.materias ?? {}
   const materias = { ...atual }
   const nome = e.materias.find((m) => m.id === materiaId)?.nome ?? materiaId

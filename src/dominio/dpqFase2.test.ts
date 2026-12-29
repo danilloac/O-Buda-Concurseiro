@@ -50,7 +50,11 @@ describe('DPQ seção 6 (critério 13): retorno em pontos por hora', () => {
   it('mais questões esperadas na matéria, com o mesmo domínio, rendem mais por hora (exceção documentada: o fator de critérios do usuário multiplica a ordem)', () => {
     const e = estadoDoConcurso(base(), 'TRT 4', HOJE)
     const prio = prioridadesDasMaterias(e, linhasDoGiro(e), HOJE)
-    const mais = { ...e, materias: e.materias.map((m) => (m.id === 'ti' ? { ...m, questoesProva: (m.questoesProva ?? 10) + 5 } : m)) }
+    // (29/12) o total oficial do bloco sobe junto: sem isso o quadro deixaria de fechar e viraria conflito (sem ganho), não "mais questões"
+    const blocos = { ...e.notaSimulada!.blocos }
+    const nomeBloco = 'Conhecimentos Específicos'
+    blocos[nomeBloco] = { ...blocos[nomeBloco], questoes: (blocos[nomeBloco]?.questoes ?? 0) + 5 }
+    const mais = { ...e, notaSimulada: { ...e.notaSimulada!, blocos }, materias: e.materias.map((m) => (m.id === 'ti' ? { ...m, questoesProva: (m.questoesProva ?? 10) + 5 } : m)) }
     const depois = prioridadesDasMaterias(mais, linhasDoGiro(mais), HOJE)
     expect(depois.get('ti')!.ganho).toBeGreaterThan(prio.get('ti')!.ganho)
   })

@@ -39,7 +39,13 @@ describe('nota simulada', () => {
       ['seg', 5, 0.68],
       ['so', 3, 0.51],
     ]
-    const materias = [...cg.map(([id, q]) => mat(id, 1, q)), ...ce.map(([id, q]) => mat(id, 2, q))]
+    // A planilha reescala as bases proporcionalmente ao total do bloco. O app não faz mais isso em silêncio (auditoria de 29/12, achado A):
+    // o quadro precisa fechar com o total oficial. Aqui as bases já entram reescaladas (fracionárias), que é o mesmo cálculo da planilha.
+    const esc = (lista: [string, number, number | null][], total: number) => {
+      const soma = lista.reduce((s, [, q]) => s + q, 0)
+      return lista.map(([id, q]) => [id, (q / soma) * total] as const)
+    }
+    const materias = [...esc(cg, 20).map(([id, q]) => mat(id, 1, q)), ...esc(ce, 40).map(([id, q]) => mat(id, 2, q))]
     const linhas = [...cg, ...ce].filter(([, , p]) => p !== null).map(([id, , p]) => log(id, 100, Math.round(p! * 100)))
     const e = estado(materias, linhas, {
       notaSimulada: {
@@ -64,6 +70,19 @@ describe('nota simulada', () => {
     expect(r.corte).toBe(4.8)
     expect(r.situacao).toBe('habilitado')
     expect(r.semDados.map((m) => m.id).sort()).toEqual(['leg', 'pdpj', 'sust'])
+  })
+
+  it('bases que não fecham com o total do bloco viram conflito e a nota fica indisponível (nada de reescalar em silêncio)', () => {
+    const materias = [mat('a', 1, 12), mat('b', 1, 23), mat('c', 2, 40)]
+    const e = estado(materias, [log('a', 100, 70), log('b', 100, 70), log('c', 100, 70)], {
+      notaSimulada: { formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, blocos: { 'Conhecimentos Gerais': { questoes: 20, peso: null, minimo: null } }, acertoDe: 'tudo' },
+    })
+    const r = calcularNota(e, '2026-12-04')
+    expect(r.nota).toBeNull()
+    expect(r.situacao).toBe('sem-dados')
+    expect(r.conflitos).toHaveLength(1)
+    expect(r.conflitos[0]).toContain('35')
+    expect(r.conflitos[0]).toContain('20')
   })
 
   it('aplica o mínimo por bloco, o corte e mostra quanto falta', () => {

@@ -1,5 +1,6 @@
 import { rascunhoDoEstado, type MateriaRascunho } from './importacao'
 import { partesDosItens, type FonteIncidencia } from './incidencia'
+import { maioresRestos } from './dpq'
 import { estruturaDaProva, type EstruturaProva } from './notaSimulada'
 import type { EstadoApp } from './tipos'
 
@@ -64,8 +65,14 @@ export interface MapaPontos {
   daEstrutura: boolean
 }
 
-/** Arredonda frações para inteiros que somam `total` (maiores restos ficam com a sobra). */
-export function repartirInteiros(fracoes: number[], total: number): number[] {
+/**
+ * Arredonda frações para inteiros que somam `total` (maiores restos ficam com a sobra).
+ * O alvo é sempre um INTEIRO: um total fracionário (0,2786 questão) vira o inteiro mais próximo (0), nunca "sobra" que cria uma
+ * questão do nada (auditoria de 29/12, achado E). Quem precisa fechar a soma entre matérias decide o inteiro de cada uma antes,
+ * pelo maior resto global do bloco (ver `mapaDePontos`), e guarda a expectativa fracionária à parte.
+ */
+export function repartirInteiros(fracoes: number[], totalBruto: number): number[] {
+  const total = Math.round(totalBruto + 1e-9)
   const soma = fracoes.reduce((s, f) => s + f, 0)
   if (!fracoes.length || total <= 0 || soma <= 0) return fracoes.map(() => 0)
   const exatos = fracoes.map((f) => (f / soma) * total)
@@ -113,9 +120,17 @@ export function mapaDePontos(materiasRascunho: MateriaRascunho[], estrutura?: Es
     return { m: { ...m, questoes }, contadas, fonte, pct, pontos }
   })
   const totalPontos = base.reduce((s, b) => s + b.pontos, 0)
+  // Inteiro de cada matéria = maior resto GLOBAL do bloco (as inteiras fecham o total do bloco); a expectativa fracionária segue à parte.
+  const inteiroDaMateria = new Map<string, number>()
+  for (const bloco of new Set(base.map((b) => b.m.bloco))) {
+    const doBloco = base.filter((b) => b.m.bloco === bloco && b.m.questoes !== null)
+    const alvo = Math.round(doBloco.reduce((s, b) => s + (b.m.questoes ?? 0), 0) + 1e-9)
+    const reparto = maioresRestos(alvo, doBloco.map((b) => Math.max(0, b.m.questoes ?? 0)))
+    doBloco.forEach((b, k) => inteiroDaMateria.set(b.m.nome, reparto[k]))
+  }
 
   const materias: MateriaPontos[] = base.map(({ m, contadas, fonte, pct, pontos }) => {
-    const previstas = m.questoes !== null ? repartirInteiros(pct, m.questoes) : null
+    const previstas = m.questoes !== null ? repartirInteiros(pct, inteiroDaMateria.get(m.nome) ?? m.questoes) : null
     const topicos = m.itens
       .map((i, k) => ({
         materia: m.nome,
