@@ -1384,6 +1384,8 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .foco-concluir:hover:not(:disabled) { background: var(--acao-hover); border-color: var(--acao-hover); }
 .foco-concluir:disabled { opacity: 0.45; cursor: not-allowed; }
 .foco-extras { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e2) var(--e5); margin-top: var(--e1); }
+.foco-zerar { display: flex; justify-content: center; margin-top: var(--e1); }
+.foco-zerar .foco-link:disabled { opacity: .45; cursor: default; }
 .foco-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--e2); border: 0; background: transparent; color: var(--texto); font: inherit; font-size: var(--t-md); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .foco-link svg { width: 18px; height: 18px; }
 .foco-link-pequeno { border: 0; background: transparent; padding: 0; color: var(--texto); font: inherit; text-decoration: underline; cursor: pointer; }
