@@ -9,7 +9,7 @@ import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
 import { agendarAutomatico, agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
 import * as Rel from '../dominio/foco'
-import { feitoNaFrente, frenteDoFoco, mudouParaAsOutras, novoFocoId, recuperarFoco, type FocoSalvo } from '../dominio/focoSessao'
+import { feitoNaFrente, frenteDoFoco, mudouParaAsOutras, novoFocoId, presetDoTipo, recuperarFoco, tipoDoPreset, tiposPossiveis, type FocoSalvo, type TipoFoco } from '../dominio/focoSessao'
 import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
 import { ConclusaoFoco } from './ConclusaoFoco'
@@ -78,7 +78,7 @@ function gravarJSON(chave: string, v: unknown) {
   }
 }
 
-const paraSalvo = (f: Foco | null): FocoSalvo<Preset> | null => (f ? { id: f.id, preset: f.preset, relogio: f.relogio, feitoAntes: f.feitoAntes, ...(f.objetivo ? { objetivo: f.objetivo } : {}) } : null)
+const paraSalvo = (f: Foco | null): FocoSalvo<Preset> | null => (f ? { id: f.id, preset: f.preset, relogio: f.relogio, feitoAntes: f.feitoAntes, ...(f.presetOrigem ? { presetOrigem: f.presetOrigem } : {}) } : null)
 const daTela = (s: FocoSalvo<Preset>, antes?: Foco | null): Foco => ({ ...s, minimizado: antes?.minimizado ?? true, salvando: false, concluidoEm: 0 })
 
 /** O armazenamento do navegador funciona? (Modo privado de alguns navegadores recusa gravar.) */
@@ -127,6 +127,14 @@ function descreverFoco(estado: EstadoApp, p: Preset): Pick<TelaFoco, 'titulo' | 
               ? 'Resolver questões da raiz'
               : 'Resolver questões inéditas'
   return { titulo, assunto: p.topico || p.detalhe || '', tipo, objetivo, temMateria: !!m, pareiAtual: m ? (pareiEmDe(estado, m.id)?.texto ?? '') : '' }
+}
+
+/** Os tipos de estudo entre os quais a sessão pode trocar (os mesmos do app) e o atual. */
+function tiposDoFoco(estado: EstadoApp, f: Foco): Pick<TelaFoco, 'tipos' | 'tipoAtual'> {
+  const origem = f.presetOrigem ?? f.preset
+  const m = estado.materias.find((x) => x.id === origem.alvo)
+  const lista = m ? tiposPossiveis(origem, m.temCauda) : []
+  return { tipos: lista.map((id: TipoFoco) => ({ id, nome: rotuloDaParte(estado, presetDoTipo(origem, id)) })), tipoAtual: tipoDoPreset(f.preset) }
 }
 
 /** Bipe curto pelo Web Audio (sem arquivo de som). Só toca se a pessoa ligou o som nos ajustes do foco. */
@@ -445,7 +453,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       }
     : undefined
   const tela: TelaFoco | null = foco
-    ? { ...descreverFoco(estado, foco.preset), relogio: foco.relogio, aviso: alerta, feitoAntes: foco.feitoAntes, ...(foco.objetivo ? { objetivo: foco.objetivo, objetivoSugerido: descreverFoco(estado, foco.preset).objetivo } : {}) }
+    ? { ...descreverFoco(estado, foco.preset), relogio: foco.relogio, aviso: alerta, feitoAntes: foco.feitoAntes, ...tiposDoFoco(estado, foco) }
     : null
   telaRef.current = tela
 
@@ -472,14 +480,16 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           }}
           notas={() => abrirNotas(foco.preset.alvo && foco.preset.alvo !== 'erros' && foco.preset.alvo !== 'revisao' ? foco.preset.alvo : 'geral')}
           trocarModo={(m) => mudar((r) => Rel.trocarModo(r, m, Date.now()))}
-          mudarObjetivo={(texto) => {
-            const t = texto.trim().slice(0, 140)
+          mudarTipo={(tipo) =>
             setFoco((x) => {
               if (!x) return x
-              const { objetivo: _antigo, ...resto } = x
-              return t ? { ...resto, objetivo: t } : resto
+              const origem = x.presetOrigem ?? x.preset
+              const preset = presetDoTipo(origem, tipo)
+              // O relógio segue de onde está; só o que já foi registrado hoje na nova frente entra na soma.
+              const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeISO(), preset.alvo === 'erros' ? null : (preset.alvo ?? null), frenteDoFoco(preset.alvo, preset.parte))
+              return { ...x, presetOrigem: origem, preset, feitoAntes }
             })
-          }}
+          }
           ajustar={(campo, d) =>
             mudar((r) => {
               const n = { ...r, [campo]: Math.max(campo === 'pausaMin' ? 1 : 5, Math.min(180, r[campo] + d)) }

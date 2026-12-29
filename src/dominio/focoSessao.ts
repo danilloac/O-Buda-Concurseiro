@@ -15,8 +15,8 @@ export interface FocoSalvo<P> {
   relogio: Rel.Relogio
   /** Minutos já registrados hoje nesta mesma frente quando a sessão começou (microjanelas somam no mesmo objetivo). */
   feitoAntes: number
-  /** Objetivo escrito pela pessoa; vazio ou ausente usa o objetivo sugerido. */
-  objetivo?: string
+  /** O que o Próximo escolheu ao abrir o foco. Quem troca o tipo de estudo parte daqui, para poder voltar à matéria de origem. */
+  presetOrigem?: P
 }
 
 export const novoFocoId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
@@ -27,13 +27,13 @@ export const novoFocoId = () => `f${Date.now().toString(36)}${Math.random().toSt
  */
 export function recuperarFoco<P extends object>(bruto: unknown, gerarId: () => string = novoFocoId): FocoSalvo<P> | null {
   if (!bruto || typeof bruto !== 'object') return null
-  const b = bruto as { id?: unknown; preset?: unknown; relogio?: unknown; feitoAntes?: unknown; objetivo?: unknown }
+  const b = bruto as { id?: unknown; preset?: unknown; relogio?: unknown; feitoAntes?: unknown; presetOrigem?: unknown }
   const relogio = Rel.normalizar(b.relogio)
   if (!relogio) return null
   const preset = (b.preset && typeof b.preset === 'object' ? b.preset : {}) as P
   const feitoAntes = typeof b.feitoAntes === 'number' && Number.isFinite(b.feitoAntes) && b.feitoAntes >= 0 ? b.feitoAntes : 0
-  const objetivo = typeof b.objetivo === 'string' && b.objetivo.trim() ? b.objetivo.trim().slice(0, 140) : undefined
-  return { id: typeof b.id === 'string' && b.id ? b.id : gerarId(), preset, relogio, feitoAntes, ...(objetivo ? { objetivo } : {}) }
+  const presetOrigem = b.presetOrigem && typeof b.presetOrigem === 'object' ? (b.presetOrigem as P) : undefined
+  return { id: typeof b.id === 'string' && b.id ? b.id : gerarId(), preset, relogio, feitoAntes, ...(presetOrigem ? { presetOrigem } : {}) }
 }
 
 /**
@@ -46,7 +46,7 @@ export function mudouParaAsOutras(a: FocoSalvo<unknown> | null, b: FocoSalvo<unk
   const x = a.relogio
   const y = b.relogio
   return (
-    (a.objetivo ?? '') !== (b.objetivo ?? '') ||
+    JSON.stringify(a.preset) !== JSON.stringify(b.preset) ||
     x.rodando !== y.rodando ||
     x.modo !== y.modo ||
     x.alvoMin !== y.alvoMin ||
@@ -65,6 +65,28 @@ export function frenteDoFoco(alvo: string | undefined, parte: string | undefined
   if (parte === 'revisao' || alvo === 'revisao') return 'revisao'
   if (parte === 'cauda' || parte === 'aula') return parte
   return 'nucleo'
+}
+
+export type TipoFoco = 'nucleo' | 'cauda' | 'revisao' | 'aula' | 'erros'
+
+/** O tipo de estudo de um preset do foco. */
+export function tipoDoPreset(p: { alvo?: string; parte?: string }): TipoFoco {
+  if (p.alvo === 'erros') return 'erros'
+  if (p.parte === 'revisao' || p.alvo === 'revisao') return 'revisao'
+  if (p.parte === 'cauda' || p.parte === 'aula') return p.parte
+  return 'nucleo'
+}
+
+/** Tipos entre os quais dá para trocar no meio da sessão: só quando ela nasceu de uma matéria (erros e revisão geral não têm matéria para trocar). */
+export function tiposPossiveis(origem: { alvo?: string }, temCauda: boolean): TipoFoco[] {
+  if (!origem.alvo || origem.alvo === 'erros' || origem.alvo === 'revisao') return []
+  return temCauda ? ['nucleo', 'cauda', 'revisao', 'aula', 'erros'] : ['nucleo', 'revisao', 'aula', 'erros']
+}
+
+/** O preset de um tipo, partindo da origem (a matéria volta se a pessoa sai do caderno de erros). */
+export function presetDoTipo<P extends { alvo?: string; parte?: string }>(origem: P, tipo: TipoFoco): P {
+  if (tipo === 'erros') return { ...origem, alvo: 'erros', parte: undefined }
+  return { ...origem, parte: tipo === 'nucleo' ? undefined : tipo } as P
 }
 
 /** Minutos já registrados hoje no mesmo objetivo (mesma matéria e frente; caderno de erros inteiro). */
