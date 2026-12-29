@@ -202,3 +202,12 @@ describe('atalhos do Tenho X min', () => {
     expect(sessaoNoTempo([item('a', 30)], 5).map((x) => x.minutos)).toEqual([5])
   })
 })
+
+describe('resumo do Por que estudar isso agora?', () => {
+  it('erros e revisão têm frases curtas, no máximo 2', async () => {
+    const { resumoDoPorQue } = await import('./tenhoMinutos')
+    const item = (frente: string, detalhe = ''): ItemFila => ({ frente, detalhe, minutos: 10 }) as unknown as ItemFila
+    expect(resumoDoPorQue(item('erros'), [], 'minimo').length).toBeLessThanOrEqual(2)
+    expect(resumoDoPorQue(item('revisao', 'revisão de 7 dias atrasada'), [], 'minimo')[0]).toMatch(/ficou para trás/)
+  })
+})

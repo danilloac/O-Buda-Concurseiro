@@ -39,6 +39,7 @@ import {
   motivoSemSessao,
   objetivoDaSessao,
   porQueDoItem,
+  resumoDoPorQue,
   sessaoNoTempo,
   segundosPorQuestaoReal,
   retomadaDoItem,
@@ -272,7 +273,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         </h2>
         <p className="proximo-detalhe">{x.detalhe}</p>
         {assuntoDoItem && (
-          <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que esta?">
+          <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que estudar isso agora?">
             Assunto: <b>{assuntoDoItem.item}</b>
             {assuntoDoItem.provisorio && <span className="provisorio"> · provisório</span>}
             {assuntoDoItem.serve && <span className="provisorio"> · serve também a {assuntoDoItem.serve.join(', ')}</span>}
@@ -369,7 +370,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         )}
         {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
-        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} />
+        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={resumoDoPorQue(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} detalhes={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} />
         <ObjetivoDaSessaoCaixa aberto={objetivoAberto} alternar={() => setObjetivoAberto((v) => !v)} o={objetivo} />
         </div>
       </div>
@@ -420,20 +421,35 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   )
 }
 
-/** "Por que esta?": os motivos da escolha do Próximo, recolhidos até o toque. */
-function PorQue({ aberto, alternar, motivos }: { aberto: boolean; alternar: () => void; motivos: string[] }) {
+/** "Por que estudar isso agora?": resumo curto da escolha do Próximo; o cálculo completo fica num segundo toque. */
+function PorQue({ aberto, alternar, motivos, detalhes }: { aberto: boolean; alternar: () => void; motivos: string[]; detalhes: string[] }) {
+  const [verDetalhes, setVerDetalhes] = useState(false)
   if (!motivos.length) return null
   return (
     <div className="proximo-porque">
       <button type="button" className="link-discreto proximo-porque-botao" aria-expanded={aberto} onClick={alternar}>
-        Por que esta? {aberto ? '▴' : '▾'}
+        Por que estudar isso agora? {aberto ? '▴' : '▾'}
       </button>
       {aberto && (
-        <ul className="proximo-porque-lista">
-          {motivos.map((m) => (
-            <li key={m}>{m}</li>
-          ))}
-        </ul>
+        <>
+          <ul className="proximo-porque-lista">
+            {motivos.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          {detalhes.length > 0 && (
+            <button type="button" className="link-discreto proximo-porque-botao" aria-expanded={verDetalhes} onClick={() => setVerDetalhes((v) => !v)}>
+              Ver o cálculo {verDetalhes ? '▴' : '▾'}
+            </button>
+          )}
+          {verDetalhes && (
+            <ul className="proximo-porque-lista">
+              {detalhes.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   )
