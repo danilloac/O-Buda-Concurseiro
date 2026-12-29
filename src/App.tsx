@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { gravarRolagem, lerRolagem } from './componentes/lembrarDaTela'
+import { acompanharReservaFlutuante } from './componentes/reservaFlutuante'
 import { Hoje } from './telas/Hoje'
 import { Giro } from './telas/Giro'
 import { Atencao } from './telas/Atencao'
@@ -150,6 +151,7 @@ function Casca() {
   const compacto = recolhido || estreito
   const { abrir, abrirNotas } = useRegistrarSessao()
   useTema() // aplica o tema salvo neste aparelho
+  useEffect(() => acompanharReservaFlutuante(), []) // espaço da barra de baixo e do relógio minimizado
   const local = useLocation()
   const area = areaDaRota(local.pathname)
   const tipoDeNavegacao = useNavigationType()

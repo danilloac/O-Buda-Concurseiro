@@ -389,9 +389,11 @@ svg { flex: none; }
 
 /* ---------- 3. Casca e navegação ---------- */
 .casca { min-height: 100dvh; display: flex; flex-direction: column; }
+:root { --nav-h: 66px; --pilula-h: 0px; --fab: 56px; --gap-flut: 12px; }
 .conteudo {
   flex: 1; width: 100%; min-width: 0; max-width: 1000px; margin: 0 auto;
-  padding: var(--e5) var(--e4) calc(104px + env(safe-area-inset-bottom));
+  /* Fim da tela livre da barra de baixo, do botão Registrar e do relógio minimizado (alturas medidas em reservaFlutuante.ts) */
+  padding: var(--e5) var(--e4) calc(var(--nav-h) + var(--fab) + var(--pilula-h) + var(--gap-flut) * 2 + var(--e4));
 }
 .marca { display: flex; align-items: center; gap: 10px; font-family: var(--fonte-titulo); font-weight: 700; font-size: 17px; line-height: 1.2; text-decoration: none; }
 .marca-simbolo { flex: none; width: 38px; height: 42px; background: var(--primaria); -webkit-mask: url('/buda-simples.svg') center / contain no-repeat; mask: url('/buda-simples.svg') center / contain no-repeat; }
@@ -399,8 +401,7 @@ svg { flex: none; }
 /* Celular: faixa de cima (marca, busca, ferramentas) e barra de baixo com as cinco áreas */
 .topo-movel {
   position: sticky; top: 0; z-index: 12; display: flex; align-items: center; justify-content: space-between; gap: var(--e3);
-  padding: calc(8px + env(safe-area-inset-top)) var(--e4) 8px; background: color-mix(in srgb, var(--fundo) 92%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--borda);
+  padding: calc(8px + env(safe-area-inset-top)) var(--e4) 8px; background: var(--fundo); border-bottom: 1px solid var(--borda);
 }
 .topo-movel .marca { font-size: 15px; min-width: 0; }
 .topo-movel .marca-simbolo { width: 30px; height: 34px; }
@@ -415,9 +416,7 @@ svg { flex: none; }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; gap: 2px;
   padding: 6px max(6px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-right));
-  background: color-mix(in srgb, var(--superficie) 94%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  background: var(--superficie);
   border-top: 1px solid var(--borda);
 }
 .nav a {
@@ -425,21 +424,20 @@ svg { flex: none; }
   border-radius: var(--r-md); text-decoration: none; font-size: 11px; font-weight: 600; color: var(--texto-2); text-align: center;
   transition: color var(--transicao), background var(--transicao);
 }
-.nav a .rotulo-nav { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav a .rotulo-nav { font-size: calc(1em * var(--nav-escala, 1)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav a svg { width: 22px; height: 22px; flex: none; }
 .nav a.ativo { color: var(--primaria); background: var(--selecionado); }
 @media (max-width: 389px) { .nav a { font-size: 10.5px; letter-spacing: -0.01em; padding-inline: 0; } }
 
 /* Registrar estudo: sempre à mão no celular, em qualquer área */
 .fab-flutuante {
-  position: fixed; z-index: 11; right: max(16px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom));
-  width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 50%;
+  position: fixed; z-index: 11; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--nav-h) + var(--gap-flut) + var(--pilula-h));
+  width: var(--fab); height: var(--fab); display: grid; place-items: center; border: 0; border-radius: 50%;
   background: var(--acao); color: var(--sobre-acao); box-shadow: var(--sombra-alta); transition: transform var(--transicao), background var(--transicao);
 }
 .fab-flutuante svg { width: 26px; height: 26px; stroke-width: 2.4; }
 .fab-flutuante:hover { background: var(--acao-hover); }
 .fab-flutuante:active { transform: scale(0.94); }
-.casca:has(.pilula-foco) .fab-flutuante { bottom: calc(142px + env(safe-area-inset-bottom)); }
 
 /* Computador: barra lateral com as cinco áreas (recolhível; vira só ícones no tablet largo) */
 .lateral { display: none; }
@@ -1425,7 +1423,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 
 /* Relógio minimizado */
 .pilula-foco {
-  position: fixed; z-index: 45; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 45; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--nav-h) + var(--gap-flut));
   display: inline-flex; align-items: center; gap: 10px; max-width: min(320px, calc(100vw - 32px)); padding: 10px 16px 10px 12px;
   border-radius: 99px; border: 0; background: var(--primaria); color: var(--sobre-primaria); box-shadow: var(--sombra-alta); font-weight: 700;
 }
@@ -1948,9 +1946,8 @@ a.sessao { text-decoration: none; }
 .barra-materias-acoes { margin-left: auto; }
 @media (max-width: 380px) { .barra-materias .segmentado button { font-size: 12.5px; padding-inline: 4px; } }
 
-/* Com o relógio minimizado aberto, sobra espaço no fim da tela para a pílula não cobrir o último cartão */
-.casca:has(.pilula-foco) .conteudo { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
-@media (min-width: 900px) { .casca:has(.pilula-foco) .conteudo { padding-bottom: 110px; } }
+/* No computador não há barra de baixo nem Registrar flutuante: só o relógio minimizado pede espaço no fim da tela */
+@media (min-width: 900px) { .conteudo { padding-bottom: calc(56px + var(--pilula-h)); } }
 
 /* Metas da semana do caderno de erros e da revisão (Configuração) */
 .cfg-metas-frentes { display: grid; gap: 0 var(--e5); }
@@ -2813,3 +2810,65 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .ajuda-provas summary { cursor: pointer; color: var(--primaria); font-weight: 600; padding: var(--e1) 0; }
 .ajuda-provas ul, .ajuda-provas ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; font-size: var(--t-sm); }
 .ajuda-provas details > p { margin-top: var(--e2); font-size: var(--t-sm); }
+
+/* ---------- Base anti-corte (varredura de layout, 28/12) ----------
+   O texto de um botão, aba ou etiqueta nunca passa da própria caixa: quebra a linha no lugar de sair para o vizinho.
+   Vale com a fonte do sistema aumentada (130% e 200% no Android). Teste: npm run verificar:layout (docs/verificar-layout.md). */
+.casca { overflow-wrap: break-word; }
+.casca :is(button, summary, select, a.botao, a.chip, .chip) { overflow-wrap: anywhere; }
+.botao, .casca button.botao { white-space: normal; text-align: center; max-width: 100%; text-wrap: balance; }
+.casca .botao { min-width: min-content; }
+.casca :is(.segmentado, .atalhos, .periodos, .abas-agendadas) button, .casca .proximo-pular, .casca .recolhivel-barra { white-space: normal; text-align: center; }
+.casca .segmentado.mini button { min-width: 0; }
+.casca a.chip, .casca button.chip { white-space: normal; text-overflow: clip; border-radius: var(--r-md); }
+/* Grupo de botões: quebra a linha em vez de espremer; cada botão pode crescer para ocupar o resto da linha. */
+.proximo-acoes, .acoes-form, .acoes-linha, .acoes-vazio { flex-wrap: wrap; }
+.proximo-acoes > .botao { flex: 1 1 auto; }
+/* Quadros de números: as colunas cabem no texto (7em cresce junto com a fonte do sistema). */
+.casca .kpis:not(.quatro) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr)); }
+.kpi b, .kpi .discreto, .trilha-txt b { overflow-wrap: anywhere; }
+/* Rodapé do assistente: acima da barra de baixo e do relógio, e sem ficar debaixo do botão Registrar */
+@media (max-width: 899px) { .assistente-rodape { bottom: calc(var(--nav-h) + var(--pilula-h)); padding-right: calc(var(--fab) + var(--e4)); } }
+/* "Por que esta?" e "Objetivo e como avaliar": sem margem negativa, para os dois alvos de toque não se cruzarem */
+.proximo-porque { margin: 0 0 var(--e2); }
+/* Barra do topo no celular: o nome do app quebra a linha em vez de passar dos ícones */
+.topo-movel .marca { flex: 1 1 0; overflow-wrap: anywhere; }
+.topo-movel-acoes { flex: none; }
+/* Números e símbolos dentro de caixinhas: a caixa cresce com a fonte */
+.materia .ordem { width: auto; min-width: 28px; height: auto; min-height: 28px; padding-inline: 4px; }
+.mc-numeros { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5em), 1fr)); }
+.mc-numeros b { white-space: normal; overflow-wrap: anywhere; }
+.caixa { width: max(18px, 1.6em); height: max(18px, 1.6em); }
+.check .caixa { width: max(16px, 1.5em); height: max(16px, 1.5em); }
+.casca :is(.selo, .chip) { max-width: 100%; white-space: normal; }
+@media (min-width: 900px) { .assistente-rodape { bottom: calc(var(--pilula-h) + var(--gap-flut)); } }
+/* Assistente de importar: o passo atual leva o nome inteiro e desce de linha se faltar espaço */
+.casca .passos .passo-nome { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-width: 719px) { .passos { flex-wrap: wrap; } .passos li.atual { flex: 1 1 8em; } }
+/* Relógio minimizado: o nome da matéria quebra a linha, em vez de terminar em reticências */
+.pilula-foco { border-radius: 24px; text-align: left; }
+.pf-nome { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.pf-nome { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* Cartão da matéria e lista de concursos: o selo desce de linha em vez de ser espremido pelo nome */
+.mc-topo { flex-wrap: wrap; }
+.mc-topo > b { flex: 1 1 8em; min-width: 0; }
+.mc-topo > .chip, .conc-item > .chip { flex: none; white-space: nowrap; }
+.conc-item .check { min-width: 0; }
+.check > .chip { flex: none; white-space: nowrap; }
+/* Registros do Log e sessões: tópico e item do edital quebram a linha (nada de reticências nem de 2 linhas fixas) */
+.registro-topico { white-space: normal; overflow: visible; text-overflow: clip; }
+.registro .topico-edital { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.sessao-txt small { white-space: normal; overflow: visible; text-overflow: clip; }
+.folha-detalhes-botao small { white-space: normal; overflow: visible; text-overflow: clip; }
+.tec-pop { max-width: calc(100vw - 16px); }
+/* Camadas: relógio e Registrar ficam por baixo de folhas, menus e busca (antes o relógio, com z-index 45, ficava por cima da folha aberta) */
+.pilula-foco, .fab-flutuante { z-index: 8; }
+/* Aviso "Desfazer" acima do relógio e do Registrar, e as Anotações acima do relógio, no lugar de cobrir os dois */
+.toast { bottom: calc(var(--nav-h) + var(--pilula-h) + var(--fab) + var(--gap-flut) * 2); }
+@media (min-width: 900px) {
+  .toast { bottom: calc(var(--pilula-h) + 24px); }
+  .notas { bottom: calc(var(--pilula-h) + 20px); }
+}
+/* Modo foco: Pausar e Concluir dividem a linha sem passar da tela, e descem de linha se faltar espaço */
+.foco-botoes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
+.foco-pausar, .foco-concluir { min-width: 0; white-space: normal; }

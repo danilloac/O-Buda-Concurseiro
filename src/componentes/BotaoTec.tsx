@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { IconeGiro } from './Icones'
@@ -19,6 +19,17 @@ export function BotaoTec() {
   const { estado } = useEstado()
   const [aberto, setAberto] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const pop = useRef<HTMLDivElement>(null)
+  // O balão abre à direita do botão; em janela estreita o botão fica à esquerda e o balão sairia da tela: empurra de volta para dentro.
+  useLayoutEffect(() => {
+    const el = pop.current
+    if (!aberto || !el) return
+    el.style.translate = ''
+    const r = el.getBoundingClientRect()
+    const margem = 8
+    const dx = r.left < margem ? margem - r.left : r.right > window.innerWidth - margem ? window.innerWidth - margem - r.right : 0
+    if (dx) el.style.translate = `${dx}px 0`
+  }, [aberto])
   const ultima = [estado.errosTec.leitura, estado.tecPlanilhaEm ?? ''].sort().at(-1) || [...estado.log].filter((l) => l.obs.startsWith('Tec')).sort((a, b) => (a.data < b.data ? 1 : -1))[0]?.data || ''
   return (
     <div className="botao-tec">
@@ -28,7 +39,7 @@ export function BotaoTec() {
       {aberto && (
         <>
           <div className="veu transparente" onClick={() => setAberto(false)} />
-          <div className="tec-pop" role="dialog" aria-label="Atualizar estatísticas do Tec">
+          <div className="tec-pop" ref={pop} role="dialog" aria-label="Atualizar estatísticas do Tec">
             <p>
               <b>Última leitura:</b> {ultima ? dm(ultima) : 'nenhuma ainda'}
             </p>

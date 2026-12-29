@@ -352,7 +352,7 @@ export function PilulaFoco({ foco, abrir }: { foco: TelaFoco; abrir: () => void 
         {m.extra ? '+' : ''}
         {fmtRelogio(m.ms)}
       </span>
-      <span className="pf-nome">{foco.titulo}</span>
+      <span className="pf-nome" data-vl-ignorar="nome do usuario: ate 2 linhas na pilula; o nome inteiro fica no aria-label e na tela do foco">{foco.titulo}</span>
     </button>
   )
 }
