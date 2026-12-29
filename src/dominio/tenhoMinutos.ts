@@ -96,6 +96,39 @@ export function porQueDoItem(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro,
   return motivos
 }
 
+/**
+ * Resumo do "Por que estudar isso agora?": no máximo 4 frases curtas, sem termos técnicos.
+ * Os números detalhados continuam em porQueDoItem (o cálculo não muda).
+ */
+export function resumoDoPorQue(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGiro, ritmos: RitmoMateria[] = [], prioridades?: Map<string, PrioridadeMateria>, assuntos?: Map<string, AssuntosDaMateria>, planos?: Map<string, PlanoRecuperacao>, reta?: RetaFinal | null): string[] {
+  if (x.frente === 'erros') return ['É a parte de hoje do caderno de erros.', 'Refazer o que você errou é o jeito mais rápido de não errar de novo na prova.']
+  if (x.frente === 'revisao')
+    return [/atrasada/.test(x.detalhe) ? 'Esta revisão ficou para trás: quanto antes, menos você esquece.' : 'É a hora certa de revisar para fixar o que você estudou.']
+  const l = linhas.find((y) => y.materia.id === x.materiaId)
+  if (!l) return []
+  const id = x.materiaId ?? ''
+  const out: string[] = []
+  const pr = prioridades?.get(id)
+  if (reta) out.push(`Faltam ${reta.dias} ${reta.dias === 1 ? 'dia' : 'dias'} para a prova.`)
+  if (reta?.emRisco[id]) out.push('Esta matéria está abaixo da nota mínima, então vem na frente.')
+  const parte = x.frente === 'cauda' || x.frente === 'nucleo' ? x.frente : undefined
+  const sugerido = parte ? assuntoSugerido(assuntos?.get(id), l.materia.temCauda ? parte : undefined) : null
+  const rende = (() => {
+    if (!pr || pr.foraDaProva || pr.ganho <= 0.0005) return false
+    const prat = [...(prioridades?.values() ?? [])].filter((p) => !p.foraDaProva && p.dominio.resolvidas >= MIN_DIAGNOSTICO)
+    return prat.length > 0 && pr.porHora >= prat.reduce((s, p) => s + p.porHora, 0) / prat.length
+  })()
+  if (rende) out.push('É das que mais rendem pontos agora.')
+  const d = sugerido?.dominio ?? pr?.dominio
+  if (d && d.resolvidas > 0) out.push(`${sugerido ? `Em ${sugerido.item}` : 'Aqui'} você acerta ${Math.round((d.observado ?? d.estimado) * 100)}%.`)
+  else if (sugerido) out.push(`Ainda não há questões em ${sugerido.item}: vale um diagnóstico.`)
+  if (sugerido && planos?.get(chavePlano(sugerido.materiaId, sugerido.n))) out.push('Este assunto tem um plano de recuperação.')
+  const r = ritmos.find((y) => y.materiaId === x.materiaId)
+  if (r?.parada) out.push(r.dias === null ? 'Você ainda não estudou esta matéria.' : `Está ${textoParada(r)}.`)
+  else if (out.length < 3) out.push(fase === 'minimo' ? 'É a próxima na ordem do ciclo.' : 'Todas as matérias já bateram o mínimo da semana.')
+  return out.slice(0, 4)
+}
+
 /** A recomendação de uma matéria é provisória quando há poucas questões registradas. */
 export const tenhoPouco = (p: PrioridadeMateria): boolean => p.dominio.provisorio
 

@@ -46,7 +46,7 @@ export function CartaoRetaFinal() {
         </p>
       )}
       <p className="discreto" style={{ margin: '0 0 4px' }}>
-        As matérias entram pelo retorno em pontos por hora, inclusive conteúdo novo quando compensa (veja em Por que esta? no Próximo). A Zona de pontos só desempata (<Link to="/pontos-da-prova">ver Pontos da prova</Link>).
+        As matérias entram pelo retorno em pontos por hora, inclusive conteúdo novo quando compensa (veja em Por que estudar isso agora? no Próximo). A Zona de pontos só desempata (<Link to="/pontos-da-prova">ver Pontos da prova</Link>).
       </p>
       <p className="discreto cfg-nota" style={{ marginTop: 8 }}>
         Não quer este modo? Desligue em <Link to="/configuracao">Configuração</Link>.

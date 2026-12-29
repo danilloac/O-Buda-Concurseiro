@@ -126,12 +126,17 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   const base = assuntosDoPlano(e, hoje)
   if (!vivos) return base
   const porConcurso = vivos.filter((c) => c.peso > 0).map((c) => ({ ...c, mapa: assuntosDoPlano(estadoDoConcurso(e, c.nome, hoje), hoje) }))
-  const ganhoDe = new Map<string, { ganho: number; concursos: string[] }>()
+  const ganhoDe = new Map<string, { ganho: number; concursos: string[]; q: number; pesoQ: number }>()
   for (const c of porConcurso)
     for (const d of c.mapa.values())
       for (const a of d.assuntos) {
-        const x = ganhoDe.get(`${a.materiaId}|${a.n}`) ?? { ganho: 0, concursos: [] }
+        const x = ganhoDe.get(`${a.materiaId}|${a.n}`) ?? { ganho: 0, concursos: [], q: 0, pesoQ: 0 }
         x.ganho += a.ganho * c.peso
+        // Mesma base da matéria: média das questões esperadas nos concursos, ponderada pelo peso de cada um.
+        if (a.incidencia.esperado !== null) {
+          x.q += a.incidencia.esperado * c.peso
+          x.pesoQ += c.peso
+        }
         x.concursos.push(c.nome)
         ganhoDe.set(`${a.materiaId}|${a.n}`, x)
       }
@@ -143,7 +148,7 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
       if (!x) continue // só cai em concurso concluído (ou em nenhum vivo): sai das prioridades
       const serve = x.concursos.length > 1 ? x.concursos : undefined
       const f = a.porHora > 0 && a.ganho > 0 ? x.ganho / a.ganho : x.ganho > 0 ? 0 : 0
-      assuntos.push({ ...a, ganho: x.ganho, porHora: retornoPorHora(x.ganho, a.horasAteReavaliar), porHoraFaixa: { min: a.porHoraFaixa.min * f, max: a.porHoraFaixa.max * f }, ...(serve ? { serve } : {}) })
+      assuntos.push({ ...a, incidencia: x.pesoQ > 0 ? { ...a.incidencia, esperado: x.q / x.pesoQ } : a.incidencia, ganho: x.ganho, porHora: retornoPorHora(x.ganho, a.horasAteReavaliar), porHoraFaixa: { min: a.porHoraFaixa.min * f, max: a.porHoraFaixa.max * f }, ...(serve ? { serve } : {}) })
     }
     if (assuntos.length) out.set(id, { ...d, assuntos })
   }
