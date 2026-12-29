@@ -72,6 +72,32 @@ export function partesDosItens(itens: { incid?: number | null; relev?: number | 
 /** Critério do plano (ou o padrão, com a banca do concurso). */
 export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens'>, banca: string, hoje: string): CriterioProvas => criterioEfetivo(e.criterioProvas, provasDoEstado(e), banca, hoje).criterio
 
+/**
+ * FONTE ÚNICA da incidência por assunto que os cálculos usam (mapa de pontos, matriz de assuntos, ranking). Com provas no plano, vem
+ * SEMPRE das provas pelo critério do plano e pela data de referência recebida; o número gravado em `ItemEdital.incid`/`pct` (foto do
+ * último "aplicar critério") só vale quando não há provas (incidência trazida pelo edital ou digitada) e nunca compete com a conta viva.
+ * Assim, passar o tempo (a recência cai), reativar uma prova ou trocar o filtro muda todas as telas ao mesmo tempo, sem depender de alguém
+ * ter pedido o recálculo. Mesma conta e mesma guarda de `aplicarCriterioDasProvas`.
+ */
+export function comIncidenciaVigente<T extends Pick<EstadoApp, 'editalItens'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas' | 'materias' | 'central' | 'incidenciaEmprestada' | 'parametros'>>>(e: T, hoje: string): T {
+  const provas = provasDoEstado(e)
+  if (!provas.length) return e
+  const criterio = criterioDoPlano(e, provasBancaDe(e as never), hoje)
+  const inc = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e as never), itensDaMateria: materiaDosItens(e as never), emprestimos: emprestimosValidos(e) })
+  if (!inc.porItem.size) return e
+  const soma = new Map<string, number>()
+  // Assunto novo sem prova que o cobrasse tem previsão PROVISÓRIA: não é incidência medida, então não entra na foto de incidência.
+  const medido = (n: number) => (inc.provisorios.has(n) ? 0 : inc.porItem.get(n) ?? 0)
+  for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + medido(i.n))
+  const editalItens = e.editalItens.map((i) => {
+    if (inc.provisorios.has(i.n)) return i
+    const v = medido(i.n)
+    const total = soma.get(i.materiaId) ?? 0
+    return { ...i, incid: v, pct: total > 0 ? v / total : i.pct }
+  })
+  return { ...e, editalItens }
+}
+
 export type EstadoDaIncidencia = 'medida' | 'provisoria' | 'sem-dados'
 
 export interface IncidenciaDoAssunto {

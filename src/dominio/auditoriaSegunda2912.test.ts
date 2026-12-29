@@ -4,7 +4,8 @@ import { assuntosDoPlano } from './dominioAssunto'
 import { backtestDpq, calcularDpq, type EntradaDpq, type ProvaDpq } from './dpq'
 import { parametrosDoCriterio } from './dpqProvas'
 import { prioridadesDasMaterias, pesosNaProva } from './dominioMateria'
-import { analiseDaIncidencia } from './incidencia'
+import { analiseDaIncidencia, comIncidenciaVigente } from './incidencia'
+import { aplicarCriterioDasProvas } from './importacao'
 import { linhasDoGiro } from './giro'
 import { mapaDePontos, mapaDoEstado } from './mapaPontos'
 import { repartir } from './importacao'
@@ -396,5 +397,61 @@ describe('P1.8 (conciliação): matéria e assunto usam o mesmo peso de prova', 
     const p: ProvaAnterior = { ...ficha('legado', '', { 1: 5 }), semDados: true, concurso: '', orgao: '', cargo: '', banca: '' }
     const c = { ...criterioPadrao('FCC'), recencia: true, semelhanca: true, alvo }
     expect(pesoDaProva(p, c, HOJE).peso).toBe(1)
+  })
+})
+
+describe('fonte canônica: a incidência vigente vem das provas, não de uma foto gravada', () => {
+  const comRecencia = (e: EstadoApp): EstadoApp => ({ ...e, criterioProvas: { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 1, alvo: { banca: 'FCC', cargo: '', orgao: '' } } })
+  /** A foto gravada nos itens, tirada numa data antiga (como acontece quando o tempo passa e ninguém pede o recálculo). */
+  const comFotoAntiga = (): EstadoApp => aplicarCriterioDasProvas(comRecencia(comProvas()), comRecencia(comProvas()).criterioProvas!, '2024-07-01')
+  const DEPOIS = '2026-12-29'
+  const contadasDoMapa = (e: EstadoApp) => new Map(mapaDoEstado(e, DEPOIS).materias.flatMap((m) => m.topicos.map((t) => [`${m.nome}|${t.texto}`, t.contadas] as const)))
+
+  it('passar o tempo muda a incidência de todas as telas sem ninguém pedir o recálculo, e as telas concordam', () => {
+    const e = comFotoAntiga()
+    const gravadaAntes = e.editalItens.map((i) => i.incid)
+    // a foto está velha de verdade: a recência de 1 ano de meia-vida mudou muito desde 2024
+    const viva = analiseDaIncidencia(e, DEPOIS)
+    const peloMapa = contadasDoMapa(e)
+    const nomes = new Map(e.materias.map((m) => [m.id, m.nome]))
+    let comparados = 0
+    for (const a of viva.assuntos.values()) {
+      if (a.ponderada === null) continue
+      expect(peloMapa.get(`${nomes.get(a.materiaId)}|${a.item}`)).toBeCloseTo(a.ponderada, 9)
+      comparados++
+    }
+    expect(comparados).toBeGreaterThan(5)
+    // e a assuntosDoPlano (matriz) lê o mesmo número
+    for (const [, m] of assuntosDoPlano(e, DEPOIS)) for (const a of m.assuntos) {
+      const v = viva.assuntos.get(a.n)!
+      if (v.ponderada !== null) expect(a.incidencia.contadas).toBeCloseTo(v.ponderada, 9)
+    }
+    // sem nada gravado de novo: o estado persistido continua com a foto antiga (nada foi reescrito às escondidas)
+    expect(e.editalItens.map((i) => i.incid)).toEqual(gravadaAntes)
+    // e a foto realmente diverge da conta viva (sem isto o teste não provaria nada)
+    const algumaDiverge = e.editalItens.some((i) => viva.assuntos.get(i.n)!.ponderada !== null && Math.abs((i.incid ?? 0) - (viva.assuntos.get(i.n)!.ponderada ?? 0)) > 0.05)
+    expect(algumaDiverge).toBe(true)
+  })
+
+  it('aplicar o critério hoje não muda nenhum resultado: a foto nova e a conta viva dão o mesmo (idempotente)', () => {
+    const e = comFotoAntiga()
+    const regravado = aplicarCriterioDasProvas(e, e.criterioProvas!, DEPOIS)
+    expect(contadasDoMapa(regravado)).toEqual(contadasDoMapa(e))
+    expect(comIncidenciaVigente(regravado, DEPOIS).editalItens.map((i) => [i.n, i.incid])).toEqual(comIncidenciaVigente(e, DEPOIS).editalItens.map((i) => [i.n, i.incid]))
+  })
+
+  it('sem provas no plano, a incidência trazida pelo edital continua valendo (nenhum dado histórico se perde)', () => {
+    const e = { ...comProvas(), provasAnteriores: [] as ProvaAnterior[] }
+    const comEdital = { ...e, editalItens: e.editalItens.map((i, k) => ({ ...i, incid: k + 1 })) }
+    expect(comIncidenciaVigente(comEdital, DEPOIS).editalItens.map((i) => i.incid)).toEqual(comEdital.editalItens.map((i) => i.incid))
+  })
+
+  it('desativar uma prova muda mapa, matriz e análise juntos', () => {
+    const e = comProvas()
+    const menos = { ...e, provasAnteriores: e.provasAnteriores!.map((p) => (p.id === 'a' ? { ...p, ativa: false } : p)) }
+    const viva = analiseDaIncidencia(menos, DEPOIS)
+    const nomes = new Map(menos.materias.map((m) => [m.id, m.nome]))
+    for (const a of viva.assuntos.values()) if (a.ponderada !== null) expect(contadasDoMapa(menos).get(`${nomes.get(a.materiaId)}|${a.item}`)).toBeCloseTo(a.ponderada, 9)
+    expect(contadasDoMapa(menos)).not.toEqual(contadasDoMapa(e))
   })
 })
