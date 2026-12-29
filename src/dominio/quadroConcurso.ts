@@ -20,7 +20,7 @@ import { diasEntre } from './datas'
 import { concursosDoEdital, noRecorte } from './edital'
 import { calcularNota, materiasDaObjetiva, regrasDe, type ResultadoNota } from './notaSimulada'
 import { criterioDoPlano } from './incidencia'
-import { provasDoEstado } from './importacao'
+import { provasDoEstado, repartirInteiro } from './importacao'
 import { incidenciaDasProvas } from './provasAnteriores'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import type { EstadoApp, Materia, PrioridadeConcurso, Prova, RegraBloco, RegrasNota } from './tipos'
@@ -212,23 +212,7 @@ export function previsaoPorMateria(e: EstadoApp, concurso: string, hoje: string)
   return porMateria.size ? porMateria : null
 }
 
-/** Reparte `total` (inteiro) em partes inteiras proporcionais aos pesos, somando exatamente `total` (maiores restos). */
-export function repartirInteiro(total: number, pesos: number[]): number[] {
-  const t = Math.max(0, Math.round(total))
-  const somaPesos = soma(pesos)
-  if (!pesos.length) return []
-  if (!(somaPesos > 0)) return pesos.map((_, i) => (i === 0 ? t : 0))
-  const exatos = pesos.map((p) => (t * p) / somaPesos)
-  const base = exatos.map(Math.floor)
-  let falta = t - soma(base)
-  const ordem = exatos.map((x, i) => ({ i, resto: x - Math.floor(x) })).sort((a, b) => b.resto - a.resto || a.i - b.i)
-  for (const { i } of ordem) {
-    if (falta <= 0) break
-    base[i] += 1
-    falta -= 1
-  }
-  return base
-}
+export { repartirInteiro }
 
 /** Regras do plano com as do concurso por cima, campo a campo. */
 export function regrasEfetivas(e: Pick<EstadoApp, 'notaSimulada' | 'quadros'>, concurso: string): RegrasNota {
