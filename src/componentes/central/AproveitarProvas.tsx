@@ -7,7 +7,7 @@ import { rotuloDaProva, somaDaProva } from '../../dominio/provasAnteriores'
 import { aplicarEmprestimos, aproveitarProvas, contagensReligadas, desfazerEmprestimo, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva, sugerirEmprestimos, type Escolhas } from '../../dominio/reaproveitarProvas'
 import { useCopiar } from './useCopiar'
 
-const NOME = { alta: 'alta', media: 'média', baixa: 'baixa', sem: 'sem lugar' } as const
+const NOME = { alta: 'alta', media: 'média', baixa: 'baixa', sem: 'sem assunto parecido' } as const
 
 /** Traz as provas de outro plano (ex.: TRT 8 → TRT 23, mesma banca) religando os assuntos ao edital deste plano. A origem não muda. */
 export function AproveitarProvas({ aoTerminar }: { aoTerminar: (resumo: string, impacto: ImpactoDaAtualizacao) => void }) {
@@ -47,15 +47,18 @@ function NoMesmoPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
         <ul className="lista-ligacoes">
           {linhas.map((l) => {
             const manual = Object.prototype.hasOwnProperty.call(escolhas, l.n)
-            const atual = manual ? escolhas[l.n] : l.de
+            const atual = manual ? escolhas[l.n] : l.automatica ? l.de : null
+            const sugestao = !manual && !l.automatica && l.de !== null
             return (
               <li key={l.n}>
                 <span>
                   <b>{l.concurso}</b> · {l.materia ? `${l.materia}: ` : ''}
                   {l.texto}{' '}
-                  <small className="discreto">{l.de === null && !manual ? 'sem parecido' : l.versaoDiferente ? 'versão diferente: confira' : `ligação ${NOME[l.nivel]}${l.de !== null ? ` (${l.questoes} questões em “${l.deConcurso}”)` : ''}`}</small>
+                  <small className="discreto">{l.de === null ? 'sem assunto parecido' : l.versaoDiferente ? 'versão diferente: confira' : `ligação ${NOME[l.nivel]}${l.de !== null ? ` (${l.questoes} questões em “${l.deConcurso}”)` : ''}`}</small>
+                  {sugestao && <small className="ligacao-sugestao">Sugestão do app, não aplicada: {l.deTexto}</small>}
                 </span>
                 <select
+                  className="ligacao-select"
                   aria-label="Assunto de onde usar a incidência"
                   value={atual === null || atual === undefined ? '-' : String(atual)}
                   onChange={(e) => setEscolhas((x) => ({ ...x, [l.n]: e.target.value === '-' ? null : Number(e.target.value) }))}
@@ -167,7 +170,7 @@ function DeOutroPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
       <p className="discreto">
         As provas continuam no plano de origem, que não muda. Aqui elas são copiadas para este plano e cada assunto é religado ao item mais parecido do edital deste plano. O que o app não conseguir ligar fica listado para você escolher ou deixar de fora (vira “sem classificação”, nunca zero de assunto). Uma prova que já está aqui não entra de novo.
       </p>
-      <label>
+      <label className="campo">
         Trazer de
         <select value={fonteId} onChange={(e) => { setFonteId(e.target.value); setMarcadas({}); setEscolhas({}) }}>
           {fontes.map((f) => (
@@ -183,10 +186,10 @@ function DeOutroPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
         const esc = escolhas[p.id] ?? {}
         const { semLugar } = contagensReligadas(previa.linhas, esc)
         const marcada = marcadas[p.id] ?? !previa.repetida
-        const baixas = previa.linhas.filter((l) => l.n !== null && (l.nivel === 'baixa' || l.versaoDiferente) && !Object.prototype.hasOwnProperty.call(esc, l.id)).length
+        const baixas = previa.linhas.filter((l) => l.automatica && (l.nivel === 'baixa' || l.versaoDiferente) && !Object.prototype.hasOwnProperty.call(esc, l.id)).length
         return (
           <div key={p.id} className="central-passo">
-            <label className="linha">
+            <label className="check-simples">
               <input type="checkbox" checked={marcada} disabled={!!previa.repetida} onChange={(e) => setMarcadas((m) => ({ ...m, [p.id]: e.target.checked }))} />{' '}
               <b>{rotuloDaProva(p)}</b> · {Math.round(somaDaProva(p))} questões
             </label>
@@ -195,23 +198,25 @@ function DeOutroPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
             {marcada && !previa.repetida && (
               <>
                 <p className="discreto">
-                  {previa.linhas.length - semLugar.length} de {previa.linhas.length} assuntos ligados{baixas ? `; ${baixas} com ligação fraca ou versão diferente, confira` : ''}
-                  {semLugar.length ? `; ${semLugar.length} sem lugar (${semLugar.reduce((t, l) => t + l.questoes, 0)} questões)` : ''}.
+                  {previa.linhas.length - semLugar.length} de {previa.linhas.length} assuntos ligados{baixas ? `; ${baixas} com ligação fraca, confira` : ''}
+                  {semLugar.length ? `; ${semLugar.length} sem assunto (${semLugar.reduce((t, l) => t + l.questoes, 0)} questões, entram como “sem classificação”)` : ''}.
                 </p>
                 <ul className="lista-ligacoes">
                   {previa.linhas
-                    .filter((l) => l.n === null || l.nivel === 'baixa' || l.versaoDiferente || Object.prototype.hasOwnProperty.call(esc, l.id))
+                    .filter((l) => !l.automatica || l.nivel === 'baixa' || l.versaoDiferente || Object.prototype.hasOwnProperty.call(esc, l.id))
                     .map((l) => {
-                      const atual = Object.prototype.hasOwnProperty.call(esc, l.id) ? esc[l.id] : l.n
+                      const manual = Object.prototype.hasOwnProperty.call(esc, l.id)
+                      const atual = manual ? esc[l.id] : l.automatica ? l.n : null
+                      const sugerido = !manual && !l.automatica && l.n !== null ? itensDestino.find((x) => x.item.n === l.n) : undefined
                       return (
                         <li key={l.id}>
                           <span>
                             {l.materia ? `${l.materia}: ` : ''}
                             {l.texto} <b>({l.questoes})</b>{' '}
-                            <small className="discreto">{l.versaoDiferente ? 'versão diferente' : `ligação ${NOME[l.nivel]}`}</small>
+                            <small className="discreto">{l.n === null ? 'sem assunto parecido' : l.versaoDiferente ? 'versão diferente' : `ligação ${NOME[l.nivel]}`}</small>
+                            {sugerido && <small className="ligacao-sugestao">Sugestão do app, não aplicada: {sugerido.materia}: {sugerido.item.item}</small>}
                           </span>
-                          <select aria-label="Item do edital deste plano" value={atual === null ? '-' : atual === undefined ? '' : String(atual)} onChange={(e) => mudar(p.id, l.id, e.target.value)}>
-                            {l.n === null && <option value="">Escolher…</option>}
+                          <select className="ligacao-select" aria-label="Item do edital deste plano" value={atual === null || atual === undefined ? '-' : String(atual)} onChange={(e) => mudar(p.id, l.id, e.target.value)}>
                             <option value="-">Deixar de fora</option>
                             {itensDestino.map((x) => (
                               <option key={x.item.n} value={x.item.n}>
