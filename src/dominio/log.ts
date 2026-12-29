@@ -51,6 +51,8 @@ export interface Rascunho {
   refeitas?: number
   /** Acertos entre as refeitas (só com `refeitas`). */
   acertosRefeitas?: number
+  /** Feito fora do Tec (não conta na leitura do Tec). */
+  foraDoTec?: boolean
   /** Quantos dos acertos foram chute (opcional). */
   chutes?: number
   /** Banca das questões (opcional). */

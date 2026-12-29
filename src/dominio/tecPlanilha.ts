@@ -335,8 +335,10 @@ export interface LinhaPrevia {
   /** Ponto de partida usado: base do Tec, o que o Log já tem, ou zero. */
   partida: 'base' | 'log' | 'zero'
   antes: [number, number]
-  novas: number // resolvidas a lançar
+  novas: number // resolvidas a lançar (já sem as que você lançou à mão)
   novosAcertos: number
+  /** Questões da diferença que já estavam lançadas à mão e foram descontadas (acertos, erros). */
+  descontadas?: [number, number]
 }
 
 export interface OpcoesPlanilha {
@@ -356,6 +358,71 @@ export function logAtrasDaBase(e: EstadoApp): boolean {
   if (base === 0) return false
   const log = e.log.filter((l) => !l.materiaNome).reduce((s, l) => s + l.resolvidas, 0)
   return log < base * 0.5
+}
+
+export interface ItemTec {
+  materiaId: string
+  topico: string
+  acertos: number
+  erros: number
+  /** Tópico já comparado com o Log inteiro: seus lançamentos manuais já estão na conta. */
+  jaNoLog?: boolean
+}
+
+/** Última data em que o Tec já foi lido ou importado: lançamentos manuais anteriores a ela já foram contados. */
+function ultimaLeituraTec(e: Pick<EstadoApp, 'log' | 'tecPlanilhaEm'>): string {
+  let d = e.tecPlanilhaEm ?? ''
+  for (const l of e.log) if (l.id.startsWith('tec-') && l.data > d) d = l.data
+  return d
+}
+
+/**
+ * Lançamentos feitos à mão (Registrar) que o Tec também contou: o Tec soma tudo o que foi feito
+ * nele, então o que o app já tem lançado à mão é descontado da diferença, uma vez só.
+ * Vale a mesma matéria e tópico; o que sobra tenta o mesmo tópico em outro nome, na mesma matéria.
+ * Linhas marcadas "feito fora do Tec" e o histórico antigo (p1, p2...) nunca são descontados.
+ * Devolve quanto descontar de cada item (acertos, erros) e o Log com o que já foi descontado marcado.
+ */
+export function descontarManuais(e: Pick<EstadoApp, 'log' | 'tecPlanilhaEm'>, itens: ItemTec[]): { descontos: [number, number][]; log: LogQuestao[] } {
+  const corte = ultimaLeituraTec(e)
+  const pend = new Map<number, [number, number]>() // índice no log → [acertos, erros] ainda não descontados
+  e.log.forEach((l, i) => {
+    if (l.id.startsWith('tec-') || !l.id.startsWith('q') || l.foraDoTec || l.materiaNome || l.data < corte) return
+    const p: [number, number] = [l.acertos - (l.descontadoTec?.[0] ?? 0), l.resolvidas - l.acertos - (l.descontadoTec?.[1] ?? 0)]
+    if (p[0] > 0 || p[1] > 0) pend.set(i, p)
+  })
+  const ja = new Set(itens.filter((i) => i.jaNoLog).map((i) => chaveTec(i.materiaId, i.topico)))
+  const descontos: [number, number][] = itens.map(() => [0, 0])
+  const marca = new Map<number, [number, number]>()
+  const tirar = (n: number, quais: number[]) => {
+    for (const k of quais) {
+      const p = pend.get(k)!
+      for (const f of [0, 1] as const) {
+        const alvo = f === 0 ? itens[n].acertos : itens[n].erros
+        const t = Math.min(p[f], alvo - descontos[n][f])
+        if (t <= 0) continue
+        p[f] -= t
+        descontos[n][f] += t
+        const m = marca.get(k) ?? [0, 0]
+        m[f] += t
+        marca.set(k, m)
+      }
+    }
+  }
+  const doTopico = (n: number) => [...pend.keys()].filter((k) => chaveTec(e.log[k].materiaId, e.log[k].topico) === chaveTec(itens[n].materiaId, itens[n].topico))
+  itens.forEach((it, n) => {
+    if (!it.jaNoLog) tirar(n, doTopico(n))
+  })
+  itens.forEach((it, n) => {
+    if (it.jaNoLog) return
+    const resto = [...pend.keys()].filter((k) => e.log[k].materiaId === it.materiaId && !ja.has(chaveTec(e.log[k].materiaId, e.log[k].topico)))
+    tirar(n, resto)
+  })
+  const log = e.log.map((l, i) => {
+    const m = marca.get(i)
+    return m ? { ...l, descontadoTec: [(l.descontadoTec?.[0] ?? 0) + m[0], (l.descontadoTec?.[1] ?? 0) + m[1]] as [number, number] } : l
+  })
+  return { descontos, log }
 }
 
 /** contraLog: ignora o ponto de partida e compara cada assunto com o que o Log tem. */
@@ -380,10 +447,16 @@ export function previaPlanilha(e: EstadoApp, linhas: LinhaTec[], destinos: Desti
     const partida: LinhaPrevia['partida'] = b ? 'base' : g ? 'log' : 'zero'
     vistos.set(k, { materiaTec: l.materia, materiaId, topico: l.topico, acertos: l.acertos, erros: l.erros, partida, antes: b ?? g ?? [0, 0], novas: 0, novosAcertos: 0 })
   }
-  return [...vistos.values()].map((p) => {
-    const da = Math.max(p.acertos - p.antes[0], 0)
-    const de = Math.max(p.erros - p.antes[1], 0)
-    return { ...p, novas: da + de, novosAcertos: da }
+  const lista = [...vistos.values()]
+  const brutos = lista.map((p) => [Math.max(p.acertos - p.antes[0], 0), Math.max(p.erros - p.antes[1], 0)] as const)
+  // Já lançado à mão (Registrar) e que o Tec também contou: não entra de novo.
+  const { descontos } = descontarManuais(
+    e,
+    lista.map((p, i) => ({ materiaId: p.materiaId, topico: p.topico, acertos: brutos[i][0], erros: brutos[i][1], jaNoLog: p.partida === 'log' })),
+  )
+  return lista.map((p, i) => {
+    const [da, de] = [brutos[i][0] - descontos[i][0], brutos[i][1] - descontos[i][1]]
+    return { ...p, novas: da + de, novosAcertos: da, ...(descontos[i][0] + descontos[i][1] ? { descontadas: descontos[i] } : {}) }
   })
 }
 
@@ -414,6 +487,20 @@ export function aplicarPlanilha(e: EstadoApp, previa: LinhaPrevia[], o: OpcoesPl
     return id
   }
   const base = { ...(e.tecBase ?? {}) }
+  // Marca nos lançamentos manuais o que esta importação já descontou (mesma conta da prévia).
+  const marcado =
+    o.modo === 'diferenca'
+      ? descontarManuais(
+          e,
+          previa.map((p) => ({
+            materiaId: idReal(p),
+            topico: p.topico,
+            acertos: p.novosAcertos + (p.descontadas?.[0] ?? 0),
+            erros: p.novas - p.novosAcertos + (p.descontadas?.[1] ?? 0),
+            jaNoLog: p.partida === 'log',
+          })),
+        ).log
+      : e.log
   const lote = `planilha-${Date.now().toString(36)}`
   const linhas: LogQuestao[] = []
   for (const p of previa) {
@@ -434,7 +521,7 @@ export function aplicarPlanilha(e: EstadoApp, previa: LinhaPrevia[], o: OpcoesPl
   const topicosErros = previa.filter((p) => p.erros > 0).map((p) => ({ materiaId: idReal(p), topico: p.topico, erros: p.erros }))
   const errosTec = errosDaPlanilha({ ...e, materias }, topicosErros, o.data)
   return {
-    estado: { ...e, materias, log: [...e.log, ...linhas], tecBase: base, tecPlanilhaEm: o.data, errosTec },
+    estado: { ...e, materias, log: [...marcado, ...linhas], tecBase: base, tecPlanilhaEm: o.data, errosTec },
     resumo: {
       lancamentos: linhas.length,
       resolvidas: linhas.reduce((s, l) => s + l.resolvidas, 0),

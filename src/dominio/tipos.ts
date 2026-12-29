@@ -210,6 +210,10 @@ export interface LogQuestao {
   refeitas?: number
   /** Acertos entre as refeitas (só com `refeitas`). */
   acertosRefeitas?: number
+  /** Feito fora do Tec: a leitura e a planilha do Tec não descontam esta linha. */
+  foraDoTec?: boolean
+  /** Parte desta linha manual que a leitura ou a planilha do Tec já descontou (acertos, erros), para não descontar de novo. */
+  descontadoTec?: [number, number]
   /** Quantos dos acertos foram chute (opcional). Ausente = não informado: o app não supõe nada. */
   chutes?: number
   /** Banca das questões (opcional). Ausente = não informada. */

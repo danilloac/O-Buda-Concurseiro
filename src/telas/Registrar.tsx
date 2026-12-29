@@ -43,10 +43,11 @@ interface Campos {
   acertosRef: string
   chutes: string
   banca: string
+  foraDoTec: boolean
 }
 
 const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => {
-  const { refeitas, acertosRef, chutes, banca, ...resto } = c
+  const { refeitas, acertosRef, chutes, banca, foraDoTec, ...resto } = c
   const informou = refeitas.trim() !== ''
   return {
     ...resto,
@@ -57,6 +58,7 @@ const paraRascunho = (c: Campos, temCauda: boolean): Rascunho => {
     acertosRefeitas: informou ? (Number(refeitas) > 0 ? Number(acertosRef === '' ? 0 : acertosRef) : 0) : undefined,
     chutes: chutes.trim() === '' ? undefined : Number(chutes),
     banca: banca.trim() || undefined,
+    foraDoTec: foraDoTec || undefined,
   }
 }
 
@@ -86,6 +88,7 @@ export function Registrar() {
     chutes: '',
     banca: '',
     acertosRef: '',
+    foraDoTec: false,
   })
 
   const [campos, setCampos] = useState<Campos>(() => vazio())
@@ -164,6 +167,7 @@ export function Registrar() {
       acertosRef: l.refeitas ? String(l.acertosRefeitas ?? 0) : '',
       chutes: l.chutes === undefined ? '' : String(l.chutes),
       banca: l.banca ?? '',
+      foraDoTec: l.foraDoTec ?? false,
     })
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -344,6 +348,14 @@ export function Registrar() {
                 ))}
               </datalist>
             </div>
+            <button
+              type="button"
+              className={`check${campos.foraDoTec ? ' feito' : ''}`}
+              aria-pressed={campos.foraDoTec}
+              onClick={() => setCampos((c) => ({ ...c, foraDoTec: !c.foraDoTec }))}
+            >
+              <span className="caixa">{campos.foraDoTec ? '✓' : ''}</span> Feito fora do Tec (a leitura do Tec não desconta estas questões)
+            </button>
             <p className="discreto">Serve para separar o acerto em questões novas do acerto em refeitas, descontar o que foi chute do domínio e comparar a evolução por banca. Sem preencher, o app não supõe nada.</p>
           </details>
 

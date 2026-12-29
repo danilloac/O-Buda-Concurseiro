@@ -181,14 +181,11 @@ export function Recuperacao() {
         </p>
         <ul>
           <li>
-            <b>Fez as questões no Tec:</b> em <Link to="/registrar">Registrar</Link> lance só o <b>tempo</b> de estudo, com o tópico do assunto. As questões entram pela leitura do Tec (ou pela planilha do Tec).
-            Não lance as mesmas questões à mão: elas contariam duas vezes nas estatísticas, porque a leitura do Tec não confere com o que foi lançado manualmente.
+            <b>Questões:</b> pode lançar à mão em <Link to="/registrar">Registrar</Link>, com o <b>tópico do assunto</b>. Quando o app ler o Tec, ele reconhece o que você já lançou e não conta de novo.
+            Se fez as questões fora do Tec, marque <b>Feito fora do Tec</b> no lançamento. Marque como <b>refeitas</b> as que já tinha feito.
           </li>
           <li>
-            <b>Fez fora do Tec:</b> lance as questões à mão em <Link to="/registrar">Registrar</Link>, com o <b>tópico do assunto</b>, marcando como <b>refeitas</b> as que já tinha feito.
-          </li>
-          <li>
-            <b>Dois dias diferentes:</b> as questões do Tec entram com a data da leitura, não a do dia em que você as fez. Para a meta se repetir em dois dias, é preciso ler o Tec em dois dias diferentes.
+            <b>Dois dias diferentes:</b> as questões lidas do Tec entram com a data da leitura, não a do dia em que você as fez. Lançadas à mão, valem na data que você escolher.
           </li>
         </ul>
       </IntroTela>

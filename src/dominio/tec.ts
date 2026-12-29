@@ -1,6 +1,6 @@
 import { idDoNome, materiaNova } from './config'
 import { materiaPeloNome } from './edital'
-import { somarNaBase } from './tecPlanilha'
+import { descontarManuais, somarNaBase } from './tecPlanilha'
 import { idDoCaderno } from './marcos'
 import { acharTag, adicionarTag, aplicarCadernoDaTag, tagsDe, type LinhaCadernoTag } from './causasErros'
 import type { ErrosTec, EstadoApp, LogQuestao, Materia, ParteCaderno } from './tipos'
@@ -50,6 +50,8 @@ export interface ResumoImportacao {
   questoes: number
   resolvidas: number
   acertos: number
+  /** Questões que a leitura trouxe mas você já tinha lançado à mão: não entraram de novo. */
+  descontadas?: number
   topicosErros: number
   materiasNovas: string[]
   /** Cadernos atualizados e os que ficaram sem saber se são raiz ou ramos (cadastre o link na tela Matérias). */
@@ -220,10 +222,25 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
     cadernosOk++
   }
 
+  // O Tec soma tudo o que foi feito nele, inclusive o que você já lançou à mão: desconta uma vez só.
+  const { descontos, log: logMarcado } = descontarManuais(
+    e,
+    linhas.map((l) => ({ materiaId: l.materiaId, topico: l.topico, acertos: l.acertos, erros: l.resolvidas - l.acertos })),
+  )
+  const liquidas: LogQuestao[] = []
+  let descontadas = 0
+  linhas.forEach((l, i) => {
+    const [da, de] = descontos[i]
+    descontadas += da + de
+    const resolvidas = l.resolvidas - da - de
+    if (resolvidas > 0) liquidas.push({ ...l, resolvidas, acertos: l.acertos - da })
+  })
+
   const estado: EstadoApp = {
     ...estadoCausas,
     materias,
-    log: [...e.log, ...linhas],
+    log: [...logMarcado, ...liquidas],
+    // A base guarda o total real do Tec, com o que foi lançado à mão.
     tecBase: somarNaBase(e.tecBase, linhas),
     errosTec,
     importacoes: [...e.importacoes, d.lote].slice(-100),
@@ -232,9 +249,10 @@ export function aplicarLeituraTec(e: EstadoApp, d: LeituraTec, criarMaterias = t
     estado,
     resumo: {
       ok: true,
-      questoes: linhas.length,
-      resolvidas: linhas.reduce((s, l) => s + l.resolvidas, 0),
-      acertos: linhas.reduce((s, l) => s + l.acertos, 0),
+      questoes: liquidas.length,
+      resolvidas: liquidas.reduce((s, l) => s + l.resolvidas, 0),
+      acertos: liquidas.reduce((s, l) => s + l.acertos, 0),
+      ...(descontadas ? { descontadas } : {}),
       topicosErros: d.erros?.linhas.length ?? 0,
       materiasNovas: novas,
       ...(d.cadernos ? { cadernos: cadernosOk, cadernosSemParte: semParte } : {}),
