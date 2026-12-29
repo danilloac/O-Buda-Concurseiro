@@ -9,7 +9,7 @@ import { fmtPct, registrar, validar } from '../dominio/log'
 import { noGiroAtual, registrarSessao } from '../dominio/sessoes'
 import { agendarAutomatico, agendarRevisoes, concluirPelaSessao } from '../dominio/agendadas'
 import * as Rel from '../dominio/foco'
-import { feitoNaFrente, frenteDoFoco, mudouParaAsOutras, novoFocoId, presetDoTipo, recuperarFoco, tipoDoPreset, tiposPossiveis, type FocoSalvo, type TipoFoco } from '../dominio/focoSessao'
+import { feitoNaFrente, frenteDoFoco, mesmoItemDeFoco, mudouParaAsOutras, novoFocoId, presetDoTipo, recuperarFoco, tipoDoPreset, tiposPossiveis, type FocoSalvo, type TipoFoco } from '../dominio/focoSessao'
 import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
 import { ConclusaoFoco } from './ConclusaoFoco'
@@ -40,12 +40,14 @@ interface Ctx {
   iniciar: (p?: Preset) => void
   /** Há um relógio aberto (rodando ou pausado)? */
   focoAberto: boolean
+  /** O que o relógio aberto está estudando (para o Próximo saber se é o mesmo item). */
+  focoPreset: Preset | null
   /** Abre as anotações rápidas (de uma matéria ou a geral). */
   abrirNotas: (materiaId?: string) => void
   /** Faz a mudança na hora e mostra "Desfazer" por 10 s, em vez de perguntar "tem certeza?". */
   comDesfazer: (texto: string, mudar: (e: EstadoApp) => EstadoApp) => void
 }
-const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, abrirNotas: () => {}, comDesfazer: () => {} })
+const SessaoCtx = createContext<Ctx>({ abrir: () => {}, iniciar: () => {}, focoAberto: false, focoPreset: null, abrirNotas: () => {}, comDesfazer: () => {} })
 export const useRegistrarSessao = () => useContext(SessaoCtx)
 
 const CHIPS = [15, 25, 30, 45, 60, 90]
@@ -292,31 +294,65 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t)
   }, [alerta])
 
-  const iniciar = useCallback(
-    (p: Preset = {}) => {
-      setPreset(null)
-      setFoco((atual) => {
-        if (atual) return { ...atual, minimizado: false } // já tem um relógio: volta para ele
-        // Outra aba pode ter aberto um relógio que esta ainda não viu: segue o dela, sem criar um segundo.
-        const deOutra = recuperarFoco<Preset>(lerJSON<unknown>(CHAVE_FOCO))
-        if (deOutra) return { ...daTela(deOutra), minimizado: false }
-        const pomo = lerJSON<{ focoMin: number; pausaMin: number }>(CHAVE_POMODORO)
-        const alvo = p.minutos && p.minutos > 0 ? p.minutos : 30
-        // Microjanelas: o que já foi registrado hoje neste mesmo objetivo soma com esta janela.
-        const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeISO(), p.alvo === 'erros' ? null : (p.alvo ?? null), frenteDoFoco(p.alvo, p.parte))
-        return {
-          id: novoFocoId(),
-          preset: p,
-          relogio: Rel.novoRelogio(alvo, pomo?.focoMin ?? 25, pomo?.pausaMin ?? 5),
-          feitoAntes,
-          minimizado: false,
-          salvando: false,
-          concluidoEm: 0,
-        }
-      })
+  const criarFoco = useCallback(
+    (p: Preset): Foco => {
+      const pomo = lerJSON<{ focoMin: number; pausaMin: number }>(CHAVE_POMODORO)
+      const alvo = p.minutos && p.minutos > 0 ? p.minutos : 30
+      // Microjanelas: o que já foi registrado hoje neste mesmo objetivo soma com esta janela.
+      const feitoAntes = feitoNaFrente(lerEstado().sessoes, hojeISO(), p.alvo === 'erros' ? null : (p.alvo ?? null), frenteDoFoco(p.alvo, p.parte))
+      return {
+        id: novoFocoId(),
+        preset: p,
+        relogio: Rel.novoRelogio(alvo, pomo?.focoMin ?? 25, pomo?.pausaMin ?? 5),
+        feitoAntes,
+        minimizado: false,
+        salvando: false,
+        concluidoEm: 0,
+      }
     },
     [lerEstado],
   )
+
+  // Troca de relógio: com minutos contados, pergunta o que fazer com eles; sem minutos, só troca.
+  const [troca, setTroca] = useState<{ p: Preset | null } | null>(null)
+  const [depois, setDepois] = useState<Preset | null>(null)
+  const iniciar = useCallback(
+    (p: Preset = {}) => {
+      setPreset(null)
+      const atual = focoRef.current
+      if (atual) {
+        const semItem = !p.alvo && !p.parte
+        if (semItem || mesmoItemDeFoco(atual.preset, p)) return setFoco({ ...atual, minimizado: false, salvando: false }) // já é o relógio deste item
+        if (Rel.minutosEstudados(atual.relogio) <= 0) {
+          tomarSessaoRef.current(atual.id)
+          return setFoco(criarFoco(p)) // nada contado: o relógio passa para o novo item
+        }
+        setFoco({ ...atual, minimizado: false })
+        return setTroca({ p })
+      }
+      // Outra aba pode ter aberto um relógio que esta ainda não viu: segue o dela, sem criar um segundo.
+      const deOutra = recuperarFoco<Preset>(lerJSON<unknown>(CHAVE_FOCO))
+      if (deOutra) return setFoco({ ...daTela(deOutra), minimizado: false })
+      setFoco(criarFoco(p))
+    },
+    [criarFoco],
+  )
+  const tomarSessaoRef = useRef<(id: string) => boolean>(() => true)
+  // Começa o item que ficou esperando o relógio anterior sair (registrado ou descartado).
+  useEffect(() => {
+    if (depois && !foco) {
+      iniciar(depois)
+      setDepois(null)
+    }
+  }, [depois, foco, iniciar])
+  // A sessão deste relógio já foi registrada (aqui, em outra aba ou em outro aparelho): o relógio não fica para trás.
+  useEffect(() => {
+    if (!foco || foco.salvando) return
+    if (!(estado.sessoes ?? []).some((s) => s.focoId === foco.id)) return
+    tomarSessaoRef.current(foco.id)
+    setFoco(null)
+    setInfo('Esta sessão já tinha sido registrada em outro aparelho ou aba; o relógio foi encerrado.')
+  }, [estado.sessoes, foco])
 
   const rodando = !!foco?.relogio.rodando
 
@@ -424,6 +460,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     gravarJSON(CHAVE_FOCO, null)
     return true
   }, [])
+  tomarSessaoRef.current = tomarSessao
 
   const telaRef = useRef<TelaFoco | null>(null)
   const [flutuando, setFlutuando] = useState(flutuanteAberto())
@@ -457,11 +494,48 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     : null
   telaRef.current = tela
 
-  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas, comDesfazer }), [abrir, iniciar, foco, abrirNotas, comDesfazer])
+  const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, focoPreset: foco?.preset ?? null, abrirNotas, comDesfazer }), [abrir, iniciar, foco, abrirNotas, comDesfazer])
 
   return (
     <SessaoCtx.Provider value={ctx}>
       {children}
+      {troca && foco && !foco.salvando && (
+        <div className="folha-fundo" onClick={() => setTroca(null)}>
+          <div className="folha troca-relogio" role="dialog" aria-modal="true" aria-labelledby="troca-titulo" onClick={(e) => e.stopPropagation()}>
+            <h2 id="troca-titulo">{Rel.minutosEstudados(foco.relogio)} min contados em {tela?.titulo}</h2>
+            <p className="discreto">{troca.p ? 'Para começar outro estudo, o que fazer com esse tempo?' : 'O que fazer com esse tempo antes de tirar o relógio?'}</p>
+            <div className="troca-acoes">
+              <button
+                type="button"
+                className="botao"
+                onClick={() => {
+                  setDepois(troca.p)
+                  setTroca(null)
+                  concluir()
+                }}
+              >
+                Registrar esse tempo{troca.p ? ' e começar' : ''}
+              </button>
+              <button
+                type="button"
+                className="botao secundario"
+                onClick={() => {
+                  setAlerta(null)
+                  tomarSessao(foco.id)
+                  setFoco(null)
+                  if (troca.p) setDepois(troca.p)
+                  setTroca(null)
+                }}
+              >
+                Descartar{troca.p ? ' e começar' : ''}
+              </button>
+              <button type="button" className="botao secundario" onClick={() => setTroca(null)}>
+                Continuar o relógio atual
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {foco && tela && !foco.minimizado && !foco.salvando && (
         <ModoFocoTela
           foco={tela}
@@ -508,7 +582,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           }}
         />
       )}
-      {foco && tela && foco.minimizado && !preset && !foco.salvando && <PilulaFoco foco={tela} abrir={() => setFoco((x) => (x ? { ...x, minimizado: false } : x))} />}
+      {foco && tela && foco.minimizado && !preset && !foco.salvando && <PilulaFoco foco={tela} abrir={() => setFoco((x) => (x ? { ...x, minimizado: false } : x))} dispensar={() => (Rel.minutosEstudados(foco.relogio) > 0 ? setTroca({ p: null }) : (tomarSessao(foco.id), setFoco(null)))} />}
       {foco && tela && foco.salvando && (
         <ConclusaoFoco
           key={foco.id}
@@ -525,7 +599,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
             metaMin: foco.relogio.alvoMin,
             feitoAntes: foco.feitoAntes,
           }}
-          voltar={() => setFoco((x) => (x ? { ...x, salvando: false } : x))}
+          voltar={() => {
+            setDepois(null)
+            setFoco((x) => (x ? { ...x, salvando: false } : x))
+          }}
           aindaAberta={() => tomarSessao(foco.id)}
           salvo={(texto, desf) => {
             setFoco(null)

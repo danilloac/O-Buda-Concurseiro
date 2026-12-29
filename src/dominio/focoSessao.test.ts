@@ -176,3 +176,13 @@ describe('trocar o tipo de estudo no foco', () => {
     expect(mudouParaAsOutras(a, { ...a })).toBe(false)
   })
 })
+
+import { mesmoItemDeFoco as _mesmoItem } from './focoSessao'
+describe('mesmoItemDeFoco', () => {
+  it('compara matéria e tipo', () => {
+    expect(_mesmoItem({ alvo: 'a' }, { alvo: 'a', parte: 'nucleo' })).toBe(true)
+    expect(_mesmoItem({ alvo: 'a' }, { alvo: 'b' })).toBe(false)
+    expect(_mesmoItem({ alvo: 'a' }, { alvo: 'a', parte: 'revisao' })).toBe(false)
+    expect(_mesmoItem({ alvo: 'erros' }, { alvo: 'erros' })).toBe(true)
+  })
+})
