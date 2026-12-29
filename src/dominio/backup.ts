@@ -32,7 +32,8 @@ export function resumirCofre(c: Cofre): ResumoBackup['planos'] {
   }))
 }
 
-export type LeituraBackup = { ok: true; cofre: Cofre; resumo: ResumoBackup } | { ok: false; erro: string }
+/** `comPerfil`: o arquivo trazia um perfil de aprendizagem. Sem ele (backup antigo), ao restaurar fica o perfil que a pessoa já tem. */
+export type LeituraBackup = { ok: true; cofre: Cofre; resumo: ResumoBackup; comPerfil: boolean } | { ok: false; erro: string }
 
 /** Lê o texto de um arquivo de backup; aceita também o documento salvo cru (sem o envelope). */
 export function lerBackup(texto: string, migrar: (x: unknown) => EstadoApp): LeituraBackup {
@@ -49,8 +50,13 @@ export function lerBackup(texto: string, migrar: (x: unknown) => EstadoApp): Lei
     return { ok: false, erro: 'Este arquivo não parece um backup do app: faltam as matérias e o plano.' }
   try {
     const cofre = desserializar(dados, migrar)
-    return { ok: true, cofre, resumo: { criadoEm: envelope?.criadoEm ?? '', planos: resumirCofre(cofre) } }
+    return { ok: true, cofre, comPerfil: !!(dados as { perfil?: unknown }).perfil, resumo: { criadoEm: envelope?.criadoEm ?? '', planos: resumirCofre(cofre) } }
   } catch {
     return { ok: false, erro: 'Não consegui ler este backup. Ele pode estar incompleto ou ser de outra versão.' }
   }
+}
+
+/** Cofre a gravar ao restaurar um backup: o do arquivo, mantendo o perfil de aprendizagem atual quando o arquivo não tinha um. */
+export function cofreRestaurado(atual: Cofre, lido: { cofre: Cofre; comPerfil: boolean }): Cofre {
+  return lido.comPerfil || !atual.perfil ? lido.cofre : { ...lido.cofre, perfil: atual.perfil }
 }

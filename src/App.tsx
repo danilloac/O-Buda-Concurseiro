@@ -28,6 +28,7 @@ import { Planos } from './telas/Planos'
 import { Concursos } from './telas/Concursos'
 import { TecPlanilha } from './telas/TecPlanilha'
 import { Equivalencias } from './telas/Equivalencias'
+import { PerfilAprendizagem } from './telas/PerfilAprendizagem'
 import { SeletorPlano } from './componentes/SeletorPlano'
 import {
   IconeAjuda,
@@ -85,6 +86,7 @@ const ELEMENTOS: Record<string, ReactNode> = {
   '/concursos': <Concursos />,
   '/planos': <Planos />,
   '/equivalencias': <Equivalencias />,
+  '/perfil-aprendizagem': <PerfilAprendizagem />,
   '/tec-planilha': <TecPlanilha />,
   '/configuracao': <Configuracao />,
   '/conta': <Conta />,

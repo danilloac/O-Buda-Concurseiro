@@ -83,6 +83,7 @@ export const AREAS: Area[] = [
       { rota: '/configuracao', nome: 'Configuração', descricao: 'Horas, matérias, provas e metas' },
       { rota: '/concursos', nome: 'Concursos', descricao: 'Estudar vários concursos juntos: assuntos em comum e onde estudar primeiro' },
       { rota: '/planos', nome: 'Planos', descricao: 'Um plano de estudo por edital' },
+      { rota: '/perfil-aprendizagem', nome: 'Perfil de aprendizagem', descricao: 'Como você prefere estudar: métodos preferidos, aceitos e bloqueados' },
       { rota: '/equivalencias', nome: 'Tec × edital', descricao: 'Tópicos do Tec ligados aos itens do edital' },
       { rota: '/tec-planilha', nome: 'Planilha do Tec', descricao: 'Importar a planilha exportada do Tec, somando só a diferença' },
       { rota: '/conta', nome: 'Conta', descricao: 'Login, sincronização, aparência, backup e zerar registros' },
