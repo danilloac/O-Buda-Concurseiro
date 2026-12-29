@@ -183,6 +183,24 @@ describe('Diário do ciclo', () => {
     expect([dev.nucleo, dev.cauda]).toEqual([antes.nucleo, 0])
   })
 
+  it('raiz acima do previsto não tira os ramos: a matéria continua até fechar os ramos', () => {
+    const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
+    const id = antes.materia.id
+    const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
+    for (const extra of [0, 10, antes.cauda + 5]) {
+      const feito = antes.nucleo + extra
+      const depois: EstadoApp = {
+        ...estado,
+        giro: { ...estado.giro, marcacoes: { ...estado.giro.marcacoes, [id]: { ...marc, nucleo: marc.nucleo + feito } } },
+      }
+      const plano = planoDoDia(depois, 3, undefined, feito, { erros: 0, revisao: 0, porMateria: { [id]: feito } })
+      const redes = plano.materias.find((m) => m.materia.id === id)
+      expect(redes, `extra ${extra}`).toBeDefined()
+      expect(redes!.nucleo).toBe(0)
+      expect(redes!.cauda).toBeGreaterThan(0)
+    }
+  })
+
   it('aula/áudio conta no tempo da matéria, mas fica fora da raiz e dos ramos', () => {
     const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
