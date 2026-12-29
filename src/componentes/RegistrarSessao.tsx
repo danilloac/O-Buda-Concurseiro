@@ -492,7 +492,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           }
           ajustar={(campo, d) =>
             mudar((r) => {
-              const n = { ...r, [campo]: Math.max(campo === 'pausaMin' ? 1 : 5, Math.min(180, r[campo] + d)) }
+              const n = { ...r, [campo]: Math.max(campo === 'focoMin' ? 5 : 1, Math.min(180, r[campo] + d)) }
               if (campo !== 'alvoMin') gravarJSON(CHAVE_POMODORO, { focoMin: n.focoMin, pausaMin: n.pausaMin })
               return n
             })
