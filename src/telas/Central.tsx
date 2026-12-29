@@ -5,6 +5,7 @@ import { EditaisCentral } from '../componentes/central/EditaisCentral'
 import { HistoricoCentral } from '../componentes/central/HistoricoCentral'
 import { IncidenciaCentral } from '../componentes/central/IncidenciaCentral'
 import { ProvasCentral } from '../componentes/central/ProvasCentral'
+import { RecalcularTudo } from '../componentes/central/RecalcularTudo'
 import { ResumoCentral } from '../componentes/central/ResumoCentral'
 import { PrioridadesCentral } from '../componentes/estrategia/PrioridadesCentral'
 import { TendenciasCentral } from '../componentes/estrategia/TendenciasCentral'
@@ -57,6 +58,7 @@ export function Central() {
           prioridades sozinha e mostra o antes e o depois. Uma sessão em andamento não muda.
         </p>
       </IntroTela>
+      <RecalcularTudo />
       <div className="segmentado abas-central" role="tablist" aria-label="Central de Inteligência">
         {GRUPOS.map((g) => (
           <button key={g.id} role="tab" aria-selected={grupo === g.id} onClick={() => ir(g.id === 'fontes' ? fonte : g.id)}>
