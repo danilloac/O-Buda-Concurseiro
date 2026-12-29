@@ -175,6 +175,22 @@ export function Recuperacao() {
           depende da causa que você marcou nos erros (<Link to="/erros">Erros</Link> ou ao lançar questões). Sem causa marcada, o plano diz isso e começa por um diagnóstico. O assunto do
           plano aparece no Próximo, dentro do tempo que ele já reservou: o plano não cria tempo extra. Os números são estimativas.
         </p>
+        <p>
+          <b>Como dar o plano por feito:</b> não há botão de concluir. Primeiro toque em <b>Seguir este plano</b> no cartão: só as questões <b>inéditas</b> feitas depois disso contam. O plano fecha sozinho
+          quando chega ao número de questões da reavaliação e a meta de acerto se repete em dois dias diferentes. O resultado vai para <b>Resultados dos planos</b>, no fim da tela. Se desistir, use <b>Parar de seguir</b>.
+        </p>
+        <ul>
+          <li>
+            <b>Fez as questões no Tec:</b> em <Link to="/registrar">Registrar</Link> lance só o <b>tempo</b> de estudo, com o tópico do assunto. As questões entram pela leitura do Tec (ou pela planilha do Tec).
+            Não lance as mesmas questões à mão: elas contariam duas vezes nas estatísticas, porque a leitura do Tec não confere com o que foi lançado manualmente.
+          </li>
+          <li>
+            <b>Fez fora do Tec:</b> lance as questões à mão em <Link to="/registrar">Registrar</Link>, com o <b>tópico do assunto</b>, marcando como <b>refeitas</b> as que já tinha feito.
+          </li>
+          <li>
+            <b>Dois dias diferentes:</b> as questões do Tec entram com a data da leitura, não a do dia em que você as fez. Para a meta se repetir em dois dias, é preciso ler o Tec em dois dias diferentes.
+          </li>
+        </ul>
       </IntroTela>
       {diagnosticos.length > 0 && (
         <>
