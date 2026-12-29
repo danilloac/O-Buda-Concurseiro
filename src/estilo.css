@@ -2908,3 +2908,30 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .troca-acoes { display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e3); }
 .tenho-agora .atalhos { row-gap: var(--e2); }
 .tenho-agora .atalhos + .tenho-outro, .tenho-agora .atalhos + .atalhos, .tenho-agora .tenho-outro + .atalhos { margin-top: var(--e3); }
+
+/* Listas de seleção e campos nunca passam do cartão: a largura segue o espaço que há, não a opção mais longa */
+select, .casca input:not([type='checkbox']):not([type='radio']):not([type='range']), .casca textarea { max-width: 100%; }
+.casca select { min-width: 0; text-overflow: ellipsis; }
+.eg-select { flex-wrap: wrap; align-items: flex-start; }
+.eg-select > span { flex: 1 1 12em; min-width: 0; }
+.eg-select > select { flex: 1 1 12em; min-width: 0; }
+.plano-acoes { flex-wrap: wrap; }
+label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; }
+.plano-acoes > .eg-select { flex: 1 1 100%; }
+.pendencias-lista { grid-template-columns: minmax(0, 1fr); } .pendencia { min-width: 0; }
+
+/* Abas pequenas, campos de grade e títulos de gráfico em telas estreitas / fonte grande */
+.segmentado.mini { flex-wrap: wrap; max-width: 100%; }
+.segmentado.mini button { flex: 1 1 auto; min-width: 0; }
+.grade-campos .campo, .sim-campos .campo { min-width: 0; }
+.grade-campos input, .grade-campos select, .sim-campos input { min-width: 0; width: 100%; }
+@media (max-width: 719px) { .grade-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ind-card { min-width: 0; }
+.ind-card h2, .ind-card h3 { overflow-wrap: anywhere; min-width: 0; }
+.periodos, .edital-barra .segmentado { min-width: min(100%, 260px); }
+.ind-semanas { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ind-semanas li { min-width: 0; max-width: 100%; }
+.ind-semanas li > span { max-width: 100%; overflow-wrap: anywhere; }
+.ma-lista, .ma-linha, .ma-tendencia { min-width: 0; max-width: 100%; }
+.ma-linha { grid-template-columns: minmax(0, 1fr); }
+.ma-tendencia summary { overflow-wrap: anywhere; }

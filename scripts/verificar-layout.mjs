@@ -39,7 +39,7 @@ const BASE = `http://127.0.0.1:${PORTA}`
 
 const ROTAS_TODAS = [
   '/', '/atencao', '/giro', '/materias', '/registrar', '/revisao', '/erros', '/recuperacao', '/painel', '/saude', '/evolucao',
-  '/raio-x', '/simulados', '/nota-simulada', '/historico', '/central', '/edital', '/pontos-da-prova', '/matriz-assuntos',
+  '/raio-x', '/simulados', '/nota-simulada', '/historico', '/central', '/central?aproveitar=1', '/edital', '/pontos-da-prova', '/matriz-assuntos',
   '/importar', '/concursos', '/planos', '/equivalencias', '/tec-planilha', '/configuracao', '/conta',
 ]
 const LARGURAS_COMPLETAS = [320, 360, 390, 412, 768, 1024, 1280, 1440]
@@ -48,7 +48,7 @@ const LARGURAS = args['so-deitado'] ? [] : lista(args.larguras, Number) ?? (comp
 const FONTES = lista(args.fontes, Number) ?? (completa ? [100, 130, 200] : [100, 200])
 const ESTADOS_TODOS = [
   'padrao', 'foco-rodando', 'foco-pausado', 'foco-mesma-materia', 'recuperacao', 'dois-concursos', 'plano-em-espera', 'dia-sem-tempo',
-  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos',
+  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas',
 ]
 const ESTADOS = lista(args.estados, String) ?? (completa ? ESTADOS_TODOS : ['padrao', 'foco-rodando', 'nomes-longos', 'vazio'])
 const COM_CLIQUES = !args['sem-cliques']
@@ -105,6 +105,19 @@ async function montarSementes(page) {
         e.parametros.concurso = `Concurso ${longo}`
         e.provas = e.provas.map((p) => ({ ...p, nome: `${p.nome} ${longo}` }))
         foco = { id: 'f1', preset: preset(MATERIAS[0].id), relogio: relogio(true), feitoAntes: 0 }
+      }
+      if (nome === 'ligacoes-longas') {
+        // Central > Aproveitar provas: assuntos de dois concursos com nomes enormes, para a lista de ligações com escolhas (select) de opções longas.
+        const modelo = e.editalItens[0]
+        const mat = e.materias[0].id
+        const mk = (n, edital, item, incid) => ({ ...modelo, n: 9000 + n, edital, materiaId: mat, item, incid })
+        e.provasAnteriores = undefined
+        e.editalItens = [
+          ...e.editalItens.map((i) => ({ ...i, incid: 0 })),
+          ...[1, 2, 3].map((n) => mk(n, 'TRT 5', `Noções de Direitos Humanos e ${longo} ${n}`, 4 + n)),
+          ...[1, 2, 3, 4].map((n) => mk(10 + n, 'TRT 8', `Assunto novo ${n}: ${longo}`, 0)),
+        ]
+        e.parametros.concurso = `TRT 5 · Analista Judiciário ${longo}`
       }
       if (nome === 'dia-sem-tempo') e.horasHoje = { data: hoje, horas: 0, tipo: 'sem' }
       if (nome === 'recuperacao') {
@@ -325,6 +338,20 @@ function verificarNaPagina(opcoes) {
     }
   }
 
+  // 3b. Clicável (lista de seleção, campo, botão) que passa da borda do próprio cartão, folha ou bloco
+  for (const el of clicaveis) {
+    const cartao = el.parentElement && el.parentElement.closest('.cartao, .folha, .proximo, .kpi, .plano-cartao, .materia-cartao')
+    if (!cartao || cartao === el || !ehVisivel(cartao)) continue
+    let rola = false
+    for (let p = el.parentElement; p && p !== cartao; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowX
+      if (o === 'auto' || o === 'scroll') rola = true
+    }
+    if (rola) continue
+    const r = el.getBoundingClientRect(), c = cartao.getBoundingClientRect()
+    if (r.right > c.right + 1.5 || r.left < c.left - 1.5) registrar('passa-do-cartao', el, `de ${Math.round(r.left)} a ${Math.round(r.right)}px, cartão de ${Math.round(c.left)} a ${Math.round(c.right)}px`)
+  }
+
   // 4. Rolagem lateral e clicável fora da janela
   const larg = document.documentElement.scrollWidth
   if (larg > vw + 1) {
@@ -396,7 +423,7 @@ const CONFIRMAR_NOVOS = [
   { rota: '/nota-simulada', texto: 'Tempo durante a prova' },
   { rota: '/simulados', texto: 'Previsto × resultado' },
 ]
-const CONFIRMAR = { 'cartoes-novos': CONFIRMAR_NOVOS, 'cartoes-novos-longos': CONFIRMAR_NOVOS }
+const CONFIRMAR = { 'ligacoes-longas': [{ rota: '/central?aproveitar=1', texto: 'Aproveitar as provas já importadas' }], 'cartoes-novos': CONFIRMAR_NOVOS, 'cartoes-novos-longos': CONFIRMAR_NOVOS }
 
 const TEXTO_PERIGOSO = /apagar|excluir|zerar|remover|fechar ciclo|sair|limpar|descartar|deletar|restaurar|recome|substituir|desfazer|cancelar plano|encerrar/i
 
@@ -451,7 +478,7 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
           return { i, t: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) }
         })
     }, TEXTO_PERIGOSO.source)
-    const limite = completa ? 40 : 18
+    const limite = Number(args.limite ?? (completa ? 40 : 18))
     const vistosTextos = new Set()
     let n = 0
     for (const alvo of alvos) {
