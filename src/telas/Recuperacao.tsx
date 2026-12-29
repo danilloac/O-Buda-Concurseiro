@@ -175,6 +175,12 @@ export function Recuperacao() {
           depende da causa que você marcou nos erros (<Link to="/erros">Erros</Link> ou ao lançar questões). Sem causa marcada, o plano diz isso e começa por um diagnóstico. O assunto do
           plano aparece no Próximo, dentro do tempo que ele já reservou: o plano não cria tempo extra. Os números são estimativas.
         </p>
+        <p>
+          <b>Como dar o plano por feito:</b> não há botão de concluir. (1) Toque em <b>Seguir este plano</b> no cartão. (2) Faça as atividades e registre as questões em <Link to="/registrar">Registrar</Link>,
+          informando o <b>tópico do assunto</b> do plano e marcando como <b>refeitas</b> as que já tinha feito antes. (3) O plano acompanha sozinho: só as <b>inéditas</b> feitas desde que você começou contam,
+          e ele fecha quando chega ao número de questões da reavaliação e a meta de acerto se repete em dois dias diferentes. O resultado vai para <b>Resultados dos planos</b>, no fim da tela.
+          Se desistir no meio, use <b>Parar de seguir</b>.
+        </p>
       </IntroTela>
       {diagnosticos.length > 0 && (
         <>
