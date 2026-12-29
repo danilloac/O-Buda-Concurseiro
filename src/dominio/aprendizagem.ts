@@ -68,6 +68,10 @@ export interface SinalEstagnacao {
   avaliacoes: number
   minutos: number
   frase: string
+  /** Período das avaliações usadas (primeira e última data). null = nenhuma avaliação com inéditas. */
+  janela?: { de: string; ate: string } | null
+  /** 'limitada' quando alguma linha do período não informa as refeitas: o app conta tudo como inédita e avisa. */
+  qualidade?: 'boa' | 'limitada'
 }
 
 /** `minutos` é o tempo de estudo do mesmo assunto/matéria no período (das sessões); sem ele não se afirma estagnação. */
@@ -81,7 +85,15 @@ export function sinalDeEstagnacao(linhas: L[], minutos: number | null): SinalEst
     })
     .filter((x) => x.n >= L.minInedLinha)
     .sort((x, y) => x.data.localeCompare(y.data))
-  const base = { avaliacoes: aval.length, minutos: minutos ?? 0, inicio: null as number | null, fim: null as number | null }
+  const semInformar = linhas.filter((l) => l.refeitas === undefined).length
+  const base = {
+    avaliacoes: aval.length,
+    minutos: minutos ?? 0,
+    inicio: null as number | null,
+    fim: null as number | null,
+    janela: aval.length ? { de: aval[0].data, ate: aval[aval.length - 1].data } : null,
+    qualidade: (semInformar > 0 ? 'limitada' : 'boa') as 'boa' | 'limitada',
+  }
   if (minutos === null) return { ...base, estado: 'inconclusivo', frase: 'Sem tempo registrado neste assunto: não dá para dizer se o esforço foi suficiente.' }
   if (aval.length < L.minAvaliacoes) return { ...base, estado: 'inconclusivo', frase: `Só ${aval.length} avaliação(ões) com questões inéditas; preciso de ${L.minAvaliacoes} para comparar.` }
   const metade = Math.floor(aval.length / 2)

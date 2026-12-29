@@ -39,3 +39,24 @@ Documento técnico curto, atualizado a cada etapa. Código novo em `src/dominio/
 **Protocolo executado.** `trocarProtocolo` guarda o original e a justificativa uma única vez; o resultado vai para o executado. Agregação (`eficaciaPorProtocolo`) por protocolo e por contexto: estudo concentrado e áudio em paralelo nunca se misturam; tentativas sem protocolo conhecido ficam em "método desconhecido", fora do ranking.
 
 **Limitação.** Ainda nada cria tentativas sozinho: o botão Começar do Hoje (etapa 4) e a escolha do protocolo (etapa 3) vêm depois. O ganho estimado em pontos de prova por tentativa fica para a etapa 3 (precisa do motor de pontuação).
+
+## Etapa 3: escolha do método e replanejamento
+
+**Código.** `aprendizado/protocolos.ts` (25 protocolos de fábrica, dimensionamento e divisão em sessões) e `aprendizado/escolha.ts` (`escolherProtocolo`, `replanejar`). Não é um motor paralelo: quem escolhe o ASSUNTO continua sendo o motor atual (ganho de pontos, cobertura, prazo, plano de recuperação). Aqui só se escolhe COMO estudar dentro do assunto. A causa vem das marcações do caderno de erros (`sinalDaIntervencao`); sem causa, o sinal é "desconhecida" e o protocolo é um diagnóstico curto.
+
+**Decisão em passos** (`escolherProtocolo`)
+1. Candidatos = protocolos do sinal do assunto.
+2. Fora, com o motivo guardado: método bloqueado ou indisponível (a regra mais específica vence), "quero experimentar" com a experimentação desligada, método arquivado, primeira etapa que não cabe no contexto ou nos recursos, primeira etapa que não cabe na janela, protocolo com 2 tentativas válidas sem melhora dentro do cooldown de 30 dias. Etapas posteriores que o contexto não permite (questões durante uma caminhada) não eliminam o protocolo: ficam para um momento seguro.
+3. Ordem, determinística: menos tentativas sem melhora; quem tem evidência real (3 ou mais tentativas válidas) vem antes e é ordenado por retorno esperado (pontos de prova por hora = potencial × captura suavizada ÷ horas); sem evidência, preferência da pessoa, depois a hipótese de adequação da matéria (subordinada ao perfil), depois menor custo, depois id.
+4. Sem evidência, a taxa de captura é a mesma para todos os protocolos e não reordena nada (teste). O retorno em pontos por hora só aparece com evidência e com o ganho potencial do assunto; senão fica indisponível e a recomendação marca "provisória".
+5. Sem candidato: devolve a explicação e a sugestão de ajustar perfil, contexto ou tempo, ou fazer um diagnóstico. Nunca lança erro.
+
+**Experimentação.** Opt-in. Só com a experimentação ligada, fora de assunto crítico, a 21 dias ou mais da prova, e (a) na parcela configurável das oportunidades, por sorteio determinístico (hash do assunto, tentativa e data, reproduzível), ou (b) quando já há 2 tentativas sem melhora. Nunca randomiza perto da prova.
+
+**Replanejamento** (`replanejar`, seção 7.4): meta atingida e mantida → consolidar com as revisões de 7 e 30 dias que já existem; meta atingida sem retenção medida → consolidar e agendar a reavaliação; melhora parcial → continuar; pendente, inconclusivo ou interrompido → coletar dados, separando falta de execução (menos de 50% do protocolo feito) de falta de efeito; sem melhora → trocar; piora → reexaminar pré-requisitos com ação diferente. A revisão antecipada de 3 dias do plano de recuperação é preservada. A retenção nunca é agendada na prova nem depois dela.
+
+**Sessões.** `sessaoDoProtocolo` divide a etapa maior que a janela, guarda onde parou (`jaFeitos`) e respeita o limite de teoria contínua da pessoa. As questões cabem na quantidade que o minutos-por-questão do plano permite.
+
+**Estagnação.** Os limiares antigos (120 min, 4 avaliações com 5 inéditas, 5 pp) são mantidos; o sinal agora também informa a janela (primeira e última data) e a qualidade (limitada quando há linhas sem `refeitas`). Sem evidência continua "inconclusivo".
+
+**Limitações.** As hipóteses de adequação por matéria são uma tabela de código (`HIPOTESES_DE_ADEQUACAO`), ainda sem tela para editar. O Hoje e a Recuperação ainda não chamam `escolherProtocolo` (etapa 4).

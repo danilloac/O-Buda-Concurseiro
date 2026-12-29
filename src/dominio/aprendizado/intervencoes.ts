@@ -164,10 +164,22 @@ function avaliacaoDaLinha(l: LogQuestao, iv: Intervencao, papel: PapelDaAvaliaca
   }
 }
 
+/** Data da primeira prova depois de `data` (ou undefined). */
+export const proximaProvaApos = (e: Pick<EstadoApp, 'provas'>, data: string | undefined): string | undefined => (data ? e.provas.map((p) => p.data).filter((d) => d && d > data).sort()[0] : undefined)
+
 const sobrepoe = (a: Intervencao, b: Intervencao, hoje: string): boolean => a.inicio <= (b.fim ?? hoje) && b.inicio <= (a.fim ?? hoje)
 
 /** Data prevista para medir a retenção: `retencaoDias` depois do fim. */
-export const retencaoPrevista = (iv: Pick<Intervencao, 'fim'>, c: Criterios = CRITERIOS_EFICACIA): string | undefined => (iv.fim ? somarDias(iv.fim, c.retencaoDias) : undefined)
+export function retencaoPrevista(iv: Pick<Intervencao, 'fim'>, c: Criterios = CRITERIOS_EFICACIA, proximaProva?: string): string | undefined {
+  if (!iv.fim) return undefined
+  const data = somarDias(iv.fim, c.retencaoDias)
+  // Nunca agenda a retenção na prova ou depois dela: se não cabe, antecipa para o dia anterior; se nem isso cabe, não agenda.
+  if (proximaProva && proximaProva > iv.fim && data >= proximaProva) {
+    const antes = somarDias(proximaProva, -1)
+    return antes > iv.fim ? antes : undefined
+  }
+  return data
+}
 
 /**
  * As avaliações automáticas de uma tentativa, a partir do Log do plano. Cada linha ganha um papel (pré, pós, retenção) pela
@@ -175,7 +187,7 @@ export const retencaoPrevista = (iv: Pick<Intervencao, 'fim'>, c: Criterios = CR
  */
 export function avaliacoesAutomaticas(e: EstadoApp, iv: Intervencao, hoje: string, c: Criterios = CRITERIOS_EFICACIA): Avaliacao[] {
   const resolver = resolvedorDeEquivalencias(e)
-  const ret = iv.retencaoEm ?? retencaoPrevista(iv, c)
+  const ret = iv.retencaoEm ?? retencaoPrevista(iv, c, proximaProvaApos(e, iv.fim))
   const concorrentes = noEstado(e).filter((o) => o.id !== iv.id && o.chave === iv.chave && sobrepoe(iv, o, hoje) && o.status !== 'recusada')
   const manuais = new Set((e.avaliacoes ?? []).filter((a) => a.intervencaoId === iv.id && a.vinculo === 'manual').map((a) => a.logId))
   const desde = somarDias(iv.inicio, -JANELA_BASELINE_DIAS)
@@ -281,7 +293,7 @@ export function recalcularEvidencias(e: EstadoApp, hoje: string, c: Criterios = 
   const novas: Avaliacao[] = [...manuais]
   const refeitas = ivs.map((iv) => {
     const minutos = minutosDasSessoes(e, iv.sessaoIds)
-    const retencaoEm = iv.fim ? (iv.retencaoEm ?? retencaoPrevista(iv, c)) : iv.retencaoEm
+    const retencaoEm = iv.fim ? (iv.retencaoEm ?? retencaoPrevista(iv, c, proximaProvaApos(e, iv.fim))) : iv.retencaoEm
     const base: Intervencao = { ...iv, minutos, ...(retencaoEm ? { retencaoEm } : {}) }
     const avals = [...manuais.filter((a) => a.intervencaoId === iv.id), ...avaliacoesAutomaticas(e, base, hoje, c)]
     novas.push(...avals.filter((a) => a.vinculo !== 'manual'))
