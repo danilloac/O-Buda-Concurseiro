@@ -1,4 +1,5 @@
 import { religar } from './planos'
+import { emprestimosValidos } from './emprestimos'
 import type { EstadoApp, ItemEdital, Materia, RegrasNota } from './tipos'
 import { regrasDe } from './notaSimulada'
 import { idDoNome, materiaNova, ordenarProvas } from './config'
@@ -1056,7 +1057,7 @@ function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; inci
  */
 export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas): EstadoApp {
   const provas = provasDoEstado(e)
-  const inc = incidenciaPrevista(provas, criterio, hojeISO(), { novos: itensNovos(e), itensDaMateria: materiaDosItens(e) })
+  const inc = incidenciaPrevista(provas, criterio, hojeISO(), { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
   if (!inc.porItem.size && provas.length) return e
   const soma = new Map<string, number>()
   for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + (inc.porItem.get(i.n) ?? 0))

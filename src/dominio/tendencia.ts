@@ -468,7 +468,7 @@ export function incidenciaPrevista(
   provas: ProvaAnterior[],
   criterio: CriterioProvas,
   hoje: string,
-  opcoes: { itensDaMateria?: Map<number, string>; novos?: Set<number> } = {},
+  opcoes: { itensDaMateria?: Map<number, string>; novos?: Set<number>; emprestimos?: Map<number, number> } = {},
 ): IncidenciaPrevista {
   const base = incidenciaDasProvas(provas, criterio, hoje)
   const porItem = new Map(base.porItem)
@@ -494,6 +494,16 @@ export function incidenciaPrevista(
           ajustes.set(n, x.multiplicador)
         }
       }
+    }
+  }
+
+  // Item que só cai num concurso do plano e usa a incidência do item parecido (ligação conferida pela pessoa).
+  // Contagem própria, se existir, vale mais; nenhuma prova é somada duas vezes.
+  if (opcoes.emprestimos?.size) {
+    const direta = new Set(base.porItem.keys())
+    for (const [para, de] of opcoes.emprestimos) {
+      const v = porItem.get(de)
+      if (!direta.has(para) && v !== undefined && v > 0) porItem.set(para, v)
     }
   }
 

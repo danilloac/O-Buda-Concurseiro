@@ -12,6 +12,7 @@
 // Ausência de informação não é incidência zero: matéria sem nenhuma prova contada fica "sem dados" (ou
 // "provisória", se só tem relevância) e as partes dos assuntos são iguais, marcadas como provisórias.
 
+import { emprestimosValidos } from './emprestimos'
 import { hojeISO } from './datas'
 import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
@@ -135,7 +136,7 @@ export interface EscopoDaIncidencia {
  */
 export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje = hojeISO(), provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
   const criterio = criterioDoPlano(e, provasBancaDe(e), hoje)
-  const calculada = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e) })
+  const calculada = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
   const semFiltro = incidenciaDasProvas(provas, { ...criterio, recencia: false, semelhanca: false }, hoje)
   const porMateria = new Map<string, ItemEdital[]>()
   for (const i of e.editalItens) porMateria.set(i.materiaId, [...(porMateria.get(i.materiaId) ?? []), i])

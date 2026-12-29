@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
 import { FichaDaProva } from '../FichaDaProva'
 import {
@@ -21,6 +22,7 @@ import { provasQuePrecisamDeCorrecao, situacaoDaClassificacao, situacaoDaProva, 
 import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
 import { AjudaProvas } from '../AjudaProvas'
 import { AdicionarProva } from './AdicionarProva'
+import { AproveitarProvas } from './AproveitarProvas'
 import { ImpactoLista } from './ImpactoLista'
 import { useCopiar } from './useCopiar'
 
@@ -31,6 +33,8 @@ export function ProvasCentral() {
   const provas = useMemo(() => provasDoEstado(estado), [estado])
   const criterio = criterioDoPlano(estado)
   const [adicionando, setAdicionando] = useState(provas.length === 0)
+  const [params] = useSearchParams()
+  const [aproveitando, setAproveitando] = useState(params.get('aproveitar') === '1')
   const [aberta, setAberta] = useState<string | null>(null)
   const [comparar, setComparar] = useState<string[]>([])
   const [ultimo, setUltimo] = useState<{ titulo: string; impacto: ImpactoDaAtualizacao } | null>(null)
@@ -58,6 +62,9 @@ export function ProvasCentral() {
           <button className="botao pequeno" onClick={() => setAdicionando(!adicionando)}>
             {adicionando ? 'Fechar' : 'Adicionar prova'}
           </button>
+          <button className="botao secundario pequeno" onClick={() => setAproveitando(!aproveitando)}>
+            {aproveitando ? 'Fechar' : 'Aproveitar de outro plano'}
+          </button>
         </div>
         <p className="discreto">
           É daqui que sai a incidência de cada assunto. Adicionar, corrigir, desativar ou excluir uma prova recalcula as prioridades na hora; os filtros e
@@ -74,6 +81,15 @@ export function ProvasCentral() {
             setAdicionando(false)
           }}
         />}
+
+      {aproveitando && (
+        <AproveitarProvas
+          aoTerminar={(resumo, impacto) => {
+            setUltimo({ titulo: resumo, impacto })
+            setAproveitando(false)
+          }}
+        />
+      )}
 
       {ultimo && (
         <section className="cartao" role="status">
