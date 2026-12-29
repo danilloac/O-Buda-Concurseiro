@@ -21,7 +21,9 @@ import { concursosDoEdital, noRecorte } from './edital'
 import { calcularNota, materiasDaObjetiva, regrasDe, type ResultadoNota } from './notaSimulada'
 import { criterioDoPlano } from './incidencia'
 import { provasDoEstado } from './importacao'
-import { alfaEfetivo, CONFIANCA_MINIMA, confiancaDoBloco, dividirBloco, repartirInteiro } from './divisaoDoBloco'
+import { repartirInteiro } from './divisaoDoBloco'
+import { calcularDpq, type ConfiancaDpq, type LinhaDpq, type SaidaDpq } from './dpq'
+import { alvoDoConcurso, provasParaDpq } from './dpqProvas'
 import { incidenciaDasProvas } from './provasAnteriores'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
 import type { EstadoApp, Materia, PrioridadeConcurso, Prova, RegraBloco, RegrasNota } from './tipos'
@@ -34,9 +36,10 @@ export type OrigemQuestoes =
   | 'oficial' // informado pela pessoa como o do edital
   | 'estimado' // informado pela pessoa como estimativa
   | 'plano' // herdado do plano (ninguém confirmou para este concurso)
-  | 'provas' // previsão do app: o que sobra do total oficial do bloco, repartido pela proporção das provas anteriores importadas
-  | 'restante' // divisão provisória: o que sobra do total oficial do bloco, repartido pelos itens do edital (sem provas suficientes)
-  | 'itens' // sem nenhum número: pela quantidade de itens do edital
+  | 'provas' // previsão do app (DPQ): o que sobra do total oficial do bloco, repartido pela proporção das provas completas
+  | 'restante' // divisão provisória (DPQ): o que sobra do total oficial do bloco, dividido por igual, sem prova completa que comprove
+  | 'desconhecido' // sem total oficial do bloco: nenhuma quantidade é inventada
+  | 'itens' // (legado, não é mais produzido) pela quantidade de itens do edital: a granularidade do edital não mede incidência
 
 export interface QuadroMateria {
   questoes: number
@@ -148,8 +151,15 @@ export function concursosVivos(e: Pick<EstadoApp, 'editalItens' | 'provas' | 'qu
 export interface MateriaDoQuadro {
   materia: Materia
   itens: number
+  /** Quantidade inteira usada na conta (0 quando a origem é 'desconhecido': sem total oficial, nada é inventado). */
   questoes: number
   origem: OrigemQuestoes
+  /** Expectativa fracionária do motor DPQ (null = sem total oficial do bloco). Guardada separada do inteiro. */
+  esperado?: number | null
+  /** Participação no bloco (0 a 1), quando há base. */
+  participacao?: number | null
+  confianca?: ConfiancaDpq
+  linha?: LinhaDpq
 }
 
 export interface BlocoDoQuadro {
@@ -164,6 +174,8 @@ export interface BlocoDoQuadro {
   /** Avisa quando o total oficial e as matérias não batem. Nunca é "corrigido" em silêncio. */
   conflito: string | null
   materias: MateriaDoQuadro[]
+  /** Resultado completo do motor para o bloco (provas usadas, pesos, confiança). Ausente quando todas as matérias têm número. */
+  dpq?: SaidaDpq
 }
 
 export type OrigemDasRegras = 'informadas' | 'hipotese' | 'plano'
@@ -257,7 +269,6 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
 
   const conflitos: string[] = []
   const blocos: BlocoDoQuadro[] = []
-  let previsao: { porMateria: Map<string, number>; provas: number } | undefined
   for (const [nome, ms] of grupos) {
     const doConcurso = q?.regras?.blocos?.[nome]?.questoes ?? null
     const doPlano = planoRegras.blocos[nome]?.questoes ?? null
@@ -272,7 +283,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
     const somaInformada = soma([...informadas.values()].map((x) => x.questoes))
     const restantes = ms.filter((m) => !informadas.has(m.id))
     let conflito: string | null = null
-    const resolvidas: MateriaDoQuadro[] = ms.map((m) => ({ materia: m, itens: itensPorMateria.get(m.id) ?? 0, questoes: 0, origem: 'itens' }))
+    const resolvidas: MateriaDoQuadro[] = ms.map((m) => ({ materia: m, itens: itensPorMateria.get(m.id) ?? 0, questoes: 0, origem: 'desconhecido' }))
     for (const r of resolvidas) {
       const inf = informadas.get(r.materia.id)
       if (inf) {
@@ -280,37 +291,43 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         r.origem = inf.origem
       }
     }
-    if (total !== null && restantes.length) {
-      let sobra = total - somaInformada
-      if (sobra < -ARRED) {
-        conflito = `As matérias informadas somam ${fmt(somaInformada)} e passam do total de ${fmt(total)} do bloco ${nome}.`
-        sobra = 0
-      }
-      // Base da divisão: provas anteriores (mesma banca, cargo e órgão pesam mais) misturadas com os itens do edital, com
-      // teto por matéria e mínimo de 1 questão (ver divisaoDoBloco). O total do bloco nunca muda e o resultado é inteiro.
-      const faltam = resolvidas.filter((r) => !informadas.has(r.materia.id))
-      previsao ??= previsaoDasProvas(e, concurso, hoje) ?? { porMateria: new Map<string, number>(), provas: 1 }
-      const forcas = faltam.map((r) => previsao!.porMateria.get(r.materia.id) ?? 0)
-      const ligadasNoBloco = soma(resolvidas.map((r) => previsao!.porMateria.get(r.materia.id) ?? 0))
-      const alfa = confiancaDoBloco(ligadasNoBloco / (previsao.provas || 1), total)
-      const livresDiv = faltam.map((r, k) => ({ itens: r.itens, forca: forcas[k] }))
-      const partes = dividirBloco(sobra, livresDiv, alfa)
-      const alfaFinal = alfaEfetivo(alfa, livresDiv)
-      faltam.forEach((r, k) => {
-        r.questoes = partes[k]
-        r.origem = forcas[k] > 0 && alfaFinal >= CONFIANCA_MINIMA ? 'provas' : 'restante'
+    let dpq: SaidaDpq | undefined
+    if (restantes.length) {
+      // Motor único (dpq.ts): oficial > manual confirmado > previsão pelas provas completas > divisão neutra provisória.
+      // Sem total oficial do bloco nada é inventado: a matéria fica 'desconhecido' (e a conta cai nos itens só como peso de estudo).
+      const fixas: Record<string, { valor: number; origem: 'oficial' | 'manual' | 'legado' }> = {}
+      for (const [id, x] of informadas) fixas[id] = { valor: x.questoes, origem: x.origem === 'oficial' ? 'oficial' : x.origem === 'estimado' ? 'manual' : 'legado' }
+      const alvoCriterio = criterioDoPlano(e, provaDoConcurso(e, concurso, hoje)?.banca ?? '', hoje).alvo
+      dpq = calcularDpq({
+        alvo: alvoDoConcurso(alvoCriterio),
+        hoje,
+        total,
+        fixas,
+        livres: restantes.map((m) => ({ id: m.id, nome: m.nome })),
+        materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
+        provas: provasParaDpq(e, concurso),
       })
+      for (const c of dpq.conflitos) conflito = conflito ? `${conflito} ${c}` : c
+      for (const r of resolvidas) {
+        if (informadas.has(r.materia.id)) continue
+        const l = dpq.linhas.find((x) => x.id === r.materia.id)
+        r.linha = l
+        r.esperado = l?.esperado ?? null
+        r.participacao = l?.participacao ?? null
+        r.confianca = l?.confianca
+        r.questoes = l?.inteiro ?? 0
+        r.origem = l?.origem === 'previsto' ? 'provas' : l?.origem === 'provisorio' ? 'restante' : 'desconhecido'
+      }
     } else {
-      for (const r of resolvidas) if (!informadas.has(r.materia.id)) r.questoes = r.itens
       if (total !== null && Math.abs(somaInformada - total) > ARRED) conflito = `As matérias somam ${fmt(somaInformada)} e o total do bloco ${nome} é ${fmt(total)}: confira o quadro.`
     }
     if (conflito) conflitos.push(conflito)
-    blocos.push({ nome, total, totalOrigem, somaInformada, somaTudo: soma(resolvidas.map((r) => r.questoes)), conflito, materias: resolvidas })
+    blocos.push({ nome, total, totalOrigem, somaInformada, somaTudo: soma(resolvidas.map((r) => r.questoes)), conflito, materias: resolvidas, dpq })
   }
 
   const regrasOrigem: OrigemDasRegras = q?.regras ? (q.regrasConfirmadas ? 'informadas' : 'hipotese') : 'plano'
   const pendencias: PendenciaDoConcurso[] = []
-  const semNumero = blocos.flatMap((b) => b.materias).filter((m) => m.origem === 'itens' || m.origem === 'restante' || m.origem === 'provas' || m.origem === 'plano')
+  const semNumero = blocos.flatMap((b) => b.materias).filter((m) => m.origem === 'desconhecido' || m.origem === 'restante' || m.origem === 'provas' || m.origem === 'plano')
   if (semNumero.length)
     pendencias.push({
       acao: 'quadro',
@@ -343,7 +360,8 @@ export function estadoDoConcurso(e: EstadoApp, concurso: string, hoje: string): 
     .filter((m) => itensPorMateria.has(m.id))
     .map((m) => {
       const x = porId.get(m.id)
-      return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: x ? x.questoes : m.questoesProva }
+      // sem total oficial do bloco, a matéria fica SEM número (null): o peso de estudo cai nos itens, mas nenhuma questão é inventada
+      return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: x ? (x.origem === 'desconhecido' ? null : x.questoes) : m.questoesProva }
     })
   const blocos: Record<string, RegraBloco> = { ...r.regras.blocos }
   for (const b of r.blocos) if (b.total !== null) blocos[b.nome] = { ...(blocos[b.nome] ?? { questoes: null, peso: null, minimo: null }), questoes: b.total }

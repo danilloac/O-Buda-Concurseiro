@@ -2935,3 +2935,13 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .ma-lista, .ma-linha, .ma-tendencia { min-width: 0; max-width: 100%; }
 .ma-linha { grid-template-columns: minmax(0, 1fr); }
 .ma-tendencia summary { overflow-wrap: anywhere; }
+
+/* Como foi calculado? (DPQ) */
+.como-calculado { margin: var(--e3) 0; }
+.como-calculado summary { cursor: pointer; font-weight: 600; }
+.como-calculado h4 { margin: var(--e3) 0 var(--e2); }
+.tabela-dpq { overflow-x: auto; max-width: 100%; }
+.tabela-dpq table { border-collapse: collapse; width: 100%; font-size: var(--t-xs); }
+.tabela-dpq th, .tabela-dpq td { padding: var(--e1) var(--e2); text-align: left; border-bottom: 1px solid var(--borda, rgba(128,128,128,.25)); vertical-align: top; }
+.tabela-dpq tbody th { font-weight: 600; }
+.tabela-dpq:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

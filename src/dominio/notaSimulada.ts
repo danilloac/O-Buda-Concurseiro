@@ -3,8 +3,10 @@
 // (questões e peso de cada bloco, nota mínima geral e por bloco, cota).
 // Não confundir com a tela Simulados, onde se lançam provas feitas.
 import type { EstadoApp, LogQuestao, Materia, RegrasNota } from './tipos'
-import { diasEntre } from './datas'
+import { diasEntre, hojeISO } from './datas'
 import { logDoGiro } from './historico'
+import { calcularDpq } from './dpq'
+import { alvoDoPlano, provasParaDpq } from './dpqProvas'
 
 export const REGRAS_PADRAO: RegrasNota = {
   formula: 'blocos',
@@ -185,7 +187,7 @@ export interface EstruturaProva {
  * Total do bloco = regra da Nota simulada, senão a soma das matérias (questões informadas, ou itens do edital onde faltam).
  * Cada matéria recebe a fatia do total pelo seu "base". Discursiva e redação ficam de fora.
  */
-export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'>): EstruturaProva {
+export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas'>>, hoje?: string): EstruturaProva {
   const r = regrasDe(e)
   const grupos = new Map<string, Materia[]>()
   for (const { m, bloco } of materiasDaObjetiva(e)) grupos.set(bloco, [...(grupos.get(bloco) ?? []), m])
@@ -208,8 +210,26 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
   const blocos: BlocoDaProva[] = nomes.map((nome, i) => {
     const ms = grupos.get(nome)!
     const somaBase = ms.reduce((s, m) => s + baseDe(m), 0)
+    // Total oficial do bloco + matéria sem número: o motor DPQ prevê pelas provas completas (ou divide igual, provisório). Nunca pela
+    // quantidade de itens do edital. Sem total oficial do bloco, vale o legado (peso de estudo pelos itens, marcado como estimativa).
+    const total = r.blocos[nome]?.questoes
+    const previsao = new Map<string, number>()
+    if (total && ms.some((m) => m.questoesProva === null)) {
+      const fixas = Object.fromEntries(ms.filter((m) => m.questoesProva !== null).map((m) => [m.id, { valor: m.questoesProva as number, origem: m.questoesOrigem === 'edital' ? ('oficial' as const) : m.questoesOrigem === 'digitado' ? ('manual' as const) : ('legado' as const) }]))
+      const dpq = calcularDpq({
+        alvo: alvoDoPlano(e, hoje),
+        hoje: hoje ?? hojeISO(),
+        total,
+        fixas,
+        livres: ms.filter((m) => m.questoesProva === null).map((m) => ({ id: m.id, nome: m.nome })),
+        materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
+        provas: provasParaDpq(e, 'todos'),
+      })
+      // fixas passando do total = conflito: o motor não estima e vale o legado (proporção pelo peso de estudo). Sem conflito, fixas ficam como estão.
+      if (dpq.estado === 'ok') for (const l of dpq.linhas) if (l.esperado !== null) previsao.set(l.id, l.esperado)
+    }
     const lista = ms.map((m): MateriaNaProva => {
-      const q = somaBase ? (baseDe(m) / somaBase) * totais[i].questoes : 0
+      const q = previsao.get(m.id) ?? (somaBase ? (baseDe(m) / somaBase) * totais[i].questoes : 0)
       const x = { materia: m, bloco: nome, peso: pesos[i], base: baseDe(m), baseEhItens: m.questoesProva === null, questoes: q, valorQuestao: valorQ(i) }
       materias.set(m.id, x)
       return x

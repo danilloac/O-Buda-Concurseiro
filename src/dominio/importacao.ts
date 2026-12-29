@@ -37,8 +37,11 @@ export interface MateriaRascunho {
   itens: ItemRascunho[]
   questoes: number | null // questões na prova (quadro de provas)
   peso: number // peso da questão (1 ou 2…)
-  /** De onde veio `questoes`: 'edital' e 'digitado' ficam como estão; 'provas', 'itens' e 'plausivel' são sugestões do app (refeitas sozinhas). */
-  origemQuestoes?: 'edital' | 'digitado' | 'provas' | 'fraca' | 'itens' | 'plausivel'
+  /** De onde veio `questoes`: 'edital' e 'digitado' ficam como estão; 'provas', 'fraca', 'neutro' e 'desconhecido' são do motor DPQ (refeitos sozinhos); 'itens' e 'plausivel' são legado. */
+  origemQuestoes?: 'edital' | 'digitado' | 'provas' | 'fraca' | 'neutro' | 'desconhecido' | 'itens' | 'plausivel'
+  /** Expectativa fracionária do motor DPQ (guardada à parte do inteiro) e participação no bloco. */
+  esperado?: number | null
+  participacao?: number | null
   /** Matéria do app que recebe esta: id, '' = criar nova, ausente = automático (nome igual ou parecido). */
   vinculo?: string
   /** Para quais cargos o edital diz que é esta parte ("Para os cargos: A01 – Analista…"); '' = todos. */

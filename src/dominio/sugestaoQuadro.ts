@@ -1,29 +1,32 @@
-// Quadro de provas do assistente "Importar edital": as questões de cada matéria já vêm preenchidas, nesta ordem:
-//  1) o número do edital (matéria ou total do bloco, lido do texto ou trazido pela IA);
-//  2) sem ele, o previsto pelas provas anteriores (as do rascunho, as deste plano e as de outros planos, que serão ligadas
-//     ao edital pelo texto), com mais peso para mesma banca e recentes;
-//  3) sem edital e sem provas, uma sugestão plausível pelos itens.
+// Quadro de provas do assistente "Importar edital": as questões de cada matéria já vêm preenchidas pelo motor único (dpq.ts):
+//  1) o número do edital (matéria ou total do bloco, lido do texto ou trazido pela IA) vale e nunca é sobrescrito;
+//  2) o que o edital não numera é previsto pelas provas anteriores COMPLETAS (as do rascunho, as deste plano e as de outros
+//     planos, ligadas ao edital pelo texto), com peso por semelhança, qualidade e recência;
+//  3) sem provas completas, divisão igual do que sobra do total do bloco, marcada PROVISÓRIA;
+//  4) sem total oficial do bloco, NENHUM número é inventado: a matéria fica sem número, com o aviso do que falta.
+// Nunca se estima por quantidade de itens, nem se inventa total de prova (o antigo "60 questões, um terço de gerais" saiu).
 // O que a pessoa digitou ou o que o edital trouxe nunca é sobrescrito; o resto é refeito a cada mudança. O app não chama IA.
 
 import { hojeISO } from './datas'
 import { fontesDeProvas, religarProva } from './reaproveitarProvas'
 import { indiceDoEdital } from './centralProvas'
-import { forcaDaMateria, semAcento, sugerirQuadro, type MateriaRascunho, type Rascunho } from './importacao'
-import { alfaEfetivo, CONFIANCA_MINIMA, confiancaDoBloco, dividirBloco, repartirInteiro } from './divisaoDoBloco'
-import { chaveDaProva, criterioPadrao, pesoDaProva, type ProvaAnterior } from './provasAnteriores'
+import { semAcento, sugerirQuadro, type MateriaRascunho, type Rascunho } from './importacao'
+import { calcularDpq, type ProvaDpq, type SaidaDpq } from './dpq'
+import { exameDaProva } from './dpqProvas'
+import { chaveDaProva, chaveItem, criterioPadrao, pesoDaProva, type ProvaAnterior } from './provasAnteriores'
 import { criterioDoPlano } from './incidencia'
 import type { Cofre } from './planos'
 import type { EstadoApp, ItemEdital, Materia } from './tipos'
 
-/** Total plausível de questões da prova objetiva quando nada mais diz (provas de analista costumam ter perto de 60). */
-export const TOTAL_PLAUSIVEL = 60
-
-export type OrigemSugerida = 'provas' | 'fraca' | 'itens' | 'plausivel'
-const SUGERIDAS: (string | undefined)[] = ['provas', 'fraca', 'itens', 'plausivel']
+export type OrigemSugerida = 'provas' | 'fraca' | 'neutro' | 'desconhecido'
+// 'itens' e 'plausivel' são legado de rascunhos salvos antes do motor único: contam como sugestão e são refeitos.
+const SUGERIDAS: (string | undefined)[] = ['provas', 'fraca', 'neutro', 'desconhecido', 'itens', 'plausivel']
 const ehSugestao = (m: MateriaRascunho) => m.questoes === null || SUGERIDAS.includes(m.origemQuestoes)
 
 /** Uma prova anterior ligada ao rascunho: só as questões que casaram com algum item (contagem PARCIAL, não a prova inteira). */
 export interface ProvaLigada {
+  /** Ficha da prova, para o motor pesar por semelhança e recência (ausente = sem ficha). */
+  ficha?: { id: string; rotulo: string; data: string; banca: string; orgao: string; cargo: string; especialidade?: string; exame: string; foraEscopo: number; ativa?: boolean }
   /** Peso da prova (mesma banca, cargo e órgão, recência). */
   peso: number
   /** Total de questões da prova pela ficha (null = não informado). */
@@ -38,15 +41,12 @@ export interface ProvaLigada {
 
 export interface EvidenciaDasProvas {
   provas: ProvaLigada[]
+  /** Concurso-alvo (para a semelhança) e a data de referência do cálculo. */
+  alvo?: { banca: string; orgao: string; cargo: string }
+  hoje?: string
 }
 
 const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
-const mediana = (xs: number[]) => {
-  const o = [...xs].sort((a, b) => a - b)
-  return o.length ? o[Math.floor((o.length - 1) / 2)] : 0
-}
-/** Prova de analista de TRT tem em torno de 60 questões; ficha com menos de 40 é prova parcial e não serve de total. */
-const TOTAL_MINIMO_CONFIAVEL = 40
 
 /** Estado só para ligar provas: as matérias e itens do rascunho, na ordem. */
 function destinoDoRascunho(base: EstadoApp, r: Rascunho): { destino: EstadoApp; nomePorId: Map<string, string> } {
@@ -70,20 +70,26 @@ function destinoDoRascunho(base: EstadoApp, r: Rascunho): { destino: EstadoApp; 
  */
 export function evidenciaDasProvas(r: Rascunho, estado: EstadoApp, cofre: Cofre, hoje = hojeISO()): EvidenciaDasProvas {
   const provas: ProvaLigada[] = []
-  // provas deste rascunho: a incidência já está somada nos itens
+  // provas deste rascunho: cada uma com a ficha e as contagens por matéria + item
   const proprias = (r.provas ?? []).filter((p) => !p.semDados)
-  const incid = new Map<string, number>()
-  for (const m of r.materias) {
-    const f = forcaDaMateria(m)
-    if (f.fonte === 'incidencia') incid.set(semAcento(m.nome), f.valor)
-  }
-  if (incid.size) {
-    const n = Math.max(1, proprias.length)
-    const totais = proprias.map((p) => p.total ?? 0).filter((t) => t >= TOTAL_MINIMO_CONFIAVEL)
-    for (let k = 0; k < n; k++) {
-      const porMateria = new Map([...incid].map(([nome, v]): [string, number] => [nome, v / n]))
-      provas.push({ peso: 1, total: totais.length ? mediana(totais) : null, porMateria, bruta: porMateria, ligadas: soma([...porMateria.values()]) })
+  const nomeDe = new Map<string, string>()
+  for (const m of r.materias) for (const it of m.itens) nomeDe.set(chaveItem(m.nome, it.texto), semAcento(m.nome))
+  for (const p of proprias) {
+    const bruta = new Map<string, number>()
+    for (const [k, q] of Object.entries(p.contagens)) {
+      const nome = nomeDe.get(k)
+      if (nome && q > 0) bruta.set(nome, (bruta.get(nome) ?? 0) + q)
     }
+    if (!bruta.size) continue
+    const ligadas = soma([...bruta.values()])
+    provas.push({
+      ficha: { id: p.id, rotulo: [p.concurso, p.cargo, p.banca, p.data].filter(Boolean).join(' · ') || 'Prova do rascunho', data: p.data, banca: p.banca, orgao: p.orgao, cargo: p.cargo, especialidade: p.especialidade, exame: exameDaProva({ ...p, contagens: {} } as ProvaAnterior), foraEscopo: 0 },
+      peso: 1,
+      total: p.total && p.total > 0 ? p.total : null,
+      porMateria: bruta,
+      bruta,
+      ligadas,
+    })
   }
 
   const vistas = new Set<string>()
@@ -113,22 +119,18 @@ export function evidenciaDasProvas(r: Rascunho, estado: EstadoApp, cofre: Cofre,
           bruta.set(nome, (bruta.get(nome) ?? 0) + l.questoes)
           ligadas += l.questoes
         }
-        if (porMateria.size) provas.push({ peso, total: p.total && p.total >= TOTAL_MINIMO_CONFIAVEL ? p.total : null, porMateria, bruta, ligadas })
+        if (porMateria.size)
+          provas.push({
+            ficha: { id: p.id, rotulo: [p.concurso, p.cargo, p.banca, p.data].filter((x) => x.trim()).join(' · ') || 'Prova sem ficha', data: p.data, banca: p.banca, orgao: p.orgao, cargo: p.cargo, especialidade: p.especialidade, exame: exameDaProva(p), foraEscopo: p.semClassificacao?.foraEscopo ?? 0, ativa: p.ativa },
+            peso,
+            total: p.total && p.total > 0 ? p.total : null,
+            porMateria,
+            bruta,
+            ligadas,
+          })
       }
   }
-  return { provas }
-}
-
-/** Soma ponderada por prova (média por prova). */
-function mediaPorProva(provas: ProvaLigada[], nomes: string[], campo: 'porMateria' | 'bruta' = 'porMateria'): number {
-  const pesos = soma(provas.map((p) => p.peso))
-  return pesos > 0 ? soma(provas.map((p) => p.peso * soma(nomes.map((n) => p[campo].get(n) ?? 0)))) / pesos : 0
-}
-
-/** Total plausível da prova: a mediana dos totais das fichas das provas (se confiáveis) ou 60. */
-export function totalDaProva(ev: EvidenciaDasProvas): { total: number; dasProvas: boolean } {
-  const totais = ev.provas.map((p) => p.total).filter((t): t is number => !!t)
-  return totais.length ? { total: mediana(totais), dasProvas: true } : { total: TOTAL_PLAUSIVEL, dasProvas: false }
+  return { provas, alvo: { banca: r.banca || estado.criterioProvas?.alvo.banca || '', orgao: criterioDoPlano(estado, r.banca, hoje).alvo.orgao, cargo: criterioDoPlano(estado, r.banca, hoje).alvo.cargo }, hoje }
 }
 
 /** Totais de bloco que o edital trouxe: do texto do quadro e das regras lidas pela IA. */
@@ -149,11 +151,45 @@ export function totaisDoEdital(r: Rascunho, fonte: string): Map<string, number> 
   return out
 }
 
+export interface DetalheDoBloco {
+  bloco: string
+  /** Total OFICIAL do bloco (do edital); null = desconhecido, e então nenhum número é inventado. */
+  total: number | null
+  dpq: SaidaDpq
+  /** Cenário que a pessoa pode ESCOLHER (nunca aplicado sozinho): o tamanho do bloco na prova completa mais recente. */
+  cenario: { total: number; prova: string } | null
+}
+
+const nomeId = (m: MateriaRascunho) => semAcento(m.nome)
+
+/** Prova ligada → entrada do motor, só com as matérias do bloco. */
+function provaParaMotor(p: ProvaLigada, nomes: string[], k: number): ProvaDpq {
+  const f = p.ficha
+  const porMateria: Record<string, number> = {}
+  for (const n of nomes) porMateria[n] = p.bruta.get(n) ?? 0
+  return {
+    id: f?.id ?? `ligada-${k}`,
+    rotulo: f?.rotulo ?? 'Prova sem ficha',
+    data: f?.data ?? '',
+    banca: f?.banca ?? '',
+    orgao: f?.orgao ?? '',
+    cargo: f?.cargo ?? '',
+    especialidade: f?.especialidade,
+    total: p.total,
+    porMateria,
+    classificadas: p.ligadas,
+    foraEscopo: f?.foraEscopo ?? 0,
+    ativa: f?.ativa,
+    exame: f?.exame ?? f?.id ?? `ligada-${k}`,
+  }
+}
+
 /**
- * Preenche as questões das matérias que ainda não têm número do edital nem digitado. Função pura e idempotente:
- * o que está marcado 'edital' ou 'digitado' fica como está, e o resto é recalculado a partir disso.
+ * Preenche as questões das matérias que ainda não têm número do edital nem digitado, pelo motor único (dpq.ts). Função pura e
+ * idempotente: o que está marcado 'edital' ou 'digitado' fica como está, e o resto é recalculado a partir disso.
+ * Devolve também, por bloco, o resultado completo do motor (para "Como foi calculado?").
  */
-export function preencherQuadro(materias: MateriaRascunho[], opc: { fonte: string; r: Rascunho; provas: EvidenciaDasProvas }): MateriaRascunho[] {
+export function resolverQuadro(materias: MateriaRascunho[], opc: { fonte: string; r: Rascunho; provas: EvidenciaDasProvas }): { materias: MateriaRascunho[]; blocos: DetalheDoBloco[] } {
   const texto = opc.fonte ? sugerirQuadro(opc.fonte, materias) : new Map()
   // 1) o que o edital diz de cada matéria; número já existente sem marca vira do edital (veio da IA) ou digitado
   let base = materias.map((m) => {
@@ -166,83 +202,70 @@ export function preencherQuadro(materias: MateriaRascunho[], opc: { fonte: strin
   const grupos = [...new Set(base.map((m) => m.bloco))]
   const totaisEdital = totaisDoEdital({ ...opc.r, materias: base }, opc.fonte)
   const ev = opc.provas
-  const nomesDe = (g: string) => base.filter((m) => m.bloco === g).map((m) => semAcento(m.nome))
-  const itensDe = (m: MateriaRascunho) => Math.max(1, m.itens.length)
+  const detalhes: DetalheDoBloco[] = []
 
-  // 2) total de cada bloco: o do edital; senão a estrutura de uma prova COMPLETA já ligada (mesma banca e cargo, quase todas as
-  //    questões casaram); senão o total plausível da prova dividido entre os blocos. Nunca a "fatia do que foi ligado".
-  const totalBloco = new Map<string, { total: number; origem: 'edital' | 'provas' | 'plausivel' }>()
-  for (const g of grupos) if (g && totaisEdital.has(semAcento(g))) totalBloco.set(g, { total: totaisEdital.get(semAcento(g))!, origem: 'edital' })
-  const livres = grupos.filter((g) => !totalBloco.has(g))
-  if (livres.length) {
-    const { total: totalProva, dasProvas } = totalDaProva(ev)
-    const fixo = soma([...totalBloco.values()].map((x) => x.total))
-    const informadas = soma(base.filter((m) => livres.includes(m.bloco) && !ehSugestao(m)).map((m) => m.questoes ?? 0))
-    const alvo = Math.max(totalProva - fixo, informadas, livres.length)
-    // prova completa: as questões ligadas somam quase o total da ficha, então dá para ler a estrutura por bloco
-    const completas = ev.provas.filter((p) => p.total && p.ligadas >= 0.85 * p.total && p.ligadas <= 1.1 * p.total)
-    let partes: number[] | null = null
-    let origem: 'provas' | 'plausivel' = 'plausivel'
-    if (completas.length && livres.length === grupos.length) {
-      const porBloco = livres.map((g) => mediaPorProva(completas, nomesDe(g), 'bruta'))
-      if (porBloco.every((x) => x > 0)) {
-        partes = repartirInteiro(alvo, porBloco)
-        origem = 'provas'
-      }
-    }
-    if (!partes) {
-      // sem estrutura confiável: FCC de TRT costuma ter 1/3 de Gerais e 2/3 de Específicos; outro quadro, pelos itens
-      const ehGeral = (g: string) => /gerai|basic|comum/i.test(semAcento(g))
-      const ehEspec = (g: string) => /especif/i.test(semAcento(g))
-      const padrao = livres.length === 2 && livres.some(ehGeral) && livres.some(ehEspec)
-      partes = repartirInteiro(alvo, livres.map((g) => (padrao ? (ehGeral(g) ? 1 : 2) : soma(base.filter((m) => m.bloco === g).map(itensDe)))))
-    }
-    livres.forEach((g, k) => totalBloco.set(g, { total: partes![k], origem }))
-    void dasProvas
-  }
-
-  // 3) dentro de cada bloco: o que o edital ou a pessoa fixou fica; o resto divide a sobra (divisaoDoBloco: provas misturadas
-  //    com os itens, teto por matéria, mínimo de 1 questão). A origem diz o quanto dá para confiar.
   for (const g of grupos) {
-    const t = totalBloco.get(g)!
+    const total = g && totaisEdital.has(semAcento(g)) ? totaisEdital.get(semAcento(g))! : null
     const doBloco = base.filter((m) => m.bloco === g)
     const fixas = doBloco.filter((m) => !ehSugestao(m))
-    const livresM = doBloco.filter(ehSugestao)
-    if (!livresM.length) continue
-    const sobra = Math.max(0, t.total - soma(fixas.map((m) => m.questoes ?? 0)))
-    const forcas = livresM.map((m) => soma(ev.provas.map((p) => p.peso * (p.porMateria.get(semAcento(m.nome)) ?? 0))) / (soma(ev.provas.map((p) => p.peso)) || 1))
-    const alfa = confiancaDoBloco(mediaPorProva(ev.provas, nomesDe(g), 'bruta'), t.total)
-    const livresDiv = livresM.map((m, k) => ({ itens: itensDe(m), forca: forcas[k] }))
-    const q = dividirBloco(sobra, livresDiv, alfa)
-    const alfaFinal = alfaEfetivo(alfa, livresDiv)
-    const nadaDeProvas = !ev.provas.length
-    const nova = new Map<string, { questoes: number; origem: OrigemSugerida }>()
-    livresM.forEach((m, k) => {
-      const comProva = forcas[k] > 0
-      const origem: OrigemSugerida = comProva ? (alfaFinal >= CONFIANCA_MINIMA ? 'provas' : 'fraca') : t.origem !== 'edital' && nadaDeProvas ? 'plausivel' : 'itens'
-      nova.set(m.nome, { questoes: q[k], origem })
+    const livres = doBloco.filter(ehSugestao)
+    const nomes = doBloco.map(nomeId)
+    const provas = ev.provas.map((p, k) => provaParaMotor(p, nomes, k))
+    const dpq = calcularDpq({
+      alvo: ev.alvo ?? { banca: opc.r.banca, orgao: '', cargo: '' },
+      hoje: ev.hoje ?? hojeISO(),
+      total,
+      fixas: Object.fromEntries(fixas.map((m) => [nomeId(m), { valor: m.questoes ?? 0, origem: m.origemQuestoes === 'digitado' ? ('manual' as const) : ('oficial' as const) }])),
+      livres: livres.map((m) => ({ id: nomeId(m), nome: m.nome })),
+      materias: doBloco.map((m) => ({ id: nomeId(m), nome: m.nome })),
+      provas,
     })
-    base = base.map((m) => (nova.has(m.nome) ? { ...m, questoes: nova.get(m.nome)!.questoes, origemQuestoes: nova.get(m.nome)!.origem } : m))
+    // cenário (escolha da pessoa): tamanho do bloco na prova completa mais recente
+    let cenario: DetalheDoBloco['cenario'] = null
+    if (total === null) {
+      const usadas = dpq.provas.filter((u) => u.usada).sort((a, b) => b.data.localeCompare(a.data))
+      const mais = usadas[0]
+      const prova = mais && provas.find((p) => p.id === mais.id)
+      if (prova) {
+        const n = Math.round(nomes.reduce((acc, id) => acc + (prova.porMateria[id] ?? 0), 0))
+        if (n > 0) cenario = { total: n, prova: mais.rotulo }
+      }
+    }
+    detalhes.push({ bloco: g, total, dpq, cenario })
+    const nova = new Map<string, Partial<MateriaRascunho>>()
+    for (const m of livres) {
+      const l = dpq.linhas.find((x) => x.id === nomeId(m))
+      if (!l) continue
+      const origem: OrigemSugerida = l.origem === 'previsto' ? (l.confianca === 'alta' || l.confianca === 'media' ? 'provas' : 'fraca') : l.origem === 'provisorio' ? 'neutro' : 'desconhecido'
+      nova.set(m.nome, { questoes: l.inteiro, origemQuestoes: origem, esperado: l.esperado, participacao: l.participacao })
+    }
+    base = base.map((m) => (nova.has(m.nome) ? { ...m, ...nova.get(m.nome) } : m))
   }
-  return base
+  return { materias: base, blocos: detalhes }
 }
+
+export const preencherQuadro = (materias: MateriaRascunho[], opc: { fonte: string; r: Rascunho; provas: EvidenciaDasProvas }): MateriaRascunho[] => resolverQuadro(materias, opc).materias
 
 /** Texto curto da origem de cada número, para a tela. */
 export const ROTULO_ORIGEM_QUESTOES: Record<NonNullable<MateriaRascunho['origemQuestoes']>, string> = {
   edital: 'do edital',
   digitado: 'digitado por você',
   provas: 'previsto pelas provas',
-  fraca: 'previsão fraca, poucos dados',
-  itens: 'provisório, pelos itens',
-  plausivel: 'sugestão plausível',
+  fraca: 'previsão fraca, poucas provas',
+  neutro: 'provisório, divisão igual',
+  desconhecido: 'sem total do bloco',
+  itens: 'antigo (pelos itens), será refeito',
+  plausivel: 'antigo (sugestão), será refeito',
 }
 
 /** Explicação completa de cada origem (dica ao passar o mouse). */
 export const EXPLICA_ORIGEM_QUESTOES: Record<NonNullable<MateriaRascunho['origemQuestoes']>, string> = {
   edital: 'O número vem do edital.',
   digitado: 'Você digitou este número; o app não o altera.',
-  provas: 'Previsto pelas provas anteriores já importadas (mesma banca, cargo e órgão pesam mais), misturado com os itens do edital. É uma sugestão.',
-  fraca: 'Poucas questões das provas casaram com o edital, então a previsão é pouco confiável e pesa mais a quantidade de itens. É uma sugestão.',
-  itens: 'Nenhuma prova importada comprova o número desta matéria: divisão provisória pelos itens do edital. É uma sugestão.',
-  plausivel: 'Sem número no edital e sem provas que sustentem: sugestão plausível (prova de 60 questões, um terço de conhecimentos gerais). Mude se souber o número.',
+  provas: 'Previsto pelas provas anteriores completas já importadas (semelhança, qualidade e recência). É uma sugestão.',
+  fraca: 'Há poucas provas completas, então a previsão tem baixa confiança. É uma sugestão.',
+  neutro: 'Nenhuma prova completa comprova a proporção: divisão igual do que sobra do total do bloco. Não é previsão empírica.',
+  desconhecido: 'O edital não deu o total do bloco e o app não inventa um. Informe o total (ele está no edital) ou escolha um cenário.',
+  itens: 'Número de uma versão antiga do app, calculado pelos itens do edital. É refeito sozinho.',
+  plausivel: 'Número de uma versão antiga do app (prova de 60 questões presumida). É refeito sozinho.',
 }
