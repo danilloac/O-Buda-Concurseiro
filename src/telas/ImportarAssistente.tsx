@@ -41,6 +41,7 @@ import {
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
 import { AjudaProvas } from '../componentes/AjudaProvas'
+import { fontesDeProvas } from '../dominio/reaproveitarProvas'
 import { FichaDaProva } from '../componentes/FichaDaProva'
 import { dividirProvas, fichaVazia, type FichaProva, type ProvaAnterior } from '../dominio/provasAnteriores'
 import { conferirContagens, lerRespostaEdital, promptEditalExterno, resumoDaResposta, type RespostaEdital } from '../dominio/iaExterna'
@@ -89,7 +90,7 @@ const VAZIO: Rascunho = { concurso: '', banca: '', data: '', materias: [] }
 
 /** Assistente de 5 passos: concurso, edital (PDF ou texto), quadro de provas, incidência e prévia do balanceamento. */
 export function ImportarAssistente() {
-  const { estado, atualizar } = useEstado()
+  const { estado, atualizar, cofre } = useEstado()
   const navegar = useNavigate()
   const salvo = useMemo(lerSalvo, [])
   const [params] = useSearchParams()
@@ -108,6 +109,9 @@ export function ImportarAssistente() {
   const [arvore, setArvore] = useState((!retif && salvo?.arvore) || '')
   const [novasNoGiro, setNovasNoGiro] = useState(true)
   const [tirar, setTirar] = useState(true)
+  // Já há provas guardadas (neste plano ou em outro): oferece aproveitá-las no concurso novo, com conferência, logo depois de salvar.
+  const temProvasParaAproveitar = !retif && (provasDoEstado(estado).some((p) => !p.semDados) || fontesDeProvas(cofre).length > 0)
+  const [aproveitar, setAproveitar] = useState(true)
   const [janela, setJanela] = useState('') // origem da janela "Onde estão os pontos" ('' = fechada)
   const mapa = useMemo(() => (janela ? mapaDePontos(r.materias) : null), [janela, r.materias])
 
@@ -184,7 +188,7 @@ export function ImportarAssistente() {
     }
     atualizar((e) => aplicarRascunho(e, r, { modo, novasNoGiro, tirarForaDoEdital: tirar }))
     gravarSalvo(null)
-    navegar('/giro')
+    navegar(temProvasParaAproveitar && aproveitar ? '/central?aba=provas&aproveitar=1' : '/giro')
   }
 
   return (
@@ -252,6 +256,17 @@ export function ImportarAssistente() {
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={setFonte} conhecidas={estado.materias.map((m) => m.nome)} />}
       {nomePasso === 'Quadro de provas' && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} doApp={estado.materias} />}
       {nomePasso === 'Incidência' && <PassoIncidencia r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
+      {nomePasso === 'Incidência' && temProvasParaAproveitar && (
+        <section className="cartao formulario">
+          <h3>Provas que você já importou</h3>
+          <p className="discreto">
+            Se este concurso é da mesma banca de outro que você já estuda, não precisa importar as provas de novo. Depois de salvar, o app abre a Central de provas já na tela de aproveitar: liga os assuntos das provas já importadas (deste plano e de outros) aos itens deste edital e mostra o que não casou para você conferir. Nada é contado duas vezes e o edital de origem não muda.
+          </p>
+          <label className="linha">
+            <input type="checkbox" checked={aproveitar} onChange={(e) => setAproveitar(e.target.checked)} /> Aproveitar as provas já importadas depois de salvar
+          </label>
+        </section>
+      )}
       {nomePasso === 'Prévia' && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
       {!retif && passo >= 2 && r.materias.length > 0 && (
@@ -274,7 +289,7 @@ export function ImportarAssistente() {
           </button>
         ) : (
           <button className="botao" disabled={!r.materias.length || semDiferenca} onClick={salvar}>
-            {retif ? 'Aplicar retificação' : 'Salvar e ir para o ciclo'}
+            {retif ? 'Aplicar retificação' : temProvasParaAproveitar && aproveitar ? 'Salvar e aproveitar provas' : 'Salvar e ir para o ciclo'}
           </button>
         )}
       </div>

@@ -1,6 +1,7 @@
 // A tendência do plano inteiro: o critério em vigor, a base de provas, a tendência de cada assunto e o backtest.
 // Telas e o motor (dominioAssunto) leem daqui; nada é gravado.
 
+import { emprestimosValidos } from './emprestimos'
 import { hojeISO } from './datas'
 import { provasBancaDe, provasDoEstado } from './importacao'
 import { itensNovos } from './itensNovos'
@@ -107,7 +108,7 @@ export function incidenciaDesatualizada(e: Fonte, hoje = hojeISO()): boolean {
   const ef = criterioEfetivo(e.criterioProvas, provas, provasBancaDe(e), hoje)
   if (ef.origem === 'escolhido') return false
   const itensDaMateria = new Map(e.editalItens.map((i) => [i.n, i.materiaId]))
-  const prevista = incidenciaPrevista(provas, ef.criterio, hoje, { novos: itensNovos(e), itensDaMateria })
+  const prevista = incidenciaPrevista(provas, ef.criterio, hoje, { novos: itensNovos(e), itensDaMateria, emprestimos: emprestimosValidos(e) })
   if (!prevista.porItem.size) return false
   const somaGravada = new Map<string, number>()
   const somaNova = new Map<string, number>()

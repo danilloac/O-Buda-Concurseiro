@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aproveitarProvas, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva } from './reaproveitarProvas'
+import { aplicarEmprestimos, desfazerEmprestimo, sugerirEmprestimos, aproveitarProvas, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva } from './reaproveitarProvas'
 import { estadoInicial } from '../dados/inicial'
 import type { EstadoApp } from './tipos'
 import type { ProvaAnterior } from './provasAnteriores'
@@ -59,3 +59,36 @@ describe('reaproveitar provas entre planos', () => {
     expect(lerLigacoes(destino, 'L2: 1.2\nL3: -\nL4: 9.9').escolhas).toEqual({ 2: 2, 3: null })
   })
 })
+
+describe('mesmo plano, vários concursos', () => {
+  const base = plano('c', 'TRT 8', ['Crase e acentuação gráfica', 'Concordância verbal e nominal'], [prova('p1', { 1: 6, 2: 4 })])
+  const e: typeof base = {
+    ...base,
+    editalItens: [
+      { ...base.editalItens[0], edital: 'Só TRT 8' },
+      { ...base.editalItens[1], edital: 'Só TRT 8' },
+      { n: 3, bloco: '', materiaId: 'mat-x', item: 'Acentuação gráfica e uso da crase', edital: 'Só TRT 23' },
+      { n: 4, bloco: '', materiaId: 'mat-x', item: 'Tema inédito sem parecido nenhum', edital: 'Só TRT 23' },
+    ],
+  }
+  it('sugere o item parecido de outro concurso e deixa o inédito sem lugar', () => {
+    const l = sugerirEmprestimos(e)
+    expect(l.find((x) => x.n === 3)?.de).toBe(1)
+    expect(l.find((x) => x.n === 4)?.de).toBeNull()
+  })
+  it('o item novo herda a incidência sem somar prova nenhuma e dá para desfazer', () => {
+    const r = aplicarEmprestimos(e, sugerirEmprestimos(e))
+    expect(r.ligados).toBe(1)
+    expect(r.estado.provasAnteriores).toHaveLength(1)
+    expect(r.estado.editalItens.find((i) => i.n === 3)?.incid).toBe(6)
+    expect(r.estado.editalItens.find((i) => i.n === 1)?.incid).toBe(6)
+    expect(sugerirEmprestimos(r.estado)).toHaveLength(1)
+    const d = desfazerEmprestimo(r.estado, 3)
+    expect(d.editalItens.find((i) => i.n === 3)?.incid ?? 0).toBe(0)
+  })
+  it('escolha manual vale mais que a sugestão', () => {
+    const r = aplicarEmprestimos(e, sugerirEmprestimos(e), { 4: 2 })
+    expect(r.estado.editalItens.find((i) => i.n === 4)?.incid).toBe(4)
+  })
+})
+

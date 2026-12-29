@@ -4,13 +4,91 @@ import { impactoDaAtualizacao, type ImpactoDaAtualizacao } from '../../dominio/c
 import { indiceDoEdital } from '../../dominio/centralProvas'
 import { hojeISO } from '../../dominio/datas'
 import { rotuloDaProva, somaDaProva } from '../../dominio/provasAnteriores'
-import { aproveitarProvas, contagensReligadas, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva, type Escolhas } from '../../dominio/reaproveitarProvas'
+import { aplicarEmprestimos, aproveitarProvas, contagensReligadas, desfazerEmprestimo, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva, sugerirEmprestimos, type Escolhas } from '../../dominio/reaproveitarProvas'
 import { useCopiar } from './useCopiar'
 
 const NOME = { alta: 'alta', media: 'média', baixa: 'baixa', sem: 'sem lugar' } as const
 
 /** Traz as provas de outro plano (ex.: TRT 8 → TRT 23, mesma banca) religando os assuntos ao edital deste plano. A origem não muda. */
 export function AproveitarProvas({ aoTerminar }: { aoTerminar: (resumo: string, impacto: ImpactoDaAtualizacao) => void }) {
+  return (
+    <>
+      <NoMesmoPlano aoTerminar={aoTerminar} />
+      <DeOutroPlano aoTerminar={aoTerminar} />
+    </>
+  )
+}
+
+/** Concursos do mesmo plano: o item que só cai no concurso novo usa a incidência do item parecido, sem contar prova nenhuma de novo. */
+function NoMesmoPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: ImpactoDaAtualizacao) => void }) {
+  const { estado, lerEstado, atualizar } = useEstado()
+  const linhas = useMemo(() => sugerirEmprestimos(estado), [estado])
+  const [escolhas, setEscolhas] = useState<Escolhas>({})
+  const emprestados = Object.entries(estado.incidenciaEmprestada ?? {})
+  const itens = estado.editalItens
+  if (!linhas.length && !emprestados.length) return null
+  const nomeDe = (n: number) => itens.find((i) => i.n === n)?.item ?? ''
+  const trazer = () => {
+    const antes = lerEstado()
+    const hoje = hojeISO()
+    const r = aplicarEmprestimos(antes, linhas, escolhas, { hoje })
+    if (!r.ligados) return
+    atualizar(() => r.estado)
+    setEscolhas({})
+    aoTerminar(`${r.ligados} ${r.ligados === 1 ? 'assunto do concurso novo usa' : 'assuntos do concurso novo usam'} a incidência de assuntos parecidos${r.semLugar ? `; ${r.semLugar} ficaram sem incidência` : ''}. Nenhuma prova foi somada de novo.`, impactoDaAtualizacao(antes, r.estado, hoje))
+  }
+  return (
+    <section className="cartao formulario central-adicionar">
+      <h2>Aproveitar as provas já importadas neste plano</h2>
+      <p className="discreto">
+        As provas deste plano foram classificadas nos assuntos do primeiro edital. Os assuntos que só caem no concurso novo ficam sem incidência até serem ligados a um assunto parecido: eles passam a usar a incidência dele. Nenhuma prova é copiada nem contada duas vezes. Confira as ligações; o que ficar “sem lugar” continua sem incidência.
+      </p>
+      {linhas.length > 0 && (
+        <ul className="lista-ligacoes">
+          {linhas.map((l) => {
+            const manual = Object.prototype.hasOwnProperty.call(escolhas, l.n)
+            const atual = manual ? escolhas[l.n] : l.de
+            return (
+              <li key={l.n}>
+                <span>
+                  <b>{l.concurso}</b> · {l.materia ? `${l.materia}: ` : ''}
+                  {l.texto}{' '}
+                  <small className="discreto">{l.de === null && !manual ? 'sem parecido' : l.versaoDiferente ? 'versão diferente: confira' : `ligação ${NOME[l.nivel]}${l.de !== null ? ` (${l.questoes} questões em “${l.deConcurso}”)` : ''}`}</small>
+                </span>
+                <select
+                  aria-label="Assunto de onde usar a incidência"
+                  value={atual === null || atual === undefined ? '-' : String(atual)}
+                  onChange={(e) => setEscolhas((x) => ({ ...x, [l.n]: e.target.value === '-' ? null : Number(e.target.value) }))}
+                >
+                  <option value="-">Sem incidência (deixar de fora)</option>
+                  {itens.filter((i) => i.n !== l.n && (i.edital || '').toLowerCase().indexOf(l.concurso.toLowerCase()) < 0).map((i) => (
+                    <option key={i.n} value={i.n}>{i.item.slice(0, 90)}</option>
+                  ))}
+                </select>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {linhas.length > 0 && <button className="botao" onClick={trazer}>Usar estas ligações</button>}
+      {emprestados.length > 0 && (
+        <details>
+          <summary>{emprestados.length} {emprestados.length === 1 ? 'ligação feita' : 'ligações feitas'}</summary>
+          <ul className="lista-ligacoes">
+            {emprestados.map(([n, x]) => (
+              <li key={n}>
+                <span>{nomeDe(Number(n))} ← {nomeDe(x.de)}</span>
+                <button className="botao secundario pequeno" onClick={() => atualizar((e) => desfazerEmprestimo(e, Number(n)))}>Desfazer</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function DeOutroPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: ImpactoDaAtualizacao) => void }) {
   const { cofre, lerEstado, atualizar } = useEstado()
   const fontes = useMemo(() => fontesDeProvas(cofre), [cofre])
   const [fonteId, setFonteId] = useState<string>(fontes[0]?.plano.planoId ?? '')
@@ -34,7 +112,7 @@ export function AproveitarProvas({ aoTerminar }: { aoTerminar: (resumo: string, 
       <section className="cartao formulario central-adicionar">
         <h2>Aproveitar provas de outro plano</h2>
         <p className="discreto">
-          Não há outro plano com provas guardadas. Quando você criar o plano do próximo concurso (por exemplo o TRT 23 depois do TRT 8), volte aqui para trazer as provas da mesma banca sem importar tudo de novo.
+          Não há outro plano com provas guardadas. Se o concurso novo for um plano separado (por exemplo o TRT 23 depois do TRT 8), volte aqui depois de criá-lo para trazer as provas da mesma banca sem importar tudo de novo.
         </p>
       </section>
     )

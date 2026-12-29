@@ -7,11 +7,16 @@ import { hojeISO } from './datas'
 import { citamVersoesDiferentes, indiceDoEdital, incorporarProva, nivelDaConfianca, type IndiceDoEdital, type NivelDeConfianca } from './centralProvas'
 import { parecenca, provasBancaDe, provasDoEstado } from './importacao'
 import { coberturaDaProva, errosDaFicha, errosDasContagens } from './validacaoProva'
-import { ESQUEMA_DA_PROVA, norm, rotuloDaProva, somaDaProva, type ProvaAnterior } from './provasAnteriores'
+import { ESQUEMA_DA_PROVA, norm, rotuloDaProva, type ProvaAnterior } from './provasAnteriores'
 import type { Cofre } from './planos'
 import type { EstadoApp } from './tipos'
 import { todosOsPlanos } from './planos'
 import { provaJaCadastrada, sobreposicoesDe } from './centralProvas'
+import { concursoDoItem } from './edital'
+import { aplicarCriterioDasProvas } from './importacao'
+import { criterioDoPlano } from './incidencia'
+import { comEvento } from './central'
+import type { EmprestimoDeIncidencia } from './emprestimos'
 
 const PARECIDO_MINIMO = 0.34
 const palavras = (t: string) => t.trim().split(/\s+/).filter((w) => w.length > 2).length
@@ -268,4 +273,104 @@ export function lerLigacoes(destino: EstadoApp, resposta: string): { escolhas: E
   return { escolhas, invalidos }
 }
 
-export { somaDaProva }
+
+// ---------------------------------------------------------------- mesmo plano, vários concursos
+
+/** Item que só cai num concurso do plano e nenhuma prova cobrou: pode usar a incidência de um item parecido de outro concurso. */
+export interface LinhaEmprestada {
+  /** nº do item novo (do concurso). */
+  n: number
+  concurso: string
+  materia: string
+  texto: string
+  /** Sugestão: nº do item de onde a incidência viria; null = nenhum parecido. */
+  de: number | null
+  deTexto: string
+  deConcurso: string
+  /** Questões já contadas nas provas para o item de origem. */
+  questoes: number
+  confianca: number
+  nivel: NivelDeConfianca
+  versaoDiferente: boolean
+}
+
+export function contagemPorItem(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'>): Map<number, number> {
+  const m = new Map<number, number>()
+  for (const p of provasDoEstado(e)) for (const [k, q] of Object.entries(p.contagens)) if (q > 0) m.set(Number(k), (m.get(Number(k)) ?? 0) + q)
+  return m
+}
+
+/** Itens exclusivos de um concurso do plano, ainda sem incidência, com o item parecido de outro concurso que tem. Não grava nada. */
+export function sugerirEmprestimos(e: EstadoApp, concurso?: string): LinhaEmprestada[] {
+  const conta = contagemPorItem(e)
+  const nomes = new Map(e.materias.map((m) => [m.id, m.nome]))
+  const ja = new Set(Object.keys(e.incidenciaEmprestada ?? {}).map(Number))
+  const exclusivos = e.editalItens.filter((i) => concursoDoItem(i) !== null && (!concurso || concursoDoItem(i) === concurso))
+  const out: LinhaEmprestada[] = []
+  for (const alvo of exclusivos) {
+    if ((conta.get(alvo.n) ?? 0) > 0 || ja.has(alvo.n)) continue
+    const materia = nomes.get(alvo.materiaId) ?? ''
+    const meu = concursoDoItem(alvo)!
+    const fontes = e.editalItens.filter((i) => (conta.get(i.n) ?? 0) > 0 && concursoDoItem(i) !== null && concursoDoItem(i) !== meu)
+    const mesma = fontes.filter((i) => i.materiaId === alvo.materiaId)
+    const universo = mesma.length ? mesma : fontes
+    let melhor: { i: (typeof fontes)[number]; nota: number } | null = null
+    for (const i of universo) {
+      const nota = parecenca(alvo.item, i.item)
+      if (!melhor || nota > melhor.nota) melhor = { i, nota }
+    }
+    const ok = !!melhor && melhor.nota >= PARECIDO_MINIMO
+    const versaoDiferente = ok && citamVersoesDiferentes(alvo.item, melhor!.i.item)
+    const curta = ok && palavras(alvo.item) <= 2 && palavras(melhor!.i.item) >= 6
+    const confianca = ok ? Math.max(0, Math.min(versaoDiferente ? 0.4 : curta ? 0.5 : 1, melhor!.nota)) : 0
+    out.push({
+      n: alvo.n, concurso: meu, materia, texto: alvo.item,
+      de: ok ? melhor!.i.n : null, deTexto: ok ? melhor!.i.item : '', deConcurso: ok ? concursoDoItem(melhor!.i)! : '',
+      questoes: ok ? conta.get(melhor!.i.n) ?? 0 : 0, confianca, nivel: nivelDaConfianca(confianca, ok), versaoDiferente,
+    })
+  }
+  return out
+}
+
+/**
+ * Grava as ligações escolhidas (item novo → item de onde usa a incidência). `escolhas`: nº do item novo → nº de origem,
+ * ou null para deixar sem incidência. Sem escolha, vale a sugestão. Nenhuma prova é copiada nem somada de novo.
+ */
+export function aplicarEmprestimos(e: EstadoApp, linhas: LinhaEmprestada[], escolhas: Escolhas = {}, o: { hoje?: string; agora?: string } = {}): { estado: EstadoApp; ligados: number; semLugar: number } {
+  const hoje = o.hoje ?? hojeISO()
+  const itens = new Map(e.editalItens.map((i) => [i.n, i.item]))
+  const novo: Record<number, EmprestimoDeIncidencia> = { ...(e.incidenciaEmprestada ?? {}) }
+  let ligados = 0
+  let semLugar = 0
+  for (const l of linhas) {
+    const manual = Object.prototype.hasOwnProperty.call(escolhas, l.n)
+    const de = manual ? escolhas[l.n] : l.de
+    if (de === null || de === undefined || !itens.has(de) || de === l.n) {
+      semLugar++
+      continue
+    }
+    novo[l.n] = { de, textoDe: itens.get(de)!, textoPara: l.texto, confianca: manual ? 1 : l.confianca, em: hoje }
+    ligados++
+  }
+  if (!ligados) return { estado: e, ligados, semLugar }
+  const antes = { ...e, incidenciaEmprestada: novo }
+  const depois = aplicarCriterioDasProvas(antes, criterioDoPlano(antes))
+  const estado = comEvento(depois, {
+    em: o.agora,
+    tipo: 'prova',
+    titulo: `Incidência aproveitada entre concursos do plano: ${ligados} ${ligados === 1 ? 'assunto' : 'assuntos'}`,
+    detalhe: `${ligados} ligados a assuntos parecidos de outro concurso; ${semLugar} ficaram sem incidência. Nenhuma prova foi somada de novo.`,
+    fonte: 'Aproveitar provas',
+    impacto: [],
+  })
+  return { estado, ligados, semLugar }
+}
+
+/** Desfaz a ligação de um item (ele volta a ficar sem incidência). */
+export function desfazerEmprestimo(e: EstadoApp, n: number): EstadoApp {
+  if (!e.incidenciaEmprestada?.[n]) return e
+  const { [n]: _tirado, ...resto } = e.incidenciaEmprestada
+  const antes = { ...e, incidenciaEmprestada: resto }
+  const zerada = { ...antes, editalItens: antes.editalItens.map((i) => (i.n === n ? { ...i, incid: undefined, pct: undefined } : i)) }
+  return aplicarCriterioDasProvas(zerada, criterioDoPlano(zerada))
+}

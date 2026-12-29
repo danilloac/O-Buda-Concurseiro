@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
 import { FichaDaProva } from '../FichaDaProva'
 import {
@@ -32,7 +33,8 @@ export function ProvasCentral() {
   const provas = useMemo(() => provasDoEstado(estado), [estado])
   const criterio = criterioDoPlano(estado)
   const [adicionando, setAdicionando] = useState(provas.length === 0)
-  const [aproveitando, setAproveitando] = useState(false)
+  const [params] = useSearchParams()
+  const [aproveitando, setAproveitando] = useState(params.get('aproveitar') === '1')
   const [aberta, setAberta] = useState<string | null>(null)
   const [comparar, setComparar] = useState<string[]>([])
   const [ultimo, setUltimo] = useState<{ titulo: string; impacto: ImpactoDaAtualizacao } | null>(null)
