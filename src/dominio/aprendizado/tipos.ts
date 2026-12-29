@@ -66,6 +66,10 @@ export interface ResultadoDaIntervencao {
   /** Ganho estimado de nota, em pontos de prova, quando dá para converter. null = não calculado. */
   ganhoEstimado: number | null
   confianca: 'insuficiente' | 'provisoria' | 'limitada' | 'moderada' | 'alta'
+  /** Se o acerto do pós se manteve na retenção: 'pendente' = ainda não medida (o resultado é imediato e provisório). */
+  sustentacao: 'boa' | 'baixa' | 'pendente'
+  /** A tentativa tem os dois lados com inéditas suficientes: só estas entram na comparação entre métodos. */
+  valida: boolean
   razao: string
 }
 
@@ -83,6 +87,8 @@ export interface Intervencao {
   /** Se o protocolo foi trocado no meio do caminho: o original e por quê. */
   original?: { protocoloId: string | null; justificativa: string }
   sinal: SinalDoProblema
+  /** Meta de acerto no dia em que a tentativa começou (o resultado é medido contra ela). */
+  meta?: number
   causa: CausaErro | null
   statusDaCausa: 'confirmada' | 'hipotese' | 'desconhecida'
   contexto: ContextoExecucao
@@ -123,4 +129,6 @@ export interface Avaliacao {
   chutes?: number
   qualidade: 'boa' | 'limitada' | 'excluida'
   motivoExclusao?: string
+  /** 'manual' = a pessoa ligou esta linha à tentativa (vale mesmo no mesmo dia); 'auto' = o app ligou pela data. */
+  vinculo?: 'manual' | 'auto'
 }

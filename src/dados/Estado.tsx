@@ -7,6 +7,7 @@ import { carimbar, faltandoDaCopia, ficaALocal, idsRegistros, nuvemMudou, reapli
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { fecharRecuperacoes, iniciarRecuperacoesPorRegistro } from '../dominio/recuperacao'
 import { hojeDoApp } from './hoje'
+import { recalcularEvidencias } from '../dominio/aprendizado/intervencoes'
 import { idDoLinkDoCaderno, tagsDe } from '../dominio/causasErros'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
@@ -336,7 +337,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     (f: (e: EstadoApp) => EstadoApp) => atualizarCofre((c) => {
         const hoje = hojeDoApp()
         const depois = f(c.atual)
-        return { ...c, atual: fecharRecuperacoes(iniciarRecuperacoesPorRegistro(c.atual, depois, hoje), hoje) }
+        return { ...c, atual: recalcularEvidencias(fecharRecuperacoes(iniciarRecuperacoesPorRegistro(c.atual, depois, hoje), hoje), hoje) }
       }),
     [atualizarCofre],
   )

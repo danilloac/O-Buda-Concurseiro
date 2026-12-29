@@ -19,3 +19,23 @@ Documento técnico curto, atualizado a cada etapa. Código novo em `src/dominio/
 **Tela.** Configurações → Perfil de aprendizagem (`/perfil-aprendizagem`).
 
 **Limitações.** O perfil ainda não influencia a recomendação do Hoje (etapa 3 e 4). Não há multiusuário local: o perfil é um por cofre (por conta, quando há login).
+
+## Etapa 2: intervenções e avaliações comparáveis
+
+**Código.** `aprendizado/eficacia.ts` (cálculos puros) e `aprendizado/intervencoes.ts` (registro, avaliações, resultado, agregação). `recalcularEvidencias` roda depois de cada mudança no estado (`Estado.tsx`) e devolve o mesmo objeto quando nada muda (idempotente).
+
+**Fórmulas e limiares** (`CRITERIOS_EFICACIA`, configuráveis, heurísticas iniciais e não validação estatística universal)
+- pAntes = acertos inéditos pré ÷ inéditas pré; pDepois igual para o pós. Delta = 100 × (pDepois − pAntes), em **pp**. 10/20 → 15/20 é +25 pp, nunca +25 pontos de prova.
+- Retorno observado = delta ÷ horas efetivas (minutos das sessões ligadas, cada sessão uma vez). Sem tempo: indisponível (null), nunca infinito.
+- Intervalo de Wilson para proporções; Newcombe para o delta. Fração da distância até a meta = (pDepois − pAntes) ÷ (meta − pAntes), só para pAntes abaixo da meta; a piora fica guardada com sinal negativo e só a previsão é limitada a 0..1.
+- Ganho provável = potencial × captura, nunca acima do potencial; retorno esperado = ganho provável ÷ horas (0 sem custo). Captura suavizada por shrinkage (peso do prior = 3 tentativas; cada tentativa conta uma vez).
+- Tentativa válida: ao menos 10 inéditas antes e 10 depois, condições comparáveis (bancas em comum quando conhecidas) e não abortada. Comparar métodos exige 3 tentativas válidas; evidência: sem evidência, provisória, limitada (3), moderada (6), alta (9).
+- Retenção: 7 dias depois do fim, com ao menos 5 questões. Queda de 10 pp ou mais em relação ao pós = sustentação baixa.
+
+**Ordem no tempo.** O Log só tem a data. Pré = antes do dia de início (janela de 60 dias). Pós = depois do dia do fim. Linhas do mesmo dia, durante a tentativa ou com a tentativa em andamento ficam **excluídas com o motivo**, a menos que a pessoa as ligue à mão (`vincularQuestoes`). Linha sem `refeitas` informado não é inédita confirmada. Outra tentativa ao mesmo tempo no mesmo assunto deixa a atribuição incerta (qualidade limitada).
+
+**Estados do resultado:** pendente, abortado (interrompida sem dado, não é fracasso), inconclusivo, sem melhora clara (uma tentativa não prova ineficácia), melhorou, piorou, pendente de retenção, meta atingida.
+
+**Protocolo executado.** `trocarProtocolo` guarda o original e a justificativa uma única vez; o resultado vai para o executado. Agregação (`eficaciaPorProtocolo`) por protocolo e por contexto: estudo concentrado e áudio em paralelo nunca se misturam; tentativas sem protocolo conhecido ficam em "método desconhecido", fora do ranking.
+
+**Limitação.** Ainda nada cria tentativas sozinho: o botão Começar do Hoje (etapa 4) e a escolha do protocolo (etapa 3) vêm depois. O ganho estimado em pontos de prova por tentativa fica para a etapa 3 (precisa do motor de pontuação).
