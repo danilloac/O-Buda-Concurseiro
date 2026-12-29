@@ -2966,3 +2966,10 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .metodo-topo > span { flex: 1 1 200px; min-width: 0; }
 .metodo-estado { flex: 0 1 190px; }
 .metodo-edicao { display: flex; flex-direction: column; gap: var(--e3); margin-top: var(--e3); }
+
+/* Motor de aprendizagem: bloco "Como estudar" no Hoje */
+.metodo-dia { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--borda, rgba(128,128,128,.3)); border-radius: 10px; display: grid; gap: 6px; }
+.metodo-dia .proximo-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.metodo-troca, .metodo-detalhes { display: grid; gap: 6px; font-size: .9em; }
+.metodo-detalhes { padding-top: 6px; border-top: 1px dashed var(--borda, rgba(128,128,128,.3)); }
+@media (max-width: 480px) { .metodo-dia .proximo-acoes .botao { flex: 1 1 100%; } }

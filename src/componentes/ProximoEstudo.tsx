@@ -24,6 +24,7 @@ import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
 import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
+import { MetodoDoDia } from './MetodoDoDia'
 import { IconeAbrir, IconePlay, IconePular, IconeSomar } from './Icones'
 import { linkDoItem, rotuloDoLink } from '../dominio/cadernos'
 import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
@@ -369,6 +370,9 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           <p className="proximo-assunto">
             Plano de diagnóstico: questões inéditas para descobrir seu nível neste assunto <Link to="/recuperacao">ver plano</Link>
           </p>
+        )}
+        {(planoDoItem || diagnosticoDoItem) && (
+          <MetodoDoDia plano={planoDoItem ?? null} diagnostico={planoDoItem ? null : (diagnosticoDoItem ?? null)} tempo={tenho ?? minutosDaEtapa(x)} presetBase={presetDaFila(x, topicoPlano)} topico={topicoPlano ?? ''} />
         )}
         {trocada && (
           <div className="proximo-troca" role="status">

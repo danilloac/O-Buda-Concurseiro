@@ -87,6 +87,8 @@ export interface Intervencao {
   /** Se o protocolo foi trocado no meio do caminho: o original e por quê. */
   original?: { protocoloId: string | null; justificativa: string }
   sinal: SinalDoProblema
+  /** Minutos que o protocolo escolhido prevê (estudo e questões). Ao registrar tanto, a tentativa se encerra sozinha. Ausente = só se encerra à mão. */
+  minutosPlanejados?: number
   /** Meta de acerto no dia em que a tentativa começou (o resultado é medido contra ela). */
   meta?: number
   causa: CausaErro | null

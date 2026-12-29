@@ -10,6 +10,7 @@ import { adiarRecuperacao, encerrarRecuperacao, iniciarRecuperacao, recusarRecup
 import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 import { infoDaCausa, tagsDe } from '../dominio/causasErros'
+import { protocoloPorId } from '../dominio/aprendizado/protocolos'
 
 const PRIORIDADE: Record<Prioridade, { texto: string; classe: string }> = {
   alta: { texto: 'Prioridade alta', classe: 'alerta' },
@@ -227,6 +228,7 @@ export function Recuperacao() {
         </>
       )}
       <Resultados />
+      <TentativasDeMetodo />
       <SinaisEPrerequisitos />
     </>
   )
@@ -257,6 +259,46 @@ function Resultados() {
             </span>
           </li>
         ))}
+      </ul>
+    </section>
+  )
+}
+
+const ROTULO_ESTADO: Record<string, string> = {
+  pendente: 'em andamento', abortado: 'interrompida', inconclusivo: 'inconclusiva', 'sem-melhora': 'sem melhora',
+  melhorou: 'melhorou', piorou: 'piorou', 'pendente-retencao': 'melhorou, retenção a medir', 'meta-atingida': 'meta atingida',
+}
+const pp = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 10) / 10} pp`
+const taxaTxt = (r?: { ineditas: number; acertos: number }) => (r && r.ineditas ? `${r.acertos}/${r.ineditas} (${Math.round((100 * r.acertos) / r.ineditas)}%)` : 'sem dados')
+
+/** Histórico das tentativas de método: o que foi feito, quanto tempo e o que mudou (em pontos percentuais de acerto, não pontos de nota). */
+function TentativasDeMetodo() {
+  const { estado } = useEstado()
+  const lista = [...(estado.intervencoes ?? [])].sort((a, b) => b.inicio.localeCompare(a.inicio))
+  if (!lista.length) return null
+  const nomes = new Map(estado.materias.map((m) => [m.id, m.nome]))
+  return (
+    <section className="cartao" style={{ marginTop: 20 }}>
+      <h2>Tentativas de método</h2>
+      <p className="discreto">Cada tentativa mostra o método executado, o tempo e a variação do acerto em pontos percentuais (pp). Uma tentativa sem melhora não condena o método.</p>
+      <ul className="agendadas">
+        {lista.slice(0, 20).map((iv) => {
+          const r = iv.resultado
+          const nome = (id: string | null) => (id ? (protocoloPorId(id)?.nome ?? id) : 'não definido')
+          return (
+            <li key={iv.id}>
+              <b>{nome(iv.protocoloExecutadoId)}</b> <span className="discreto">({nomes.get(iv.materiaId) ?? iv.materiaId} · tentativa {iv.tentativa} · {dataCurta(iv.inicio)})</span>
+              <br />
+              <span className="discreto">
+                {r ? ROTULO_ESTADO[r.estado] ?? r.estado : 'em andamento'}. Tempo: {iv.minutos} min.
+                {r && ` Antes ${taxaTxt(r.baseline)}, depois ${taxaTxt(r.pos)}${r.deltaPp !== null ? ` (${pp(r.deltaPp)})` : ''}${r.retencao ? `, retenção ${taxaTxt(r.retencao)}` : ''}.`}
+                {iv.original && ` Trocado de ${nome(iv.original.protocoloId)}: ${iv.original.justificativa}`}
+                {r?.razao && ` ${r.razao}`}
+                {iv.retencaoEm && !r?.retencao && ` Retenção prevista em ${dataCurta(iv.retencaoEm)}.`}
+              </span>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

@@ -45,6 +45,7 @@ export interface NovaIntervencao {
   motivo?: string
   fonte?: Intervencao['fonte']
   recomendacao?: RegistroDaRecomendacao
+  minutosPlanejados?: number
 }
 
 const ABERTAS: StatusDaIntervencao[] = ['planejada', 'em-andamento']
@@ -82,6 +83,7 @@ export function iniciarIntervencao(e: EstadoApp, p: NovaIntervencao): EstadoApp 
     fonte: p.fonte ?? 'recomendacao',
     motivo: p.motivo ?? '',
     ...(p.recomendacao ? { recomendacao: p.recomendacao } : {}),
+    ...(p.minutosPlanejados ? { minutosPlanejados: p.minutosPlanejados } : {}),
   }
   return { ...e, intervencoes: [...noEstado(e), nova] }
 }
@@ -290,17 +292,33 @@ export function recalcularEvidencias(e: EstadoApp, hoje: string, c: Criterios = 
   const ivs = noEstado(e)
   if (!ivs.length && !(e.avaliacoes ?? []).length) return e
   const manuais = (e.avaliacoes ?? []).filter((a) => a.vinculo === 'manual' && ivs.some((i) => i.id === a.intervencaoId))
-  const novas: Avaliacao[] = [...manuais]
-  const refeitas = ivs.map((iv) => {
+  const novas_avaliacoes: Avaliacao[] = []
+  const resolver = resolvedorDeEquivalencias(e)
+  const jaLigadas = new Set(ivs.flatMap((i) => i.sessaoIds))
+  const refeitas = ivs.map((iv0) => {
+    // Sessões do mesmo assunto registradas enquanto a tentativa está aberta entram sozinhas (cada sessão em uma só tentativa).
+    let iv = iv0
+    if (iv.status === 'em-andamento') {
+      const novas = (e.sessoes ?? []).filter((s) => !jaLigadas.has(s.id) && s.materiaId === iv.materiaId && s.data >= iv.inicio && s.topico.trim() && resolver(s.materiaId, s.topico).item?.n === iv.n)
+      if (novas.length) {
+        for (const s of novas) jaLigadas.add(s.id)
+        iv = { ...iv, sessaoIds: [...iv.sessaoIds, ...novas.map((s) => s.id)] }
+      }
+    }
     const minutos = minutosDasSessoes(e, iv.sessaoIds)
+    // Feito o que o protocolo previa, a tentativa se encerra no dia da última sessão (o pós-teste é medido depois dele).
+    if (iv.status === 'em-andamento' && iv.minutosPlanejados && minutos >= iv.minutosPlanejados) {
+      const ultimo = (e.sessoes ?? []).filter((s) => iv.sessaoIds.includes(s.id)).map((s) => s.data).sort().at(-1)
+      iv = { ...iv, status: 'concluida', fim: ultimo ?? iv.inicio }
+    }
     const retencaoEm = iv.fim ? (iv.retencaoEm ?? retencaoPrevista(iv, c, proximaProvaApos(e, iv.fim))) : iv.retencaoEm
     const base: Intervencao = { ...iv, minutos, ...(retencaoEm ? { retencaoEm } : {}) }
     const avals = [...manuais.filter((a) => a.intervencaoId === iv.id), ...avaliacoesAutomaticas(e, base, hoje, c)]
-    novas.push(...avals.filter((a) => a.vinculo !== 'manual'))
+    novas_avaliacoes.push(...avals.filter((a) => a.vinculo !== 'manual'))
     return { ...base, resultado: resultadoDaTentativa(base, avals, c) }
   })
-  const mesmo = JSON.stringify(refeitas) === JSON.stringify(ivs) && JSON.stringify(ordenar(novas)) === JSON.stringify(ordenar(e.avaliacoes ?? []))
-  return mesmo ? e : { ...e, intervencoes: refeitas, avaliacoes: ordenar(novas) }
+  const mesmo = JSON.stringify(refeitas) === JSON.stringify(ivs) && JSON.stringify(ordenar([...manuais, ...novas_avaliacoes])) === JSON.stringify(ordenar(e.avaliacoes ?? []))
+  return mesmo ? e : { ...e, intervencoes: refeitas, avaliacoes: ordenar([...manuais, ...novas_avaliacoes]) }
 }
 
 const ordenar = (xs: Avaliacao[]): Avaliacao[] => [...xs].sort((a, b) => a.id.localeCompare(b.id))
