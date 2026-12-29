@@ -3,7 +3,7 @@
 // (questões e peso de cada bloco, nota mínima geral e por bloco, cota).
 // Não confundir com a tela Simulados, onde se lançam provas feitas.
 import type { EstadoApp, LogQuestao, Materia, RegrasNota } from './tipos'
-import { diasEntre, hojeISO } from './datas'
+import { diasEntre } from './datas'
 import { logDoGiro } from './historico'
 import { calcularDpq } from './dpq'
 import { alvoDoPlano, parametrosDoCriterio, provasParaDpq } from './dpqProvas'
@@ -202,7 +202,7 @@ export interface EstruturaProva {
  * Total do bloco = regra da Nota simulada, senão a soma das matérias (questões informadas, ou itens do edital onde faltam).
  * Cada matéria recebe a fatia do total pelo seu "base". Discursiva e redação ficam de fora.
  */
-export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas'>>, hoje?: string): EstruturaProva {
+export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas'>>, hoje: string): EstruturaProva {
   const r = regrasDe(e)
   const grupos = new Map<string, Materia[]>()
   for (const { m, bloco } of materiasDaObjetiva(e)) grupos.set(bloco, [...(grupos.get(bloco) ?? []), m])
@@ -236,7 +236,7 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
       const fixas = Object.fromEntries(ms.filter((m) => m.questoesProva !== null).map((m) => [m.id, { valor: m.questoesProva as number, origem: m.questoesOrigem === 'edital' ? ('oficial' as const) : m.questoesOrigem === 'digitado' ? ('manual' as const) : ('legado' as const) }]))
       const dpq = calcularDpq({
         alvo: alvoDoPlano(e, hoje),
-        hoje: hoje ?? hojeISO(),
+        hoje,
         total,
         fixas,
         livres: ms.filter((m) => m.questoesProva === null).map((m) => ({ id: m.id, nome: m.nome })),
@@ -275,7 +275,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
         ? acertoPorMateria({ ...e, log: logDoGiro(e.log, e.giro?.inicio ?? '', null), historicoBase: undefined }, 0, hoje)
         : acertoPorMateria(e, 0, hoje)
   const fator = r.anulaErrada ? 2 : 1
-  const est = estruturaDaProva(e)
+  const est = estruturaDaProva(e, hoje)
   const nomes = est.blocos.map((b) => b.nome)
   const pesos = est.blocos.map((b) => b.peso)
   const somaPesos = est.somaPesos

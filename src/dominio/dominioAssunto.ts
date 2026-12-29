@@ -160,7 +160,7 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
   const meta = e.parametros.metaAcerto
   const naProva = pesosNaProva(e, hoje)
   const linhas = linhasDoGiro(e)
-  const mapa = mapaDoEstado(e)
+  const mapa = mapaDoEstado(e, hoje)
   const tend = tendenciaDoPlano(e, hoje)
   const zona = new Map<string, boolean>()
   for (const m of mapa.materias) for (const t of m.topicos) zona.set(chave(m.nome, t.texto), t.dinheiro)

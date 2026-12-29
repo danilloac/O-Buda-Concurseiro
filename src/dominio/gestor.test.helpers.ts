@@ -88,7 +88,7 @@ export function hoje(e: EstadoApp, id: string) {
   const d = assuntos.get(id)!
   const parte = linhas.find((l) => l.materia.id === id)!.materia.temCauda ? 'nucleo' : undefined
   const por = (n: number) => d.assuntos.find((a) => a.n === n)!
-  const mapa = (texto: string) => mapaDoEstado(e).materias.flatMap((m) => m.topicos).find((t) => t.texto === texto)?.esperado ?? 0
+  const mapa = (texto: string) => mapaDoEstado(e, HOJE).materias.flatMap((m) => m.topicos).find((t) => t.texto === texto)?.esperado ?? 0
   const esperado = (n: number) => por(n).incidencia.esperado ?? 0
   expect(item).toBeTruthy() // a matéria está mesmo na fila de hoje: o teste não é vazio
   return { item, motivos, sugerido: assuntoSugerido(d, parte)?.n, alfa: por(1), beta: por(2), esperadoA: esperado(1), esperadoB: esperado(2), mapaA: mapa('Alfa'), mapaB: mapa('Beta') }

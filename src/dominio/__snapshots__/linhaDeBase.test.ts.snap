@@ -354,8 +354,11 @@ exports[`linha de base do motor (dados fictícios congelados) > incidência por 
   "cobertura": 0.866667,
   "escopo": {
     "dataDeCorte": "2026-12-28",
+    "explicacao": "As 2 provas servem à incidência observada e à previsão.",
     "filtroAplicado": false,
+    "provasForaDaPrevisao": [],
     "provasNaConta": 2,
+    "provasNaPrevisao": 2,
     "provasNoPlano": 2,
     "versao": "incidencia-v2",
   },

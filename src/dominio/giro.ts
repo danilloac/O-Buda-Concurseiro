@@ -542,7 +542,7 @@ export function planoDoDia(
   // Quem já teve registro hoje segue na lista só até fechar a passada de hoje (a meta da fase);
   // as vagas que sobram vão para as matérias mais longe da meta.
   const continuam = abertas.filter((l) => jaHoje.has(l.materia.id) && (l.metas[meta0] > l.minutos || faltaRamos(l) > 0) && hoje[l.materia.id] < MAX_PASSADA_MIN)
-  const pesos = reta ? pesosDasMaterias(estado) : null
+  const pesos = reta ? pesosDasMaterias(estado, hojeDia) : null
   const novas = abertas
     .filter((l) => !jaHoje.has(l.materia.id))
     .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos), peso: pesos?.get(l.materia.id) }))

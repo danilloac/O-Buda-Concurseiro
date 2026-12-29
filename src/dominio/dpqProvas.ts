@@ -1,7 +1,6 @@
 // Adaptador: as provas anteriores guardadas no plano (contagens por item do edital) viram a entrada do motor DPQ
 // (contagens por matéria do bloco, total, classificadas e fora do escopo). Nenhuma regra estatística mora aqui.
 
-import { hojeISO } from './datas'
 import { criterioDoPlano } from './incidencia'
 import { noRecorte } from './edital'
 import { coberturaDaProva } from './validacaoProva'
@@ -85,17 +84,22 @@ export function provasParaDpq(e: Pick<EstadoApp, 'provasAnteriores' | 'editalIte
     })
 }
 
-/** Parâmetros do critério do plano que o motor também respeita (meia-vida da recência, quando a pessoa ligou a recência). */
+/**
+ * Parâmetros do critério do plano que o motor também respeita: recência e semelhança ligadas ou desligadas (desligada = peso 1 para todas
+ * as provas) e a meia-vida da recência. Plano sem critério gravado (planos antigos) mantém o padrão do motor.
+ */
 export function parametrosDoCriterio(e: Partial<Pick<EstadoApp, 'criterioProvas'>>): Partial<ParametrosDpq> | undefined {
   const c = e.criterioProvas
-  if (!c?.recencia || !(c.meiaVidaAnos > 0) || c.meiaVidaAnos === PARAMETROS_DPQ.meiaVidaAnos) return undefined
-  return { meiaVidaAnos: c.meiaVidaAnos }
+  if (!c) return undefined
+  const out: Partial<ParametrosDpq> = { usarRecencia: !!c.recencia, usarSemelhanca: !!c.semelhanca }
+  if (c.recencia && c.meiaVidaAnos > 0 && c.meiaVidaAnos !== PARAMETROS_DPQ.meiaVidaAnos) out.meiaVidaAnos = c.meiaVidaAnos
+  return out
 }
 
 export const alvoDoConcurso = (a: { banca: string; cargo: string; orgao: string }): AlvoDpq => ({ banca: a.banca, cargo: a.cargo, orgao: a.orgao })
 
 /** Concurso-alvo do plano (banca, cargo e órgão) para a semelhança das provas. */
-export function alvoDoPlano(e: Partial<Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens' | 'provas'>>, hoje = hojeISO()): AlvoDpq {
+export function alvoDoPlano(e: Partial<Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens' | 'provas'>>, hoje: string): AlvoDpq {
   const banca = e.provas?.[0]?.banca ?? ''
   const a = criterioDoPlano({ criterioProvas: e.criterioProvas, provasAnteriores: e.provasAnteriores, editalItens: e.editalItens ?? [] }, banca, hoje).alvo
   return alvoDoConcurso(a)

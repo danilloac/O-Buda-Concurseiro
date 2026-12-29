@@ -56,13 +56,13 @@ describe('teste 8: o mesmo assunto em Hoje, Matriz, Edital, Pontos da prova e No
     }
 
     // Pontos da prova: mesma parte e mesmas questões esperadas.
-    const topico = mapaDoEstado(e).materias.find((m) => m.nome === nome)!.topicos.find((t) => t.texto === 'Alfa')!
+    const topico = mapaDoEstado(e, HOJE).materias.find((m) => m.nome === nome)!.topicos.find((t) => t.texto === 'Alfa')!
     expect(topico.parte).toBeCloseTo(alfa.incidencia.parte, 9)
     expect(topico.esperado).toBeCloseTo(alfa.incidencia.esperado!, 9)
     expect(alfa.incidencia.parte).toBeCloseTo(0.6, 9) // 6 de 10 questões contadas nas provas
 
     // Nota simulada: as questões da matéria são as da estrutura única, e o ganho do assunto é questões × falta de acerto × valor da questão.
-    const est = estruturaDaProva(e).materias.get(id)!
+    const est = estruturaDaProva(e, HOJE).materias.get(id)!
     const soma = porMateria.get(id)!.assuntos.reduce((s, a) => s + (a.incidencia.esperado ?? 0), 0)
     expect(soma).toBeCloseTo(est.questoes, 6)
     expect(pesosNaProva(e, HOJE).get(id)!.questoes).toBeCloseTo(est.questoes, 9)

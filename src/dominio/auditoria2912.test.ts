@@ -164,7 +164,7 @@ describe('achado C: sem total oficial o fallback não inventa questões', () => 
     expect(nota.nota).toBeNull()
     expect(nota.conclusiva).toBe(false)
     expect(nota.semQuestoes).toHaveLength(4)
-    expect(mapaDoEstado(e).totalQuestoes).toBe(0)
+    expect(mapaDoEstado(e, HOJE).totalQuestoes).toBe(0)
   })
   it('o ganho em pontos por hora fica indisponível, mas o tempo continua distribuído pela agenda (exploração)', () => {
     const e = semNada()
@@ -252,7 +252,7 @@ describe('achado E: repartição de tópicos não cria questão', () => {
     ]
     const itens: ItemEdital[] = ms.flatMap((m, k) => [0, 1].map((j) => ({ n: k * 10 + j + 1, bloco: ESPEC, materiaId: m.id, item: `${m.id}${j}`, edital: '' })))
     const e = { ...estadoInicial(), materias: ms, editalItens: itens, log: [], notaSimulada: undefined } as EstadoApp
-    const mapa = mapaDoEstado(e)
+    const mapa = mapaDoEstado(e, HOJE)
     const previstasTotal = mapa.materias.reduce((s, m) => s + m.topicos.reduce((t, x) => t + (x.previstas ?? 0), 0), 0)
     expect(previstasTotal).toBe(10)
     for (const m of mapa.materias) {
@@ -341,8 +341,10 @@ describe('achado H: filtro do plano vale também para o motor de questões', () 
     expect(est(['FCC']).blocos.length).toBeGreaterThan(0)
   })
   it('a meia-vida da recência escolhida chega ao motor', () => {
-    expect(parametrosDoCriterio({ criterioProvas: { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 4 } })).toEqual({ meiaVidaAnos: 4 })
-    expect(parametrosDoCriterio({ criterioProvas: criterioPadrao('FCC') })).toBeUndefined()
+    expect(parametrosDoCriterio({ criterioProvas: { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 4 } })).toEqual({ meiaVidaAnos: 4, usarRecencia: true, usarSemelhanca: false })
+    // a segunda auditoria (P1.5) pede que as opções desligadas cheguem ao motor: recência e semelhança desligadas valem peso 1
+    expect(parametrosDoCriterio({ criterioProvas: criterioPadrao('FCC') })).toEqual({ usarRecencia: false, usarSemelhanca: false })
+    expect(parametrosDoCriterio({})).toBeUndefined()
   })
 })
 

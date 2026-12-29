@@ -37,7 +37,7 @@ export function NotaSimulada() {
   const [regrasAbertas, setRegrasAbertas] = useState(false)
   const regras = regrasDe(estado)
   const res = useMemo(() => calcularNota(estado, hoje, eSe), [estado, hoje, eSe])
-  const estrutura = useMemo(() => estruturaDaProva(estado), [estado])
+  const estrutura = useMemo(() => estruturaDaProva(estado, hoje), [estado, hoje])
   const simulando = Object.keys(eSe).length > 0
   const real = useMemo(() => (simulando ? calcularNota(estado, hoje) : null), [estado, hoje, simulando])
   const meta = estado.parametros.metaAcerto
@@ -123,7 +123,7 @@ export function NotaSimulada() {
                       </>
                     )}
                     {' '}{agregado ? 'Composição estimada do plano, não é uma prova real:' : 'Total de'} {fmtQ(res.questoes)} questões: {fmtQ(estrutura.informadas)} informadas em Matérias
-                    {estrutura.questoes - estrutura.informadas > 0.05 && <> e {fmtQ(estrutura.questoes - estrutura.informadas)} estimadas pelos itens do edital ou ajustadas pelas regras do bloco</>}.
+                    {estrutura.questoes - estrutura.informadas > 0.05 && <> e {fmtQ(estrutura.questoes - estrutura.informadas)} previstas pelas provas anteriores ou ajustadas pelas regras do bloco</>}.
                   </>
                 ) : (
                   'Resolva questões no app (ou simule um % abaixo) para ver a projeção.'
@@ -403,8 +403,12 @@ function Linha({ l, meta, mudaESe, anula }: { l: LinhaNota; meta: number; mudaES
       <div className="ns-linha-nome">
         <b>{l.materia.nome}</b>
         <small>
-          {fmtQ(l.questoes)} {Math.round(l.questoes) === 1 ? 'questão' : 'questões'} na prova
-          {l.baseEhItens && ' (pelos itens do edital)'} ·{' '}
+          {l.indisponivel === 'conflito'
+            ? 'sem número confiável: o bloco contradiz o total oficial'
+            : l.indisponivel === 'sem-total'
+              ? 'sem número de questões (sem total oficial nem previsão): fora da conta'
+              : `${fmtQ(l.questoes)} ${Math.round(l.questoes) === 1 ? 'questão' : 'questões'} na prova${l.baseEhItens ? ' (prevista pelas provas anteriores)' : ''}`}{' '}
+          ·{' '}
           {l.simulado ? `real: ${l.pctMedido === null ? 'sem dados' : `${Math.round(l.pctMedido * 100)}%`}` : l.resolvidas ? `${l.resolvidas} resolvidas` : 'sem questões ainda'}
         </small>
         <span className="ns-trilho fino" aria-hidden="true">

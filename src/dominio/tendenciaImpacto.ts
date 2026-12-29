@@ -37,7 +37,7 @@ export function impactoDaTendencia(e: EstadoApp, hoje: string): ImpactoDaTendenc
   const ef = criterioEfetivo(e.criterioProvas, provas, banca, hoje)
   const antes = aplicarCriterioDasProvas({ ...e, criterioProvas: undefined }, criterioPadrao(banca))
   const depois = aplicarCriterioDasProvas({ ...e, criterioProvas: undefined }, ef.criterio)
-  const esperado = (x: EstadoApp) => new Map(mapaDoEstado(x).materias.flatMap((m) => m.topicos.map((t) => [`${m.nome}|${t.texto}`, { materia: m.nome, texto: t.texto, v: t.esperado ?? 0 }] as const)))
+  const esperado = (x: EstadoApp) => new Map(mapaDoEstado(x, hoje).materias.flatMap((m) => m.topicos.map((t) => [`${m.nome}|${t.texto}`, { materia: m.nome, texto: t.texto, v: t.esperado ?? 0 }] as const)))
   const a = esperado(antes)
   const d = esperado(depois)
   const topicos: MudancaDeTopico[] = []
