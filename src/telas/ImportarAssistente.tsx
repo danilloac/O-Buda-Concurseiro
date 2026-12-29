@@ -969,9 +969,14 @@ function PassoIncidencia({
       <section className="cartao formulario">
         <h2>O que mais cai</h2>
         <p className="discreto">
-          A incidência diz quanto cada item pesa dentro da matéria. Item com 3% ou mais das questões é <b>raiz</b>, abaixo disso é <b>ramos</b>,
-          como na planilha. Use uma fonte ou várias: as contagens se somam. Sem nenhuma, vale a relevância [0 a 5] da árvore.
+          Esta etapa diz ao app <b>quais assuntos mais caem</b>. Item com 3% ou mais das questões vira <b>raiz</b>; abaixo disso, <b>ramos</b>. Sem nenhuma fonte, vale a relevância [0 a 5] da árvore.
         </p>
+        <ol className="discreto">
+          <li>Já importou provas de outro concurso da mesma banca? Marque “Aproveitar as provas já importadas” no topo da tela e <b>pule os dois quadros</b>.</li>
+          <li>Para somar provas novas, use <b>um</b> dos quadros abaixo: o da IA (recomendado) ou o do Tec.</li>
+          <li>Confira as provas na lista “Provas anteriores” e avance.</li>
+        </ol>
+        <p className="discreto">Não use os dois quadros com as mesmas provas: as contagens se somam e a prova pode ser contada duas vezes.</p>
         {daIA && total > 0 && <p className="aviso-ok">A IA já trouxe a incidência dos itens ({total} questões ligadas). Só use as fontes abaixo se quiser somar mais provas.</p>}
         {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
         {erro && <p className="erro">{erro}</p>}
@@ -990,7 +995,12 @@ function PassoIncidencia({
               Árvore do Tec
             </button>
           </div>
-          <p className="discreto">Copie o prompt, cole no ChatGPT, Claude ou Gemini junto com {tipo === 'provas' ? 'as provas' : 'a árvore do Tec'} e cole a resposta aqui.</p>
+          <ol className="discreto">
+            <li>Deixe “Provas” marcado e clique em <b>Copiar prompt</b>.</li>
+            <li>Abra o ChatGPT, Claude ou Gemini, cole o prompt e anexe os PDFs {tipo === 'provas' ? 'das provas (sem gabarito também serve)' : 'da árvore do Tec'}.</li>
+            <li>Copie a resposta inteira e cole na caixa abaixo (o texto cinza é só exemplo).</li>
+            <li>Clique em <b>Usar a resposta</b> e confira data e total de cada prova na lista.</li>
+          </ol>
           <button className="botao secundario" onClick={copiar} disabled={!materias.length}>
             {copiado ? 'Prompt copiado' : 'Copiar prompt'}
           </button>
@@ -1018,10 +1028,12 @@ function PassoIncidencia({
 
         <section className="cartao formulario">
           <h3>Árvore do Tec</h3>
-          <p className="discreto">
-            Cole os assuntos com o nº de questões da banca, um por linha (“Crase (35)”). Pode agrupar com “# Matéria”. O app liga cada assunto ao item
-            mais parecido.
-          </p>
+          <p className="discreto">Alternativa sem IA, só se você não usou o quadro ao lado com as mesmas provas.</p>
+          <ol className="discreto">
+            <li>No Tec, filtre pela banca e veja quantas questões há em cada assunto.</li>
+            <li>Cole um assunto por linha, com o número entre parênteses: “Crase (35)”. Antes de cada grupo, ponha a matéria: “# Língua Portuguesa”.</li>
+            <li>Clique em <b>Ligar ao edital</b>. O que não casar aparece em “Ficaram sem item”.</li>
+          </ol>
           <textarea rows={4} value={tec} onChange={(e) => setTec(e.target.value)} placeholder={'# Língua Portuguesa\nCrase (35)\nPontuação (28)'} aria-label="Árvore do Tec" />
           <button className="botao" disabled={!tec.trim()} onClick={() => (aplicar(tec, 'Tec'), setTec(''))}>
             Ligar ao edital

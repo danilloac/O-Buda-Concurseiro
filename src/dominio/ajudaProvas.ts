@@ -16,8 +16,8 @@ export const RECOMENDADO = 6
 export const AJUDA_PROVAS = {
   titulo: 'Quais provas importar, e quantas',
   essencial: [
-    `Importe provas da mesma banca e, de preferência, do mesmo cargo. Com ${MINIMO_TENDENCIA} provas com data e total a tendência já pode aparecer; o ideal são ${RECOMENDADO}.`,
-    'Tenha em mãos a prova completa, a data e o total de questões. As anuladas contam: não tire nenhuma.',
+    `Passo 1: escolha provas da mesma banca e, de preferência, do mesmo cargo. Com ${MINIMO_TENDENCIA} provas com data e total a tendência já pode aparecer; o ideal são ${RECOMENDADO}.`,
+    'Passo 2: separe a prova completa, a data e o total de questões. As anuladas contam: não tire nenhuma.',
   ],
   quais: {
     titulo: 'Quais escolher, da mais útil para a menos útil',
