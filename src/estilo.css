@@ -2523,7 +2523,23 @@ ul.pendencias li { display: flex; gap: var(--e3); align-items: center; justify-c
 .previa-aviso { margin: 0; }
 .previa-origem { white-space: normal; min-width: 140px; overflow-wrap: anywhere; }
 .previa-linhas select { max-width: 100%; width: 100%; min-width: 180px; }
-.central-passo { display: flex; flex-direction: column; gap: var(--e3); }
+.central-passo { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
+.central-adicionar { min-width: 0; overflow-wrap: break-word; }
+.central-adicionar .check-simples { display: flex; align-items: flex-start; }
+.central-adicionar input[type='checkbox'] { flex: none; margin-top: 3px; }
+/* Conferência de “Aproveitar provas”: cada ligação num quadro, texto quebrando e escolha na largura do cartão */
+.lista-ligacoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.lista-ligacoes li { display: flex; flex-direction: column; gap: 6px; padding: var(--e2) var(--e3); border: 1px solid var(--borda); border-radius: var(--r-md); background: var(--superficie-2); min-width: 0; }
+.lista-ligacoes li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: var(--t-sm); }
+.lista-ligacoes .ligacao-sugestao { color: var(--texto-2); }
+.lista-ligacoes .ligacao-select, .central-adicionar details textarea {
+  font: inherit; font-weight: 500; font-size: 16px; color: var(--texto); background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r-sm);
+  padding: 8px var(--e3); min-height: 44px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis;
+}
+.lista-ligacoes .ligacao-select:hover { border-color: var(--borda-forte); }
+.lista-ligacoes .ligacao-select:focus-visible, .central-adicionar details textarea:focus-visible { outline: none; border-color: var(--primaria); box-shadow: var(--anel-foco); }
+.central-adicionar details { min-width: 0; }
+.central-adicionar details summary { cursor: pointer; font-weight: 600; }
 .central-resultado { margin-top: var(--e3); }
 .aviso-sobreposicao { border-color: var(--borda); border-left-color: var(--acento); background: var(--superficie-2); margin-top: var(--e4); }
 @media (max-width: 640px) {

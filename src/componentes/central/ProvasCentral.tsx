@@ -23,6 +23,7 @@ import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, s
 import { AjudaProvas } from '../AjudaProvas'
 import { AdicionarProva } from './AdicionarProva'
 import { AproveitarProvas } from './AproveitarProvas'
+import { ligacoesFracasDaProva, tirarLigacoesFracas } from '../../dominio/reaproveitarProvas'
 import { ImpactoLista } from './ImpactoLista'
 import { useCopiar } from './useCopiar'
 
@@ -51,6 +52,7 @@ export function ProvasCentral() {
     setUltimo({ titulo, impacto: r.impacto })
   }
   const precisam = useMemo(() => provasQuePrecisamDeCorrecao(provas), [provas])
+  const comLigacaoFraca = useMemo(() => provas.map((p) => ({ prova: p, n: ligacoesFracasDaProva(p).length })).filter((x) => x.n > 0), [provas])
 
   const duas = comparar.length === 2 ? comparar.map((id) => provas.find((p) => p.id === id)).filter((p): p is ProvaAnterior => !!p) : []
 
@@ -100,6 +102,25 @@ export function ProvasCentral() {
             </button>
           </div>
           <ImpactoLista linhas={ultimo.impacto.linhas} resumo={ultimo.impacto.resumo} />
+        </section>
+      )}
+
+      {comLigacaoFraca.length > 0 && (
+        <section className="cartao aviso-sobreposicao" role="alert">
+          <h3>{comLigacaoFraca.length === 1 ? 'Uma prova aproveitada tem ligações fracas' : `${comLigacaoFraca.length} provas aproveitadas têm ligações fracas`}</h3>
+          <p className="discreto">
+            Alguns assuntos entraram por ligação de confiança baixa e podem estar no assunto errado. “Tirar as ligações fracas” devolve essas questões a “sem classificação”; as ligações boas e as que você escolheu à mão ficam. Para ligar de novo à mão, exclua a prova e use “Aproveitar de outro plano”.
+          </p>
+          <ul>
+            {comLigacaoFraca.map(({ prova, n }) => (
+              <li key={prova.id}>
+                <b>{rotuloDaProva(prova)}</b>: {n} {n === 1 ? 'assunto' : 'assuntos'}{' '}
+                <button className="botao secundario pequeno" onClick={() => atualizar((e) => tirarLigacoesFracas(e, prova.id))}>
+                  Tirar as ligações fracas
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

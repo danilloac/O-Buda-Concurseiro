@@ -19,6 +19,10 @@ import { comEvento } from './central'
 import type { EmprestimoDeIncidencia } from './emprestimos'
 
 const PARECIDO_MINIMO = 0.34
+/** Abaixo disto a confiança é “baixa”: só vale sozinha quando o assunto está na mesma matéria e o número da versão não difere. */
+export const CONFIANCA_AUTOMATICA = 0.55
+export const ligacaoAutomatica = (confianca: number, outraMateria: boolean, versaoDiferente: boolean) =>
+  !versaoDiferente && (confianca >= CONFIANCA_AUTOMATICA || !outraMateria)
 const palavras = (t: string) => t.trim().split(/\s+/).filter((w) => w.length > 2).length
 
 export const VERSAO_REAPROVEITAMENTO = 'reaproveitada-v1'
@@ -55,8 +59,15 @@ export interface LinhaReligada {
   materia: string
   texto: string
   questoes: number
-  /** nº do item no edital de destino; null = sem lugar (a pessoa escolhe ou ignora). */
+  /** nº do item candidato no edital de destino; null = sem assunto parecido (a pessoa escolhe ou deixa de fora). */
   n: number | null
+  /**
+   * A ligação já vale sem a pessoa mexer? Falso quando o candidato é só sugestão: confiança baixa em matéria diferente
+   * (ex.: “Ato administrativo” → “Raciocínio lógico”) ou versão diferente. Aí a linha começa em “Deixar de fora”.
+   */
+  automatica: boolean
+  /** O candidato está em matéria de outro nome. */
+  outraMateria: boolean
   confianca: number
   nivel: NivelDeConfianca
   /** Os dois textos citam números diferentes ("Java 8" × "Java 17"): confira antes de aceitar. */
@@ -74,7 +85,7 @@ export interface PreviaDoReaproveitamento {
   sobrepostas: { id: string; rotulo: string }[]
 }
 
-function melhorItem(indice: IndiceDoEdital, materia: string, texto: string): { n: number | null; confianca: number; versaoDiferente: boolean } {
+function melhorItem(indice: IndiceDoEdital, materia: string, texto: string): { n: number | null; confianca: number; versaoDiferente: boolean; outraMateria: boolean } {
   const candidatas = materia ? indice.itens.filter((x) => parecenca(x.materia, materia) >= 0.5) : []
   const universo = candidatas.length ? candidatas : indice.itens
   let melhor: { n: number; nota: number; texto: string } | null = null
@@ -82,12 +93,13 @@ function melhorItem(indice: IndiceDoEdital, materia: string, texto: string): { n
     const nota = parecenca(texto, x.item.item)
     if (!melhor || nota > melhor.nota) melhor = { n: x.item.n, nota, texto: x.item.item }
   }
-  if (!melhor || melhor.nota < PARECIDO_MINIMO) return { n: null, confianca: 0, versaoDiferente: false }
+  if (!melhor || melhor.nota < PARECIDO_MINIMO) return { n: null, confianca: 0, versaoDiferente: false, outraMateria: false }
+  const outraMateria = !candidatas.some((x) => x.item.n === melhor!.n)
   const versaoDiferente = citamVersoesDiferentes(texto, melhor.texto)
   // texto de uma ou duas palavras contra um item longo coincide pela raiz de uma palavra só: sugestão, nunca certeza
   const curta = palavras(texto) <= 2 && palavras(melhor.texto) >= 6
   const teto = versaoDiferente ? 0.4 : curta ? 0.5 : 1
-  return { n: melhor.n, confianca: Math.max(0, Math.min(teto, melhor.nota)), versaoDiferente }
+  return { n: melhor.n, confianca: Math.max(0, Math.min(teto, melhor.nota)), versaoDiferente, outraMateria }
 }
 
 /** Liga as contagens de uma prova do plano de origem aos itens do plano de destino. Não grava nada. */
@@ -102,8 +114,8 @@ export function religarProva(destino: EstadoApp, origem: EstadoApp, prova: Prova
     const it = itens.get(nOrigem)
     const materia = it ? nomeDe.get(it.materiaId) ?? '' : ''
     const texto = it?.item ?? `(item ${nOrigem} que não existe mais no plano de origem)`
-    const r = it ? melhorItem(indice, materia, texto) : { n: null, confianca: 0, versaoDiferente: false }
-    linhas.push({ id: id++, nOrigem, materia, texto, questoes: q, n: r.n, confianca: r.confianca, nivel: nivelDaConfianca(r.confianca, r.n !== null), versaoDiferente: r.versaoDiferente })
+    const r = it ? melhorItem(indice, materia, texto) : { n: null, confianca: 0, versaoDiferente: false, outraMateria: false }
+    linhas.push({ id: id++, nOrigem, materia, texto, questoes: q, n: r.n, confianca: r.confianca, nivel: nivelDaConfianca(r.confianca, r.n !== null), versaoDiferente: r.versaoDiferente, outraMateria: r.outraMateria, automatica: r.n !== null && ligacaoAutomatica(r.confianca, r.outraMateria, r.versaoDiferente) })
   }
   const candidata = provaCandidata(destino, prova, linhas, {})
   const repetida = provaJaCadastrada(destino, candidata)
@@ -120,7 +132,7 @@ export function contagensReligadas(linhas: LinhaReligada[], escolhas: Escolhas):
   const semLugar: LinhaReligada[] = []
   for (const l of linhas) {
     const manual = Object.prototype.hasOwnProperty.call(escolhas, l.id)
-    const n = manual ? escolhas[l.id] : l.n
+    const n = manual ? escolhas[l.id] : l.automatica ? l.n : null
     if (n === null || n === undefined) {
       semLugar.push(l)
       continue
@@ -137,7 +149,7 @@ function provaCandidata(destino: EstadoApp, p: ProvaAnterior, linhas: LinhaRelig
   const nDeOrigem = new Map<number, number>()
   for (const l of linhas) {
     const manual = Object.prototype.hasOwnProperty.call(escolhas, l.id)
-    const n = manual ? escolhas[l.id] : l.n
+    const n = manual ? escolhas[l.id] : l.automatica ? l.n : null
     if (n !== null && n !== undefined) nDeOrigem.set(l.nOrigem, n)
   }
   const anuladasPorItem: Record<number, number> = {}
@@ -292,6 +304,9 @@ export interface LinhaEmprestada {
   confianca: number
   nivel: NivelDeConfianca
   versaoDiferente: boolean
+  /** Só vale sozinha com confiança média/alta na mesma matéria; senão é sugestão e a linha começa em “sem incidência”. */
+  automatica: boolean
+  outraMateria: boolean
 }
 
 export function contagemPorItem(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'>): Map<number, number> {
@@ -323,10 +338,12 @@ export function sugerirEmprestimos(e: EstadoApp, concurso?: string): LinhaEmpres
     const versaoDiferente = ok && citamVersoesDiferentes(alvo.item, melhor!.i.item)
     const curta = ok && palavras(alvo.item) <= 2 && palavras(melhor!.i.item) >= 6
     const confianca = ok ? Math.max(0, Math.min(versaoDiferente ? 0.4 : curta ? 0.5 : 1, melhor!.nota)) : 0
+    const outraMateria = ok && melhor!.i.materiaId !== alvo.materiaId
     out.push({
       n: alvo.n, concurso: meu, materia, texto: alvo.item,
       de: ok ? melhor!.i.n : null, deTexto: ok ? melhor!.i.item : '', deConcurso: ok ? concursoDoItem(melhor!.i)! : '',
-      questoes: ok ? conta.get(melhor!.i.n) ?? 0 : 0, confianca, nivel: nivelDaConfianca(confianca, ok), versaoDiferente,
+      questoes: ok ? conta.get(melhor!.i.n) ?? 0 : 0, confianca, nivel: nivelDaConfianca(confianca, ok), versaoDiferente, outraMateria,
+      automatica: ok && ligacaoAutomatica(confianca, outraMateria, versaoDiferente),
     })
   }
   return out
@@ -344,7 +361,7 @@ export function aplicarEmprestimos(e: EstadoApp, linhas: LinhaEmprestada[], esco
   let semLugar = 0
   for (const l of linhas) {
     const manual = Object.prototype.hasOwnProperty.call(escolhas, l.n)
-    const de = manual ? escolhas[l.n] : l.de
+    const de = manual ? escolhas[l.n] : l.automatica ? l.de : null
     if (de === null || de === undefined || !itens.has(de) || de === l.n) {
       semLugar++
       continue
@@ -373,4 +390,38 @@ export function desfazerEmprestimo(e: EstadoApp, n: number): EstadoApp {
   const antes = { ...e, incidenciaEmprestada: resto }
   const zerada = { ...antes, editalItens: antes.editalItens.map((i) => (i.n === n ? { ...i, incid: undefined, pct: undefined } : i)) }
   return aplicarCriterioDasProvas(zerada, criterioDoPlano(zerada))
+}
+
+// ---------------------------------------------------------------- provas já trazidas com ligação fraca
+
+/** Itens de uma prova aproveitada que entraram por ligação de confiança baixa (nenhuma escolha da pessoa os confirmou). */
+export function ligacoesFracasDaProva(p: ProvaAnterior): number[] {
+  if (!(p.versaoPrompt ?? '').startsWith(VERSAO_REAPROVEITAMENTO)) return []
+  return Object.entries(p.confianca ?? {})
+    .filter(([n, c]) => c < CONFIANCA_AUTOMATICA && (p.contagens[Number(n)] ?? 0) > 0)
+    .map(([n]) => Number(n))
+}
+
+/**
+ * Tira de uma prova aproveitada as ligações fracas: as questões deles saem dos assuntos e passam a “sem classificação”.
+ * A prova continua no plano; as ligações boas e as confirmadas à mão ficam.
+ */
+export function tirarLigacoesFracas(e: EstadoApp, id: string): EstadoApp {
+  const p = provasDoEstado(e).find((x) => x.id === id)
+  if (!p) return e
+  const fracas = new Set(ligacoesFracasDaProva(p))
+  if (!fracas.size) return e
+  const contagens: Record<number, number> = {}
+  let saiu = 0
+  for (const [n, q] of Object.entries(p.contagens)) {
+    if (fracas.has(Number(n))) saiu += q
+    else contagens[Number(n)] = q
+  }
+  if (!Object.keys(contagens).length) return e
+  const confianca = Object.fromEntries(Object.entries(p.confianca ?? {}).filter(([n]) => !fracas.has(Number(n))))
+  const antes = p.semClassificacao ?? { ignoradas: 0, foraEscopo: 0, ambiguas: 0 }
+  const lista = provasDoEstado(e).map((x) => (x.id === id ? { ...x, contagens, confianca, semClassificacao: { ...antes, ignoradas: antes.ignoradas + saiu } } : x))
+  const base = { ...e, provasAnteriores: lista }
+  const depois = aplicarCriterioDasProvas(base, criterioDoPlano(base))
+  return comEvento(depois, { tipo: 'prova-corrigida', titulo: `Ligações fracas tiradas de ${rotuloDaProva(p)}`, detalhe: `${fracas.size} assuntos (${Math.round(saiu)} questões) voltaram para “sem classificação”`, fonte: 'Aproveitar provas', impacto: [] })
 }
