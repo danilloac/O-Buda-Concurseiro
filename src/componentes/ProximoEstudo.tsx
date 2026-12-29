@@ -81,10 +81,15 @@ function useListaDoDia(chave: string): [string[], (nova: string[]) => void] {
   return [lista, gravar]
 }
 
+/** Minutos da etapa que abre agora: numa matéria com raiz e ramos no mesmo item, o relógio começa só com a raiz (os ramos vêm depois). */
+export function minutosDaEtapa(x: ItemFila): number {
+  return x.frente === 'nucleo' && x.partes && x.partes.nucleo > 0 && x.partes.cauda > 0 ? x.partes.nucleo : x.minutos
+}
+
 export function presetDaFila(x: ItemFila, topico?: string): Preset {
   if (x.frente === 'erros') return { alvo: 'erros', minutos: x.minutos, detalhe: x.detalhe }
   if (x.frente === 'revisao') return { alvo: x.materiaId ?? 'revisao', parte: 'revisao', minutos: x.minutos, detalhe: x.topico || x.detalhe, topico: x.topico }
-  return { alvo: x.materiaId, parte: x.frente, minutos: x.minutos, ...(topico ? { topico } : {}) }
+  return { alvo: x.materiaId, parte: x.frente, minutos: minutosDaEtapa(x), ...(topico ? { topico } : {}) }
 }
 
 /** A fila do dia, na ordem do plano de hoje (as mesmas horas da tela Hoje). */
@@ -327,7 +332,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
             Plano de recuperação:{' '}
             {(() => {
-              const et = etapaDoPlano(planoDoItem, x.minutos, minutosFeitosDoPlano(estado, planoDoItem))
+              const et = etapaDoPlano(planoDoItem, minutosDaEtapa(x), minutosFeitosDoPlano(estado, planoDoItem))
               return et ? (
                 <>
                   <b>{et.titulo}</b>, {et.hoje} min{et.continua ? ' (o resto fica para a próxima vez)' : ''}
