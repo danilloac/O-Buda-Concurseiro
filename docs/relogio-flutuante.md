@@ -1,0 +1,5 @@
+# Relógio flutuante do modo foco
+
+- **Dentro do app:** o relógio minimizado (pílula) agora é arrastável (mouse ou dedo). A posição fica em `buda:pilula-pos:v1` e é reajustada se a janela mudar. Arrastada para fora do canto, a pílula deixa de reservar espaço no fim da tela (`reservaFlutuante.ts` ignora `.pilula-foco.solta`).
+- **Fora do app:** botão ⧉ no modo foco abre um Picture-in-Picture (vídeo alimentado por um canvas que desenha o relógio, `flutuarRelogio.ts`). No Android a janela do sistema é pequena e arrastável sobre outros apps.
+- **Limites:** o navegador exige um toque para abrir a janela; abrir sozinha ao minimizar só existe no Chrome de computador (auto-PiP 134+ para vídeo com áudio) e não foi usado aqui. Android e iOS (que não oferece essa janela para canvas) dependem do aparelho; não foi testado em aparelho real. O tempo mostrado vem dos carimbos de hora do relógio do foco, então não atrasa com timers congelados; o desenho na janela pode atualizar com atraso se o sistema suspender a página.
