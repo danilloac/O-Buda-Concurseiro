@@ -2945,3 +2945,9 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .tabela-dpq th, .tabela-dpq td { padding: var(--e1) var(--e2); text-align: left; border-bottom: 1px solid var(--borda, rgba(128,128,128,.25)); vertical-align: top; }
 .tabela-dpq tbody th { font-weight: 600; }
 .tabela-dpq:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Validação das estimativas */
+.selo-validacao { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--borda); color: var(--texto-2); background: var(--superficie); }
+.selo-validacao.ok { color: var(--primaria); border-color: var(--primaria); }
+.tabela-validacao { border-collapse: collapse; margin: 8px 0 12px; }
+.tabela-validacao th, .tabela-validacao td { padding: 4px 12px; border-bottom: 1px solid var(--borda); text-align: left; }
