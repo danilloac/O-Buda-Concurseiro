@@ -27,6 +27,8 @@ interface Props {
   concluir: () => void
   zerar: () => void
   minimizar: () => void
+  /** Janela flutuante fora do app (só onde o navegador deixa). */
+  flutuar?: { aberto: boolean; alternar: () => void }
   notas: () => void
   descartar: () => void
   trocarModo: (m: ModoFoco) => void
@@ -56,7 +58,7 @@ const C = 2 * Math.PI * R
 const texto = (ms: number) => fmtRelogio(ms)
 
 /** Modo foco em tela cheia, sem menus nem gráficos: matéria, assunto, relógio em anel, objetivo, Pausar e Concluir. */
-export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, minimizar, notas, descartar, trocarModo, ajustar, salvarParei, telaAcesa, avisoSistema, ativarAviso }: Props) {
+export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, minimizar, flutuar, notas, descartar, trocarModo, ajustar, salvarParei, telaAcesa, avisoSistema, ativarAviso }: Props) {
   const r = foco.relogio
   const { paleta } = useAparencia()
   const [confirmar, setConfirmar] = useState(false)
@@ -137,9 +139,16 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
           <span aria-hidden="true">‹</span>
         </button>
         <span className="foco-marca">Modo foco</span>
+        <span className="foco-acoes">
+        {flutuar && (
+          <button type="button" className="foco-icone foco-flutuar" onClick={flutuar.alternar} aria-pressed={flutuar.aberto} aria-label={flutuar.aberto ? 'Fechar o relógio flutuante' : 'Relógio flutuante sobre outros apps'} title="Relógio flutuante sobre outros apps">
+            <span aria-hidden="true">⧉</span>
+          </button>
+        )}
         <button type="button" className="foco-icone" onClick={notas} aria-label="Anotações" title="Anotações">
           <IconeNota />
         </button>
+        </span>
       </div>
 
       <div className="foco-meio">
@@ -342,11 +351,73 @@ function Passo({ valor, rotulo, menos, mais, passo }: { valor: number; rotulo: s
   )
 }
 
-/** Pílula do relógio minimizado: aparece em qualquer tela; toque para voltar. */
+const CHAVE_POS = 'buda:pilula-pos:v1'
+type Pos = { x: number; y: number }
+const lerPos = (): Pos | null => {
+  try {
+    const p = JSON.parse(localStorage.getItem(CHAVE_POS) ?? 'null')
+    return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null
+  } catch {
+    return null
+  }
+}
+
+/** Pílula do relógio minimizado: aparece em qualquer tela; toque para voltar, arraste para posicionar (a posição fica guardada). */
 export function PilulaFoco({ foco, abrir }: { foco: TelaFoco; abrir: () => void }) {
   const m = mostrador(foco.relogio)
+  const ref = useRef<HTMLButtonElement>(null)
+  const [pos, setPos] = useState<Pos | null>(lerPos)
+  const arrasto = useRef<{ dx: number; dy: number; x0: number; y0: number; moveu: boolean } | null>(null)
+  const caber = (p: Pos): Pos => {
+    const el = ref.current
+    const w = el?.offsetWidth ?? 120
+    const h = el?.offsetHeight ?? 48
+    return { x: Math.max(8, Math.min(window.innerWidth - w - 8, p.x)), y: Math.max(8, Math.min(window.innerHeight - h - 8, p.y)) }
+  }
+  useEffect(() => {
+    const r = () => setPos((p) => (p ? caber(p) : p))
+    window.addEventListener('resize', r)
+    return () => window.removeEventListener('resize', r)
+  }, [])
   return (
-    <button type="button" className={`pilula-foco${foco.relogio.rodando ? ' rodando' : ''}`} onClick={abrir} aria-label={`Voltar ao modo foco: ${foco.titulo}`}>
+    <button
+      ref={ref}
+      type="button"
+      className={`pilula-foco${foco.relogio.rodando ? ' rodando' : ''}${pos ? ' solta' : ''}`}
+      style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
+      onClick={() => {
+        if (arrasto.current?.moveu) return
+        abrir()
+      }}
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        arrasto.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moveu: false }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const a = arrasto.current
+        if (!a) return
+        if (!a.moveu && Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 6) return
+        a.moveu = true
+        setPos(caber({ x: e.clientX - a.dx, y: e.clientY - a.dy }))
+      }}
+      onPointerUp={() => {
+        if (arrasto.current?.moveu) {
+          setPos((p) => {
+            if (p) localStorage.setItem(CHAVE_POS, JSON.stringify(p))
+            return p
+          })
+          // o clique que vem logo depois do arrasto não deve abrir o foco
+          const a = arrasto.current
+          window.setTimeout(() => {
+            if (arrasto.current === a) arrasto.current = null
+          }, 0)
+        } else arrasto.current = null
+      }}
+      onPointerCancel={() => (arrasto.current = null)}
+      aria-label={`Voltar ao modo foco: ${foco.titulo}`}
+      title="Toque para abrir; arraste para mover"
+    >
       <span className="pf-ponto" aria-hidden="true" />
       <span className="pf-tempo">
         {m.extra ? '+' : ''}

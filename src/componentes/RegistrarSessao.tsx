@@ -14,6 +14,7 @@ import { definirPareiEm, MAX_PAREI_EM, pareiEmDe } from '../dominio/pareiEm'
 import type { EstadoApp, MarcacaoMateria } from '../dominio/tipos'
 import { ConclusaoFoco } from './ConclusaoFoco'
 import { ModoFocoTela, PilulaFoco, type TelaFoco } from './Foco'
+import { abrirFlutuante, aoMudarFlutuante, fecharFlutuante, flutuanteAberto, suportaFlutuar } from './flutuarRelogio'
 import { gravarPrefsFoco, lerPrefsFoco, type PrefsFoco } from './focoPrefs'
 import { IconePlay } from './Icones'
 import { PainelNotas } from './Notas'
@@ -342,7 +343,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'visible') passo()
     }
     document.addEventListener('visibilitychange', voltou)
+    window.addEventListener('buda:tick', passo) // batida do Worker da janela flutuante: não é espaçada em segundo plano
     return () => {
+      window.removeEventListener('buda:tick', passo)
       window.clearInterval(t)
       window.clearTimeout(fim.current)
       document.removeEventListener('visibilitychange', voltou)
@@ -414,9 +417,37 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return true
   }, [])
 
+  const telaRef = useRef<TelaFoco | null>(null)
+  const [flutuando, setFlutuando] = useState(flutuanteAberto())
+  useEffect(() => aoMudarFlutuante(() => setFlutuando(flutuanteAberto())), [])
+  useEffect(() => {
+    if (!foco) fecharFlutuante()
+  }, [foco])
+  const flutuar = suportaFlutuar()
+    ? {
+        aberto: flutuando,
+        alternar: () => {
+          if (flutuanteAberto()) return fecharFlutuante()
+          void abrirFlutuante(() => {
+            const t = telaRef.current
+            const f = focoRef.current
+            if (!t || !f || f.salvando) return null
+            const rel = f.relogio
+            const m = Rel.mostrador(rel)
+            return {
+              tempo: `${m.extra ? '+' : ''}${Rel.fmtRelogio(m.ms)}`,
+              titulo: t.titulo,
+              situacao: !rel.rodando ? 'Pausado' : m.extra ? 'Tempo extra' : 'Estudando',
+              rodando: rel.rodando,
+            }
+          }, tocar).catch(() => setAlerta('Este navegador não abriu a janela flutuante. Toque de novo, com o relógio rodando.'))
+        },
+      }
+    : undefined
   const tela: TelaFoco | null = foco
     ? { ...descreverFoco(estado, foco.preset), relogio: foco.relogio, aviso: alerta, feitoAntes: foco.feitoAntes }
     : null
+  telaRef.current = tela
 
   const ctx = useMemo(() => ({ abrir, iniciar, focoAberto: !!foco, abrirNotas, comDesfazer }), [abrir, iniciar, foco, abrirNotas, comDesfazer])
 
@@ -433,6 +464,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           ativarAviso={() => void pedirAviso().then(setAvisoSistema)}
           tocar={tocar}
           minimizar={minimizar}
+          flutuar={flutuar}
           concluir={concluir}
           zerar={() => {
             setAlerta(null)

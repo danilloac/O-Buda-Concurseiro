@@ -1335,7 +1335,8 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
   padding: calc(var(--e4) + env(safe-area-inset-top)) var(--e4) calc(var(--e4) + env(safe-area-inset-bottom));
   animation: aparecer 0.15s ease-out;
 }
-.foco-topo { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: var(--e2); }
+.foco-acoes { display: flex; justify-content: flex-end; }
+.foco-topo { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: var(--e2); }
 .foco-marca { text-align: center; font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t-lg, 18px); color: var(--texto); }
 .foco-icone {
   width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 0; background: transparent; color: var(--texto); font-size: 30px; line-height: 1;
@@ -2872,3 +2873,7 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 /* Modo foco: Pausar e Concluir dividem a linha sem passar da tela, e descem de linha se faltar espaço */
 .foco-botoes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
 .foco-pausar, .foco-concluir { min-width: 0; white-space: normal; }
+
+/* Relógio minimizado arrastável: touch-action none deixa o dedo arrastar sem rolar a página */
+.pilula-foco { touch-action: none; cursor: grab; user-select: none; }
+.pilula-foco.solta { cursor: grabbing; }

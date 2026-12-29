@@ -28,7 +28,7 @@ export function acompanharReservaFlutuante(): () => void {
   const medir = () => {
     quadro = 0
     const nav = document.querySelector('.nav')
-    const pil = document.querySelector('.pilula-foco')
+    const pil = document.querySelector('.pilula-foco:not(.solta)') // arrastada para outro lugar, já não ocupa o fim da tela
     const pilH = pil ? pil.getBoundingClientRect().height : 0
     const navVisivel = nav && getComputedStyle(nav).display !== 'none'
     if (nav && navVisivel) ajustarRotulosDaBarra(nav)
