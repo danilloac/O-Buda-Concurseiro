@@ -1,28 +1,24 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
+import { somarDias } from '../../dominio/evolucao'
+import { adiarSolicitacao, IMPACTO_DO_NIVEL, marcarIndisponivel, reabrirSolicitacao, solicitacoesDeDados } from '../../dominio/filaDeDados'
 import { centralDe } from '../../dominio/central'
 import { versaoEmVigor, versoesDoEstado } from '../../dominio/centralEdital'
 import { hojeISO } from '../../dominio/datas'
 import { provasDoEstado } from '../../dominio/importacao'
 import { analiseDaIncidencia } from '../../dominio/incidencia'
 import { pendenciasDoTec } from '../../dominio/pendenciasTec'
-import { motivoDeFora, semDadosDaProva } from '../../dominio/provasAnteriores'
+import { motivoDeFora } from '../../dominio/provasAnteriores'
 import { criterioDoPlano } from '../../dominio/incidencia'
 import { VERSAO_PRIORIDADE } from '../../dominio/prioridade'
 import { VERSAO_TENDENCIA } from '../../dominio/tendencia'
 
 const pc = (v: number) => `${Math.round(v * 100)}%`
 
-interface Pendencia {
-  texto: string
-  acao: string
-  para: string
-}
-
 /** O que a Central sabe, de onde vem e o que mais falta para as recomendações deixarem de ser provisórias. */
 export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
-  const { estado } = useEstado()
+  const { estado, atualizar } = useEstado()
   const provas = useMemo(() => provasDoEstado(estado), [estado])
   const analise = useMemo(() => analiseDaIncidencia(estado, hojeISO()), [estado])
   const criterio = criterioDoPlano(estado)
@@ -33,15 +29,10 @@ export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
   const tec = useMemo(() => pendenciasDoTec(estado, hojeISO()), [estado])
   const regras = estado.notaSimulada
 
-  const pendencias: Pendencia[] = []
-  if (!estado.editalItens.length) pendencias.push({ texto: 'Nenhum edital no plano.', acao: 'Importar o edital', para: '/importar' })
-  else if (!ativas.length) pendencias.push({ texto: 'Sem provas anteriores na conta: toda recomendação por incidência é provisória.', acao: 'Adicionar provas', para: 'provas' })
-  else if (analise.cobertura < 0.6) pendencias.push({ texto: `Só ${pc(analise.cobertura)} dos assuntos têm incidência medida: o resto é dividido por igual.`, acao: 'Adicionar mais provas', para: 'provas' })
-  const semDados = ativas.filter((p) => semDadosDaProva(p)).length
-  if (semDados) pendencias.push({ texto: `${semDados} ${semDados === 1 ? 'prova sem' : 'provas sem'} dados da prova (banca, cargo, data): sem eles os pesos não funcionam.`, acao: 'Completar a ficha', para: 'provas' })
-  if (estado.editalItens.length && !registrada) pendencias.push({ texto: 'A versão do edital ainda não está registrada: sem ela, uma retificação não tem com o que ser comparada.', acao: 'Registrar a versão', para: 'editais' })
-  if (!estado.provas.some((p) => p.data)) pendencias.push({ texto: 'O concurso ainda não tem data de prova.', acao: 'Informar a data', para: '/configuracao' })
-  if (!regras) pendencias.push({ texto: 'Sem regras de pontuação do edital: a Nota simulada usa o padrão.', acao: 'Informar as regras', para: '/nota-simulada' })
+  const hoje = hojeISO()
+  const fila = useMemo(() => solicitacoesDeDados(estado, hoje), [estado, hoje])
+  const pendentes = fila.filter((x) => x.status === 'pendente')
+  const guardadas = fila.filter((x) => x.status !== 'pendente')
 
   const vai = (para: string, acao: string) =>
     para.startsWith('/') ? (
@@ -113,18 +104,45 @@ export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
       </section>
 
       <section className="cartao">
-        <h2>O que mais limita as recomendações</h2>
-        {pendencias.length === 0 ? (
+        <h2>O que o Buda precisa saber</h2>
+        <p className="discreto">Em ordem de impacto na decisão. Você pode começar a estudar enquanto isso é resolvido.</p>
+        {pendentes.length === 0 ? (
           <p className="aviso-ok">Edital, provas e regras estão em dia. As recomendações usam dados medidos.</p>
         ) : (
           <ul className="pendencias">
-            {pendencias.map((p) => (
-              <li key={p.texto}>
-                <span>{p.texto}</span>
+            {pendentes.map((p) => (
+              <li key={p.id}>
+                <span>
+                  <b>{p.texto}</b> <span className="chip">{IMPACTO_DO_NIVEL[p.nivel]}</span>
+                  <span className="discreto"> {p.porque} Fonte: {p.fonte}.</span>
+                </span>
                 {vai(p.para, p.acao)}
+                <button type="button" className="botao secundario pequeno" onClick={() => atualizar((x) => adiarSolicitacao(x, p.id, somarDias(hoje, 7)))}>
+                  Adiar 7 dias
+                </button>
+                <button type="button" className="botao secundario pequeno" onClick={() => atualizar((x) => marcarIndisponivel(x, p.id))}>
+                  Não tenho
+                </button>
               </li>
             ))}
           </ul>
+        )}
+        {guardadas.length > 0 && (
+          <details>
+            <summary>{guardadas.length} adiada(s) ou indisponível(is)</summary>
+            <ul className="pendencias">
+              {guardadas.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    {p.texto} <span className="discreto">{p.status === 'adiada' ? `Adiada até ${p.ate?.slice(8)}/${p.ate?.slice(5, 7)}.` : 'Marcada como indisponível.'}</span>
+                  </span>
+                  <button type="button" className="botao secundario pequeno" onClick={() => atualizar((x) => reabrirSolicitacao(x, p.id))}>
+                    Reabrir
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </section>
 

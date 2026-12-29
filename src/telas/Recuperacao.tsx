@@ -4,6 +4,7 @@ import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { somarDias } from '../dominio/evolucao'
+import { SinaisEPrerequisitos } from '../componentes/SinaisEPrerequisitos'
 import { adiarRecuperacao, encerrarRecuperacao, iniciarRecuperacao, recusarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, type PlanoDiagnostico, type PlanoRecuperacao, type Prioridade } from '../dominio/recuperacao'
 import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
@@ -212,6 +213,7 @@ export function Recuperacao() {
         </>
       )}
       <Resultados />
+      <SinaisEPrerequisitos />
     </>
   )
 }

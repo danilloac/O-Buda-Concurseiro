@@ -3,6 +3,8 @@
 declare module 'node:fs' {
   export function readFileSync(caminho: string | URL, codificacao: string): string
   export function writeFileSync(caminho: string, conteudo: string): void
+  export function readdirSync(caminho: string | URL): string[]
+  export function statSync(caminho: string | URL, opcoes?: { throwIfNoEntry?: boolean }): { isDirectory(): boolean } | undefined
   export function mkdirSync(caminho: string, opcoes?: { recursive?: boolean }): void
 }
 declare module 'node:path' {

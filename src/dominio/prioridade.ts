@@ -12,13 +12,14 @@ import type { EstadoApp } from './tipos'
  *  - importância (0 a 1): assunto na Zona de pontos vale 1, os demais 0,5, para o ajuste ser proporcional ao que está em jogo;
  *  - peso (0 a 1): escolhido em Ajustes. O padrão é 0 em todos, então o plano não muda só por esta atualização.
  * Tudo é conta fixa, sem IA, e cada parcela fica guardada para o "Por que esta?" mostrar.
- * O critério de pré-requisitos de conhecimento não existe: o edital não traz a relação entre assuntos.
+ * O critério 'fundamento' (pré-requisitos) só age com relações informadas (Recuperação > Pré-requisitos): sobe o assunto que é base
+ * fraca de assuntos valiosos. Ele só MULTIPLICA o retorno do fundamento; os pontos dos dependentes não são somados aos dele.
  */
 
 /** Versão do cálculo de prioridade por assunto: muda quando a fórmula muda, para auditar recomendações antigas. */
 export const VERSAO_PRIORIDADE = 'prioridade-v3'
 
-export type CriterioId = 'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit'
+export type CriterioId = 'confianca' | 'recorrentes' | 'semEstudar' | 'proximidade' | 'deficit' | 'fundamento'
 
 export interface InfoCriterio {
   id: CriterioId
@@ -32,10 +33,11 @@ export const CRITERIOS: InfoCriterio[] = [
   { id: 'semEstudar', nome: 'Tempo sem estudar', ajuda: 'Sobe quem está parado: 30 dias sem questões valem o máximo; nunca estudado vale a metade.' },
   { id: 'proximidade', nome: 'Proximidade da prova', ajuda: 'Perto da prova (90 dias ou menos), sobe o que está na Zona de pontos.' },
   { id: 'deficit', nome: 'Déficit de tempo no ciclo', ajuda: 'Sobe a matéria que está mais longe do tempo ideal do ciclo.' },
+  { id: 'fundamento', nome: 'Base de assuntos valiosos', ajuda: 'Sobe o assunto fraco que é pré-requisito de assuntos que rendem muitos pontos (precisa das relações em Recuperação). Não soma os pontos deles ao dele.' },
 ]
 
 export type PesosCriterios = Partial<Record<CriterioId, number>>
-export const PESOS_PADRAO: Record<CriterioId, number> = { confianca: 0, recorrentes: 0, semEstudar: 0, proximidade: 0, deficit: 0 }
+export const PESOS_PADRAO: Record<CriterioId, number> = { confianca: 0, recorrentes: 0, semEstudar: 0, proximidade: 0, deficit: 0, fundamento: 0 }
 
 export const pesosDe = (e: Pick<EstadoApp, 'parametros'>): Record<CriterioId, number> => {
   const c = e.parametros.criteriosPrioridade ?? {}
@@ -56,6 +58,8 @@ export interface Situacao {
   deficit: number | null
   /** Está na Zona de pontos (1) ou não (0,5). */
   importancia: number
+  /** Quanto o assunto destrava de ganho de outros (0 a 1); ausente = sem pré-requisitos informados. */
+  fundamento?: number
 }
 
 export interface ParcelaPrioridade {
@@ -89,6 +93,7 @@ export function fatorDePrioridade(pesos: Record<CriterioId, number>, s: Situacao
     semEstudar: s.dominio.ultimo ? Math.min(1, diasEntre(s.dominio.ultimo, hoje) / 30) : 0.5,
     proximidade: diasProva === null ? 0 : 1 - Math.min(1, diasProva / 90),
     deficit: s.deficit ?? 0,
+    fundamento: s.fundamento ?? 0,
   }
   const parcelas: ParcelaPrioridade[] = []
   let fator = 1
