@@ -56,3 +56,55 @@ describe('Leitura do Tec no app', () => {
     expect(r.estado).toEqual(estadoInicial())
   })
 })
+
+describe('Leitura do Tec com lançamentos manuais', () => {
+  const manual = (e: ReturnType<typeof estadoInicial>, id: string, topico: string, resolvidas: number, acertos: number, extra = {}) => ({
+    ...e,
+    log: [...e.log, { id, data: '2026-11-27', materiaId: 'banco-dados', topico, resolvidas, acertos, obs: '', ...extra }],
+  })
+  const lei = (lote: string, r: number, a: number, topico = 'Oracle'): LeituraTec => ({ lote, leitura: '2026-11-27', questoes: [['Banco de Dados', topico, r, a]] })
+
+  it('não duplica o que foi lançado à mão', () => {
+    const base = estadoInicial()
+    const e = manual(base, 'qabc', 'Oracle', 6, 4)
+    const { estado, resumo } = aplicarLeituraTec(e, lei('a', 10, 7))
+    expect(resumo).toMatchObject({ questoes: 1, resolvidas: 4, acertos: 3, descontadas: 6 })
+    expect(totais(estado.log).resolvidas).toBe(totais(base.log).resolvidas + 10)
+  })
+
+  it('não desconta a mesma linha duas vezes', () => {
+    const e = manual(estadoInicial(), 'qabc', 'Oracle', 6, 4)
+    const um = aplicarLeituraTec(e, lei('a', 6, 4)).estado
+    expect(totais(um.log).resolvidas).toBe(totais(e.log).resolvidas)
+    const dois = aplicarLeituraTec(um, lei('b', 3, 2)).estado
+    expect(totais(dois.log).resolvidas).toBe(totais(e.log).resolvidas + 3)
+  })
+
+  it('desconta aos poucos quando o Tec trouxe menos', () => {
+    const e = manual(estadoInicial(), 'qabc', 'Oracle', 6, 4)
+    const um = aplicarLeituraTec(e, lei('a', 2, 1)).estado
+    expect(totais(um.log).resolvidas).toBe(totais(e.log).resolvidas)
+    const dois = aplicarLeituraTec(um, lei('b', 10, 7)).estado
+    expect(totais(dois.log).resolvidas).toBe(totais(e.log).resolvidas + 6)
+  })
+
+  it('acha o lançamento pela matéria quando o tópico tem outro nome', () => {
+    const e = manual(estadoInicial(), 'qabc', '', 5, 3)
+    const { estado, resumo } = aplicarLeituraTec(e, lei('a', 8, 5))
+    expect(resumo).toMatchObject({ resolvidas: 3, descontadas: 5 })
+    expect(totais(estado.log).resolvidas).toBe(totais(e.log).resolvidas + 3)
+  })
+
+  it('respeita "feito fora do Tec" e não mexe no histórico antigo', () => {
+    const e = manual(estadoInicial(), 'qfora', 'Oracle', 6, 4, { foraDoTec: true })
+    const { resumo } = aplicarLeituraTec(e, lei('a', 6, 4))
+    expect(resumo).toMatchObject({ resolvidas: 6 })
+    expect(resumo.descontadas).toBeUndefined()
+  })
+
+  it('a base do Tec guarda o total real, com o lançado à mão', () => {
+    const e = { ...manual(estadoInicial(), 'qabc', 'Oracle', 6, 4), tecBase: { 'banco-dados|oracle': [10, 5] as [number, number] } }
+    const { estado } = aplicarLeituraTec(e, lei('a', 6, 4))
+    expect(estado.tecBase!['banco-dados|oracle']).toEqual([14, 7])
+  })
+})

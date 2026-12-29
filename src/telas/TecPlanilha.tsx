@@ -99,6 +99,7 @@ export function TecPlanilha() {
   const novas = previa.filter((p) => p.novas > 0)
   const totalNovas = novas.reduce((s, p) => s + p.novas, 0)
   const totalAcertos = novas.reduce((s, p) => s + p.novosAcertos, 0)
+  const totalDescontadas = previa.reduce((s, p) => s + (p.descontadas ? p.descontadas[0] + p.descontadas[1] : 0), 0)
   const nomeMateria = (id: string) => (id.startsWith(`${ID_NOVA}:`) ? id.slice(ID_NOVA.length + 1) : (estado.materias.find((m) => m.id === id)?.nome ?? id))
   const visiveis = todos ? previa : novas
 
@@ -445,6 +446,11 @@ export function TecPlanilha() {
 
           <section className="cartao formulario">
             <h2>3. Prévia</h2>
+            {totalDescontadas > 0 && (
+              <p className="discreto">
+                {totalDescontadas} {totalDescontadas === 1 ? 'questão' : 'questões'} já {totalDescontadas === 1 ? 'estava lançada' : 'estavam lançadas'} por você em Registrar e {totalDescontadas === 1 ? 'não entra' : 'não entram'} de novo.
+              </p>
+            )}
             <div className="tec-resumo">
               <span>
                 <b>{totalNovas}</b>

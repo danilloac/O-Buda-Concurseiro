@@ -212,3 +212,23 @@ describe('planilha depois de zerar as questões', () => {
     expect(logAtrasDaBase(r2)).toBe(false)
   })
 })
+
+describe('Planilha do Tec com lançamentos manuais', () => {
+  it('não lança de novo o que foi lançado à mão e marca o desconto', async () => {
+    const { estadoInicial } = await import('../dados/inicial')
+    const { previaPlanilha, aplicarPlanilha } = await import('./tecPlanilha')
+    const e0 = estadoInicial()
+    const e = {
+      ...e0,
+      tecBase: { 'banco-dados|oracle': [10, 5] as [number, number] },
+      log: [...e0.log, { id: 'qabc', data: '2026-12-01', materiaId: 'banco-dados', topico: 'Oracle', resolvidas: 6, acertos: 4, obs: '' }],
+    }
+    const previa = previaPlanilha(e, [{ materia: 'Banco de Dados', topico: 'Oracle', acertos: 14, erros: 7 }], { 'Banco de Dados': 'banco-dados' })
+    expect(previa[0]).toMatchObject({ novas: 0, descontadas: [4, 2] })
+    const { estado } = aplicarPlanilha(e, previa, { data: '2026-12-02', modo: 'diferenca' })
+    expect(estado.log.find((l) => l.id === 'qabc')!.descontadoTec).toEqual([4, 2])
+    expect(estado.tecBase!['banco-dados|oracle']).toEqual([14, 7])
+    const de_novo = previaPlanilha(estado, [{ materia: 'Banco de Dados', topico: 'Oracle', acertos: 16, erros: 8 }], { 'Banco de Dados': 'banco-dados' })
+    expect(de_novo[0]).toMatchObject({ novas: 3 })
+  })
+})
