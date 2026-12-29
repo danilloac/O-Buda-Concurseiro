@@ -187,7 +187,7 @@ describe('Diário do ciclo', () => {
     const antes = planoDoDia(estado, 3).materias.find((m) => m.materia.nome === 'Redes')!
     const id = antes.materia.id
     const marc = estado.giro.marcacoes[id] ?? { nucleo: 0, cauda: 0, revisao: 0 }
-    for (const extra of [0, 10]) {
+    for (const extra of [0, 10, antes.cauda + 5]) {
       const feito = antes.nucleo + extra
       const depois: EstadoApp = {
         ...estado,
