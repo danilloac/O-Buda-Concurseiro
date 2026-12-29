@@ -313,3 +313,24 @@ describe('DPQ 14: prompts sem API de IA e sem inventar', () => {
     expect(p).toMatch(/SEM ITEM/)
   })
 })
+
+describe('DPQ: questões sem item do edital (lista do Danillo)', () => {
+  const ficha: ProvaAnterior = { id: 'f', concurso: 'TRT 4 2024', orgao: 'TRT 4', cargo: 'Analista', banca: 'FCC', data: '2024-05-05', total: 100, anuladas: 0, fonte: 't', contagens: { 1: 40, 2: 40 } }
+  const e = { editalItens: [{ n: 1, bloco: 'G', materiaId: 'a', item: 'x', edital: '' }, { n: 2, bloco: 'G', materiaId: 'b', item: 'y', edital: '' }], materias: [{ id: 'a', nome: 'Alfa' }, { id: 'b', nome: 'Beta' }] } as never
+  const completa = (p: ProvaAnterior) => {
+    const d = provaParaDpq(e, p, 'todos')
+    return calcularDpq(entrada({ provas: [d], livres: [{ id: 'a', nome: 'Alfa' }, { id: 'b', nome: 'Beta' }], materias: [{ id: 'a', nome: 'Alfa' }, { id: 'b', nome: 'Beta' }], total: 10 })).provas[0].usada
+  }
+  it('20 sem item pendentes e sem nome: prova fica incompleta (não entra)', () => {
+    expect(completa(ficha)).toBe(false)
+  })
+  it('marcadas "Não está no meu edital": prova completa e entra', () => {
+    expect(completa({ ...ficha, semClassificacao: { ignoradas: 0, foraEscopo: 20, ambiguas: 0 } })).toBe(true)
+  })
+  it('aceitas como não identificadas: prova entra (resolvido pela pessoa)', () => {
+    expect(completa({ ...ficha, semNomeAceito: true })).toBe(true)
+  })
+  it('pendentes COM nome de matéria conhecida contam na matéria e a prova entra', () => {
+    expect(completa({ ...ficha, naoMapeadas: [{ materia: 'Alfa', assunto: 'x', questoes: 20 }] })).toBe(true)
+  })
+})
