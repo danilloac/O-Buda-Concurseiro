@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../../dados/Estado'
 import { hojeISO } from '../../dominio/datas'
+import { provasDoEstado } from '../../dominio/importacao'
+import { rotuloDaProva } from '../../dominio/provasAnteriores'
 import { indiceDoEdital, promptDeReanalise } from '../../dominio/centralProvas'
 import {
   aceitarSemNome, assuntosNaoMapeados, desfazerAssunto, desfazerIgnorar, ignorarRestantes, lerRespostaAssuntos, promptDeAssuntos,
@@ -22,6 +24,7 @@ export function QuestoesSemItem() {
   const resumo = useMemo(() => resumoNaoMapeadas(estado), [estado])
   const indice = useMemo(() => indiceDoEdital(estado), [estado])
   const lembradas = Object.entries(estado.decisoesAssuntos ?? {})
+  const aceitasSemNome = provasDoEstado(estado).filter((p) => p.semNomeAceito)
   const [escolhas, setEscolhas] = useState<Record<string, string>>({})
   const [resposta, setResposta] = useState('')
   const [lido, setLido] = useState<ReturnType<typeof lerRespostaAssuntos> | null>(null)
@@ -30,7 +33,7 @@ export function QuestoesSemItem() {
   const { copiar, estado: copia } = useCopiar()
   const [copiaReanalise, setCopiaReanalise] = useState('')
 
-  if (!grupos.length && !semNome.length && !lembradas.length && !resumo.ignoradas) return null
+  if (!grupos.length && !semNome.length && !lembradas.length && !resumo.ignoradas && !aceitasSemNome.length) return null
 
   const materias = [...new Set(indice.itens.map((x) => x.materia))]
   const decisaoDe = (v: string): DecisaoDeAssunto | null => {
@@ -161,6 +164,20 @@ export function QuestoesSemItem() {
               <li key={chave}>
                 <span><b>{chave}</b> → {nomeItem(d)}</span>
                 <button className="botao secundario pequeno" onClick={() => { atualizar((e) => desfazerAssunto(e, chave).estado); setAviso('Escolha desfeita: o assunto voltou para a lista.') }}>Desfazer</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {aceitasSemNome.length > 0 && (
+        <details>
+          <summary>{aceitasSemNome.length} {aceitasSemNome.length === 1 ? 'prova aceita' : 'provas aceitas'} como não identificadas</summary>
+          <ul className="lista-ligacoes">
+            {aceitasSemNome.map((p) => (
+              <li key={p.id}>
+                <span>{rotuloDaProva(p)}</span>
+                <button className="botao secundario pequeno" onClick={() => atualizar((e) => aceitarSemNome(e, p.id, false))}>Desfazer</button>
               </li>
             ))}
           </ul>

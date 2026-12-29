@@ -8,7 +8,9 @@ import {
   promptDeAssuntos, provasSemNome, resolverAssuntos, resumoNaoMapeadas, chaveDoAssunto,
 } from './naoMapeadas'
 import { aproveitarProvas } from './reaproveitarProvas'
-import { fichaVazia, type ProvaAnterior } from './provasAnteriores'
+import { fichaVazia, oportunidadesDaProva, type ProvaAnterior } from './provasAnteriores'
+import { coberturaDaProva, situacaoDaClassificacao, textoDaCobertura } from './validacaoProva'
+import { solicitacoesDeDados } from './filaDeDados'
 import type { EstadoApp } from './tipos'
 
 function plano(id = 'a'): EstadoApp {
@@ -180,5 +182,58 @@ describe('aproveitar de outro plano mantém o nome do que ficou sem lugar', () =
     const lista = assuntosNaoMapeados(r.estado)
     expect(lista.map((x) => [x.assunto, x.questoes])).toEqual([['Ato administrativo e poder de polícia', 4]])
     expect(provasSemNome(r.estado)).toEqual([])
+  })
+})
+
+describe('o aviso de prova incompleta some quando nada fica pendente', () => {
+  const incompleta = (e: EstadoApp) => e.provasAnteriores!.some((p) => situacaoDaClassificacao(p).estado === 'incompleta')
+
+  it('sem classificação pendente, a prova está incompleta; resolver tudo tira o aviso e desfazer traz de volta', () => {
+    const e0 = importar(plano(), PROVA_A)
+    expect(incompleta(e0)).toBe(true)
+    // um assunto fora do edital, os outros ligados: nada pendente
+    const resolvido = resolverAssuntos(e0, {
+      [chaveDoAssunto('Improbidade administrativa')]: { tipo: 'fora', em: '2026-12-29' },
+      [chaveDoAssunto('Cloud computing')]: { tipo: 'ligar', n: 3, textoItem: '', em: '2026-12-29' },
+      [chaveDoAssunto('Lei de licitações')]: { tipo: 'fora', em: '2026-12-29' },
+    }).estado
+    expect(incompleta(resolvido)).toBe(false)
+    const c = coberturaDaProva(resolvido.provasAnteriores![0])
+    expect(c.pendentes).toBe(0)
+    expect(c.aceitas).toBe(6)
+    expect(textoDaCobertura(c)).toContain('aceitas sem item')
+    const volta = desfazerAssunto(resolvido, chaveDoAssunto('Improbidade administrativa')).estado
+    expect(incompleta(volta)).toBe(true)
+  })
+
+  it('ignorar todos tira o aviso, mas a cobertura real e a confiança seguem as mesmas', () => {
+    const e0 = importar(plano(), PROVA_A)
+    const antes = e0.provasAnteriores![0]
+    const r = ignorarRestantes(e0).estado
+    const p = r.provasAnteriores![0]
+    expect(incompleta(r)).toBe(false)
+    expect(coberturaDaProva(p).proporcao).toBe(coberturaDaProva(antes).proporcao)
+    expect(coberturaDaProva(p).classificadas).toBe(12)
+    expect(oportunidadesDaProva(p)).toEqual(oportunidadesDaProva(antes))
+    expect(incompleta(desfazerIgnorar(r).estado)).toBe(true)
+  })
+
+  it('prova só em parte pendente continua avisando, com o número que falta', () => {
+    const e0 = importar(plano(), PROVA_A)
+    const r = resolverAssuntos(e0, { [chaveDoAssunto('Improbidade administrativa')]: { tipo: 'fora', em: '2026-12-29' } }).estado
+    const s = situacaoDaClassificacao(r.provasAnteriores![0])
+    expect(s.estado).toBe('incompleta')
+    expect(s.motivos[0]).toContain('5 de 20')
+    expect(s.motivos[0]).toContain('3 aceitas sem item')
+  })
+
+  it('prova antiga já aceita não precisa aceitar de novo; desfazer traz o aviso', () => {
+    const antiga: ProvaAnterior = { id: 'p1', concurso: 'TRT 18', orgao: '', cargo: 'TI', banca: 'FCC', data: '2023-02-12', total: 60, anuladas: 0, fonte: 'planilha', contagens: { 1: 30, 2: 23 }, semNomeAceito: true }
+    const e = { ...plano(), provasAnteriores: [antiga] }
+    expect(situacaoDaClassificacao(antiga).estado).toBe('completa')
+    expect(coberturaDaProva(antiga)).toMatchObject({ aceitas: 7, pendentes: 0, classificadas: 53 })
+    expect(situacaoDaClassificacao(aceitarSemNome(e, 'p1', false).provasAnteriores![0]).estado).toBe('incompleta')
+    expect(solicitacoesDeDados(e, '2026-12-29').some((x) => x.id === 'reanalise')).toBe(false)
+    expect(solicitacoesDeDados(aceitarSemNome(e, 'p1', false), '2026-12-29').some((x) => x.id === 'reanalise')).toBe(true)
   })
 })
