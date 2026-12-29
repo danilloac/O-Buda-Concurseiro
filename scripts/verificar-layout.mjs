@@ -48,7 +48,7 @@ const LARGURAS = args['so-deitado'] ? [] : lista(args.larguras, Number) ?? (comp
 const FONTES = lista(args.fontes, Number) ?? (completa ? [100, 130, 200] : [100, 200])
 const ESTADOS_TODOS = [
   'padrao', 'foco-rodando', 'foco-pausado', 'foco-mesma-materia', 'recuperacao', 'dois-concursos', 'plano-em-espera', 'dia-sem-tempo',
-  'vazio', 'nomes-longos',
+  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos',
 ]
 const ESTADOS = lista(args.estados, String) ?? (completa ? ESTADOS_TODOS : ['padrao', 'foco-rodando', 'nomes-longos', 'vazio'])
 const COM_CLIQUES = !args['sem-cliques']
@@ -125,7 +125,23 @@ async function montarSementes(page) {
         e.materias = []
         e.giro = { ...e.giro, marcacoes: {}, sessoes: [] }
       }
-      out[nome] = { estado: cof ?? cofre(e), foco: foco ? JSON.stringify(foco) : null }
+      let extra = null
+      if (nome.startsWith('cartoes-novos')) {
+        // "Baixa energia hoje" ligada, duração da prova preenchida e simulados com resultado oficial (Previsto × resultado).
+        extra = { 'buda:baixa-energia': hoje }
+        if (nome.endsWith('longos')) e.materias = e.materias.map((m, i) => (i % 2 === 0 ? { ...m, nome: `${m.nome} — ${longo}` } : m))
+        const { alterarRegras } = await import('/src/dominio/notaSimulada.ts')
+        Object.assign(e, alterarRegras(e, { duracaoMin: 270 }))
+        e.materias = e.materias.map((m) => ({ ...m, questoesProva: m.questoesProva ?? 10 })) // a projeção só compara matérias com questões na prova
+        // Log de hoje: a projeção usa só o período recente.
+        e.log = [...e.log, ...e.materias.map((m, i) => ({ ...(e.log[0] ?? {}), id: `vl${i}`, data: hoje, materiaId: m.id, resolvidas: 20, acertos: 12 }))]
+        const linhas = e.materias.map((m) => ({ materiaId: m.id, peso: 1, questoes: 5, certas: 3 }))
+        e.simulados = [
+          { id: 's1', data: hoje, nome: `Simulado ${nome.endsWith('longos') ? longo : 'de teste'}`, banca: 'FCC', tempoMin: 200, linhas },
+          { id: 's2', data: hoje, nome: 'Prova real', banca: 'FCC', tempoMin: 270, linhas, oficial: { concurso: e.provas[0]?.nome ?? 'TRT 8', nota: 62.5, anuladas: 2 } },
+        ]
+      }
+      out[nome] = { estado: cof ?? cofre(e), foco: foco ? JSON.stringify(foco) : null, extra }
     }
     return out
   }, ESTADOS)
@@ -375,6 +391,13 @@ function rotearFonte(contexto, fonte) {
   })
 }
 
+const CONFIRMAR_NOVOS = [
+  { rota: '/', texto: 'Baixa energia hoje' },
+  { rota: '/nota-simulada', texto: 'Tempo durante a prova' },
+  { rota: '/simulados', texto: 'Previsto × resultado' },
+]
+const CONFIRMAR = { 'cartoes-novos': CONFIRMAR_NOVOS, 'cartoes-novos-longos': CONFIRMAR_NOVOS }
+
 const TEXTO_PERIGOSO = /apagar|excluir|zerar|remover|fechar ciclo|sair|limpar|descartar|deletar|restaurar|recome|substituir|desfazer|cancelar plano|encerrar/i
 
 async function rodarCenario(browser, sementes, estado, largura, altura, fonte, rotas, vistos, stats) {
@@ -382,15 +405,16 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
   await rotearFonte(contexto, fonte)
   const s = sementes[estado]
   await contexto.addInitScript(
-    ({ estado: est, foco }) => {
+    ({ estado: est, foco, extra }) => {
       if (sessionStorage.getItem('vl')) return
       sessionStorage.setItem('vl', '1')
       localStorage.clear()
       localStorage.setItem('buda:estado:v1', est)
       localStorage.setItem('buda:tour:v1', '1')
       if (foco) localStorage.setItem('buda:foco:v1', foco)
+      for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v)
     },
-    { estado: s.estado, foco: s.foco },
+    { estado: s.estado, foco: s.foco, extra: s.extra },
   )
   const page = await contexto.newPage()
   page.on('dialog', (d) => d.dismiss().catch(() => {}))
@@ -403,6 +427,12 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
     await page.waitForTimeout(250)
     await verificarPagina(page, vistos, ctx, '')
     stats.paginas++
+    for (const c of CONFIRMAR[estado] ?? []) {
+      if (c.rota !== rota) continue
+      const achou = await page.evaluate((t) => document.body.innerText.includes(t), c.texto)
+      stats.confirmados.push(`${achou ? 'ok' : 'AUSENTE'}: “${c.texto}” em ${rota} (${estado}, ${largura}px)`)
+      if (!achou) vistos.set(`ausente|${rota}|${c.texto}|${largura}`, { rota, tipo: 'cartao-ausente', onde: c.texto, texto: '', detalhe: 'o estado de teste não faz o cartão aparecer', cenarios: [`${estado} · ${largura}px`], total: 1 })
+    }
     if (!COM_CLIQUES) continue
     // Abre folhas, janelas e menus: clica em cada botão (um por vez) e confere de novo.
     const alvos = await page.evaluate((perigo) => {
@@ -459,7 +489,7 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
 const servidor = await subirServidor()
 const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const vistos = new Map()
-const stats = { paginas: 0, cliques: 0, errosJs: [] }
+const stats = { paginas: 0, cliques: 0, errosJs: [], confirmados: [] }
 const inicio = Date.now()
 try {
   const pagina0 = await (await navegador.newContext()).newPage()
@@ -490,6 +520,7 @@ for (const [tipo, arr] of Object.entries(porTipo)) {
 }
 const resumo = `Varredura de layout: ${stats.paginas} telas e ${stats.cliques} aberturas em ${Math.round((Date.now() - inicio) / 1000)} s. Problemas: ${achados.length}.`
 console.log(resumo + linhas.join('\n'))
+if (stats.confirmados.length) console.log('\nCartões conferidos:\n' + [...new Set(stats.confirmados)].join('\n'))
 if (stats.errosJs.length) console.log('\nErros de JavaScript na página:\n' + stats.errosJs.join('\n'))
 if (args.json) writeFileSync(String(args.json), JSON.stringify(achados, null, 1))
 process.exit(achados.length ? 1 : 0)
