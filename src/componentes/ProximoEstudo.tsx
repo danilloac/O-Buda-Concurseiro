@@ -38,8 +38,8 @@ import {
   lerTempoDigitado,
   motivoSemSessao,
   objetivoDaSessao,
-  porQueDoItem,
   resumoDoPorQue,
+  calculoResumido,
   sessaoNoTempo,
   segundosPorQuestaoReal,
   retomadaDoItem,
@@ -376,7 +376,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         )}
         {x.frente !== 'erros' && <ParouEm materiaId={x.materiaId} />}
         <TemposDoItem x={x} linhas={linhas} className="proximo-tempos" />
-        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={resumoDoPorQue(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} detalhes={porQueDoItem(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} />
+        <PorQue aberto={porQueAberto} alternar={() => setPorQueAberto((v) => !v)} motivos={resumoDoPorQue(x, linhas, fase, ritmos, prioridades, assuntos, planos, reta)} detalhes={calculoResumido(x, linhas, prioridades, assuntos)} />
         <ObjetivoDaSessaoCaixa aberto={objetivoAberto} alternar={() => setObjetivoAberto((v) => !v)} o={objetivo} />
         </div>
       </div>

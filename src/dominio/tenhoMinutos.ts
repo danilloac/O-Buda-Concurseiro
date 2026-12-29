@@ -6,6 +6,7 @@ import { chavePlano, type PlanoRecuperacao } from './recuperacao'
 import { assuntoSugerido, rotuloDoAssunto, type Assunto, type AssuntosDaMateria } from './dominioAssunto'
 import { faixaDaParte, metaEmDestaque, ROTULO_META, type FaseDoGiro, type LinhaGiro } from './giro'
 import type { RitmoMateria } from './ritmoMaterias'
+import { ganhoProvavel } from './ganhoProvavel'
 import { textoParada } from './ritmoMaterias'
 import { cortarItem, type ItemFila } from './sessoes'
 
@@ -127,6 +128,29 @@ export function resumoDoPorQue(x: ItemFila, linhas: LinhaGiro[], fase: FaseDoGir
   if (r?.parada) out.push(r.dias === null ? 'Você ainda não estudou esta matéria.' : `Está ${textoParada(r)}.`)
   else if (out.length < 3) out.push(fase === 'minimo' ? 'É a próxima na ordem do ciclo.' : 'Todas as matérias já bateram o mínimo da semana.')
   return out.slice(0, 4)
+}
+
+/**
+ * Cálculo em poucas linhas (o que abre em "Ver o cálculo"): ganho por hora e ganho provável, em números redondos.
+ * O texto completo continua em porQueDoItem; a conta não muda.
+ */
+export function calculoResumido(x: ItemFila, linhas: LinhaGiro[], prioridades?: Map<string, PrioridadeMateria>, assuntos?: Map<string, AssuntosDaMateria>): string[] {
+  if (x.frente === 'erros' || x.frente === 'revisao') return []
+  const l = linhas.find((y) => y.materia.id === x.materiaId)
+  const id = x.materiaId ?? ''
+  const pr = prioridades?.get(id)
+  if (!l || !pr || pr.foraDaProva) return []
+  const parte = x.frente === 'cauda' || x.frente === 'nucleo' ? x.frente : undefined
+  const a = parte ? assuntoSugerido(assuntos?.get(id), l.materia.temCauda ? parte : undefined) : null
+  const base = a && a.ganho > 0.0005 ? { ganho: a.ganho, porHora: a.porHora, horas: a.horasAteReavaliar, captura: a.captura, de: 'do assunto' } : { ganho: pr.ganho, porHora: pr.porHora, horas: pr.horas, captura: pr.captura, de: 'da matéria' }
+  if (base.ganho <= 0.0005) return ['Já está na meta de acerto: pouco a ganhar aqui.']
+  const n = (v: number, c = 2) => v.toFixed(c).replace('.', ',')
+  const g = ganhoProvavel(base.ganho, base.captura)
+  return [
+    `Chegar à meta vale cerca de ${n(base.ganho)} ponto na nota, em ${n(base.horas, 1)} h: ${n(base.porHora)} ponto por hora ${base.de}.`,
+    `O ganho provável é menor: cerca de ${n(g.valor)} ponto${base.captura.origem === 'observada' ? '' : ' (taxa ainda provisória)'}.`,
+    'É estimativa, não garantia.',
+  ]
 }
 
 /** A recomendação de uma matéria é provisória quando há poucas questões registradas. */
