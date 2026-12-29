@@ -11,6 +11,8 @@ import {
   corrigirClassificacao,
   excluirProva,
   retirarTodasAsProvas,
+  desfazerRetiradaDeProvas,
+  retiradaDesfazivel,
   resumoDeRetirarTodas,
   incorporarProva,
   previaDaProva,
@@ -189,6 +191,41 @@ describe('gerenciar provas', () => {
     expect(r.editalItens.every((i) => i.incid === undefined)).toBe(true)
     expect(r.log).toEqual(com.log)
     expect(retirarTodasAsProvas(r, HOJE).impacto.semMudanca).toBe(true)
+  })
+
+  it('desfaz a retirada: tudo como estava, sem apagar o que veio depois, e só por 7 dias', () => {
+    const { e } = plano()
+    const com = incorporarProva(e, nova(e), { hoje: HOJE }).estado
+    const fora = retirarTodasAsProvas(com, HOJE).estado
+    expect(retiradaDesfazivel(fora, HOJE)).not.toBeNull()
+    // nada adicionado depois: volta igual
+    const volta = desfazerRetiradaDeProvas(fora, HOJE).estado
+    expect(provasDoEstado(volta)).toEqual(provasDoEstado(com))
+    expect(volta.editalItens).toEqual(com.editalItens)
+    expect(volta.ultimaRetiradaDeProvas).toBeUndefined()
+    // prova nova depois da retirada: fica, e a devolvida entra junto (sem colidir ids)
+    const outra = previaDaProva(fora, { ...ficha(), concurso: 'Outro concurso', data: '2022-05-01' }, 'ALFA (2)\nbeta (1)', 'colada')
+    const novaProva = provaDaPrevia(fora, outra, {}, HOJE)!
+    const depois = incorporarProva(fora, novaProva, { hoje: HOJE }).estado
+    const mix = desfazerRetiradaDeProvas(depois, HOJE).estado
+    const ids = provasDoEstado(mix).map((p) => p.id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(2)
+    // depois de 7 dias não desfaz mais
+    expect(retiradaDesfazivel(fora, '2027-01-10')).toBeNull()
+    expect(desfazerRetiradaDeProvas(fora, '2027-01-10').impacto.semMudanca).toBe(true)
+    // refeito sobre outro estado (sincronia) dá o mesmo resultado
+    expect(provasDoEstado(desfazerRetiradaDeProvas({ ...fora, log: [] }, HOJE).estado)).toHaveLength(1)
+  })
+
+  it('desfaz a retirada em estado antigo (só incidência nos itens, sem lista de provas)', () => {
+    const { e } = plano()
+    const antigo: EstadoApp = { ...e, provasAnteriores: undefined, editalItens: e.editalItens.map((i, k) => (k < 2 ? { ...i, incid: 4, pct: 0.5 } : i)) }
+    const fora = retirarTodasAsProvas(antigo, HOJE).estado
+    expect(provasDoEstado(fora)).toHaveLength(0)
+    const volta = desfazerRetiradaDeProvas(fora, HOJE).estado
+    expect(volta.provasAnteriores).toBeUndefined()
+    expect(volta.editalItens.map((i) => [i.incid, i.pct])).toEqual(antigo.editalItens.map((i) => [i.incid, i.pct]))
   })
 
   it('compara duas provas pela parte de cada uma', () => {

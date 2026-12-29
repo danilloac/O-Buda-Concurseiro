@@ -28,6 +28,7 @@ import {
   textoParaArvore,
   tirarProvaDoRascunho,
   tirarTodasAsProvasDoRascunho,
+  devolverProvasAoRascunho,
   trechoAPartirDe,
   zerarContagensDoRascunho,
   type Contagem,
@@ -905,6 +906,7 @@ function PassoIncidencia({
   verPontos: (origem: string) => void
 }) {
   const [aviso, setAviso] = useState('')
+  const [retiradas, setRetiradas] = useState<NonNullable<Rascunho['provas']>>([])
   const [erro, setErro] = useState('')
   const [tipo, setTipo] = useState<TipoPrompt>('provas')
   const [resposta, setResposta] = useState('')
@@ -1042,14 +1044,19 @@ function PassoIncidencia({
         </section>
       </div>
 
-      {((r.provas?.length ?? 0) > 0 || noPlano.length > 0) && (
+      {((r.provas?.length ?? 0) > 0 || noPlano.length > 0 || retiradas.length > 0) && (
         <section className="cartao formulario">
           <div className="secao-titulo">
             <h2>Provas anteriores ({(r.provas ?? []).length})</h2>
+            {retiradas.length > 0 && (
+              <button className="botao secundario pequeno" onClick={() => (mudarR(devolverProvasAoRascunho(r, retiradas)), setRetiradas([]))} title="Devolve as provas retiradas enquanto você estiver neste passo">
+                Desfazer ({retiradas.length})
+              </button>
+            )}
             {(r.provas ?? []).length > 1 && (
               <button
                 className="botao perigo pequeno"
-                onClick={() => window.confirm(`Retirar as ${(r.provas ?? []).length} provas deste rascunho? As questões delas saem da incidência dos itens.`) && mudarR(tirarTodasAsProvasDoRascunho(r))}
+                onClick={() => window.confirm(`Retirar as ${(r.provas ?? []).length} provas deste rascunho? As questões delas saem da incidência dos itens.`) && (setRetiradas(r.provas ?? []), mudarR(tirarTodasAsProvasDoRascunho(r)))}
               >
                 Retirar todas
               </button>

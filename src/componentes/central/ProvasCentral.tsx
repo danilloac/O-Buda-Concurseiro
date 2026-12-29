@@ -10,14 +10,16 @@ import {
   corrigirClassificacao,
   corrigirFicha,
   excluirProva,
+  desfazerRetiradaDeProvas,
   resumoDeRetirarTodas,
+  retiradaDesfazivel,
   retirarTodasAsProvas,
   pares,
   promptDeReanalise,
   previaDoReprocesso,
 } from '../../dominio/centralProvas'
 import type { ImpactoDaAtualizacao } from '../../dominio/central'
-import { hojeISO } from '../../dominio/datas'
+import { dataCurta, hojeISO } from '../../dominio/datas'
 import { provasDoEstado } from '../../dominio/importacao'
 import { criterioDoPlano } from '../../dominio/incidencia'
 import { provasQuePrecisamDeCorrecao, situacaoDaClassificacao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
@@ -83,6 +85,23 @@ export function ProvasCentral() {
         {provas.length === 0 && <p className="vazio-texto">Nenhuma prova cadastrada. Sem provas, as recomendações por incidência ficam provisórias e nada é estimado por conta própria.</p>}
       </section>
 
+      {retiradaDesfazivel(estado, hoje) && !retirando && (
+        <section className="cartao" role="status">
+          <h3>Provas retiradas: {estado.ultimaRetiradaDeProvas?.resumo}</h3>
+          <p className="discreto">
+            Dá para desfazer até {dataCurta(estado.ultimaRetiradaDeProvas?.ate ?? hoje)}. As provas voltam com as fichas, as contagens e a incidência de antes; o que você
+            adicionou depois fica. Vale em todos os aparelhos.
+          </p>
+          <button className="botao secundario pequeno" onClick={() => {
+              const r = desfazerRetiradaDeProvas(lerEstado(), hoje)
+              atualizar((e) => desfazerRetiradaDeProvas(e, hoje).estado)
+              setUltimo({ titulo: 'Retirada desfeita', impacto: r.impacto })
+            }}>
+            Desfazer a retirada
+          </button>
+        </section>
+      )}
+
       {retirando && provas.length > 0 && (
         <section className="cartao" role="alertdialog" aria-label="Retirar todas as provas">
           <h3>
@@ -91,7 +110,7 @@ export function ProvasCentral() {
           <p>
             Saem {resumoDeRetirarTodas(lerEstado()).questoes} questões da base. A incidência que elas geraram sai junto: incidência, tendência e questões
             estimadas por matéria passam a usar só os itens do edital até você importar provas de novo. Estudos, registros e as outras partes do plano
-            não mudam, e os outros planos também não. Vale em todos os seus aparelhos.
+            não mudam, e os outros planos também não. Vale em todos os seus aparelhos. Dá para desfazer por 7 dias.
           </p>
           <div className="acoes">
             <button

@@ -1130,6 +1130,18 @@ export function tirarTodasAsProvasDoRascunho(r: Rascunho): Rascunho {
   return (r.provas ?? []).reduce((acc, p) => tirarProvaDoRascunho(acc, p.id), r)
 }
 
+/** Devolve ao rascunho as provas retiradas (e as questões delas nos itens), sem tocar no que mudou depois. */
+export function devolverProvasAoRascunho(r: Rascunho, retiradas: NonNullable<Rascunho['provas']>): Rascunho {
+  const atuais = r.provas ?? []
+  const volta = retiradas.filter((p) => !atuais.some((q) => q.id === p.id))
+  if (!volta.length) return r
+  const materias = r.materias.map((m) => ({
+    ...m,
+    itens: m.itens.map((it) => ({ ...it, incid: it.incid + volta.reduce((s, p) => s + (p.contagens[chaveItem(m.nome, it.texto)] ?? 0), 0) })),
+  }))
+  return { ...r, materias, provas: [...volta, ...atuais] }
+}
+
 /** Corrige a ficha de uma prova do rascunho (à mão). */
 export function editarProvaDoRascunho(r: Rascunho, id: string, mudar: Partial<FichaProva>): Rascunho {
   return { ...r, provas: (r.provas ?? []).map((p) => (p.id === id ? { ...p, ...mudar, semDados: false } : p)) }
