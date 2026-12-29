@@ -5,7 +5,6 @@ import { linhasDoPdf } from '../dados/pdf'
 import { metasDoGiro } from '../dominio/giro'
 import { TresTempos } from '../componentes/TresTempos'
 import {
-  aplicarQuadro,
   aplicarRascunho,
   arvoreParaTexto,
   faixas,
@@ -25,7 +24,6 @@ import {
   regrasEntram,
   repartir,
   somarProvaNoRascunho,
-  sugerirQuadro,
   editarProvaDoRascunho,
   textoParaArvore,
   tirarProvaDoRascunho,
@@ -49,6 +47,9 @@ import { fmtNota } from '../dominio/notaSimulada'
 import { centralDe, impactoDaAtualizacao } from '../dominio/central'
 import { aplicarRetificacao, compararEditais, promptDeRetificacao } from '../dominio/centralEdital'
 import { concursosDoPlano } from '../dominio/quadroConcurso'
+import { forcasDasProvas, preencherQuadro, ROTULO_ORIGEM_QUESTOES } from '../dominio/sugestaoQuadro'
+import type { Cofre } from '../dominio/planos'
+import type { EstadoApp } from '../dominio/tipos'
 import { ImpactoLista } from '../componentes/central/ImpactoLista'
 import { useCopiar } from '../componentes/central/useCopiar'
 import { mapaDePontos } from '../dominio/mapaPontos'
@@ -260,7 +261,7 @@ export function ImportarAssistente() {
         </>
       )}
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={(t) => { setFonte(t); setOrigemIA(false) }} daIA={origemIA} trocarPeloPdf={() => setOrigemIA(false)} conhecidas={estado.materias.map((m) => m.nome)} />}
-      {nomePasso === 'Quadro de provas' && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} />}
+      {nomePasso === 'Quadro de provas' && <PassoQuadro r={r} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} estado={estado} cofre={cofre} />}
       {nomePasso === 'Incidência' && temProvasParaAproveitar && (
         <section className="cartao formulario">
           <h3>Provas que você já importou</h3>
@@ -743,68 +744,90 @@ function Resumo({ materias }: { materias: MateriaRascunho[] }) {
 
 // ---------------------------------------------------------------- 3. Quadro de provas
 
-function PassoQuadro({ materias, mudar, fonte, daIA, doApp }: { materias: MateriaRascunho[]; mudar: (m: MateriaRascunho[]) => void; fonte: string; daIA: boolean; doApp: { id: string; nome: string }[] }) {
+function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascunho; mudar: (m: MateriaRascunho[]) => void; fonte: string; daIA: boolean; doApp: { id: string; nome: string }[]; estado: EstadoApp; cofre: Cofre }) {
+  const materias = r.materias
   const vinc = vinculos(doApp, materias)
-  const sugestao = useMemo(() => (fonte ? sugerirQuadro(fonte, materias) : new Map()), [fonte, materias])
   const blocos = [...new Set(materias.map((m) => m.bloco).filter(Boolean))]
   const [bloco, setBloco] = useState(blocos[0] ?? '')
   const [total, setTotal] = useState('')
   const semNumero = materias.filter((m) => m.questoes === null).length
   const totalProva = materias.reduce((s, m) => s + (m.questoes ?? 0), 0)
+  const assinatura = JSON.stringify([r.materias.map((m) => [m.nome, m.bloco, m.itens.length, m.itens.reduce((t, i) => t + i.incid, 0)]), r.provas?.map((p) => p.id), r.regras?.blocos, r.banca])
+  const provas = useMemo(() => forcasDasProvas(r, estado, cofre), [assinatura, estado.provasAnteriores, cofre]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Na primeira vez, preenche com o que achou no quadro do edital.
+  // Os números já vêm preenchidos: edital, senão as provas anteriores, senão uma sugestão plausível. O que o edital trouxe ou a
+  // pessoa digitou não é mexido; o resto é refeito quando algo muda (outra prova, outro total, outro número digitado).
   useEffect(() => {
-    if (sugestao.size && materias.every((m) => m.questoes === null)) mudar(aplicarQuadro(materias, sugestao))
+    const novo = preencherQuadro(materias, { fonte, r, provas })
+    if (JSON.stringify(novo) !== JSON.stringify(materias)) mudar(novo)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [assinatura, fonte, provas, materias.map((m) => `${m.questoes}|${m.origemQuestoes}`).join(',')])
 
   const muda = (nome: string, patch: Partial<MateriaRascunho>) => mudar(materias.map((m) => (m.nome === nome ? { ...m, ...patch } : m)))
+  const sugeridas = materias.filter((m) => m.origemQuestoes === 'provas' || m.origemQuestoes === 'itens' || m.origemQuestoes === 'plausivel').length
+  const digitadas = materias.filter((m) => m.origemQuestoes === 'digitado').length
 
   return (
     <section className="cartao formulario">
       <h2>Quantas questões tem cada matéria?</h2>
       <p className="discreto">
-        Está no quadro de provas do edital e é o que mais pesa no tempo de cada matéria. Quando o edital dá um número só para um bloco
-        (“Conhecimentos Específicos: 40 questões”), reparta abaixo: o app divide pela incidência de cada matéria ou, sem ela, pelo nº de itens.
+        Já deixei os números preenchidos. Vale primeiro o que o edital diz (quando ele dá só o total de um bloco, o app divide entre as matérias sozinho). O que o edital não diz,
+        o app prevê pelas provas anteriores já importadas (as de mesma banca e as mais recentes pesam mais) e, sem provas, sugere algo plausível pelos itens.
       </p>
+      <p className="aviso-ok" role="note">
+        O que está marcado como previsto, provisório ou sugestão é <b>só uma sugestão</b>: mude o número que quiser. O que você digitar não é mais alterado, e o resto do bloco se ajusta.
+      </p>
+      {daIA && semNumero < materias.length && <p className="discreto">A IA trouxe parte do quadro de provas: o que veio dela aparece como “do edital”. Confira.</p>}
       <p className="discreto">
         Embaixo de cada nome está a matéria do app que vai recebê-la. Nomes parecidos já vêm ligados (Língua Portuguesa → Português), e o que
         você já estudou nela continua valendo.
       </p>
-      {daIA && !fonte && semNumero < materias.length && <p className="aviso-ok">A IA já trouxe as questões e os pesos do quadro de provas ({materias.length - semNumero} de {materias.length} matérias). Confira.</p>}
-      {!fonte && semNumero > 0 && <p className="discreto">{semNumero} matéria(s) sem número: sem o texto do edital o app não sugere o quadro. Digite à mão ou, se preferir, volte ao passo Edital e cole o texto do quadro de provas.</p>}
-      {sugestao.size > 0 && <p className="aviso-ok">Preenchi {sugestao.size} número(s) a partir do quadro do edital. Confira.</p>}
+      {(sugeridas > 0 || digitadas > 0) && (
+        <div className="acoes-form">
+          <span className="discreto">
+            {sugeridas} sugerido(s) pelo app{digitadas ? ` · ${digitadas} digitado(s) por você` : ''}.
+          </span>
+          {digitadas > 0 && (
+            <button className="botao secundario pequeno" onClick={() => mudar(materias.map((m) => (m.origemQuestoes === 'digitado' ? { ...m, questoes: null, origemQuestoes: undefined } : m)))}>
+              Voltar às sugestões
+            </button>
+          )}
+        </div>
+      )}
 
       {blocos.length > 0 && (
-        <div className="repartir">
-          <label className="campo">
-            <span>Bloco</span>
-            <select value={bloco} onChange={(e) => setBloco(e.target.value)}>
-              {blocos.map((b) => (
-                <option key={b}>{b}</option>
-              ))}
-            </select>
-          </label>
-          <label className="campo">
-            <span>Questões do bloco</span>
-            <input type="number" min={1} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} />
-          </label>
-          <button
-            className="botao secundario"
-            disabled={!Number(total)}
-            onClick={() =>
-              mudar(
-                repartir(
-                  materias,
-                  materias.filter((m) => m.bloco === bloco).map((m) => m.nome),
-                  Number(total),
-                ),
-              )
-            }
-          >
-            Repartir
-          </button>
-        </div>
+        <details className="repartir-detalhe">
+          <summary>Repartir um bloco à mão (opcional)</summary>
+          <div className="repartir">
+            <label className="campo">
+              <span>Bloco</span>
+              <select value={bloco} onChange={(e) => setBloco(e.target.value)}>
+                {blocos.map((b) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </select>
+            </label>
+            <label className="campo">
+              <span>Questões do bloco</span>
+              <input type="number" min={1} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} />
+            </label>
+            <button
+              className="botao secundario"
+              disabled={!Number(total)}
+              onClick={() =>
+                mudar(
+                  repartir(
+                    materias,
+                    materias.filter((m) => m.bloco === bloco).map((m) => m.nome),
+                    Number(total),
+                  ).map((m) => (m.bloco === bloco ? { ...m, origemQuestoes: 'digitado' as const } : m)),
+                )
+              }
+            >
+              Repartir
+            </button>
+          </div>
+        </details>
       )}
 
       <div className="tabela-quadro" role="table" aria-label="Quadro de provas">
@@ -844,8 +867,9 @@ function PassoQuadro({ materias, mudar, fonte, daIA, doApp }: { materias: Materi
                 aria-label={`Questões de ${m.nome}`}
                 value={m.questoes ?? ''}
                 placeholder="?"
-                onChange={(e) => muda(m.nome, { questoes: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) })}
+                onChange={(e) => muda(m.nome, e.target.value === '' ? { questoes: null, origemQuestoes: undefined } : { questoes: Math.max(0, Number(e.target.value)), origemQuestoes: 'digitado' })}
               />
+              {m.origemQuestoes && <small className={`discreto origem-${m.origemQuestoes}`}>{ROTULO_ORIGEM_QUESTOES[m.origemQuestoes]}</small>}
             </span>
             <span role="cell" className="segmentado mini" aria-label={`Peso de ${m.nome}`}>
               {[1, 2, 3].map((v) => (
@@ -858,8 +882,7 @@ function PassoQuadro({ materias, mudar, fonte, daIA, doApp }: { materias: Materi
         ))}
       </div>
       <p className="discreto">
-        {totalProva} questões no total
-        {semNumero ? ` · ${semNumero} matéria(s) sem número usam o nº de itens do edital como peso` : ''}.
+        {totalProva} questões no total{semNumero ? ` · ${semNumero} matéria(s) sem número usam o nº de itens do edital como peso` : ''}.
       </p>
     </section>
   )
