@@ -327,8 +327,9 @@ describe('DPQ: questões sem item do edital (lista do Danillo)', () => {
   it('marcadas "Não está no meu edital": prova completa e entra', () => {
     expect(completa({ ...ficha, semClassificacao: { ignoradas: 0, foraEscopo: 20, ambiguas: 0 } })).toBe(true)
   })
-  it('aceitas como não identificadas: prova entra (resolvido pela pessoa)', () => {
-    expect(completa({ ...ficha, semNomeAceito: true })).toBe(true)
+  it('aceitas como não identificadas: resolvidas na tela, mas a prova NÃO entra na estatística (auditoria 29/12, achado B)', () => {
+    // Antes (PR 168) a aceitação contava como cobertura. Agora a pendência some da tela, mas a questão segue desconhecida para o motor.
+    expect(completa({ ...ficha, semNomeAceito: true })).toBe(false)
   })
   it('pendentes COM nome de matéria conhecida contam na matéria e a prova entra', () => {
     expect(completa({ ...ficha, naoMapeadas: [{ materia: 'Alfa', assunto: 'x', questoes: 20 }] })).toBe(true)

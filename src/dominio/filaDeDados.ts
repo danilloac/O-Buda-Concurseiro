@@ -46,7 +46,7 @@ export function solicitacoesDeDados(e: EstadoApp, hoje: string): Solicitacao[] {
   const out: Omit<Solicitacao, 'status' | 'ate'>[] = []
   const provas = provasDoEstado(e)
   const criterio = criterioDoPlano(e)
-  const ativas = provas.filter((p) => !motivoDeFora(p, criterio.filtro))
+  const ativas = provas.filter((p) => !motivoDeFora(p, criterio.filtro, hoje))
   const analise = analiseDaIncidencia(e, hoje)
   const itens = e.editalItens.length
 

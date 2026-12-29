@@ -92,7 +92,7 @@ export function serieDasProvas(provas: ProvaAnterior[], criterio: CriterioProvas
   let semTotal = 0
   let fora = 0
   for (const p of provas) {
-    if (motivoDeFora(p, criterio.filtro)) {
+    if (motivoDeFora(p, criterio.filtro, hoje)) {
       fora++
       continue
     }

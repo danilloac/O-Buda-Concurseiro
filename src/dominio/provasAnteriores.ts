@@ -361,10 +361,18 @@ function semelhancaDeCargo(a: string, b: string): number {
 
 // ---------------------------------------------------------------- filtro
 
-export type MotivoFora = 'desativada' | 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período'
+export type MotivoFora = 'desativada' | 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período' | 'futura'
 
-export function motivoDeFora(p: ProvaAnterior, f: FiltroProvas): MotivoFora | null {
+/** Prova com data depois da data de referência: ainda não aconteceu, então não é histórico (só o dia exato conta como passado). */
+export function provaNoFuturo(data: string, hoje: string): boolean {
+  const d = dias(data)
+  const h = dias(hoje)
+  return d !== null && h !== null && d > h + 0.5
+}
+
+export function motivoDeFora(p: ProvaAnterior, f: FiltroProvas, hoje?: string): MotivoFora | null {
   if (p.ativa === false) return 'desativada'
+  if (hoje && !semDadosDaProva(p) && provaNoFuturo(p.data, hoje)) return 'futura'
   if (semDadosDaProva(p)) return f.semDados ? null : 'sem dados'
   const fora = (campo: 'banca' | 'cargo' | 'orgao', lista: string[]) => lista.length > 0 && !lista.map(norm).includes(norm(p[campo]))
   if (fora('banca', f.bancas)) return 'banca'
@@ -437,7 +445,7 @@ export function incidenciaDasProvas(provas: ProvaAnterior[], c: CriterioProvas, 
   const fora: IncidenciaDasProvas['fora'] = []
   const elegiveis: ProvaAnterior[] = []
   for (const p of provas) {
-    const motivo = motivoDeFora(p, c.filtro)
+    const motivo = motivoDeFora(p, c.filtro, hoje)
     if (motivo) fora.push({ prova: p, motivo })
     else elegiveis.push(p)
   }

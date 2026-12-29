@@ -6,8 +6,8 @@ import { criterioDoPlano } from './incidencia'
 import { noRecorte } from './edital'
 import { coberturaDaProva } from './validacaoProva'
 import { provasDoEstado } from './importacao'
-import { escalaDaProva, identificada, norm, normalizarData, semDadosDaProva, type ProvaAnterior } from './provasAnteriores'
-import type { AlvoDpq, ProvaDpq } from './dpq'
+import { escalaDaProva, identificada, motivoDeFora, norm, normalizarData, provaNoFuturo, semDadosDaProva, type ProvaAnterior } from './provasAnteriores'
+import { PARAMETROS_DPQ, type AlvoDpq, type ParametrosDpq, type ProvaDpq } from './dpq'
 import type { EstadoApp } from './tipos'
 
 /** Identidade do exame: cadernos equivalentes (mesma data, banca, cargo, órgão e concurso) repetem a mesma. */
@@ -66,11 +66,30 @@ export function provaParaDpq(e: Pick<EstadoApp, 'editalItens'> & Partial<Pick<Es
   }
 }
 
-/** As provas do plano prontas para o motor. Prova sem ficha (contagens antigas somadas) não serve de amostra: fica de fora. */
-export function provasParaDpq(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias'>>, concurso: string | 'todos'): ProvaDpq[] {
+const TEXTO_DO_FILTRO: Record<string, string> = { banca: 'banca', cargo: 'cargo', 'órgão': 'órgão', 'período': 'período', 'sem dados': 'sem ficha' }
+
+/**
+ * As provas do plano prontas para o motor, já com o UNIVERSO ESCOLHIDO pela pessoa (filtro de banca, cargo, órgão e período do critério
+ * do plano): a mesma seleção da incidência, para o quadro, a nota e as prioridades enxergarem as mesmas provas. Prova fora do filtro
+ * continua na lista, marcada com o motivo, para a tela explicar por que não entra. Prova sem ficha (contagens antigas somadas) não serve
+ * de amostra: fica de fora.
+ */
+export function provasParaDpq(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias' | 'criterioProvas'>>, concurso: string | 'todos'): ProvaDpq[] {
+  const filtro = e.criterioProvas?.filtro
   return provasDoEstado(e)
     .filter((p) => !semDadosDaProva(p))
-    .map((p) => provaParaDpq(e, p, concurso))
+    .map((p) => {
+      const d = provaParaDpq(e, p, concurso)
+      const motivo = filtro ? motivoDeFora(p, filtro) : null
+      return motivo && motivo !== 'desativada' ? { ...d, excluidaPor: TEXTO_DO_FILTRO[motivo] ?? motivo } : d
+    })
+}
+
+/** Parâmetros do critério do plano que o motor também respeita (meia-vida da recência, quando a pessoa ligou a recência). */
+export function parametrosDoCriterio(e: Partial<Pick<EstadoApp, 'criterioProvas'>>): Partial<ParametrosDpq> | undefined {
+  const c = e.criterioProvas
+  if (!c?.recencia || !(c.meiaVidaAnos > 0) || c.meiaVidaAnos === PARAMETROS_DPQ.meiaVidaAnos) return undefined
+  return { meiaVidaAnos: c.meiaVidaAnos }
 }
 
 export const alvoDoConcurso = (a: { banca: string; cargo: string; orgao: string }): AlvoDpq => ({ banca: a.banca, cargo: a.cargo, orgao: a.orgao })
@@ -80,4 +99,31 @@ export function alvoDoPlano(e: Partial<Pick<EstadoApp, 'criterioProvas' | 'prova
   const banca = e.provas?.[0]?.banca ?? ''
   const a = criterioDoPlano({ criterioProvas: e.criterioProvas, provasAnteriores: e.provasAnteriores, editalItens: e.editalItens ?? [] }, banca, hoje).alvo
   return alvoDoConcurso(a)
+}
+
+export interface ProvaParaReclassificar {
+  prova: ProvaAnterior
+  /** Questões ainda desconhecidas para a estatística (sem item, aceitas ou não). */
+  desconhecidas: number
+  coberturaReal: number
+  /** Total de questões da prova. */
+  total: number
+}
+
+/**
+ * As provas que ficaram fora da composição por cobertura real insuficiente, das que mais ganhariam com uma reclassificação (mais questões
+ * desconhecidas) para as que menos ganhariam. A tela oferece o prompt de reanálise (`promptDeReanalise`) para colar em qualquer IA.
+ * Só olha o que a estatística precisa: prova desativada, futura ou sem total não entra na lista.
+ */
+export function provasParaReclassificar(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens'> & Partial<Pick<EstadoApp, 'materias' | 'criterioProvas'>>, concurso: string | 'todos', hoje: string): ProvaParaReclassificar[] {
+  const originais = new Map(provasDoEstado(e).map((p) => [p.id, p]))
+  const out: ProvaParaReclassificar[] = []
+  for (const d of provasParaDpq(e, concurso)) {
+    const p = originais.get(d.id)
+    if (!p || d.ativa === false || d.excluidaPor || d.total === null || !(d.total > 0) || provaNoFuturo(d.data, hoje)) continue
+    const cobertura = Math.min(1, (d.classificadas + d.foraEscopo) / d.total)
+    if (cobertura >= PARAMETROS_DPQ.coberturaMinima) continue
+    out.push({ prova: p, desconhecidas: Math.max(0, Math.round(d.total - d.classificadas - d.foraEscopo)), coberturaReal: cobertura, total: d.total })
+  }
+  return out.sort((a, b) => b.desconhecidas - a.desconhecidas || a.prova.id.localeCompare(b.prova.id))
 }

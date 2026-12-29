@@ -15,7 +15,10 @@ const itens = (m: Materia): ItemEdital[] =>
   Array.from({ length: m.itensEdital }, (_, k) => ({ n: Number(m.id.charCodeAt(0)) * 100 + k, bloco: '', materiaId: m.id, item: `${m.id} ${k + 1}`, edital: 'TRT' as ItemEdital['edital'] }))
 const lg = (materiaId: string, resolvidas: number, acertos: number): LogQuestao => ({ id: materiaId, data: '2026-12-20', materiaId, topico: '', resolvidas, acertos, obs: '' })
 
-/** 3 matérias com questões informadas (69 no total) e 2 sem (só os itens do edital contam: 25), como no caso do Danillo. */
+/**
+ * 3 matérias com questões informadas (69 no total) e 2 sem número, como no caso do Danillo. Auditoria de 29/12 (achado C): as sem número
+ * NÃO viram questões pelos itens do edital (a granularidade do edital não mede incidência): ficam desconhecidas e fora da conta.
+ */
 function comQuadroParcial(): EstadoApp {
   const ms = [mat('a', 1, 20, 4), mat('b', 1, 19, 4), mat('c', 2, 30, 6), mat('d', 2, null, 12), mat('e', 1, null, 13)]
   const e = estadoInicial()
@@ -29,10 +32,11 @@ describe('estrutura única da prova (seção 9)', () => {
     const nota = calcularNota(e, HOJE)
     const mapa = mapaDoEstado(e)
     expect(est.informadas).toBe(69)
-    expect(est.questoes).toBe(94)
-    expect(nota.questoes).toBe(94)
-    expect(mapa.totalQuestoes).toBeCloseTo(94, 5)
+    expect(est.questoes).toBe(69)
+    expect(nota.questoes).toBe(69)
+    expect(mapa.totalQuestoes).toBeCloseTo(69, 5)
     expect(mapa.informadas).toBe(69)
+    expect(nota.semQuestoes.map((m) => m.id).sort()).toEqual(['d', 'e'])
     // Cada matéria tem as mesmas questões nas duas telas.
     for (const m of mapa.materias) expect(m.questoes).toBeCloseTo(est.materias.get(m.nome)!.questoes, 5)
   })
@@ -58,16 +62,17 @@ describe('estrutura única da prova (seção 9)', () => {
     const e = comQuadroParcial()
     const disc = mat('z', 1, 10, 2)
     const e2 = { ...e, materias: [...e.materias, disc], editalItens: [...e.editalItens, ...itens(disc).map((i) => ({ ...i, bloco: 'Discursiva' }))] }
-    expect(estruturaDaProva(e2).questoes).toBe(94)
-    expect(mapaDoEstado(e2).totalQuestoes).toBeCloseTo(94, 5)
+    expect(estruturaDaProva(e2).questoes).toBe(69)
+    expect(mapaDoEstado(e2).totalQuestoes).toBeCloseTo(69, 5)
   })
 })
 
 describe('projeção parcial (seção 12)', () => {
   it('com 59% de cobertura a situação não é conclusiva e a nota com zero fica explícita', () => {
+    // total oficial de 94 nos blocos: as 2 matérias sem número recebem a previsão do motor, e só 69 de 94 estão medidas (73%)
     const e = comQuadroParcial()
-    e.log = [lg('a', 100, 90), lg('b', 100, 90), lg('c', 100, 90)] // mede 69 de 94 = 73%
-    const r = calcularNota({ ...e, notaSimulada: { formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, acertoDe: 'tudo', blocos: {} } }, HOJE)
+    e.log = [lg('a', 100, 90), lg('b', 100, 90), lg('c', 100, 90)]
+    const r = calcularNota({ ...e, notaSimulada: { formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, acertoDe: 'tudo', blocos: { 'Conhecimentos Gerais': { questoes: 40, peso: null, minimo: null }, 'Conhecimentos Específicos': { questoes: 54, peso: null, minimo: null } } } }, HOJE)
     expect(r.cobertura).toBeLessThan(COBERTURA_CONCLUSIVA)
     expect(r.conclusiva).toBe(false)
     expect(r.situacao).toBe('habilitado') // só nos conteúdos medidos
@@ -78,6 +83,7 @@ describe('projeção parcial (seção 12)', () => {
 
   it('com a prova toda medida a situação é conclusiva', () => {
     const e = comQuadroParcial()
+    e.materias = e.materias.map((m) => (m.questoesProva === null ? { ...m, questoesProva: 12 } : m)) // todas com número de questões
     e.log = e.materias.map((m) => lg(m.id, 100, 90))
     const r = calcularNota(e, HOJE)
     expect(r.cobertura).toBeCloseTo(1, 5)
@@ -86,6 +92,7 @@ describe('projeção parcial (seção 12)', () => {
 
   it('bloco com nota mínima e pouca cobertura também impede conclusão', () => {
     const e = comQuadroParcial()
+    e.materias = e.materias.map((m) => (m.id === 'd' ? { ...m, questoesProva: 26 } : m.id === 'e' ? { ...m, questoesProva: 13 } : m)) // todas com número
     e.log = [lg('a', 100, 90), lg('b', 100, 90), lg('c', 100, 90), lg('d', 100, 90)] // só 'e' (Gerais) sem dados
     e.notaSimulada = { formula: 'blocos', anulaErrada: false, notaMinima: 6, cota: null, acertoDe: 'tudo', blocos: { 'Conhecimentos Gerais': { questoes: null, peso: null, minimo: 5 } } }
     const r = calcularNota(e, HOJE)

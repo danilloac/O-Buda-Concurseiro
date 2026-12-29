@@ -1,8 +1,8 @@
 import { diasEntre } from './datas'
 import { acertoDaMateria, type LinhaGiro } from './giro'
-import { calcularNota, regrasDe } from './notaSimulada'
+import { calcularNota, regrasDe, type IndisponivelNaProva } from './notaSimulada'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
-import { assuntosDoPlano } from './dominioAssunto'
+import { assuntosDoEstado, assuntosDoPlano } from './dominioAssunto'
 import { custoDaIntervencao, retornoPorHora } from './custoIntervencao'
 import { capturaDaIntervencao, fraseDoGanhoProvavel, type CapturaDaIntervencao } from './ganhoProvavel'
 import { diasAteProva, fatorDePrioridade, pesosDe, temCriterioAtivo, type FatorPrioridade } from './prioridade'
@@ -201,11 +201,11 @@ export function dominioDaMateria(
 }
 
 /** Questões de cada matéria na prova objetiva e quanto vale cada uma na nota final (Nota simulada). */
-export function pesosNaProva(e: EstadoApp, hoje: string): Map<string, { questoes: number; valorQ: number }> {
+export function pesosNaProva(e: EstadoApp, hoje: string): Map<string, { questoes: number; valorQ: number; indisponivel: IndisponivelNaProva }> {
   const res = calcularNota(e, hoje)
   const fator = regrasDe(e).anulaErrada ? 2 : 1
-  const out = new Map<string, { questoes: number; valorQ: number }>()
-  for (const b of res.blocos) for (const l of b.linhas) out.set(l.materia.id, { questoes: l.questoes, valorQ: b.valorQuestao * fator })
+  const out = new Map<string, { questoes: number; valorQ: number; indisponivel: IndisponivelNaProva }>()
+  for (const b of res.blocos) for (const l of b.linhas) out.set(l.materia.id, { questoes: l.questoes, valorQ: b.valorQuestao * fator, indisponivel: l.indisponivel })
   return out
 }
 
@@ -229,6 +229,12 @@ export interface PrioridadeMateria {
   questoes: number
   /** A matéria não está na prova objetiva da Nota simulada: sem ganho calculado. */
   foraDaProva: boolean
+  /**
+   * Sem número de questões confiável (quadro em conflito com o total oficial, ou nem total nem previsão): o ganho em pontos e o retorno por hora NÃO existem
+   * (ficam 0 e a tela diz por quê). O tempo da matéria ainda é distribuído pela agenda (exploração), nunca por pontos por hora.
+   */
+  retornoIndisponivel: boolean
+  motivoIndisponivel?: 'conflito' | 'sem-total'
   /** Fração do ganho potencial que a intervenção costuma fechar (provisória ou calibrada). O ganho provável é ganho × central; não entra na ordem. */
   captura: CapturaDaIntervencao
   /** Ajuste dos critérios de prioridade de Ajustes (1 = nenhum). A ordem do dia usa porHora × fator. */
@@ -250,7 +256,12 @@ export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: 
   if (!vivos) return base
   const por = vivos.filter((c) => c.peso > 0).map((c) => ({ peso: c.peso, mapa: prioridadesDoPlano(estadoDoConcurso(e, c.nome, hoje), linhas, hoje) }))
   const out = new Map<string, PrioridadeMateria>()
+  // O esforço é contado uma vez, sobre os assuntos que rendem em algum concurso vivo (a mesma conta do assunto), não sobre o quadro
+  // único do plano: ele pode nem ter número de questões quando os totais estão nos quadros dos concursos.
+  const doEdital = assuntosDoEstado(e, hoje)
   for (const [id, p] of base) {
+    const comGanho = (doEdital.get(id)?.assuntos ?? []).filter((a) => a.ganho > 0.0005)
+    const horas = comGanho.length ? comGanho.reduce((s, a) => s + a.horasAteReavaliar, 0) : custoDaIntervencao(e.parametros, p.dominio.estado === 'Crítico').total
     let ganho = 0
     let q = 0
     let pesoQ = 0
@@ -261,7 +272,9 @@ export function prioridadesDasMaterias(e: EstadoApp, linhas: LinhaGiro[], hoje: 
       q += x.questoes * c.peso
       pesoQ += c.peso
     }
-    out.set(id, { ...p, ganho, porHora: retornoPorHora(ganho, p.horas), questoes: pesoQ ? q / pesoQ : 0, foraDaProva: pesoQ === 0 })
+    const relevantes = por.map((c) => c.mapa.get(id)).filter((x) => x && !x.foraDaProva)
+    const semBase = relevantes.length > 0 && relevantes.every((x) => x!.retornoIndisponivel)
+    out.set(id, { ...p, ganho, horas, assuntosNoCusto: comGanho.length, porHora: retornoPorHora(ganho, horas), questoes: pesoQ ? q / pesoQ : 0, foraDaProva: pesoQ === 0, retornoIndisponivel: semBase, motivoIndisponivel: semBase ? relevantes[0]!.motivoIndisponivel : undefined })
   }
   return out
 }
@@ -292,7 +305,8 @@ function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Ma
       : undefined
     const p = naProva.get(l.materia.id)
     const cotaDoCiclo = Math.max(ESFORCO_MINIMO_MIN, l.metas.ideal) / 60
-    const ganho = p ? p.questoes * Math.max(0, meta - dominio.estimado) * p.valorQ : 0
+    const semBase = !!p?.indisponivel
+    const ganho = p && !semBase ? p.questoes * Math.max(0, meta - dominio.estimado) * p.valorQ : 0
     // Custo da intervenção completa: a soma dos assuntos que ainda rendem (a mesma conta do assunto). Sem edital, um assunto só.
     const comGanho = (doEdital.get(l.materia.id)?.assuntos ?? []).filter((a) => a.ganho > 0.0005)
     const horas = comGanho.length ? comGanho.reduce((s, a) => s + a.horasAteReavaliar, 0) : custoDaIntervencao(e.parametros, dominio.estado === 'Crítico').total
@@ -306,6 +320,8 @@ function prioridadesDoPlano(e: EstadoApp, linhas: LinhaGiro[], hoje: string): Ma
       porHora: retornoPorHora(ganho, horas),
       questoes: p?.questoes ?? 0,
       foraDaProva: !p,
+      retornoIndisponivel: semBase,
+      motivoIndisponivel: p?.indisponivel ?? undefined,
       captura,
       fator: criterios?.fator ?? 1,
       criterios,
@@ -325,6 +341,12 @@ const pontos = (v: number) => v.toFixed(2).replace('.', ',')
 export function rotuloDeGanho(p: PrioridadeMateria): string[] {
   const d = p.dominio
   const out: string[] = []
+  if (p.retornoIndisponivel)
+    out.push(
+      p.motivoIndisponivel === 'conflito'
+        ? 'Retorno em pontos indisponível: o quadro de questões não fecha com o total oficial do bloco. Corrija o quadro; o app não redistribui sozinho nem promete ganho enquanto os números se contradizem.'
+        : 'Retorno em pontos indisponível: não há total de questões nem previsão pelas provas para esta matéria. O tempo dela vem da agenda do ciclo, não de pontos por hora.',
+    )
   if (d.resolvidas === 0) out.push('Domínio não diagnosticado: ainda não há questões registradas nesta matéria.')
   else
     out.push(

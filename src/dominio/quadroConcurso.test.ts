@@ -107,8 +107,11 @@ describe('teste 11: dois concursos com os mesmos conceitos e quadros/regras dife
     expect(q.conflitos).toHaveLength(1)
     expect(q.conflitos[0]).toContain('45')
     expect(q.conflitos[0]).toContain('40')
-    // a nota fica parcial por causa do conflito
-    expect(notaDoConcurso(e, 'TRT 4', HOJE).motivoParcial.join(' ')).toContain('conflito')
+    // auditoria de 29/12 (achado A): com conflito não há nota "parcial": a nota fica indisponível e a mensagem diz o que corrigir
+    const n = notaDoConcurso(e, 'TRT 4', HOJE)
+    expect(n.leitura).toBe('conflito')
+    expect(n.res.nota).toBeNull()
+    expect(n.motivoParcial.join(' ')).toContain('45')
   })
 
   it('os assuntos exclusivos de cada concurso ficam separados e o comum vale para os dois', () => {

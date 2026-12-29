@@ -338,6 +338,7 @@ function projecao(e: EstadoApp, hoje: string): Indicador {
   if (p.cobertura < COBERTURA_PROJECAO) motivosParcial.push(`só ${pct(p.cobertura)} das questões da prova têm desempenho medido (a leitura conclusiva pede ${pct(COBERTURA_PROJECAO)})`)
   for (const c of concursosDoPlano(e)) {
     const n = notaDoConcurso(e, c, hoje)
+    if (n.leitura === 'conflito') motivosParcial.push(`${c}: nota indisponível, o quadro de questões não fecha com o total oficial (${n.motivoParcial[0]})`)
     if (n.leitura === 'parcial') for (const m of n.motivoParcial.filter((x) => !/Só \d+%/.test(x))) if (!motivosParcial.includes(`${c}: ${m}`)) motivosParcial.push(`${c}: ${m}`)
   }
   if (situacao === 'ok' && motivosParcial.length) {
