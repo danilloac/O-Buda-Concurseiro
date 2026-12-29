@@ -10,6 +10,8 @@ export interface TelaFoco {
   assunto: string // assunto/tópico ou o que está sendo feito
   tipo: string // tipo de atividade: questões, revisão, erros...
   objetivo: string // objetivo mensurável da sessão
+  /** Quando a pessoa trocou o objetivo: o texto sugerido, para restaurar. */
+  objetivoSugerido?: string
   relogio: Relogio
   aviso: string | null // "Fim do foco: hora da pausa" etc.
   /** Minutos já registrados hoje neste objetivo, antes desta janela (microjanelas somam). */
@@ -34,6 +36,8 @@ interface Props {
   trocarModo: (m: ModoFoco) => void
   ajustar: (campo: 'alvoMin' | 'focoMin' | 'pausaMin', delta: number) => void
   salvarParei: (texto: string) => void
+  /** Troca o objetivo da sessão; texto vazio volta ao sugerido. */
+  mudarObjetivo: (texto: string) => void
   telaAcesa: boolean
   avisoSistema: SituacaoAviso
   ativarAviso: () => void
@@ -58,12 +62,13 @@ const C = 2 * Math.PI * R
 const texto = (ms: number) => fmtRelogio(ms)
 
 /** Modo foco em tela cheia, sem menus nem gráficos: matéria, assunto, relógio em anel, objetivo, Pausar e Concluir. */
-export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, minimizar, flutuar, notas, descartar, trocarModo, ajustar, salvarParei, telaAcesa, avisoSistema, ativarAviso }: Props) {
+export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, minimizar, flutuar, notas, descartar, trocarModo, ajustar, salvarParei, mudarObjetivo, telaAcesa, avisoSistema, ativarAviso }: Props) {
   const r = foco.relogio
   const { paleta } = useAparencia()
   const [confirmar, setConfirmar] = useState(false)
   const [ajustes, setAjustes] = useState(false)
   const [parei, setParei] = useState<string | null>(null) // null = campo fechado
+  const [editaObj, setEditaObj] = useState<string | null>(null) // null = não está editando
   const [anotado, setAnotado] = useState(false)
   const [agora, setAgora] = useState(() => Date.now())
   const caixa = useRef<HTMLDivElement>(null)
@@ -190,7 +195,59 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
           </span>
           <div>
             <small>Objetivo da sessão</small>
-            <strong>{foco.objetivo}</strong>
+            {editaObj === null ? (
+              <>
+                <strong>{foco.objetivo}</strong>
+                <button type="button" className="foco-link foco-obj-editar" onClick={() => setEditaObj(foco.objetivo)}>
+                  <IconeLapis /> Editar objetivo
+                </button>
+              </>
+            ) : (
+              <form
+                className="foco-obj-form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  mudarObjetivo(editaObj)
+                  setEditaObj(null)
+                }}
+              >
+                <input
+                  value={editaObj}
+                  maxLength={140}
+                  autoFocus
+                  aria-label="Objetivo da sessão"
+                  onChange={(e) => setEditaObj(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation()
+                      setEditaObj(null)
+                    }
+                  }}
+                  placeholder="Ex.: 30 questões de Direito Penal"
+                  autoComplete="off"
+                />
+                <div className="foco-obj-acoes">
+                  <button type="submit" className="foco-pequeno">
+                    Salvar
+                  </button>
+                  <button type="button" className="foco-link" onClick={() => setEditaObj(null)}>
+                    Cancelar
+                  </button>
+                  {foco.objetivoSugerido && (
+                    <button
+                      type="button"
+                      className="foco-link"
+                      onClick={() => {
+                        mudarObjetivo('')
+                        setEditaObj(null)
+                      }}
+                    >
+                      Voltar ao sugerido
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
             {(foco.feitoAntes > 0 || min > 0) && (
               <small className="foco-soma">
                 {foco.feitoAntes > 0
