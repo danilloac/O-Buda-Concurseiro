@@ -30,7 +30,7 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { adiarRecuperacao, chavePlano, etapaDoPlano, iniciarRecuperacao, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
+import { adiarRecuperacao, chavePlano, comRetornoDoPlano, topicoDoPlano, etapaDoPlano, iniciarRecuperacao, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import {
   comAlternativa,
@@ -81,10 +81,10 @@ function useListaDoDia(chave: string): [string[], (nova: string[]) => void] {
   return [lista, gravar]
 }
 
-export function presetDaFila(x: ItemFila): Preset {
+export function presetDaFila(x: ItemFila, topico?: string): Preset {
   if (x.frente === 'erros') return { alvo: 'erros', minutos: x.minutos, detalhe: x.detalhe }
   if (x.frente === 'revisao') return { alvo: x.materiaId ?? 'revisao', parte: 'revisao', minutos: x.minutos, detalhe: x.topico || x.detalhe, topico: x.topico }
-  return { alvo: x.materiaId, parte: x.frente, minutos: x.minutos }
+  return { alvo: x.materiaId, parte: x.frente, minutos: x.minutos, ...(topico ? { topico } : {}) }
 }
 
 /** A fila do dia, na ordem do plano de hoje (as mesmas horas da tela Hoje). */
@@ -118,8 +118,10 @@ export function useFilaDoDia() {
   const adiar = (chave: string) => setAdiados([...adiados.filter((c) => c !== chave), chave])
   const desfazerAdiar = () => setAdiados([])
   const ritmos = ritmoDasMaterias(estado, linhas, hoje)
-  const assuntos = comum.assuntos
-  const planos = new Map(planosDeRecuperacao(visao.estado, hoje, assuntos).filter(planoVisivelNoHoje).map((p) => [p.chave, p]))
+  const todosPlanos = planosDeRecuperacao(visao.estado, hoje, comum.assuntos)
+  // Plano que já está sendo seguido compete pelo que falta nele (ganho ÷ minutos restantes), não pelo custo genérico do assunto.
+  const assuntos = comRetornoDoPlano(visao.estado, comum.assuntos, todosPlanos)
+  const planos = new Map(todosPlanos.filter(planoVisivelNoHoje).map((p) => [p.chave, p]))
   const diagnosticos = new Map(planosDeDiagnostico(visao.estado, assuntos).map((p) => [p.chave, p]))
   const aviso = avisoDeTempo(estado, hoje, pontosPorHora(prioridades))
   return { fila, pular, adiar, desfazerAdiar, adiadas, semDisp, linhas, fase, ritmos, prioridades, assuntos, planos, diagnosticos, aviso, reta: retaFinalDe(estado, hoje) }
@@ -244,6 +246,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const temCauda = linhas.find((l) => l.materia.id === x.materiaId)?.materia.temCauda
   const assuntoDoItem = parteDoItem ? assuntoSugerido(assuntos.get(x.materiaId ?? ''), temCauda ? parteDoItem : undefined) : null
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
+  const topicoPlano = planoDoItem ? topicoDoPlano(estado, planoDoItem) : undefined
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeISO()))
   const sugerida = fila[0]
@@ -280,10 +283,10 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           </p>
         )}
         <div className="proximo-acoes">
-          <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x))}>
+          <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x, topicoPlano))}>
             <IconePlay /> {focoAberto ? 'Voltar ao relógio' : 'Iniciar estudo'}
           </button>
-          <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x))}>
+          <button type="button" className="botao secundario" onClick={() => abrir(presetDaFila(x, topicoPlano))}>
             <IconeSomar /> Já estudei
           </button>
           {link && (
@@ -322,16 +325,19 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         {(x.frente === 'nucleo' || x.frente === 'cauda') && <EtapaDoItem materiaId={x.materiaId} parte={x.frente} />}
         {planoDoItem && (
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
-            Plano de recuperação: <b>{etapaDoPlano(planoDoItem, x.minutos, minutosFeitosDoPlano(estado, planoDoItem))?.titulo ?? planoDoItem.atividades[0].titulo}</b>
+            Plano de recuperação:{' '}
             {(() => {
               const et = etapaDoPlano(planoDoItem, x.minutos, minutosFeitosDoPlano(estado, planoDoItem))
               return et ? (
-                <span className="provisorio">
-                  {' '}
-                  · {et.hoje} de {et.total} min hoje{et.continua ? ', o resto na próxima sessão' : ''}
-                  {et.depois ? `, depois ${et.depois.toLowerCase()}` : ''}
-                </span>
-              ) : null
+                <>
+                  <b>{et.titulo}</b>, {et.hoje} min{et.continua ? ' (o resto fica para a próxima vez)' : ''}
+                  {et.depois ? `, depois ${et.depois.toLowerCase()}` : ''}. Registre com o tópico <b>{topicoPlano}</b>.
+                </>
+              ) : (
+                <>
+                  <b>{planoDoItem.atividades[0].titulo}</b>. Registre com o tópico <b>{topicoPlano}</b>.
+                </>
+              )
             })()}
             {planoDoItem.causa === null ? <span className="provisorio"> · causa não informada</span> : planoDoItem.causaProvavel ? <span className="provisorio"> · causa provável</span> : null}{' '}
             <Link to="/recuperacao">ver plano</Link>
