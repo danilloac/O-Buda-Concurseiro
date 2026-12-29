@@ -77,14 +77,18 @@ export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnt
  * SEMPRE das provas pelo critério do plano e pela data de referência recebida; o número gravado em `ItemEdital.incid`/`pct` (foto do
  * último "aplicar critério") só vale quando não há provas (incidência trazida pelo edital ou digitada) e nunca compete com a conta viva.
  * Assim, passar o tempo (a recência cai), reativar uma prova ou trocar o filtro muda todas as telas ao mesmo tempo, sem depender de alguém
- * ter pedido o recálculo. Mesma conta e mesma guarda de `aplicarCriterioDasProvas`.
+ * ter pedido o recálculo. Mesma conta de `aplicarCriterioDasProvas`; a diferença é que aqui, sem prova elegível, a foto derivada some da leitura (lá, o critério que deixaria o plano sem contagem é recusado e o estado fica como estava, política explícita).
  */
 export function comIncidenciaVigente<T extends Pick<EstadoApp, 'editalItens'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas' | 'materias' | 'central' | 'incidenciaEmprestada' | 'parametros'>>>(e: T, hoje: string): T {
   const provas = provasDoEstado(e)
   if (!provas.length) return e
   const criterio = criterioDoPlano(e, provasBancaDe(e as never), hoje)
   const inc = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e as never), itensDaMateria: materiaDosItens(e as never), emprestimos: emprestimosValidos(e) })
-  if (!inc.porItem.size) return e
+  // Há provas no plano, mas nenhuma entra (filtro sem amostra, todas desativadas, data de corte anterior ao histórico): a foto gravada nos
+  // itens é derivada dessas provas e NÃO pode voltar como se fosse medida. Sem evidência elegível a incidência é desconhecida (provisória no
+  // mapa), as provas e o Log continuam intactos e reativar a prova ou o filtro devolve o número. A incidência trazida só pelo edital, sem
+  // nenhuma prova registrada, é o caso de cima (retorno antecipado) e continua valendo.
+  if (!inc.porItem.size) return { ...e, editalItens: e.editalItens.map((i) => (i.incid === undefined && i.pct === undefined ? i : { ...i, incid: undefined, pct: undefined })) }
   const soma = new Map<string, number>()
   // Assunto novo sem prova que o cobrasse tem previsão PROVISÓRIA: não é incidência medida, então não entra na foto de incidência.
   const medido = (n: number) => (inc.provisorios.has(n) ? 0 : inc.porItem.get(n) ?? 0)

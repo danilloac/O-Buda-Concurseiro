@@ -196,7 +196,7 @@ export interface SaidaDpq {
   validacao?: ResultadoBacktest
 }
 
-const TOLERANCIA_ERRO = 1e-9
+export const TOLERANCIA_ERRO = 1e-9
 const ARRED = 1e-9
 const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
 

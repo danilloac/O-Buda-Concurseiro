@@ -385,7 +385,9 @@ export function estadoDoConcurso(e: EstadoApp, concurso: string, hoje: string): 
       // A expectativa fracionária do motor é o que alimenta nota, mapa e prioridade; o inteiro é só apresentação (ver docs/auditoria-2026-12-29.md).
       // Linha calculada pelo motor sem expectativa (sem total do bloco) = desconhecida: null, nunca o inteiro 0 (auditoria de 29/12, P0.2).
       const q = x ? (x.origem === 'desconhecido' || (x.linha && x.esperado == null) ? null : (x.esperado ?? x.questoes)) : m.questoesProva
-      return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: q }
+      // Número que já saiu da estrutura resolvida: a origem 'estimado' (livre para recalcular no plano) é retirada nesta visão (vale como número legado, fixo), para a
+      // estrutura da prova não refazer a previsão sobre um número que já é a previsão deste concurso (nem soltar um número travado).
+      return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: q, ...(m.questoesOrigem === 'estimado' ? { questoesOrigem: undefined } : {}) }
     })
   const blocos: Record<string, RegraBloco> = { ...r.regras.blocos }
   for (const b of r.blocos) if (b.total !== null) blocos[b.nome] = { ...(blocos[b.nome] ?? { questoes: null, peso: null, minimo: null }), questoes: b.total }

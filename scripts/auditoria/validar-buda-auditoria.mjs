@@ -98,6 +98,6 @@ for(const c of ['TRT 4','TRT 8']){
 const linhas=linhasDoGiro(e),pr=prioridadesDasMaterias(e,linhas,hoje),pl=planoDoDia(e,3,linhas,0,{erros:0,revisao:0},hoje,pontosPorHora(pr));
 facts('prioridades',Array.from(pr).map(([id,p])=>[id,round(p.questoes),round(p.ganho),round(p.porHora),round(p.horas)]).sort((a,b)=>b[3]-a[3]));
 facts('planoDia',{minutosTotais:pl.minutosTotais,erros:pl.erros,revisao:pl.revisao,ineditas:pl.ineditas,materias:pl.materias.map(x=>[x.materia.nome,x.minutos])});
-facts('mapa', {questoes:mapaDoEstado(e).totalQuestoes, nota:calcularNota(e,hoje).nota, assuntos: Array.from(assuntosDoEstado(e,hoje).values()).flatMap(x=>x.assuntos).length});
+facts('mapa', {questoes:mapaDoEstado(e,hoje).totalQuestoes, nota:calcularNota(e,hoje).nota, assuntos: Array.from(assuntosDoEstado(e,hoje).values()).flatMap(x=>x.assuntos).length});
 
 process.exitCode = tests.some(t=>t.status==='FAIL') ? 1 : 0;
