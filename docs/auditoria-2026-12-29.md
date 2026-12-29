@@ -19,8 +19,8 @@ Base auditada: main no commit a3e507f. Todos os dados dos testes são fictícios
 | G. Reta perfeita inconclusiva | Resíduo nulo com inclinação não nula é "alta" ou "queda". A tendência continua só entrando na previsão se o backtest fora da amostra a justificar. | `dpq.ts` |
 | H. Filtro ignorado pelo motor | O filtro de banca, cargo, órgão e período do plano vale também para o motor de questões; a meia-vida da recência escolhida chega ao motor. | `dpqProvas.ts` |
 
-## Efeito nas provas do Danillo (estimativa, sem o backup)
-O PR 167 faz o aviso de prova incompleta sumir ao aceitar questões sem item, e o PR 168 passou a contá-las como completas. As duas coisas continuam valendo na tela. A estatística passa a usar a cobertura real. Pela auditoria, seis das 15 provas ficam abaixo de 90% de cobertura real e saem da composição (9 entram, com 6 previsões retrospectivas por bloco). Esse número vem do relatório da auditoria e ainda não foi reproduzido com o backup.
+## Efeito nas provas do Danillo (backup real)
+O PR 167 faz o aviso de prova incompleta sumir ao aceitar questões sem item, e o PR 168 passou a contá-las como completas. As duas coisas continuam valendo na tela. A estatística passa a usar a cobertura real: das 15 provas, 6 (cobertura de 78% a 88%) saem da composição e 9 entram. O script oficial com o backup real: 19 PASS e 8 FAIL no original, 24 PASS e 3 FAIL agora. Os 3 restantes são explicados em `docs/auditoria-2026-12-29-dados-reais.md`.
 
 ## Testes antigos alterados (e por quê)
 Nenhum teste foi afrouxado. Estes valiam o comportamento que a auditoria aponta como defeito:
