@@ -16,7 +16,9 @@ export const suportaFlutuar = (): boolean =>
 
 let video: HTMLVideoElement | null = null
 let canvas: HTMLCanvasElement | null = null
-let timer = 0
+let worker: Worker | null = null
+let urlWorker = ''
+let limpar: (() => void) | null = null
 let ouvintes = new Set<() => void>()
 
 export const flutuanteAberto = (): boolean => !!video && document.pictureInPictureElement === video
@@ -53,8 +55,12 @@ function desenhar(c: HTMLCanvasElement, q: QuadroFlutuante) {
 }
 
 export function fecharFlutuante() {
-  window.clearInterval(timer)
-  timer = 0
+  worker?.terminate()
+  worker = null
+  if (urlWorker) URL.revokeObjectURL(urlWorker)
+  urlWorker = ''
+  limpar?.()
+  limpar = null
   if (video && document.pictureInPictureElement === video) void document.exitPictureInPicture().catch(() => {})
   video?.pause()
   if (video) video.srcObject = null
@@ -65,7 +71,7 @@ export function fecharFlutuante() {
 }
 
 /** Abre a janela flutuante. Precisa ser chamada dentro de um toque. `ler` devolve sempre o quadro atual. */
-export async function abrirFlutuante(ler: () => QuadroFlutuante | null): Promise<void> {
+export async function abrirFlutuante(ler: () => QuadroFlutuante | null, alternarRelogio?: () => void): Promise<void> {
   if (flutuanteAberto()) return
   canvas = document.createElement('canvas')
   canvas.width = 480
@@ -82,11 +88,38 @@ export async function abrirFlutuante(ler: () => QuadroFlutuante | null): Promise
   video = v
   v.srcObject = canvas.captureStream(4)
   const c = canvas
-  timer = window.setInterval(() => {
+  // O tempo de um Worker não é espaçado pelo navegador quando a página fica em segundo plano (o setInterval da página é).
+  // Cada batida redesenha o relógio e avisa o resto do app (evento `buda:tick`) para checar o fim do foco/pausa.
+  urlWorker = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),500)'], { type: 'text/javascript' }))
+  worker = new Worker(urlWorker)
+  worker.onmessage = () => {
     const q = ler()
     if (!q) return fecharFlutuante()
     desenhar(c, q)
-  }, 500)
+    window.dispatchEvent(new Event('buda:tick'))
+  }
+  // Pausar/continuar na janela do sistema pausa o relógio do estudo, não o vídeo (que segue tocando para o desenho continuar).
+  const ms = navigator.mediaSession
+  if (ms && alternarRelogio) {
+    try {
+      ms.metadata = new MediaMetadata({ title: 'Modo foco' })
+      ms.setActionHandler('pause', alternarRelogio)
+      ms.setActionHandler('play', alternarRelogio)
+    } catch {
+      /* navegador sem esses botões */
+    }
+  }
+  const mantem = () => void v.play().catch(() => {})
+  v.addEventListener('pause', mantem)
+  limpar = () => {
+    v.removeEventListener('pause', mantem)
+    try {
+      ms?.setActionHandler('pause', null)
+      ms?.setActionHandler('play', null)
+    } catch {
+      /* ok */
+    }
+  }
   try {
     await v.play()
     await v.requestPictureInPicture()

@@ -343,7 +343,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'visible') passo()
     }
     document.addEventListener('visibilitychange', voltou)
+    window.addEventListener('buda:tick', passo) // batida do Worker da janela flutuante: não é espaçada em segundo plano
     return () => {
+      window.removeEventListener('buda:tick', passo)
       window.clearInterval(t)
       window.clearTimeout(fim.current)
       document.removeEventListener('visibilitychange', voltou)
@@ -438,7 +440,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
               situacao: !rel.rodando ? 'Pausado' : m.extra ? 'Tempo extra' : 'Estudando',
               rodando: rel.rodando,
             }
-          }).catch(() => setAlerta('Este navegador não abriu a janela flutuante. Toque de novo, com o relógio rodando.'))
+          }, tocar).catch(() => setAlerta('Este navegador não abriu a janela flutuante. Toque de novo, com o relógio rodando.'))
         },
       }
     : undefined
