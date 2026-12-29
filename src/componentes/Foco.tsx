@@ -233,6 +233,12 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
           </div>
         </div>
 
+        <div className="foco-zerar">
+          <button type="button" className="foco-link" onClick={zerar} disabled={vazio && pausaMs < 1000}>
+            Zerar o relógio
+          </button>
+        </div>
+
         <div className="foco-botoes">
           <button type="button" className="foco-pausar" onClick={tocar}>
             {parado ? <IconePlay /> : <IconePausa />} {rotuloPlay}
@@ -325,9 +331,6 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
               <span>Tocar um bipe junto do aviso (desligado até você ligar)</span>
             </label>
             <div className="foco-ajuste-acoes">
-              <button type="button" className="foco-pequeno" onClick={zerar} disabled={vazio && pausaMs < 1000}>
-                Zerar o relógio
-              </button>
               <button type="button" className="foco-pequeno" onClick={() => (vazio ? descartar() : setConfirmar(true))}>
                 Encerrar sem salvar
               </button>
