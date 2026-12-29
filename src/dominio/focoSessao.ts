@@ -15,6 +15,8 @@ export interface FocoSalvo<P> {
   relogio: Rel.Relogio
   /** Minutos já registrados hoje nesta mesma frente quando a sessão começou (microjanelas somam no mesmo objetivo). */
   feitoAntes: number
+  /** Objetivo escrito pela pessoa; vazio ou ausente usa o objetivo sugerido. */
+  objetivo?: string
 }
 
 export const novoFocoId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
@@ -25,12 +27,13 @@ export const novoFocoId = () => `f${Date.now().toString(36)}${Math.random().toSt
  */
 export function recuperarFoco<P extends object>(bruto: unknown, gerarId: () => string = novoFocoId): FocoSalvo<P> | null {
   if (!bruto || typeof bruto !== 'object') return null
-  const b = bruto as { id?: unknown; preset?: unknown; relogio?: unknown; feitoAntes?: unknown }
+  const b = bruto as { id?: unknown; preset?: unknown; relogio?: unknown; feitoAntes?: unknown; objetivo?: unknown }
   const relogio = Rel.normalizar(b.relogio)
   if (!relogio) return null
   const preset = (b.preset && typeof b.preset === 'object' ? b.preset : {}) as P
   const feitoAntes = typeof b.feitoAntes === 'number' && Number.isFinite(b.feitoAntes) && b.feitoAntes >= 0 ? b.feitoAntes : 0
-  return { id: typeof b.id === 'string' && b.id ? b.id : gerarId(), preset, relogio, feitoAntes }
+  const objetivo = typeof b.objetivo === 'string' && b.objetivo.trim() ? b.objetivo.trim().slice(0, 140) : undefined
+  return { id: typeof b.id === 'string' && b.id ? b.id : gerarId(), preset, relogio, feitoAntes, ...(objetivo ? { objetivo } : {}) }
 }
 
 /**
@@ -43,6 +46,7 @@ export function mudouParaAsOutras(a: FocoSalvo<unknown> | null, b: FocoSalvo<unk
   const x = a.relogio
   const y = b.relogio
   return (
+    (a.objetivo ?? '') !== (b.objetivo ?? '') ||
     x.rodando !== y.rodando ||
     x.modo !== y.modo ||
     x.alvoMin !== y.alvoMin ||

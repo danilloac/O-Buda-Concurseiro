@@ -78,7 +78,7 @@ function gravarJSON(chave: string, v: unknown) {
   }
 }
 
-const paraSalvo = (f: Foco | null): FocoSalvo<Preset> | null => (f ? { id: f.id, preset: f.preset, relogio: f.relogio, feitoAntes: f.feitoAntes } : null)
+const paraSalvo = (f: Foco | null): FocoSalvo<Preset> | null => (f ? { id: f.id, preset: f.preset, relogio: f.relogio, feitoAntes: f.feitoAntes, ...(f.objetivo ? { objetivo: f.objetivo } : {}) } : null)
 const daTela = (s: FocoSalvo<Preset>, antes?: Foco | null): Foco => ({ ...s, minimizado: antes?.minimizado ?? true, salvando: false, concluidoEm: 0 })
 
 /** O armazenamento do navegador funciona? (Modo privado de alguns navegadores recusa gravar.) */
@@ -445,7 +445,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       }
     : undefined
   const tela: TelaFoco | null = foco
-    ? { ...descreverFoco(estado, foco.preset), relogio: foco.relogio, aviso: alerta, feitoAntes: foco.feitoAntes }
+    ? { ...descreverFoco(estado, foco.preset), relogio: foco.relogio, aviso: alerta, feitoAntes: foco.feitoAntes, ...(foco.objetivo ? { objetivo: foco.objetivo, objetivoSugerido: descreverFoco(estado, foco.preset).objetivo } : {}) }
     : null
   telaRef.current = tela
 
@@ -472,6 +472,14 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
           }}
           notas={() => abrirNotas(foco.preset.alvo && foco.preset.alvo !== 'erros' && foco.preset.alvo !== 'revisao' ? foco.preset.alvo : 'geral')}
           trocarModo={(m) => mudar((r) => Rel.trocarModo(r, m, Date.now()))}
+          mudarObjetivo={(texto) => {
+            const t = texto.trim().slice(0, 140)
+            setFoco((x) => {
+              if (!x) return x
+              const { objetivo: _antigo, ...resto } = x
+              return t ? { ...resto, objetivo: t } : resto
+            })
+          }}
           ajustar={(campo, d) =>
             mudar((r) => {
               const n = { ...r, [campo]: Math.max(campo === 'pausaMin' ? 1 : 5, Math.min(180, r[campo] + d)) }

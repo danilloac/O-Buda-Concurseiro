@@ -145,3 +145,17 @@ describe('guardar e recuperar a sessão', () => {
     expect(mudouParaAsOutras(tique, { ...a, relogio: { ...a.relogio, estudoMs: 0 } })).toBe(true) // zerou
   })
 })
+
+describe('objetivo editado da sessão', () => {
+  const salvo = (objetivo?: unknown) => ({ id: 'a', preset: {}, relogio: novoRelogio(30), feitoAntes: 0, objetivo })
+  it('é recuperado do armazenamento, aparado, e vazio volta ao sugerido', () => {
+    expect(recuperarFoco(salvo('  30 questões  '))?.objetivo).toBe('30 questões')
+    expect(recuperarFoco(salvo('   '))?.objetivo).toBeUndefined()
+    expect(recuperarFoco(salvo(5))?.objetivo).toBeUndefined()
+  })
+  it('mudar o objetivo avisa as outras abas', () => {
+    const a = recuperarFoco(salvo())!
+    expect(mudouParaAsOutras(a, { ...a, objetivo: 'novo' })).toBe(true)
+    expect(mudouParaAsOutras(a, { ...a })).toBe(false)
+  })
+})
