@@ -94,7 +94,7 @@ describe('teste 5: tendências opostas com a mesma incidência histórica', () =
     const com = aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio)
     const incid = new Map(com.editalItens.map((i) => [i.n, i.incid ?? 0]))
     expect(incid.get(2)!).toBeGreaterThan(incid.get(1)!)
-    const mapa = mapaDoEstado(com)
+    const mapa = mapaDoEstado(com, HOJE)
     const topicos = mapa.materias.flatMap((m) => m.topicos)
     const esp = (nome: string) => topicos.find((x) => x.texto === nome)?.esperado ?? 0
     expect(esp('Beta')).toBeGreaterThan(esp('Alfa'))
@@ -307,7 +307,7 @@ describe('teste 8: backtest temporal sem vazamento', () => {
   it('a soma prevista dos assuntos de uma matéria respeita o total da matéria no quadro de provas', () => {
     const { e, id } = plano(SERIE())
     const com = aplicarCriterioDasProvas({ ...e, criterioProvas: { ...criterio, tendencia: 'ligado' } }, { ...criterio, tendencia: 'ligado' })
-    const m = mapaDoEstado(com).materias.find((x) => x.topicos.some((t) => t.texto === 'Alfa'))!
+    const m = mapaDoEstado(com, HOJE).materias.find((x) => x.topicos.some((t) => t.texto === 'Alfa'))!
     const soma = m.topicos.reduce((s, t) => s + (t.esperado ?? 0), 0)
     expect(m.questoes).not.toBeNull()
     expect(soma).toBeCloseTo(m.questoes!, 6)

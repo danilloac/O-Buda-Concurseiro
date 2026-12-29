@@ -45,13 +45,17 @@ function LinhaMateria({ m, maior }: { m: MateriaPontos; maior: number }) {
           {m.nome}
           {m.dinheiro && <span className="chip mp-chip">Zona de pontos</span>}
         </span>
-        <b className="mp-parte">{pct(m.parte)}</b>
+        <b className="mp-parte">{m.indisponivel ? '—' : pct(m.parte)}</b>
       </div>
       <div className="barra mp-barra" aria-hidden="true">
         <span style={{ width: `${maior ? (m.pontos / maior) * 100 : 0}%` }} />
       </div>
       <span className="discreto mp-detalhe">
-        {m.questoes !== null ? `${m.questoes} questões × peso ${m.peso}` : m.pontos ? `sem quadro: ${m.topicos.length} itens × peso ${m.peso}` : 'sem nº de questões no quadro de provas: fora da conta'}
+        {m.indisponivel === 'conflito'
+          ? 'bloco em conflito com o total oficial: sem pontos até corrigir o quadro'
+          : m.indisponivel === 'sem-total' || m.questoes === null
+            ? `sem número de questões (sem total oficial nem previsão): pontos indisponíveis; ${m.itens} ${m.itens === 1 ? 'item entra' : 'itens entram'} só como peso de tempo de estudo`
+            : `${umaCasa(m.questoes)} questões × peso ${m.peso}`}
         {m.bloco ? ` · ${m.bloco}` : ''}
       </span>
     </li>
@@ -130,14 +134,24 @@ export function MapaDePontos({ mapa, compacto = false, origens, tendencias, filt
         </div>
       </div>
 
+      {mapa.conflitos.length > 0 && (
+        <p className="mp-aviso" role="alert">
+          <b>O quadro de questões contradiz o total oficial: nenhum ponto é atribuído às matérias desses blocos.</b> {mapa.conflitos.join(' ')} Corrija o número da matéria ou o total em Nota simulada → Por concurso (ou destrave o número travado); o registro de estudo continua normal.
+        </p>
+      )}
+      {mapa.conflitos.length === 0 && mapa.semNumero > 0 && (
+        <p className="mp-aviso">
+          {mapa.semNumero} {mapa.semNumero === 1 ? 'matéria está' : 'matérias estão'} sem número de questões, porque não há total oficial do bloco nem previsão: ficam fora da conta, sem pontos. Os itens do edital não viram questões; entram só como peso de tempo de estudo. Informe o total do bloco (por prompt, em Regras de pontuação) para o app prever.
+        </p>
+      )}
       {((!mapa.quadroCompleto && !mapa.daEstrutura) || (mapa.daEstrutura && mapa.totalQuestoes > mapa.informadas + 0.05) || mapa.semDados > 0) && (
         <p className="mp-aviso">
           {mapa.daEstrutura &&
-            `${umaCasa(mapa.totalQuestoes)} questões no quadro: ${umaCasa(mapa.informadas)} informadas no quadro e ${umaCasa(Math.max(0, mapa.totalQuestoes - mapa.informadas))} estimadas pelos itens do edital ou ajustadas pelas regras do bloco, o mesmo total da Nota simulada. ${agregado ? 'Com mais de um concurso no plano, este é um quadro único estimado do plano, e cada concurso tem o seu total em Nota simulada → Por concurso. ' : ''}Não tome este número como o total oficial da prova. `}
+            `${umaCasa(mapa.totalQuestoes)} questões no quadro: ${umaCasa(mapa.informadas)} informadas no quadro e ${umaCasa(Math.max(0, mapa.totalQuestoes - mapa.informadas))} previstas pelas provas anteriores ou ajustadas pelas regras do bloco, o mesmo total da Nota simulada. ${agregado ? 'Com mais de um concurso no plano, este é um quadro único estimado do plano, e cada concurso tem o seu total em Nota simulada → Por concurso. ' : ''}Não tome este número como o total oficial da prova. `}
           {!mapa.daEstrutura && !mapa.quadroCompleto &&
             (mapa.totalQuestoes
               ? 'Algumas matérias estão sem nº de questões no quadro de provas e ficaram fora da conta. Preencha o quadro no passo Quadro de provas. '
-              : 'Sem o quadro de provas, o peso de cada matéria é estimado pelo nº de itens e a previsão por tópico fica em %. ')}
+              : 'Sem o número de questões por matéria, os pontos ficam indisponíveis (os itens do edital não viram questões) e a previsão por tópico fica em %. Use o prompt do quadro oficial para preencher. ')}
           {mapa.semDados > 0 &&
             `${mapa.semDados} matéria(s) sem provas anteriores nem relevância: os tópicos foram divididos por igual. Suba as provas da banca para a previsão ficar boa.`}
         </p>

@@ -164,7 +164,7 @@ describe('achado C: sem total oficial o fallback não inventa questões', () => 
     expect(nota.nota).toBeNull()
     expect(nota.conclusiva).toBe(false)
     expect(nota.semQuestoes).toHaveLength(4)
-    expect(mapaDoEstado(e).totalQuestoes).toBe(0)
+    expect(mapaDoEstado(e, HOJE).totalQuestoes).toBe(0)
   })
   it('o ganho em pontos por hora fica indisponível, mas o tempo continua distribuído pela agenda (exploração)', () => {
     const e = semNada()
@@ -252,7 +252,7 @@ describe('achado E: repartição de tópicos não cria questão', () => {
     ]
     const itens: ItemEdital[] = ms.flatMap((m, k) => [0, 1].map((j) => ({ n: k * 10 + j + 1, bloco: ESPEC, materiaId: m.id, item: `${m.id}${j}`, edital: '' })))
     const e = { ...estadoInicial(), materias: ms, editalItens: itens, log: [], notaSimulada: undefined } as EstadoApp
-    const mapa = mapaDoEstado(e)
+    const mapa = mapaDoEstado(e, HOJE)
     const previstasTotal = mapa.materias.reduce((s, m) => s + m.topicos.reduce((t, x) => t + (x.previstas ?? 0), 0), 0)
     expect(previstasTotal).toBe(10)
     for (const m of mapa.materias) {
@@ -341,13 +341,15 @@ describe('achado H: filtro do plano vale também para o motor de questões', () 
     expect(est(['FCC']).blocos.length).toBeGreaterThan(0)
   })
   it('a meia-vida da recência escolhida chega ao motor', () => {
-    expect(parametrosDoCriterio({ criterioProvas: { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 4 } })).toEqual({ meiaVidaAnos: 4 })
-    expect(parametrosDoCriterio({ criterioProvas: criterioPadrao('FCC') })).toBeUndefined()
+    expect(parametrosDoCriterio({ criterioProvas: { ...criterioPadrao('FCC'), recencia: true, meiaVidaAnos: 4 } })).toEqual({ meiaVidaAnos: 4, usarRecencia: true, usarSemelhanca: false })
+    // a segunda auditoria (P1.5) pede que as opções desligadas cheguem ao motor: recência e semelhança desligadas valem peso 1
+    expect(parametrosDoCriterio({ criterioProvas: criterioPadrao('FCC') })).toEqual({ usarRecencia: false, usarSemelhanca: false })
+    expect(parametrosDoCriterio({})).toBeUndefined()
   })
 })
 
 describe('reclassificação: quais provas valem o prompt de reanálise', () => {
-  it('lista as provas fora da estatística por cobertura real, da mais desconhecida para a menos', () => {
+  it('lista as provas fora da estatística por cobertura real, das que mais ampliam a amostra por questão reclassificada (segunda auditoria, P1.8)', () => {
     const e = {
       ...comProvas(),
       provasAnteriores: [
@@ -358,9 +360,15 @@ describe('reclassificação: quais provas valem o prompt de reanálise', () => {
       ],
     }
     const lista = provasParaReclassificar(e, 'TRT 4', HOJE)
-    expect(lista.map((x) => x.prova.id)).toEqual(['x', 'y'])
-    expect(lista[0].desconhecidas).toBe(20)
-    expect(lista[0].coberturaReal).toBeCloseTo(1 / 3, 6)
+    // antes a ordem era só pela quantidade desconhecida (x primeiro); a segunda auditoria pede oportunidade de informação: y volta à previsão
+    // classificando só 2 questões (27 de 30 = 90%), x exige 17. Pesos de semelhança e recência parecidos: y rende mais por questão.
+    expect(lista.map((x) => x.prova.id)).toEqual(['y', 'x'])
+    expect(lista[0].custoParaVoltar).toBe(2)
+    expect(lista[1].custoParaVoltar).toBe(17)
+    expect(lista[0].valorDaInformacao).toBeGreaterThan(lista[1].valorDaInformacao)
+    const x = lista.find((l) => l.prova.id === 'x')!
+    expect(x.desconhecidas).toBe(20)
+    expect(x.coberturaReal).toBeCloseTo(1 / 3, 6)
   })
 })
 

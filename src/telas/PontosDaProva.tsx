@@ -47,7 +47,7 @@ export function PontosDaProva() {
         : { ...estado, editalItens: estado.editalItens.map((i) => ((uso.porItem.get(i.n) ?? 0) === 0 && i.incid === undefined ? i : { ...i, incid: uso.porItem.get(i.n) ?? 0 })) },
     [estado, igualAoSalvo, provas.length, uso],
   )
-  const mapa = useMemo(() => mapaDoEstado(visto), [visto])
+  const mapa = useMemo(() => mapaDoEstado(visto, hoje), [visto])
   const origens = useMemo(() => {
     const out: OrigensDosTopicos = {}
     for (const i of estado.editalItens) {

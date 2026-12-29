@@ -383,7 +383,8 @@ export function estadoDoConcurso(e: EstadoApp, concurso: string, hoje: string): 
       const x = porId.get(m.id)
       // sem total oficial do bloco, a matéria fica SEM número (null): o peso de estudo cai nos itens, mas nenhuma questão é inventada
       // A expectativa fracionária do motor é o que alimenta nota, mapa e prioridade; o inteiro é só apresentação (ver docs/auditoria-2026-12-29.md).
-      const q = x ? (x.origem === 'desconhecido' ? null : x.esperado ?? x.questoes) : m.questoesProva
+      // Linha calculada pelo motor sem expectativa (sem total do bloco) = desconhecida: null, nunca o inteiro 0 (auditoria de 29/12, P0.2).
+      const q = x ? (x.origem === 'desconhecido' || (x.linha && x.esperado == null) ? null : (x.esperado ?? x.questoes)) : m.questoesProva
       return { ...m, itensEdital: itensPorMateria.get(m.id) ?? 0, questoesProva: q }
     })
   const blocos: Record<string, RegraBloco> = { ...r.regras.blocos }

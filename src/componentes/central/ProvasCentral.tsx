@@ -92,7 +92,7 @@ export function ProvasCentral() {
           </h3>
           <p>
             Saem {resumoDeRetirarTodas(lerEstado()).questoes} questões da base. A incidência que elas geraram sai junto: incidência, tendência e questões
-            estimadas por matéria passam a usar só os itens do edital até você importar provas de novo. Estudos, registros e as outras partes do plano
+            previstas por matéria voltam a ficar sem previsão (divisão neutra provisória, sem inventar números) até você importar provas de novo. Estudos, registros e as outras partes do plano
             não mudam, e os outros planos também não. Vale em todos os seus aparelhos.
           </p>
           <div className="acoes">

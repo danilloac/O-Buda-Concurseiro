@@ -21,9 +21,9 @@ export function IncidenciaCentral() {
   const { estado } = useEstado()
   const hoje = hojeISO()
   const analise = useMemo(() => analiseDaIncidencia(estado, hoje, undefined), [estado, hoje])
-  const mapa = useMemo(() => mapaDoEstado(estado), [estado])
+  const mapa = useMemo(() => mapaDoEstado(estado, hoje), [estado, hoje])
   const assuntos = useMemo(() => assuntosDoEstado(estado, hoje), [estado, hoje])
-  const estrutura = useMemo(() => estruturaDaProva(estado), [estado])
+  const estrutura = useMemo(() => estruturaDaProva(estado, hoje), [estado, hoje])
   const r = analise.rastro
   const plano = useMemo(() => tendenciaDoPlano(estado, hoje), [estado, hoje])
   const [filtro, setFiltro] = useState('')
@@ -44,8 +44,12 @@ export function IncidenciaCentral() {
         ) : (
           <dl className="rastro">
             <div>
-              <dt>Provas consideradas</dt>
+              <dt>Provas na incidência observada</dt>
               <dd>{r.provasConsideradas}{r.semDados ? ` (${r.semDados} sem dados da prova)` : ''}</dd>
+            </div>
+            <div>
+              <dt>Provas na previsão por matéria</dt>
+              <dd>{analise.escopo.provasNaPrevisao}</dd>
             </div>
             <div>
               <dt>Questões analisadas</dt>
@@ -71,6 +75,18 @@ export function IncidenciaCentral() {
         )}
         {analise.temProvas && (
           <>
+            <h3>Por que {analise.escopo.provasNaConta} provas e {analise.escopo.provasNaPrevisao} na previsão?</h3>
+            <p className="discreto" data-teste="explicacao-universos">{analise.escopo.explicacao}</p>
+            {analise.escopo.provasForaDaPrevisao.length > 0 && (
+              <ul className="impacto-lista">
+                {analise.escopo.provasForaDaPrevisao.map((f) => (
+                  <li key={f.id}>
+                    <span className="impacto-titulo">{f.rotulo}</span>
+                    <span className="discreto impacto-motivo">{f.motivo}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <h3>Pesos usados</h3>
             <p className="discreto">
               {r.criterio.recencia ? `Recência ligada (meia-vida de ${r.criterio.meiaVidaAnos} anos). ` : 'Recência desligada. '}

@@ -28,9 +28,9 @@ function comQuadroParcial(): EstadoApp {
 describe('estrutura única da prova (seção 9)', () => {
   it('Pontos da prova e Nota simulada usam o mesmo total de questões', () => {
     const e = comQuadroParcial()
-    const est = estruturaDaProva(e)
+    const est = estruturaDaProva(e, HOJE)
     const nota = calcularNota(e, HOJE)
-    const mapa = mapaDoEstado(e)
+    const mapa = mapaDoEstado(e, HOJE)
     expect(est.informadas).toBe(69)
     expect(est.questoes).toBe(69)
     expect(nota.questoes).toBe(69)
@@ -43,8 +43,8 @@ describe('estrutura única da prova (seção 9)', () => {
 
   it('a parte de pontos de cada matéria é a mesma da Nota simulada (questões × valor da questão)', () => {
     const e = comQuadroParcial()
-    const est = estruturaDaProva(e)
-    const mapa = mapaDoEstado(e)
+    const est = estruturaDaProva(e, HOJE)
+    const mapa = mapaDoEstado(e, HOJE)
     const total = [...est.materias.values()].reduce((s, x) => s + x.questoes * x.valorQuestao, 0)
     for (const m of mapa.materias) {
       const x = est.materias.get(m.nome)!
@@ -54,16 +54,16 @@ describe('estrutura única da prova (seção 9)', () => {
 
   it('o total do bloco nas regras vale nas duas telas', () => {
     const e = { ...comQuadroParcial(), notaSimulada: { formula: 'blocos' as const, anulaErrada: false, notaMinima: 6, cota: null, acertoDe: 'tudo' as const, blocos: { 'Conhecimentos Gerais': { questoes: 40, peso: null, minimo: null } } } }
-    expect(estruturaDaProva(e).blocos[0].questoes).toBe(40)
-    expect(mapaDoEstado(e).totalQuestoes).toBeCloseTo(calcularNota(e, HOJE).questoes, 5)
+    expect(estruturaDaProva(e, HOJE).blocos[0].questoes).toBe(40)
+    expect(mapaDoEstado(e, HOJE).totalQuestoes).toBeCloseTo(calcularNota(e, HOJE).questoes, 5)
   })
 
   it('discursiva fica fora do total nas duas telas', () => {
     const e = comQuadroParcial()
     const disc = mat('z', 1, 10, 2)
     const e2 = { ...e, materias: [...e.materias, disc], editalItens: [...e.editalItens, ...itens(disc).map((i) => ({ ...i, bloco: 'Discursiva' }))] }
-    expect(estruturaDaProva(e2).questoes).toBe(69)
-    expect(mapaDoEstado(e2).totalQuestoes).toBeCloseTo(69, 5)
+    expect(estruturaDaProva(e2, HOJE).questoes).toBe(69)
+    expect(mapaDoEstado(e2, HOJE).totalQuestoes).toBeCloseTo(69, 5)
   })
 })
 

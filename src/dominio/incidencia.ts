@@ -17,6 +17,7 @@ import { hojeISO } from './datas'
 import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
+import { universoDaPrevisao } from './universoPrevisao'
 import {
   filtroAtivo,
   incidenciaDasProvas,
@@ -126,6 +127,15 @@ export interface EscopoDaIncidencia {
   /** Provas no plano (ativas ou não) e quantas entram na conta com o critério aplicado. */
   provasNoPlano: number
   provasNaConta: number
+  /**
+   * Provas que servem à PREVISÃO (por matéria e por tópico): as mesmas que o motor de questões aceita. A incidência OBSERVADA (`provasNaConta`)
+   * aproveita toda questão classificada, inclusive de prova parcial; a previsão só usa as de cobertura real suficiente. É legítimo serem menos.
+   */
+  provasNaPrevisao: number
+  /** As provas que ficaram só na observada, com o motivo. */
+  provasForaDaPrevisao: { id: string; rotulo: string; motivo: string }[]
+  /** Frase pronta para a tela explicar a diferença entre as duas contagens. */
+  explicacao: string
   /** O critério aplicado ao plano tem filtro, recência ou semelhança ligados. */
   filtroAplicado: boolean
 }
@@ -136,8 +146,10 @@ export interface EscopoDaIncidencia {
  */
 export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje = hojeISO(), provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
   const criterio = criterioDoPlano(e, provasBancaDe(e), hoje)
+  const universo = universoDaPrevisao(e, hoje, provas, criterio)
   const calculada = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
   const semFiltro = incidenciaDasProvas(provas, { ...criterio, recencia: false, semelhanca: false }, hoje)
+
   const porMateria = new Map<string, ItemEdital[]>()
   for (const i of e.editalItens) porMateria.set(i.materiaId, [...(porMateria.get(i.materiaId) ?? []), i])
 
@@ -176,8 +188,22 @@ export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'edi
     rastro: rastroDe(calculada, criterio, provas),
     cobertura: e.editalItens.length ? medidos / e.editalItens.length : 0,
     temProvas: calculada.usadas.length > 0,
-    escopo: { versao: VERSAO_INCIDENCIA, dataDeCorte: hoje, provasNoPlano: provas.length, provasNaConta: calculada.usadas.length, filtroAplicado },
+    escopo: {
+      versao: VERSAO_INCIDENCIA,
+      dataDeCorte: hoje,
+      provasNoPlano: provas.length,
+      provasNaConta: calculada.usadas.length,
+      provasNaPrevisao: universo.naPrevisao.length,
+      provasForaDaPrevisao: universo.foraDaPrevisao.map((f) => ({ id: f.prova.id, rotulo: f.rotulo, motivo: f.motivo })),
+      explicacao: explicarUniversos(calculada.usadas.length, universo.naPrevisao.length, universo.foraDaPrevisao.length),
+      filtroAplicado,
+    },
   }
+}
+
+function explicarUniversos(observadas: number, naPrevisao: number, fora: number): string {
+  if (!fora) return `As ${observadas} provas servem à incidência observada e à previsão.`
+  return `A incidência observada usa ${observadas} provas: aproveita toda questão já classificada, inclusive de prova parcial, e as anuladas contam. A composição por matéria (quantas questões cada matéria tem na prova) usa só as ${naPrevisao} provas de cobertura real suficiente, porque numa prova parcial as questões sem classificação poderiam ser justamente de outra matéria. Dentro de cada matéria, a parte de cada tópico usa as ${observadas}, pois é uma proporção entre as questões classificadas da própria matéria. A expectativa do tópico é a da matéria vezes essa parte: a soma dos tópicos fecha com a matéria. ${fora === 1 ? 'A prova que ficou fora da composição volta' : `As ${fora} provas que ficaram fora da composição voltam`} quando reclassificadas.`
 }
 
 function rastroDe(r: IncidenciaDasProvas, criterio: CriterioProvas, todas: ProvaAnterior[]): RastroDaIncidencia {

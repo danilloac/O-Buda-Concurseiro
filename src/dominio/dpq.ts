@@ -26,6 +26,9 @@ export const VERSAO_DPQ = 'dpq-v1'
 export const PARAMETROS_DPQ: Readonly<ParametrosDpq> = {
   /** A prova perde metade do peso a cada tanto de anos. Inicial, calibrável (ver backtest). */
   meiaVidaAnos: 2,
+  /** Critério do plano: recência e semelhança desligadas valem peso 1 (igual para todas as provas), como na incidência por tópico. */
+  usarRecencia: true,
+  usarSemelhanca: true,
   /** Similaridade inicial entre a prova e o concurso-alvo. Parâmetros iniciais, não verdade estatística. */
   similaridade: { igual: 1, orgaoSemelhante: 0.8, outraInstituicao: 0.6, outraBanca: 0.3, incompativel: 0 },
   /** Prova só entra na composição se (classificadas + fora do escopo) ÷ total chega a isto. */
@@ -46,6 +49,10 @@ export const PARAMETROS_DPQ: Readonly<ParametrosDpq> = {
 
 export interface ParametrosDpq {
   meiaVidaAnos: number
+  /** false = todas as provas têm o mesmo peso de recência (1). */
+  usarRecencia: boolean
+  /** false = todas as provas têm o mesmo peso de semelhança (1) e nenhuma é excluída por incompatibilidade. */
+  usarSemelhanca: boolean
   similaridade: { igual: number; orgaoSemelhante: number; outraInstituicao: number; outraBanca: number; incompativel: number }
   coberturaMinima: number
   forcaDoPrior: number
@@ -189,6 +196,7 @@ export interface SaidaDpq {
   validacao?: ResultadoBacktest
 }
 
+const TOLERANCIA_ERRO = 1e-9
 const ARRED = 1e-9
 const soma = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
 
@@ -322,7 +330,7 @@ function prepararProvas(e: EntradaDpq, par: ParametrosDpq): Preparada[] {
     if (p.excluidaPor) return sem(`fora do universo escolhido (${p.excluidaPor})`)
     if (provaNoFuturo(p.data, e.hoje)) return sem('prova com data posterior à data de referência: ainda não aconteceu, não vale como histórico nem entra na previsão')
     if (melhorPorExame.get(exameDe(p)) !== p) return sem('caderno equivalente de um exame já contado (não é amostra independente)')
-    const sim = similaridadeDpq(e.alvo, p, par)
+    const sim = par.usarSemelhanca ? similaridadeDpq(e.alvo, p, par) : { valor: 1, nota: 'semelhança desligada no critério do plano (peso 1)' }
     if (sim.valor <= 0) return sem(`${sim.nota}: não entra`)
     if (p.total === null || !(p.total > 0)) return sem('sem o total de questões: não dá para saber se a prova está completa')
     // Cobertura REAL: questão aceita sem item é "resolvida" na tela, mas segue desconhecida para a estatística (ausência de classificação
@@ -336,7 +344,7 @@ function prepararProvas(e: EntradaDpq, par: ParametrosDpq): Preparada[] {
     }
     const denom = soma(ids.map((id) => Math.max(0, p.porMateria[id] ?? 0)))
     if (!(denom > 0)) return sem('nenhuma questão nas matérias deste bloco')
-    const rec = recenciaDpq(p.data, e.hoje, par.meiaVidaAnos)
+    const rec = par.usarRecencia ? recenciaDpq(p.data, e.hoje, par.meiaVidaAnos) : { valor: 1, nota: 'recência desligada no critério do plano (peso 1)' }
     const peso = sim.valor * cobertura * rec.valor
     const shares: Record<string, number> = {}
     for (const id of ids) shares[id] = Math.max(0, p.porMateria[id] ?? 0) / denom
@@ -379,9 +387,14 @@ export interface ResultadoBacktest {
   provasTestadas: number
   /** Erro absoluto médio em questões e em pontos percentuais, por modelo. */
   modelos: { nome: 'neutro' | 'media' | 'ponderado' | 'ponderado-tendencia'; maeQuestoes: number; maePontos: number }[]
-  /** Modelo EFETIVAMENTE usado pelo motor (a tendência só entra se melhora fora da amostra) e o motivo. */
-  escolhido: 'neutro' | 'media' | 'ponderado' | 'ponderado-tendencia'
-  /** O de menor erro nos testes, mesmo que o motor não o use (campeão retrospectivo, não necessariamente o escolhido). */
+  /**
+   * Modelo EFETIVAMENTE aplicado pelo motor: 'ponderado' (recência × semelhança × qualidade, suavizado pelo prior) ou 'ponderado-tendencia'
+   * quando a tendência passa no backtest. Nunca é o campeão retrospectivo só porque ele venceu: o backtest informa, não troca o modelo.
+   */
+  modeloAplicado: 'ponderado' | 'ponderado-tendencia'
+  /** Mesmo valor de `modeloAplicado` (nome mantido por compatibilidade com quem já lia este campo). */
+  escolhido: 'ponderado' | 'ponderado-tendencia'
+  /** O de menor erro nos testes (inclui neutro e média simples, que são só comparação). Não é o modelo aplicado. */
   campeaoRetrospectivo: 'neutro' | 'media' | 'ponderado' | 'ponderado-tendencia'
   tendenciaElegivel: boolean
   calibrado: boolean
@@ -441,24 +454,34 @@ export function backtestDpq(e: EntradaDpq): ResultadoBacktest {
     }
   const modelos = nomes.map((nome) => ({ nome, maeQuestoes: n ? erros[nome].q / n : 0, maePontos: n ? (erros[nome].p / n) * 100 : 0 }))
   const mae = (nome: (typeof nomes)[number]) => modelos.find((m) => m.nome === nome)!.maeQuestoes
-  const tendenciaElegivel = n >= 3 && completas.length >= par.tendenciaMinProvas && mae('ponderado-tendencia') <= mae('ponderado') * (1 - par.melhoriaMinima)
+  // Tendência só vale se REDUZ o erro: melhora absoluta acima da tolerância numérica E relativa mínima. Erro zero contra erro zero
+  // (ou empate) não é melhora: fica o modelo mais simples.
+  const melhoraAbs = mae('ponderado') - mae('ponderado-tendencia')
+  const tendenciaElegivel = n >= 3 && completas.length >= par.tendenciaMinProvas && melhoraAbs > TOLERANCIA_ERRO && mae('ponderado-tendencia') <= mae('ponderado') * (1 - par.melhoriaMinima)
   const campeaoRetrospectivo = [...modelos].sort((a, b) => a.maeQuestoes - b.maeQuestoes)[0]?.nome ?? 'ponderado'
-  let escolhido: ResultadoBacktest['escolhido'] = 'ponderado'
+  const modeloAplicado: ResultadoBacktest['modeloAplicado'] = tendenciaElegivel ? 'ponderado-tendencia' : 'ponderado'
+  const nomeBonito = (m: string) => (m === 'media' ? 'média simples' : m === 'neutro' ? 'divisão neutra' : m === 'ponderado' ? 'média ponderada' : 'média ponderada com tendência')
   let motivo: string
   if (n < 3) {
-    motivo = `Só ${completas.length} prova(s) completa(s) e independente(s): ${n} teste(s) cronológico(s). Poucos para calibrar; usei o modelo simples (média ponderada por recência e semelhança), marcado “não calibrado”.`
+    motivo = `Só ${completas.length} prova(s) completa(s) e independente(s): ${n} teste(s) cronológico(s). Poucos para calibrar; aplico a média ponderada por recência e semelhança, como modelo não calibrado.`
   } else if (tendenciaElegivel) {
-    escolhido = 'ponderado-tendencia'
-    motivo = `A tendência reduziu o erro em pelo menos ${Math.round(par.melhoriaMinima * 100)}% fora da amostra em ${n} teste(s).`
+    motivo = `A tendência reduziu o erro em pelo menos ${Math.round(par.melhoriaMinima * 100)}% fora da amostra em ${n} teste(s): aplico a média ponderada com tendência.`
   } else {
-    const melhor = [...modelos].filter((m) => m.nome !== 'ponderado-tendencia').sort((a, b) => a.maeQuestoes - b.maeQuestoes)[0]
-    escolhido = melhor.nome
-    motivo = `Em ${n} teste(s), o menor erro entre os modelos sem tendência foi o “${melhor.nome}”. A tendência não melhorou o erro de forma consistente, então não é aplicada. O motor continua com a média ponderada por recência e semelhança; o backtest só informa e não troca o modelo sozinho.${n < 5 ? ' Poucos testes: não calibrado.' : ''}`
+    motivo = `Em ${n} teste(s), o menor erro retrospectivo foi o da ${nomeBonito(campeaoRetrospectivo)}${campeaoRetrospectivo === 'ponderado' ? '' : ' (campeão retrospectivo, não o modelo aplicado)'}. A tendência não reduziu o erro, então não é aplicada. O modelo aplicado é a média ponderada por recência e semelhança: o backtest só informa e não troca o modelo sozinho (trocar exigiria validar a escolha em provas separadas das usadas para avaliar).${n < 5 ? ' Poucos testes: não calibrado.' : ''}`
   }
-  return { provasTestadas: n, modelos, escolhido, campeaoRetrospectivo, tendenciaElegivel, calibrado: n >= 5, motivo, detalhes }
+  return { provasTestadas: n, modelos, modeloAplicado, escolhido: modeloAplicado, campeaoRetrospectivo, tendenciaElegivel, calibrado: n >= 5, motivo, detalhes }
 }
 
 const rotuloConfianca = (nIndep: number, nEf: number): ConfiancaDpq => (nIndep === 0 ? 'provisoria' : nIndep >= 5 && nEf >= 3 ? 'alta' : nIndep >= 3 ? 'media' : 'baixa')
+
+/**
+ * Quais provas o motor aceita na previsão e por que as outras ficam de fora (a mesma regra de `calcularDpq`, sem fazer a conta).
+ * `materias` são as do bloco (ou do plano, quando se quer o universo geral): a prova precisa ter ao menos uma questão nelas.
+ */
+export function usoDasProvasDpq(e: Pick<EntradaDpq, 'alvo' | 'hoje' | 'materias' | 'provas' | 'parametros'>): UsoDaProvaDpq[] {
+  const par: ParametrosDpq = { ...PARAMETROS_DPQ, ...e.parametros }
+  return prepararProvas(e as EntradaDpq, par).map((x) => x.uso)
+}
 
 /** O motor. Sempre devolve algo; nunca lança. */
 export function calcularDpq(e: EntradaDpq): SaidaDpq {
