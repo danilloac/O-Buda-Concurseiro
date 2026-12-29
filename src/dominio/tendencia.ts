@@ -12,6 +12,7 @@
 // Normalização: a taxa de um assunto é questões ÷ oportunidades (total da prova), nunca contagem bruta.
 // Falta de prova não é queda: sem prova recente ou anterior, ou com poucas provas datadas, a tendência é "inconclusiva".
 
+import { TOLERANCIA_ERRO } from './dpq'
 import {
   criteriosIguais,
   criterioPadrao,
@@ -422,7 +423,9 @@ export function backtestTemporal(provas: ProvaAnterior[], criterio: CriterioProv
   const porMeiaVida = porHL.map((h) => ({ anos: h.anos, mae: h.mae / n }))
   const melhor = porMeiaVida.reduce((a, b) => (b.mae < a.mae ? b : a))
   const calibrado = n >= P.testesMinimos
-  const validado = calibrado && mae.tendencia <= mae.recencia * (1 - P.ganhoMinimo)
+  // Ajuste preditivo validado = melhora ABSOLUTA acima da tolerância numérica E relativa mínima; empate (inclusive 0 contra 0) fica com o
+  // modelo simples, como no motor por matéria. A tendência descritiva (a série) continua sendo mostrada sem este selo.
+  const validado = calibrado && mae.recencia - mae.tendencia > TOLERANCIA_ERRO && mae.tendencia <= mae.recencia * (1 - P.ganhoMinimo)
   return {
     testes: n,
     calibrado,

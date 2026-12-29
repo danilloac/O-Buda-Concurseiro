@@ -1063,7 +1063,8 @@ function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; inci
 /**
  * Grava no plano o critério das provas (filtros e pesos) e recalcula a incidência dos itens a partir
  * das provas guardadas. Só é chamado quando a pessoa pede; mudar o filtro na tela não passa por aqui.
- * Devolve o estado como estava se o critério deixasse o plano sem nenhuma contagem.
+ * Política explícita: se o critério deixasse o plano sem nenhuma contagem (filtro sem amostra), NÃO é salvo e o estado volta como estava, com o
+ * critério anterior valendo; nada da foto antiga é reaproveitado porque a leitura (`comIncidenciaVigente`) sempre calcula das provas na data de hoje.
  */
 export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas, hoje: string): EstadoApp {
   const provas = provasDoEstado(e)

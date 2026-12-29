@@ -232,14 +232,17 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
     const total = r.blocos[nome]?.questoes
     const previsao = new Map<string, number>()
     let conflito: string | null = null
-    if (total && ms.some((m) => m.questoesProva === null)) {
-      const fixas = Object.fromEntries(ms.filter((m) => m.questoesProva !== null).map((m) => [m.id, { valor: m.questoesProva as number, origem: m.questoesOrigem === 'edital' ? ('oficial' as const) : m.questoesOrigem === 'digitado' ? ('manual' as const) : ('legado' as const) }]))
+    // Número gravado como ESTIMATIVA (origem 'estimado') também é livre quando há total oficial: o motor refaz a previsão pelas provas e pelo
+    // critério de hoje, em vez de congelar um número antigo (edital e digitado ficam; a visão por concurso já traz o número resolvido, sem a origem 'estimado').
+    const livre = (m: Materia) => m.questoesProva === null || (m.questoesOrigem === 'estimado' && !!total)
+    if (total && ms.some(livre)) {
+      const fixas = Object.fromEntries(ms.filter((m) => !livre(m)).map((m) => [m.id, { valor: m.questoesProva as number, origem: m.questoesOrigem === 'edital' ? ('oficial' as const) : m.questoesOrigem === 'digitado' ? ('manual' as const) : ('legado' as const) }]))
       const dpq = calcularDpq({
         alvo: alvoDoPlano(e, hoje),
         hoje,
         total,
         fixas,
-        livres: ms.filter((m) => m.questoesProva === null).map((m) => ({ id: m.id, nome: m.nome })),
+        livres: ms.filter(livre).map((m) => ({ id: m.id, nome: m.nome })),
         materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
         provas: provasParaDpq(e, 'todos', hoje),
         parametros: parametrosDoCriterio(e),
