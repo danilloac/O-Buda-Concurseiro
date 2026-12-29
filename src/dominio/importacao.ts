@@ -1124,6 +1124,11 @@ export function tirarProvaDoRascunho(r: Rascunho, id: string): Rascunho {
   return { ...r, materias, provas: (r.provas ?? []).filter((p) => p.id !== id) }
 }
 
+/** Tira todas as provas do rascunho de uma vez, com as questões delas nos itens. */
+export function tirarTodasAsProvasDoRascunho(r: Rascunho): Rascunho {
+  return (r.provas ?? []).reduce((acc, p) => tirarProvaDoRascunho(acc, p.id), r)
+}
+
 /** Corrige a ficha de uma prova do rascunho (à mão). */
 export function editarProvaDoRascunho(r: Rascunho, id: string, mudar: Partial<FichaProva>): Rascunho {
   return { ...r, provas: (r.provas ?? []).map((p) => (p.id === id ? { ...p, ...mudar, semDados: false } : p)) }
