@@ -26,6 +26,7 @@ import { AjudaProvas } from '../AjudaProvas'
 import { AdicionarProva } from './AdicionarProva'
 import { AproveitarProvas } from './AproveitarProvas'
 import { ligacoesFracasDaProva, tirarLigacoesFracas } from '../../dominio/reaproveitarProvas'
+import { ProvasParaReclassificar } from './ProvasParaReclassificar'
 import { QuestoesSemItem } from './QuestoesSemItem'
 import { ImpactoLista } from './ImpactoLista'
 import { useCopiar } from './useCopiar'
@@ -118,6 +119,7 @@ export function ProvasCentral() {
       <AjudaProvas provas={provas} />
 
       <QuestoesSemItem />
+      <ProvasParaReclassificar />
 
       {adicionando && <AdicionarProva
           aoTerminar={(resumo, impacto) => {

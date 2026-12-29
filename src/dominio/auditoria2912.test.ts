@@ -363,3 +363,31 @@ describe('reclassificação: quais provas valem o prompt de reanálise', () => {
     expect(lista[0].coberturaReal).toBeCloseTo(1 / 3, 6)
   })
 })
+
+describe('backtest fiel ao pipeline de produção', () => {
+  const provas = [
+    pd('p1', '2021-06-01', { dev: 12, redes: 10, banco: 8, seg: 10 }),
+    pd('p2', '2022-06-01', { dev: 14, redes: 8, banco: 8, seg: 10 }),
+    pd('p3', '2023-06-01', { dev: 13, redes: 9, banco: 9, seg: 9 }),
+    pd('p4', '2024-06-01', { dev: 15, redes: 7, banco: 9, seg: 9 }),
+    pd('p5', '2025-06-01', { dev: 16, redes: 8, banco: 8, seg: 8 }),
+  ]
+  const livres = materiasDpq.slice(1)
+  const comFixa = entrada(provas, { fixas: { dev: { valor: 12, origem: 'oficial' } }, livres, parametros: {} })
+  it('a previsão de cada teste é a do calcularDpq de produção, só com o que se sabia na data (e com a fixa condicionada)', () => {
+    const bt = backtestDpq(comFixa)
+    expect(bt.provasTestadas).toBe(2)
+    const prod = calcularDpq({ ...comFixa, hoje: '2024-06-01', provas: provas.slice(0, 3), tendencia: 'desligada', profundidade: 1 })
+    const v = Object.fromEntries(prod.linhas.filter((l) => l.id !== 'dev').map((l) => [l.id, l.esperado!]))
+    const s = Object.values(v).reduce((a, b) => a + b, 0)
+    for (const id of ['redes', 'banco', 'seg']) expect(bt.detalhes[0].previsto[id]).toBeCloseTo(v[id] / s, 9)
+    expect(Object.keys(bt.detalhes[0].previsto)).not.toContain('dev') // fixa oficial não é previsão
+  })
+  it('separa o campeão retrospectivo do modelo realmente escolhido', () => {
+    const bt = backtestDpq(entrada(provas))
+    expect(['neutro', 'media', 'ponderado', 'ponderado-tendencia']).toContain(bt.campeaoRetrospectivo)
+    expect(bt.escolhido).not.toBe('neutro')
+    const menor = [...bt.modelos].sort((a, b) => a.maeQuestoes - b.maeQuestoes)[0].nome
+    expect(bt.campeaoRetrospectivo).toBe(menor)
+  })
+})

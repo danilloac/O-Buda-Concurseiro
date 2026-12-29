@@ -122,6 +122,13 @@ export interface EntradaDpq {
   materias: MateriaDpq[]
   provas: ProvaDpq[]
   parametros?: Partial<ParametrosDpq>
+  /**
+   * 'auto' (padrão): a tendência só entra se o backtest fora da amostra a justificar. 'ligada'/'desligada' forçam (usado pelo próprio backtest
+   * para medir o modelo com tendência e sem ela com EXATAMENTE o motor de produção).
+   */
+  tendencia?: 'auto' | 'ligada' | 'desligada'
+  /** Uso interno: 0 = chamada normal; 1 = chamada feita de dentro do backtest (sem backtest dentro do backtest). */
+  profundidade?: number
 }
 
 export interface UsoDaProvaDpq {
@@ -372,8 +379,10 @@ export interface ResultadoBacktest {
   provasTestadas: number
   /** Erro absoluto médio em questões e em pontos percentuais, por modelo. */
   modelos: { nome: 'neutro' | 'media' | 'ponderado' | 'ponderado-tendencia'; maeQuestoes: number; maePontos: number }[]
-  /** Modelo escolhido e o motivo. */
+  /** Modelo EFETIVAMENTE usado pelo motor (a tendência só entra se melhora fora da amostra) e o motivo. */
   escolhido: 'neutro' | 'media' | 'ponderado' | 'ponderado-tendencia'
+  /** O de menor erro nos testes, mesmo que o motor não o use (campeão retrospectivo, não necessariamente o escolhido). */
+  campeaoRetrospectivo: 'neutro' | 'media' | 'ponderado' | 'ponderado-tendencia'
   tendenciaElegivel: boolean
   calibrado: boolean
   motivo: string
@@ -381,13 +390,16 @@ export interface ResultadoBacktest {
 }
 
 /**
- * Backtest cronológico (rolling-origin) da composição por matéria: cada prova-alvo é prevista SÓ com exames estritamente anteriores
- * (e do mesmo bloco/elegibilidade). Compara neutro, média simples, média ponderada (recência/similaridade) e ponderada + tendência.
- * Usa só provas completas, independentes. O total da prova-alvo entra apenas para medir o erro em questões.
+ * Backtest cronológico (rolling-origin) da composição por matéria. Cada prova-alvo é prevista SÓ com exames estritamente anteriores, e a
+ * previsão dos modelos "ponderado" e "ponderado-tendencia" é feita pelo PRÓPRIO `calcularDpq` de produção (mesmos pesos de
+ * similaridade, qualidade e recência, mesma suavização com o prior, mesmo condicionamento de fixas e livres), com a data de referência
+ * posta no dia da prova-alvo (só o que se sabia então). A diferença entre os dois é só a tendência, ligada ou desligada à força.
+ * O erro é medido sobre as matérias livres do bloco, na participação entre elas (a das fixas é número oficial, não previsão).
+ * Neutro e média simples são os modelos de comparação. Usa só provas completas e independentes.
  */
 export function backtestDpq(e: EntradaDpq): ResultadoBacktest {
   const par: ParametrosDpq = { ...PARAMETROS_DPQ, ...e.parametros }
-  const ids = e.materias.map((m) => m.id)
+  const livres = e.livres.map((m) => m.id)
   const completas = prepararProvas({ ...e, hoje: e.hoje }, par)
     .filter((x) => x.uso.usada && x.shares)
     .map((x) => ({ ...x, t: anoDe(x.prova.data, e.hoje) }))
@@ -396,40 +408,41 @@ export function backtestDpq(e: EntradaDpq): ResultadoBacktest {
   const nomes = ['neutro', 'media', 'ponderado', 'ponderado-tendencia'] as const
   const erros = { neutro: { q: 0, p: 0 }, media: { q: 0, p: 0 }, ponderado: { q: 0, p: 0 }, 'ponderado-tendencia': { q: 0, p: 0 } }
   const detalhes: ResultadoBacktest['detalhes'] = []
-  let n = 0
-  for (let i = 3; i < completas.length; i++) {
-    const alvo = completas[i]
-    if (completas.slice(0, i).every((x) => x.t >= alvo.t)) continue
-    const ant = completas.slice(0, i).filter((x) => x.t < alvo.t)
-    if (ant.length < 3) continue
-    const neutro = Object.fromEntries(ids.map((id) => [id, 1 / ids.length]))
-    const media = Object.fromEntries(ids.map((id) => [id, soma(ant.map((x) => x.shares![id])) / ant.length]))
-    const pesos = ant.map((x) => x.uso.similaridade * x.uso.qualidade * Math.pow(2, -(alvo.t - x.t) / par.meiaVidaAnos))
-    const sw = soma(pesos)
-    const ponderado = Object.fromEntries(ids.map((id) => [id, soma(ant.map((x, k) => pesos[k] * x.shares![id])) / sw]))
-    const tend = Object.fromEntries(
-      ids.map((id) => {
-        const r = tendenciaDaSerie(ant.map((x, k) => ({ ano: x.t, share: x.shares![id], peso: pesos[k] })), par)
-        const lim = par.tendenciaTeto * ponderado[id]
-        const aj = r.classe === 'alta' || r.classe === 'queda' ? Math.max(-lim, Math.min(lim, r.inclinacao * (alvo.t - soma(ant.map((x, k) => pesos[k] * x.t)) / sw))) : 0
-        return [id, Math.max(0, ponderado[id] + aj)]
-      }),
-    )
-    const sT = soma(Object.values(tend))
-    for (const id of ids) tend[id] = sT > 0 ? tend[id] / sT : 1 / ids.length
-    const real = alvo.shares!
-    const N = soma(ids.map((id) => alvo.prova.porMateria[id] ?? 0))
-    const previsoes = { neutro, media, ponderado, 'ponderado-tendencia': tend }
-    for (const nome of nomes) {
-      erros[nome].p += soma(ids.map((id) => Math.abs(previsoes[nome][id] - real[id]))) / ids.length
-      erros[nome].q += soma(ids.map((id) => Math.abs(previsoes[nome][id] - real[id]) * N)) / ids.length
-    }
-    detalhes.push({ prova: alvo.prova.rotulo, data: alvo.prova.data, previsto: ponderado, real })
-    n++
+  const condicionar = (v: Record<string, number>) => {
+    const s = soma(livres.map((id) => v[id] ?? 0))
+    return Object.fromEntries(livres.map((id) => [id, s > 0 ? (v[id] ?? 0) / s : 1 / livres.length])) as Record<string, number>
   }
+  let n = 0
+  if (livres.length >= 2)
+    for (let i = 3; i < completas.length; i++) {
+      const alvo = completas[i]
+      const ant = completas.slice(0, i).filter((x) => x.t < alvo.t)
+      if (ant.length < 3) continue
+      const N = soma(livres.map((id) => alvo.prova.porMateria[id] ?? 0))
+      if (!(N > 0)) continue
+      const real = condicionar(alvo.shares!)
+      const produzir = (tendencia: 'ligada' | 'desligada') => {
+        const s = calcularDpq({ ...e, hoje: alvo.prova.data, provas: ant.map((x) => x.prova), tendencia, profundidade: 1 })
+        const v = Object.fromEntries(s.linhas.filter((l) => livres.includes(l.id)).map((l) => [l.id, l.esperado ?? l.participacao ?? 0])) as Record<string, number>
+        return condicionar(v)
+      }
+      const previsoes = {
+        neutro: Object.fromEntries(livres.map((id) => [id, 1 / livres.length])) as Record<string, number>,
+        media: condicionar(Object.fromEntries(livres.map((id) => [id, soma(ant.map((x) => x.shares![id])) / ant.length]))),
+        ponderado: produzir('desligada'),
+        'ponderado-tendencia': produzir('ligada'),
+      }
+      for (const nome of nomes) {
+        erros[nome].p += soma(livres.map((id) => Math.abs(previsoes[nome][id] - real[id]))) / livres.length
+        erros[nome].q += soma(livres.map((id) => Math.abs(previsoes[nome][id] - real[id]) * N)) / livres.length
+      }
+      detalhes.push({ prova: alvo.prova.rotulo, data: alvo.prova.data, previsto: previsoes.ponderado, real })
+      n++
+    }
   const modelos = nomes.map((nome) => ({ nome, maeQuestoes: n ? erros[nome].q / n : 0, maePontos: n ? (erros[nome].p / n) * 100 : 0 }))
   const mae = (nome: (typeof nomes)[number]) => modelos.find((m) => m.nome === nome)!.maeQuestoes
   const tendenciaElegivel = n >= 3 && completas.length >= par.tendenciaMinProvas && mae('ponderado-tendencia') <= mae('ponderado') * (1 - par.melhoriaMinima)
+  const campeaoRetrospectivo = [...modelos].sort((a, b) => a.maeQuestoes - b.maeQuestoes)[0]?.nome ?? 'ponderado'
   let escolhido: ResultadoBacktest['escolhido'] = 'ponderado'
   let motivo: string
   if (n < 3) {
@@ -442,7 +455,7 @@ export function backtestDpq(e: EntradaDpq): ResultadoBacktest {
     escolhido = melhor.nome
     motivo = `Em ${n} teste(s), o menor erro entre os modelos sem tendência foi o “${melhor.nome}”. A tendência não melhorou o erro de forma consistente, então não é aplicada. O motor continua com a média ponderada por recência e semelhança; o backtest só informa e não troca o modelo sozinho.${n < 5 ? ' Poucos testes: não calibrado.' : ''}`
   }
-  return { provasTestadas: n, modelos, escolhido, tendenciaElegivel, calibrado: n >= 5, motivo, detalhes }
+  return { provasTestadas: n, modelos, escolhido, campeaoRetrospectivo, tendenciaElegivel, calibrado: n >= 5, motivo, detalhes }
 }
 
 const rotuloConfianca = (nIndep: number, nEf: number): ConfiancaDpq => (nIndep === 0 ? 'provisoria' : nIndep >= 5 && nEf >= 3 ? 'alta' : nIndep >= 3 ? 'media' : 'baixa')
@@ -496,7 +509,7 @@ export function calcularDpq(e: EntradaDpq): SaidaDpq {
     tendenciaAplicada,
     conflitos,
     faltas,
-    validacao: nIndep >= 4 ? backtestDpq(e) : undefined,
+    validacao: nIndep >= 4 && !(e.profundidade && e.profundidade > 0) ? backtestDpq(e) : undefined,
   })
 
   if (!livres.length) {
@@ -601,8 +614,9 @@ function distribuirParticipacao(e: EntradaDpq, par: ParametrosDpq, usadas: Prepa
   for (const m of livres) bruta[m.id] /= sBruta
 
   // tendência: só se o backtest cronológico a justifica
-  const bt = nIndep >= par.tendenciaMinProvas ? backtestDpq({ ...e, parametros: e.parametros }) : null
-  const aplicar = !!bt?.tendenciaElegivel
+  const modo = e.tendencia ?? 'auto'
+  const bt = modo === 'auto' && nIndep >= par.tendenciaMinProvas && !(e.profundidade && e.profundidade > 0) ? backtestDpq({ ...e, parametros: e.parametros }) : null
+  const aplicar = modo === 'ligada' ? true : modo === 'desligada' ? false : !!bt?.tendenciaElegivel
   const tendencias = new Map<string, { classe: TendenciaDpq; inclinacao: number }>()
   const comAno = usadas.map((x) => ({ x, t: anoDe(x.prova.data, e.hoje) })).filter((c): c is { x: Preparada; t: number } => c.t !== null)
   for (const m of livres) tendencias.set(m.id, tendenciaDaSerie(comAno.map((c) => ({ ano: c.t, share: c.x.shares![m.id], peso: c.x.uso.peso })), par))
