@@ -93,6 +93,11 @@ export interface Materia {
   itensEdital: number
   pesoBloco: number // Conhecimentos Gerais = 1, Específicos = 2
   questoesProva: number | null
+  /**
+   * De onde veio `questoesProva`: 'edital' e 'digitado' o "Recalcular tudo" nunca mexe; 'estimado' foi o app que previu.
+   * Ausente = não se sabe (dado anterior a este campo): o "Recalcular tudo" pergunta antes de trocar.
+   */
+  questoesOrigem?: 'edital' | 'digitado' | 'estimado'
   /** Links dos cadernos (Tec ou outro site). Sem cauda, o do núcleo é o caderno único. */
   cadernos?: CadernosMateria
   /** Total de questões, etapas e marcos de cada caderno. */
@@ -307,6 +312,8 @@ export interface EstadoApp {
   tendencia?: { avisoVisto?: string }
   /** Central de Inteligência: histórico de atualizações e versões do edital. Ausente = nada registrado ainda. */
   central?: DadosCentral
+  /** Foto do que o último "Recalcular tudo" trocou, para desfazer. Ausente = nada para desfazer. */
+  ultimoRecalculo?: import('./recalcular').FotoDoRecalculo
   /** Quadro de prova, regras, versão do edital e conclusão de cada concurso do plano (nome do concurso → quadro). Ausente = um quadro só para o plano. */
   quadros?: Record<string, QuadroConcurso>
   parametros: Parametros

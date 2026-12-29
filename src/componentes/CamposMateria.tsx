@@ -122,7 +122,7 @@ export function CamposMateria({ m }: { m: Materia }) {
       </div>
       <div className="linha-campos cfg-metas-campos">
         <Numero rotulo="Itens no edital" valor={m.itensEdital} onValor={(v) => muda({ itensEdital: v })} />
-        <NumeroOpcional rotulo="Questões na prova" valor={m.questoesProva} dica="se souber" onValor={(v) => muda({ questoesProva: v })} />
+        <NumeroOpcional rotulo="Questões na prova" valor={m.questoesProva} dica="se souber" onValor={(v) => muda({ questoesProva: v, questoesOrigem: v === null ? undefined : 'digitado' })} />
         <div className="campo">
           <span id={`bloco-${m.id}`}>Bloco</span>
           <div className="segmentado" role="radiogroup" aria-labelledby={`bloco-${m.id}`}>

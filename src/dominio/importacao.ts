@@ -851,6 +851,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
     if ((!o.retificacao || mr.questoes !== null) && !o.concursoAlvo) {
       m.pesoBloco = mr.peso
       m.questoesProva = mr.questoes
+      m.questoesOrigem = mr.questoes === null ? undefined : mr.origemQuestoes === 'digitado' ? 'digitado' : mr.origemQuestoes === 'edital' ? 'edital' : mr.origemQuestoes ? 'estimado' : undefined
     }
     // núcleo e cauda ficam abertos; só a caixa "Matéria de caderno único" desliga a cauda
 
