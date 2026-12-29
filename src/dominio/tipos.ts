@@ -375,6 +375,9 @@ export interface EstadoApp {
   solicitacoes?: Record<string, { status: 'adiada' | 'indisponivel'; ate?: string }>
   /** Resultado de cada plano de recuperação que chegou ao fim (só cresce: nada é apagado). */
   resultadosRecuperacao?: ResultadoRecuperacao[]
+  /** Motor de aprendizagem adaptativa: tentativas de intervenção do plano e as avaliações ligadas a elas. Ausentes nos backups antigos: nada é inferido. */
+  intervencoes?: import('./aprendizado/tipos').Intervencao[]
+  avaliacoes?: import('./aprendizado/tipos').Avaliacao[]
 }
 
 /** Id de uma tag de causa. Padrão: teoria, esquecimento (Esqueci), interpretacao, desatencao, decoreba, e as anteriores (confusao, calculo, pratica, chute, tempo). Tags novas ganham ids próprios. */

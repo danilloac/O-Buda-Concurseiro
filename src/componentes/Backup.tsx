@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { migrar } from '../dados/migracao'
-import { lerBackup, montarBackup, nomeDoArquivo, resumirCofre, type LeituraBackup } from '../dominio/backup'
+import { cofreRestaurado, lerBackup, montarBackup, nomeDoArquivo, resumirCofre, type LeituraBackup } from '../dominio/backup'
 import type { Cofre } from '../dominio/planos'
 
 function baixar(c: Cofre) {
@@ -87,7 +87,7 @@ export function BackupDados() {
               className="botao perigo"
               onClick={() => {
                 baixar(cofre)
-                atualizarCofre(() => lido.cofre)
+                atualizarCofre((c) => cofreRestaurado(c, lido))
                 setFeito('Backup restaurado. O que havia antes foi baixado como outro arquivo.')
                 setLido(null)
               }}
