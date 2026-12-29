@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoInicial } from '../dados/inicial'
 import { iniciar, novoRelogio, pausar } from './foco'
-import { concluirFoco, feitoNaFrente, fechamentoDoFoco, frenteDoFoco, mudouParaAsOutras, recuperarFoco, validarQuestoes, type Conclusao } from './focoSessao'
+import { concluirFoco, feitoNaFrente, fechamentoDoFoco, frenteDoFoco, mudouParaAsOutras, presetDoTipo, recuperarFoco, tipoDoPreset, tiposPossiveis, validarQuestoes, type Conclusao } from './focoSessao'
 import { registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'
 
@@ -146,16 +146,33 @@ describe('guardar e recuperar a sessão', () => {
   })
 })
 
-describe('objetivo editado da sessão', () => {
-  const salvo = (objetivo?: unknown) => ({ id: 'a', preset: {}, relogio: novoRelogio(30), feitoAntes: 0, objetivo })
-  it('é recuperado do armazenamento, aparado, e vazio volta ao sugerido', () => {
-    expect(recuperarFoco(salvo('  30 questões  '))?.objetivo).toBe('30 questões')
-    expect(recuperarFoco(salvo('   '))?.objetivo).toBeUndefined()
-    expect(recuperarFoco(salvo(5))?.objetivo).toBeUndefined()
+describe('trocar o tipo de estudo no foco', () => {
+  const origem = { alvo: 'm1', parte: 'nucleo' as const, topico: 'x' }
+  it('só troca quando nasceu de uma matéria', () => {
+    expect(tiposPossiveis({ alvo: 'erros' }, true)).toEqual([])
+    expect(tiposPossiveis({ alvo: 'revisao' }, true)).toEqual([])
+    expect(tiposPossiveis(origem, false)).toEqual(['nucleo', 'revisao', 'aula', 'erros'])
+    expect(tiposPossiveis(origem, true)).toContain('cauda')
   })
-  it('mudar o objetivo avisa as outras abas', () => {
-    const a = recuperarFoco(salvo())!
-    expect(mudouParaAsOutras(a, { ...a, objetivo: 'novo' })).toBe(true)
+  it('cada tipo grava na frente certa e volta à matéria de origem', () => {
+    const f = (t: Parameters<typeof presetDoTipo>[1]) => { const p = presetDoTipo(origem, t); return frenteDoFoco(p.alvo, p.parte) }
+    expect(f('cauda')).toBe('cauda')
+    expect(f('revisao')).toBe('revisao')
+    expect(f('aula')).toBe('aula')
+    expect(f('erros')).toBe('erros')
+    expect(f('nucleo')).toBe('nucleo')
+    expect(presetDoTipo(origem, 'erros').alvo).toBe('erros')
+    expect(presetDoTipo(origem, 'nucleo').alvo).toBe('m1')
+    expect(tipoDoPreset(presetDoTipo(origem, 'cauda'))).toBe('cauda')
+  })
+  it('um objetivo digitado que ficou guardado antes é ignorado sem quebrar', () => {
+    const r = recuperarFoco({ id: 'a', preset: { alvo: 'm1' }, relogio: novoRelogio(30), feitoAntes: 0, objetivo: 'texto antigo' })
+    expect(r).not.toBeNull()
+    expect((r as unknown as Record<string, unknown>).objetivo).toBeUndefined()
+  })
+  it('mudar o tipo avisa as outras abas', () => {
+    const a = recuperarFoco<typeof origem>({ id: 'a', preset: origem, relogio: novoRelogio(30), feitoAntes: 0 })!
+    expect(mudouParaAsOutras(a, { ...a, preset: presetDoTipo(origem, 'aula') })).toBe(true)
     expect(mudouParaAsOutras(a, { ...a })).toBe(false)
   })
 })

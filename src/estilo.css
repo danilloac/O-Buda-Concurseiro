@@ -2878,8 +2878,6 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .pilula-foco { touch-action: none; cursor: grab; user-select: none; }
 .pilula-foco.solta { cursor: grabbing; }
 
-/* Editar o objetivo da sessão no modo foco */
+/* Trocar o tipo de estudo no modo foco */
 .foco-obj-editar { margin-top: 4px; padding: 0; }
-.foco-obj-form { display: grid; gap: var(--e2); margin-top: 4px; }
-.foco-obj-form input { min-height: 44px; font: inherit; padding: 0 var(--e3); border-radius: var(--r-md); border: 1px solid var(--borda-forte); background: var(--superficie); color: var(--texto); width: 100%; }
-.foco-obj-acoes { display: flex; flex-wrap: wrap; gap: var(--e3); align-items: center; }
+.foco-tipos { flex-wrap: wrap; margin-top: var(--e2); }
