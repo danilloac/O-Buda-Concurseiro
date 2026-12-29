@@ -4,6 +4,7 @@
 import { hojeISO } from './datas'
 import { criterioDoPlano } from './incidencia'
 import { noRecorte } from './edital'
+import { coberturaDaProva } from './validacaoProva'
 import { provasDoEstado } from './importacao'
 import { escalaDaProva, identificada, norm, normalizarData, semDadosDaProva, type ProvaAnterior } from './provasAnteriores'
 import type { AlvoDpq, ProvaDpq } from './dpq'
@@ -33,14 +34,20 @@ export function provaParaDpq(e: Pick<EstadoApp, 'editalItens'> & Partial<Pick<Es
   // Questão com matéria conhecida mas sem tópico (linhas “SEM ITEM”, ainda pendentes ou ignoradas): conta na distribuição da matéria,
   // sem inventar o tópico. A que a pessoa já ligou a um item está em `contagens`; a marcada “fora do edital” está em foraEscopo.
   const porNome = new Map((e.materias ?? []).filter((m) => [...materiaDoItem.values()].includes(m.id)).map((m) => [norm(m.nome), m.id]))
+  let porNomeIgnoradas = 0
   for (const r of p.naoMapeadas ?? []) {
     if (r.estado && r.estado.tipo !== 'ignorada') continue
     const mid = porNome.get(norm(r.materia))
     if (mid && r.questoes > 0) {
       porMateria[mid] = (porMateria[mid] ?? 0) + r.questoes
       classificadas += r.questoes
+      if (r.estado?.tipo === 'ignorada') porNomeIgnoradas += r.questoes
     }
   }
+  // O que a pessoa já resolveu sem ligar a item (aceitou como não identificada, ignorou): não vira proporção de matéria nenhuma,
+  // mas também não deixa a prova "incompleta" (a lista pendente é que mostra o que falta decidir).
+  const cob = coberturaDaProva(p)
+  const aceitasSemItem = Math.max(0, cob.aceitas - (p.semClassificacao?.foraEscopo ?? 0) - porNomeIgnoradas)
   return {
     id: p.id,
     rotulo: [p.concurso, p.cargo, p.banca, p.data].map((x) => x.trim()).filter(Boolean).join(' · ') || 'Prova sem ficha',
@@ -53,6 +60,7 @@ export function provaParaDpq(e: Pick<EstadoApp, 'editalItens'> & Partial<Pick<Es
     porMateria,
     classificadas,
     foraEscopo: (p.semClassificacao?.foraEscopo ?? 0) + foraDoConcurso,
+    aceitasSemItem,
     ativa: p.ativa,
     exame: exameDaProva(p),
   }

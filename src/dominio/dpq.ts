@@ -86,6 +86,8 @@ export interface ProvaDpq {
   classificadas: number
   /** Questões marcadas como fora do escopo do edital atual. */
   foraEscopo: number
+  /** Questões sem item que a pessoa já resolveu (aceitas como não identificadas ou ignoradas): saem do denominador, mas contam como resolvidas na cobertura. */
+  aceitasSemItem?: number
   /** Prova desativada pela pessoa: fica guardada e não entra. */
   ativa?: boolean
   /** Identidade canônica do exame (cadernos equivalentes repetem a mesma). Ausente = a própria id. */
@@ -294,7 +296,7 @@ function prepararProvas(e: EntradaDpq, par: ParametrosDpq): Preparada[] {
     if (p.ativa === false) continue
     const k = exameDe(p)
     const atual = melhorPorExame.get(k)
-    if (!atual || p.classificadas + p.foraEscopo > atual.classificadas + atual.foraEscopo) melhorPorExame.set(k, p)
+    if (!atual || p.classificadas + p.foraEscopo + (p.aceitasSemItem ?? 0) > atual.classificadas + atual.foraEscopo + (atual.aceitasSemItem ?? 0)) melhorPorExame.set(k, p)
   }
   return e.provas.map((p): Preparada => {
     const base = { id: p.id, rotulo: p.rotulo, data: p.data, usada: false, similaridade: 0, qualidade: 0, recencia: 0, peso: 0, participacao: {} as Record<string, number> }
@@ -304,7 +306,7 @@ function prepararProvas(e: EntradaDpq, par: ParametrosDpq): Preparada[] {
     const sim = similaridadeDpq(e.alvo, p, par)
     if (sim.valor <= 0) return sem(`${sim.nota}: não entra`)
     if (p.total === null || !(p.total > 0)) return sem('sem o total de questões: não dá para saber se a prova está completa')
-    const cobertura = Math.min(1, (p.classificadas + p.foraEscopo) / p.total)
+    const cobertura = Math.min(1, (p.classificadas + p.foraEscopo + (p.aceitasSemItem ?? 0)) / p.total)
     if (cobertura < par.coberturaMinima - ARRED)
       return sem(`prova incompleta (${Math.round(cobertura * 100)}% classificada): as questões sem classificação poderiam mudar a distribuição, então ela não entra na composição`)
     const denom = soma(ids.map((id) => Math.max(0, p.porMateria[id] ?? 0)))
