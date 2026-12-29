@@ -354,6 +354,10 @@ export interface EstadoApp {
   recuperacoesEncerradas?: string[]
   /** Planos que a pessoa adiou: chave → data até a qual o plano some do Hoje (não começa nem é recusado). */
   recuperacoesAdiadas?: Record<string, string>
+  /** Fila de dados da Central (seção 4.1): o que a pessoa adiou ou marcou como indisponível. Ausente = tudo pendente. */
+  /** Pré-requisitos entre assuntos (códigos do item do edital), já validados. Ausente = nenhum informado. */
+  prerequisitos?: { de: string; para: string; tipo: 'obrigatorio' | 'recomendado' }[]
+  solicitacoes?: Record<string, { status: 'adiada' | 'indisponivel'; ate?: string }>
   /** Resultado de cada plano de recuperação que chegou ao fim (só cresce: nada é apagado). */
   resultadosRecuperacao?: ResultadoRecuperacao[]
 }

@@ -184,6 +184,10 @@ export interface TempoPorQuestao {
  * Tempo por questão: minutos das sessões de questões (Raiz e Ramos) dividido pelas questões lançadas no Log no
  * mesmo dia e na mesma matéria. Dias em que só um dos dois existe não entram (o tempo seria inventado).
  */
+/** Limites de plausibilidade do tempo por questão de um dia: abaixo ou acima disso o dia é tratado como erro de registro. */
+export const SEG_MIN_POR_QUESTAO = 10
+export const SEG_MAX_POR_QUESTAO = 900
+
 export function tempoPorQuestao(e: Pick<EstadoApp, 'log' | 'sessoes'>, hoje: string, dias: number): TempoPorQuestao {
   const { atual, anterior } = janelasDe(hoje, dias)
   const minutosDe = new Map<string, number>()
@@ -204,7 +208,9 @@ export function tempoPorQuestao(e: Pick<EstadoApp, 'log' | 'sessoes'>, hoje: str
     for (const [k, n] of questoesDe) {
       if (!dentro(k.slice(0, 10), j)) continue
       const m = minutosDe.get(k)
-      if (m && m > 0) {
+      // Dia com ritmo impossível (cronômetro esquecido ligado, questões lançadas em outro dia) não vira média: fica de fora.
+      const seg = m && m > 0 ? (m * 60) / n : null
+      if (m && m > 0 && seg !== null && seg >= SEG_MIN_POR_QUESTAO && seg <= SEG_MAX_POR_QUESTAO) {
         min += m
         q += n
       } else sem += n

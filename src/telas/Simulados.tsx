@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
+import { PrevistoXReal } from '../componentes/PrevistoXReal'
 import { dataCurta, hojeISO } from '../dominio/datas'
 import { apagarSimulado, materiasNosSimulados, salvarSimulado, totaisSimulado } from '../dominio/agendadas'
 import { faixaAcerto, fmtPct } from '../dominio/log'
@@ -124,6 +125,8 @@ export function Simulados() {
               </ul>
             </section>
           </div>
+
+          {comTotais.length > 0 && <PrevistoXReal simulado={comTotais[comTotais.length - 1].s} />}
 
           <section className="cartao" style={{ marginTop: 14 }}>
             <div className="secao-titulo">

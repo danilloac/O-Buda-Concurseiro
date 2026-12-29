@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeISO } from '../dominio/datas'
+import { filaDeBaixaEnergia } from '../dominio/baixaEnergia'
 import { somarDias } from '../dominio/evolucao'
 import {
   faixaDaParte,
@@ -153,10 +154,17 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const [trocas, setTrocas] = useState(0)
   // "Outra opção" troca o item da frente; "Tenho X min" corta a fila no tempo que a pessoa tem agora.
   const ordenada = comAlternativa(fila, trocas)
-  const sessao = tenho !== null ? sessaoNoTempo(ordenada, tenho) : ordenada
+  const [baixa, setBaixa] = useState(() => lerBaixaEnergia())
+  const alternarBaixa = () =>
+    setBaixa((v) => {
+      gravarBaixaEnergia(!v)
+      return !v
+    })
+  const planoBaixa = baixa ? filaDeBaixaEnergia(ordenada, tenho ?? totalDaSessao(ordenada)) : null
+  const sessao = planoBaixa ? planoBaixa.itens : tenho !== null ? sessaoNoTempo(ordenada, tenho) : ordenada
   const [x, ...resto] = sessao
   const mostrarDepois = tenho ? resto.length : depois
-  const painelTenho = <TenhoAgora tenho={tenho} escolher={setTenho} total={tenho ? totalDaSessao(sessao) : 0} />
+  const painelTenho = <TenhoAgora tenho={tenho} escolher={setTenho} total={tenho ? totalDaSessao(sessao) : 0} baixa={baixa} alternarBaixa={alternarBaixa} frasesBaixa={planoBaixa?.frases ?? []} />
   if (semDisp)
     return (
       <section className="proximo descanso" aria-label="Próximo estudo">
@@ -434,15 +442,39 @@ function PorQue({ aberto, alternar, motivos }: { aberto: boolean; alternar: () =
 /** Atalhos de tempo à vista no Hoje (o prompt do redesign pede 5, 10, 15, 30 e 60 min e um tempo personalizado). */
 const ATALHOS_VISIVEIS = [5, 10, 15, 30, 60] as const
 
+const CHAVE_BAIXA = 'buda:baixa-energia'
+/** Baixa energia vale só para o dia em que foi ligada, neste aparelho (não muda rotina nem Ciclo). */
+function lerBaixaEnergia(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_BAIXA) === hojeISO()
+  } catch {
+    return false
+  }
+}
+function gravarBaixaEnergia(ligada: boolean) {
+  try {
+    if (ligada) localStorage.setItem(CHAVE_BAIXA, hojeISO())
+    else localStorage.removeItem(CHAVE_BAIXA)
+  } catch {
+    /* sem armazenamento: só não lembra */
+  }
+}
+
 /** "Tenho X min": monta a sessão do tamanho do tempo livre agora, seguindo a fila do dia. Atalhos sempre à vista; "Outro" abre o campo. */
 function TenhoAgora({
   tenho,
   escolher,
   total,
+  baixa,
+  alternarBaixa,
+  frasesBaixa,
 }: {
   tenho: number | null
   escolher: (v: number | null) => void
   total: number
+  baixa: boolean
+  alternarBaixa: () => void
+  frasesBaixa: string[]
 }) {
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState(false)
@@ -496,6 +528,12 @@ function TenhoAgora({
           {erro && <small role="alert">Digite os minutos, de 1 a 600.</small>}
         </form>
       )}
+      <div className="atalhos">
+        <button type="button" className={baixa ? 'ativo' : ''} aria-pressed={baixa} onClick={alternarBaixa}>
+          Baixa energia hoje
+        </button>
+      </div>
+      {baixa && frasesBaixa.map((f) => <p key={f} className="discreto tenho-nota">{f}</p>)}
       {tenho !== null && total > 0 && total < tenho && <p className="discreto tenho-nota">A fila de hoje cobre {total} min. O resto do tempo está livre.</p>}
     </div>
   )
