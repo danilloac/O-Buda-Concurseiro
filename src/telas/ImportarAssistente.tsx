@@ -261,7 +261,6 @@ export function ImportarAssistente() {
       )}
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={(t) => { setFonte(t); setOrigemIA(false) }} daIA={origemIA} trocarPeloPdf={() => setOrigemIA(false)} conhecidas={estado.materias.map((m) => m.nome)} />}
       {nomePasso === 'Quadro de provas' && <PassoQuadro materias={r.materias} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} />}
-      {nomePasso === 'Incidência' && <PassoIncidencia daIA={origemIA} r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
       {nomePasso === 'Incidência' && temProvasParaAproveitar && (
         <section className="cartao formulario">
           <h3>Provas que você já importou</h3>
@@ -273,6 +272,7 @@ export function ImportarAssistente() {
           </label>
         </section>
       )}
+      {nomePasso === 'Incidência' && <PassoIncidencia daIA={origemIA} r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
       {nomePasso === 'Prévia' && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
       {!retif && passo >= 2 && r.materias.length > 0 && (
