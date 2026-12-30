@@ -146,3 +146,19 @@ describe('IA por fora: provas anteriores', () => {
     expect(conferirContagens('não sei', materias).erros).toHaveLength(1)
   })
 })
+
+describe('órgão e área na resposta do edital (opcionais)', () => {
+  it('o pedido pede órgão e área como opcionais', () => {
+    const p = promptEditalExterno({ concurso: 'X', banca: '', cargo: '' })
+    expect(p).toContain('"orgao"')
+    expect(p).toContain('"area"')
+  })
+  it('lê órgão e área quando vêm e aceita respostas antigas sem eles', () => {
+    const com = lerRespostaEdital(RESPOSTA.replace('"cargo":', '"orgao": "TJPB", "area": "Tecnologia da Informação", "cargo":'))
+    expect(com.ok && com.resposta.orgao).toBe('TJPB')
+    expect(com.ok && com.resposta.area).toBe('Tecnologia da Informação')
+    const velha = lerRespostaEdital(RESPOSTA)
+    expect(velha.ok).toBe(true)
+    expect(velha.ok && (velha.resposta.orgao ?? '')).toBe('')
+  })
+})

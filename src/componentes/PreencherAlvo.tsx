@@ -29,7 +29,7 @@ export function PreencherAlvo() {
   }
   const campo = (k: 'orgao' | 'cargo', rotulo: string) => !falta[k] ? null : (
     <div className="campo">
-      <label>{rotulo}<input value={valor[k]} onChange={(e) => setValor({ ...valor, [k]: e.target.value })} placeholder="Desconhecido: escreva ou escolha uma sugestão" /></label>
+      <label>{rotulo}<input value={valor[k]} onChange={(e) => setValor({ ...valor, [k]: e.target.value })} placeholder={k === 'orgao' ? 'Ex.: TRT 8' : 'Ex.: Analista Judiciário – TI'} /></label>
       {sug[k].length > 0 && (
         <p className="discreto">Sugestões do cadastro: {sug[k].map((s) => <button key={s.valor} type="button" className="botao secundario pequeno" onClick={() => setValor({ ...valor, [k]: s.valor })}>{s.valor}</button>)} (de: {[...new Set(sug[k].map((s) => s.origem))].join('; ')}). Nada é gravado até você confirmar.</p>
       )}

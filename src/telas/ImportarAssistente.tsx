@@ -1,3 +1,4 @@
+import { preencherAlvoSeVazio } from '../dominio/fontes/alvoDaColeta'
 import { useEffect, useMemo, useState } from 'react'
 import { hojeDoApp } from '../dados/hoje'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -144,6 +145,8 @@ export function ImportarAssistente() {
           ? r.materias.some((m) => m.itens.length)
           : true
 
+  // Órgão, cargo e área que a IA trouxe: vão para o quadro do alvo ao salvar, só onde estiver vazio.
+  const [alvoIA, setAlvoIA] = useState({ orgao: '', cargo: '', area: '' })
   const usarRespostaIA = (res: RespostaEdital) => {
     const novo: Rascunho = {
       ...res.rascunho,
@@ -157,6 +160,7 @@ export function ImportarAssistente() {
     setFonte('')
     setOrigemIA(novo.materias.some((m) => m.itens.length))
     setDaIA({ resumo: resumoDaResposta(res), avisos: res.avisos })
+    setAlvoIA({ orgao: res.orgao ?? '', cargo: res.cargo ?? '', area: res.area ?? '' })
     setPasso(1)
     if (novo.materias.some((m) => m.itens.length)) setJanela('Edital e provas lidos pela IA')
     window.scrollTo({ top: 0 })
@@ -165,6 +169,7 @@ export function ImportarAssistente() {
   const recomecar = () => {
     gravarSalvo(null)
     setDaIA(null)
+    setAlvoIA({ orgao: '', cargo: '', area: '' })
     setOrigemIA(false)
     setPasso(0)
     setR({ ...VAZIO })
@@ -191,7 +196,7 @@ export function ImportarAssistente() {
       navegar('/central?aba=editais')
       return
     }
-    atualizar((e) => aplicarRascunho(e, r, { hoje: hojeDoApp(), modo, novasNoGiro, tirarForaDoEdital: tirar }))
+    atualizar((e) => preencherAlvoSeVazio(aplicarRascunho(e, r, { hoje: hojeDoApp(), modo, novasNoGiro, tirarForaDoEdital: tirar }), alvoIA, hojeDoApp()))
     gravarSalvo(null)
     navegar(temProvasParaAproveitar && aproveitar ? '/central?aba=provas&aproveitar=1' : '/giro')
   }
@@ -1163,7 +1168,7 @@ function CartaoIAExterna({ r, aberto, usar }: { r: Rascunho; aberto: boolean; us
     }
     setErros([])
     setResposta('')
-    usar(l.resposta)
+    usar({ ...l.resposta, cargo: l.resposta.cargo || cargo.trim() })
   }
 
   return (

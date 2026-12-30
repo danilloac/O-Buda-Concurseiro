@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { fontesVazias } from '../dominio/fontes/serie'
 import type { PlanoDeColetaSalvo } from '../dominio/fontes/tipos'
 import { useEstado } from '../dados/Estado'
@@ -10,6 +10,7 @@ import {
 import { useCopiar } from './central/useCopiar'
 import { useLembrado } from './lembrarDaTela'
 import { pareceConcursoCombinado } from '../dominio/fontes/visaoGeral'
+import { gravarAlvoDaColeta, semelhancaLigada, sugestoesDoAlvo } from '../dominio/fontes/alvoDaColeta'
 
 const PASSOS: [number, string][] = [[1, 'Alvo'], [2, 'Estratégia'], [3, 'Pedido'], [4, 'Conferir']]
 const anoDe = (a: AlvoDoPlanejamento) => Number(String(a.dataCorte).slice(0, 4)) || new Date().getFullYear()
@@ -17,6 +18,40 @@ const FIM_H = (a: AlvoDoPlanejamento, o: OpcoesDoPlanejamento) => `${anoDe(a) - 
 const FIM_T = (a: AlvoDoPlanejamento, o: OpcoesDoPlanejamento) => `${anoDe(a) - o.anosTendencia + 1} a ${anoDe(a)}`
 const ETAPAS: [EtapaDaColeta, string][] = [['a-baixar', 'A baixar/criar'], ['baixado', 'Baixado/criado'], ['importado', 'Importado'], ['a-verificar', 'A verificar'], ['descartado', 'Descartado']]
 const SITUACAO = { 'ja-importada': 'já importada', 'possivel-duplicidade': 'possível duplicidade', pendente: 'pendente de coleta' } as const
+
+/** O que cada opção do passo 2 faz de verdade: só entra no pedido à IA (gerarPromptPlanejamento) e na janela de anos do inventário. */
+const AJUDA_MODO: Record<OpcoesDoPlanejamento['modo'], string> = {
+  ambos: 'A IA indica provas completas para baixar e também filtros anuais do Tec para criar. É o mais completo: as provas servem à composição (U1) e ao perfil de assuntos (U2); os filtros servem à tendência da banca (U3). Bom ponto de partida.',
+  provas: 'A IA indica só provas individuais. É mais simples de coletar, mas a tendência da banca (U3), que pede séries anuais, pode ficar sem fonte. Escolha se você não vai criar filtros no Tec.',
+  filtros: 'A IA indica só filtros anuais do Tec (duas árvores por filtro e ano). Cobre a tendência da banca com poucas coletas, mas sem provas completas a composição (U1) fica sem fonte. Escolha se você já tem as provas.',
+}
+const AJUDA_ESFORCO: Record<OpcoesDoPlanejamento['esforco'], string> = {
+  essencial: 'Essencial: a IA indica só o núcleo mais útil, o que mais preenche lacunas de fonte. Poucas coletas e rápido de seguir. Ótimo para começar; dá para ampliar depois.',
+  ampliada: 'Ampliada: a IA indica o núcleo essencial mais uma expansão opcional. A lista fica maior, com itens marcados como “ampliada”, e dá mais trabalho de coleta. Escolha se quer cobrir mais anos e bancas.',
+}
+const AJUDA_ALVO = {
+  concurso: ['Nome do concurso como aparece no edital. Ex.: TJPB – Analista Judiciário. Fica no título do edital.', 'Confira se é só o concurso que você quer planejar agora.'],
+  orgao: ['Quem abre o concurso. Ex.: TJPB, TRT 8, TRF 4. Fica no começo do edital, no título. Se não souber, deixe vazio: o app não inventa.', 'Pode trocar. Mudar o órgão muda quais provas a IA procura.'],
+  banca: ['Quem aplica a prova. Ex.: FCC, Cebraspe, FGV. Fica na capa do edital ou na página de inscrições. Sem a banca, a tendência da banca (U3) fica pendente.', 'Pode trocar. A banca define a tendência (U3).'],
+  cargo: ['Cargo pelo qual você vai concorrer. Ex.: Analista Judiciário – TI. Fica no quadro de cargos e vagas do edital.', 'Pode trocar. O cargo ajuda a IA a achar provas parecidas.'],
+  area: ['Opcional. Área ou especialidade do cargo. Ex.: Tecnologia da Informação. Fica junto do cargo, no quadro de vagas. Pode deixar vazio.', 'Opcional; pode deixar como está.'],
+} as const
+const ajudaAlvo = (k: keyof typeof AJUDA_ALVO, valor: string) => AJUDA_ALVO[k][valor.trim() ? 1 : 0]
+
+/** Campo no estilo do app (`.campo`) com ajuda curta e visível embaixo, ligada ao campo por aria-describedby. */
+function CampoComAjuda({ id, rotulo, ajuda, sugestoes, onSugestao, children }: { id: string; rotulo: string; ajuda: ReactNode; sugestoes?: { valor: string; origem: string }[]; onSugestao?: (v: string) => void; children: ReactNode }) {
+  return (
+    <div className="campo-ajuda">
+      <label className="campo" htmlFor={id}>{rotulo}{children}</label>
+      <p id={`${id}-ajuda`} className="ajuda-campo">{ajuda}</p>
+      {sugestoes && sugestoes.length > 0 && onSugestao && (
+        <p className="ajuda-campo sugestoes-campo">Sugestões (confirme no edital):{' '}
+          {sugestoes.map((x) => <button key={x.valor} type="button" className="botao secundario pequeno" title={`Vem do ${x.origem}`} onClick={() => onSugestao(x.valor)}>{x.valor}</button>)}
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** Rascunho da sessão; só vai para o plano de estudo (backup e nuvem) quando a pessoa confirma. */
 const memoria: { resposta: string; etapas: Record<string, EtapaDaColeta> } = { resposta: '', etapas: {} }
@@ -52,6 +87,16 @@ export function PlanejarFontes() {
   const prompt = useMemo(() => gerarPromptPlanejamento(alvo, op, inv), [alvo, op, inv])
   const itens = useMemo(() => (resultado?.plano ? consolidarColeta(resultado.plano, inv) : []), [resultado, inv])
   const resumo = useMemo(() => resumoPorUniverso(itens, etapas), [itens, etapas])
+  const ligada = semelhancaLigada(estado)
+  const sug = useMemo(() => sugestoesDoAlvo(estado, alvo.orgao), [estado, alvo.orgao])
+  const igualAoPadrao = JSON.stringify(op) === JSON.stringify(opcoesPadrao())
+  /** Mesmo valor do quadro "Para qual concurso você está coletando": vai para o plano ativo. Com a semelhança ligada não grava (mudaria pesos); a confirmação fica no quadro. */
+  const gravarNoPlano = (c: { orgao?: string; cargo?: string; area?: string }) => {
+    if (ligada) return
+    const atual = { orgao: sugeridoAgora.orgao, cargo: sugeridoAgora.cargo, area: sugeridoAgora.area }
+    const mudou = (Object.keys(c) as (keyof typeof c)[]).some((k) => (c[k] ?? '').trim() !== (atual[k] ?? '').trim())
+    if (mudou) atualizar((e) => gravarAlvoDaColeta(e, c, hoje))
+  }
   const campo = (k: keyof AlvoDoPlanejamento, v: string) => setAlvo((a) => ({ ...a, [k]: k === 'banca' ? v.trim() || null : v }))
   const etapaDe = (chave: string, i: (typeof itens)[number]) => etapas[chave] ?? etapaInicial(i)
   const mudar = (chave: string, e: EtapaDaColeta) => {
@@ -74,82 +119,106 @@ export function PlanejarFontes() {
       {passo === 1 && (
         <>
           <h4>1. Definir o alvo</h4>
-          <p className="discreto">Os campos vêm do seu cadastro; só falta o que o app não sabe. Cada campo continua editável.</p>
+          <p className="discreto">Os campos já vêm preenchidos com o que o app sabe do seu cadastro. Confira e, onde estiver vazio, siga a dica embaixo do campo. Tudo continua editável.</p>
           <div className="grade-campos">
-        <label>Concurso<input value={alvo.concurso} onChange={(e) => campo('concurso', e.target.value)} /></label>
-        <label>Órgão do seu concurso<input value={alvo.orgao} onChange={(e) => campo('orgao', e.target.value)} placeholder="Se não souber, deixe vazio" /></label>
-        <label>Banca do seu concurso<input value={alvo.banca ?? ''} onChange={(e) => campo('banca', e.target.value)} placeholder="Desconhecida: a tendência da banca fica pendente" /></label>
-        <label>Cargo<input value={alvo.cargo} onChange={(e) => campo('cargo', e.target.value)} /></label>
-        <label>Área/especialidade de interesse<input value={alvo.area} onChange={(e) => campo('area', e.target.value)} /></label>
-      </div>
-      <p className="discreto" aria-label="Origem dos campos do alvo">
-        {(['concurso', 'orgao', 'banca', 'cargo', 'area'] as const).map((k) => {
-          const v = String(alvo[k] ?? '').trim()
-          const sug = String(sugerido[k] ?? '').trim()
-          const rot = { concurso: 'Concurso', orgao: 'Órgão', banca: 'Banca', cargo: 'Cargo', area: 'Área' }[k]
-          return `${rot}: ${!v ? 'desconhecido' : v === sug ? 'do cadastro' : 'informado por você'}`
-        }).join(' · ')}
-        . Nada é inventado: o que está desconhecido continua assim até você informar.
-      </p>
-      {!alvo.banca && <p className="aviso">Sem a banca, a tendência da banca (U3) não pode ser concluída. Confira no edital.</p>}
-
+            <CampoComAjuda id="alvo-concurso" rotulo="Concurso" ajuda={ajudaAlvo('concurso', alvo.concurso)}>
+              <input id="alvo-concurso" aria-describedby="alvo-concurso-ajuda" value={alvo.concurso} onChange={(e) => campo('concurso', e.target.value)} />
+            </CampoComAjuda>
+            <CampoComAjuda id="alvo-orgao" rotulo="Órgão do seu concurso" ajuda={ajudaAlvo('orgao', alvo.orgao)} sugestoes={sug.orgao} onSugestao={(v) => { campo('orgao', v); gravarNoPlano({ orgao: v }) }}>
+              <input id="alvo-orgao" aria-describedby="alvo-orgao-ajuda" value={alvo.orgao} onChange={(e) => campo('orgao', e.target.value)} onBlur={() => gravarNoPlano({ orgao: alvo.orgao })} />
+            </CampoComAjuda>
+            <CampoComAjuda id="alvo-banca" rotulo="Banca do seu concurso" ajuda={ajudaAlvo('banca', alvo.banca ?? '')}>
+              <input id="alvo-banca" aria-describedby="alvo-banca-ajuda" value={alvo.banca ?? ''} onChange={(e) => campo('banca', e.target.value)} />
+            </CampoComAjuda>
+            <CampoComAjuda id="alvo-cargo" rotulo="Cargo" ajuda={ajudaAlvo('cargo', alvo.cargo)} sugestoes={sug.cargo} onSugestao={(v) => { campo('cargo', v); gravarNoPlano({ cargo: v }) }}>
+              <input id="alvo-cargo" aria-describedby="alvo-cargo-ajuda" value={alvo.cargo} onChange={(e) => campo('cargo', e.target.value)} onBlur={() => gravarNoPlano({ cargo: alvo.cargo })} />
+            </CampoComAjuda>
+            <CampoComAjuda id="alvo-area" rotulo="Área/especialidade de interesse (opcional)" ajuda={ajudaAlvo('area', alvo.area)}>
+              <input id="alvo-area" aria-describedby="alvo-area-ajuda" value={alvo.area} onChange={(e) => campo('area', e.target.value)} onBlur={() => gravarNoPlano({ area: alvo.area })} />
+            </CampoComAjuda>
+          </div>
+          <p className="discreto" aria-label="Origem dos campos do alvo">
+            {(['concurso', 'orgao', 'banca', 'cargo', 'area'] as const).map((k) => {
+              const v = String(alvo[k] ?? '').trim()
+              const s = String(sugerido[k] ?? '').trim()
+              const rot = { concurso: 'Concurso', orgao: 'Órgão', banca: 'Banca', cargo: 'Cargo', area: 'Área' }[k]
+              return `${rot}: ${!v ? 'desconhecido' : v === s ? 'do cadastro' : 'informado por você'}`
+            }).join(' · ')}
+            . Nada é inventado: o que está desconhecido continua assim até você informar.
+          </p>
+          <p className="discreto">Órgão, cargo e área ficam gravados neste plano: o mesmo valor aparece em “Para qual concurso você está coletando” e nos outros quadros da Central.{ligada ? ' Com “Dar mais peso às provas parecidas” ligado, mudar órgão ou cargo altera pesos e a previsão; por isso aqui eles só valem para o pedido, e a gravação no plano é feita no quadro da Visão geral, com confirmação.' : ''}</p>
           {pareceConcursoCombinado(alvo.concurso) && <p className="aviso">O nome parece juntar mais de um concurso. A coleta é feita para um alvo por vez: deixe aqui só o concurso que você quer planejar agora.</p>}
           <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setAlvo(sugerido)}>Voltar aos dados do cadastro</button></div>
-      <div className="linha-acoes"><button type="button" className="botao" onClick={() => setPasso(2)}>Continuar</button></div>
+          <div className="linha-acoes"><button type="button" className="botao" onClick={() => setPasso(2)}>Continuar</button></div>
         </>
       )}
       {passo === 2 && (
         <>
           <h4>2. Escolher a estratégia</h4>
           <p className="discreto">Janelas calculadas com a data de corte {alvo.dataCorte || 'de hoje'}: histórico de {FIM_H(alvo, op)} e tendência de {FIM_T(alvo, op)} contra os {op.anosTendencia} anos anteriores. Ano sem prova não vira assunto com zero questões.</p>
+          <p className={igualAoPadrao ? 'aviso-ok' : 'discreto'}>
+            {igualAoPadrao
+              ? 'Os valores já preenchidos são o padrão recomendado e servem para a maioria dos casos: você pode só clicar em Continuar.'
+              : 'Você mudou algum valor. Se não tiver um motivo, o padrão (provas e filtros, 5 anos de histórico, 2 de tendência, sem limite, essencial) costuma bastar.'}
+          </p>
+          <p className="discreto">Estas opções só mudam o pedido que vai para a IA e a janela de anos usada para listar o que falta. Nada é coletado nem calculado por aqui.</p>
           <div className="grade-campos">
-        <label>Coletar
-          <select value={op.modo} onChange={(e) => setOp({ ...op, modo: e.target.value as OpcoesDoPlanejamento['modo'] })}>
-            <option value="ambos">Provas individuais e filtros do Tec</option>
-            <option value="provas">Só provas individuais</option>
-            <option value="filtros">Só filtros do Tec</option>
-          </select>
-        </label>
-        <label>Histórico (anos)<input type="number" min={2} max={10} value={op.anosHistorico} onChange={(e) => setOp({ ...op, anosHistorico: Math.min(10, Math.max(2, Number(e.target.value) || 5)) })} /></label>
-        <label>Tendência recente (anos)<input type="number" min={1} max={4} value={op.anosTendencia} onChange={(e) => setOp({ ...op, anosTendencia: Math.min(4, Math.max(1, Number(e.target.value) || 2)) })} /></label>
-        <label>Limite de provas (opcional)<input type="number" min={1} value={op.limiteProvas ?? ''} onChange={(e) => setOp({ ...op, limiteProvas: e.target.value ? Math.max(1, Number(e.target.value)) : null })} /></label>
-        <label>Esforço
-          <select value={op.esforco} onChange={(e) => setOp({ ...op, esforco: e.target.value as OpcoesDoPlanejamento['esforco'] })}>
-            <option value="essencial">Essencial</option>
-            <option value="ampliada">Ampliada</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(1)}>Voltar</button><button type="button" className="botao" onClick={() => setPasso(3)}>Continuar</button></div>
+            <CampoComAjuda id="op-modo" rotulo="Coletar" ajuda={AJUDA_MODO[op.modo]}>
+              <select id="op-modo" aria-describedby="op-modo-ajuda" value={op.modo} onChange={(e) => setOp({ ...op, modo: e.target.value as OpcoesDoPlanejamento['modo'] })}>
+                <option value="ambos">Provas individuais e filtros do Tec</option>
+                <option value="provas">Só provas individuais</option>
+                <option value="filtros">Só filtros do Tec</option>
+              </select>
+            </CampoComAjuda>
+            <CampoComAjuda id="op-hist" rotulo="Histórico (anos)" ajuda={`Quantos anos para trás a IA deve procurar provas (agora: ${FIM_H(alvo, op)}). Aumentar dá mais base para o perfil de assuntos, mas provas antigas se parecem menos com o edital atual e dão mais trabalho de coleta. Diminuir acelera, com amostra menor. O app também mostra quais anos dessa janela ainda estão sem fonte. Vale de 2 a 10; mantenha 5 se não tiver motivo.`}>
+              <input id="op-hist" aria-describedby="op-hist-ajuda" type="number" min={2} max={10} value={op.anosHistorico} onChange={(e) => setOp({ ...op, anosHistorico: Math.min(10, Math.max(2, Number(e.target.value) || 5)) })} />
+            </CampoComAjuda>
+            <CampoComAjuda id="op-tend" rotulo="Tendência recente (anos)" ajuda={`Os anos mais recentes (${FIM_T(alvo, op)}) são comparados com os anos anteriores para ver o que a banca vem cobrando mais ou menos. Aumentar suaviza oscilações, mas demora a notar uma mudança; diminuir percebe mudança cedo, mas oscila com poucas provas. Vale de 1 a 4; mantenha 2 se não tiver motivo.`}>
+              <input id="op-tend" aria-describedby="op-tend-ajuda" type="number" min={1} max={4} value={op.anosTendencia} onChange={(e) => setOp({ ...op, anosTendencia: Math.min(4, Math.max(1, Number(e.target.value) || 2)) })} />
+            </CampoComAjuda>
+            <CampoComAjuda id="op-lim" rotulo="Limite de provas (opcional)" ajuda={op.limiteProvas ? `A IA será pedida a indicar no máximo ${op.limiteProvas} provas. Um limite pequeno encurta a lista, mas pode deixar de fora provas úteis; apague o número para voltar a “sem limite”. O app não corta a resposta: o limite é só um pedido à IA.` : 'Vazio significa sem limite: o pedido diz “sem limite” e a IA decide quantas provas indicar (o app lê até 60 provas e 80 filtros por resposta). Preencha, por exemplo 8, só se quiser uma lista curta. Na primeira vez, deixe vazio.'}>
+              <input id="op-lim" aria-describedby="op-lim-ajuda" type="number" min={1} value={op.limiteProvas ?? ''} onChange={(e) => setOp({ ...op, limiteProvas: e.target.value ? Math.max(1, Number(e.target.value)) : null })} />
+            </CampoComAjuda>
+            <CampoComAjuda id="op-esf" rotulo="Esforço" ajuda={AJUDA_ESFORCO[op.esforco]}>
+              <select id="op-esf" aria-describedby="op-esf-ajuda" value={op.esforco} onChange={(e) => setOp({ ...op, esforco: e.target.value as OpcoesDoPlanejamento['esforco'] })}>
+                <option value="essencial">Essencial</option>
+                <option value="ampliada">Ampliada</option>
+              </select>
+            </CampoComAjuda>
+          </div>
+          {!igualAoPadrao && <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setOp(opcoesPadrao())}>Voltar ao padrão recomendado</button></div>}
+          <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(1)}>Voltar</button><button type="button" className="botao" onClick={() => setPasso(3)}>Continuar</button></div>
         </>
       )}
       {passo === 3 && (
         <>
           <h4>3. Gerar o pedido</h4>
+          <p className="discreto">Copie o pedido e cole em qualquer IA que pesquise na web. Quando ela responder, volte aqui e continue para o passo 4 para colar a resposta. O app não envia nada sozinho: quem copia e cola é você.</p>
           {inv.anosSemFonte.length > 0 && <p className="discreto">Anos da janela ainda sem nenhuma fonte importada: {inv.anosSemFonte.join(', ')}. Ano sem prova não é assunto com zero questões.</p>}
-          <p className="discreto">Inventário que vai junto: {inv.provas.length} prova(s) e {inv.series.length} série(s) já importadas, {inv.materiasDoEdital.length} matéria(s) do edital.</p>
-      <details>
-        <summary>Ver exatamente o que será enviado à IA</summary>
-        <p className="discreto">Só dados públicos do concurso, as provas e os filtros já importados (nome, órgão, banca, cargo e data) e os nomes das matérias do edital. Seus registros de estudo, acertos e dados de conta nunca entram.</p>
-        <textarea readOnly rows={10} value={prompt} aria-label="Pedido para a IA" />
-      </details>
-      <div className="linha-acoes">
-        <button className="botao" onClick={() => copiar(prompt)}>Copiar pedido para a IA</button>
-        {copiado === 'copiado' && <span className="aviso-ok" aria-live="polite">Copiado.</span>}
-        {copiado === 'falhou' && <span className="erro">Não consegui copiar: abra “Ver exatamente o que será enviado” e copie à mão.</span>}
-      </div>
-
-          <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(4)}>Já tenho a resposta</button></div>
-      <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(2)}>Voltar</button><button type="button" className="botao" onClick={() => setPasso(4)}>Continuar</button></div>
+          <p className="discreto">Inventário que vai junto: {inv.provas.length} prova(s) e {inv.series.length} série(s) já importadas, {inv.materiasDoEdital.length} matéria(s) do edital. Ele serve para a IA não repetir o que você já tem.</p>
+          <details>
+            <summary>Ver exatamente o que será enviado à IA</summary>
+            <p className="discreto">Só dados públicos do concurso, as provas e os filtros já importados (nome, órgão, banca, cargo e data) e os nomes das matérias do edital. Seus registros de estudo, acertos e dados de conta nunca entram. Você não precisa ler o texto todo: ele pode ser copiado direto pelo botão.</p>
+            <label className="campo">Pedido para a IA
+              <textarea readOnly rows={10} value={prompt} />
+            </label>
+          </details>
+          <div className="linha-acoes">
+            <button className="botao" onClick={() => copiar(prompt)}>Copiar pedido para a IA</button>
+            {copiado === 'copiado' && <span className="aviso-ok" aria-live="polite">Copiado.</span>}
+            {copiado === 'falhou' && <span className="erro">Não consegui copiar: abra “Ver exatamente o que será enviado” e copie à mão.</span>}
+          </div>
+          <p className="discreto">Se a IA já respondeu antes, vá direto ao passo 4 com “Continuar”.</p>
+          <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(2)}>Voltar</button><button type="button" className="botao" onClick={() => setPasso(4)}>Continuar</button></div>
         </>
       )}
       {passo === 4 && (
         <>
           <h4>4. Conferir e criar o plano de coleta</h4>
-      <label>Resposta da IA (cole aqui)
-        <textarea rows={6} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="Cole o JSON, com ou sem o texto em volta" />
-      </label>
+      <p className="discreto">Cole abaixo a resposta inteira da IA (o texto com o JSON no fim serve). Depois use “Conferir resposta”: o app só confere e mostra a lista; nada é guardado até você confirmar.</p>
+      <CampoComAjuda id="resposta-ia" rotulo="Resposta da IA (cole aqui)" ajuda="Se a IA mandar o JSON dentro de um bloco de código ou com texto em volta, tudo bem. Provas e filtros que o app não conseguir ler aparecem como recusadas, com o motivo.">
+        <textarea id="resposta-ia" aria-describedby="resposta-ia-ajuda" rows={6} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="Cole o JSON, com ou sem o texto em volta" />
+      </CampoComAjuda>
       <div className="linha-acoes">
         <button className="botao secundario" disabled={!resposta.trim()} onClick={() => { memoria.resposta = resposta; setResultado(validarResposta(resposta, alvo)) }}>Conferir resposta</button>
       </div>
