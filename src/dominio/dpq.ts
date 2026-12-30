@@ -116,7 +116,32 @@ export interface FixaDpq {
   origem: 'oficial' | 'manual' | 'legado'
 }
 
+/** Estrato agregado (uma árvore do Tec): contagens por matéria do plano. NÃO é uma prova: não tem identidade de prova nem média por prova. */
+export interface EstratoDpq {
+  id: string
+  rotulo: string
+  /** Data de referência do período (fim do período, limitada a hoje). */
+  data: string
+  /** Peso de semelhança do estrato (0 a 1), separado da qualidade e da recência. */
+  similaridade: number
+  /** Questões da árvore por matéria do plano (só o que está dentro do edital). */
+  porMateria: Record<string, number>
+  /** Questões da árvore dentro do edital, em todas as matérias. */
+  dentro: number
+  foraDoEdital: number
+  pendentes: number
+  elegivel: boolean
+  motivo: string
+  parcial: boolean
+  pareado: boolean
+}
+
+export type FonteDpqEntrada = 'provas' | 'arvores' | 'automatico' | 'comparar'
+
 export interface EntradaDpq {
+  /** De onde vem a composição por matéria. Ausente = provas individuais. Só vale em calcularDpqComFonte. */
+  fonteDpq?: FonteDpqEntrada
+  estratos?: EstratoDpq[]
   alvo: AlvoDpq
   hoje: string
   /** Total OFICIAL do bloco; null = desconhecido (nunca é inventado). */
@@ -194,6 +219,15 @@ export interface SaidaDpq {
   faltas: string[]
   /** Backtest cronológico da composição (só com provas completas suficientes). Ausente = base pequena demais para testar. */
   validacao?: ResultadoBacktest
+  /** Qual fonte produziu esta saída. Ausente = provas individuais. */
+  fonte?: 'provas' | 'arvores'
+  /** Só nas árvores: os estratos usados e o quanto a resposta muda com outros pesos (em pontos de participação). */
+  estratos?: { id: string; rotulo: string; data: string; usado: boolean; motivo: string; peso: number; questoes: number }[]
+  sensibilidade?: number
+  /** Modo Comparar: a outra previsão, lado a lado (nunca somada). */
+  alternativa?: SaidaDpq
+  /** Por que a fonte pedida não foi usada (quando houve recuo). */
+  avisoDaFonte?: string
 }
 
 export const TOLERANCIA_ERRO = 1e-9

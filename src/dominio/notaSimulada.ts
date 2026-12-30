@@ -5,7 +5,7 @@
 import type { EstadoApp, LogQuestao, Materia, RegrasNota } from './tipos'
 import { diasEntre } from './datas'
 import { logDoGiro } from './historico'
-import { calcularDpq } from './dpq'
+import { calcularDpqComFonte, contextoDpq } from './fontes/dpqArvores'
 import { alvoDoPlano, parametrosDoCriterio, provasParaDpq } from './dpqProvas'
 
 export const REGRAS_PADRAO: RegrasNota = {
@@ -237,7 +237,7 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
     const livre = (m: Materia) => m.questoesProva === null || (m.questoesOrigem === 'estimado' && !!total)
     if (total && ms.some(livre)) {
       const fixas = Object.fromEntries(ms.filter((m) => !livre(m)).map((m) => [m.id, { valor: m.questoesProva as number, origem: m.questoesOrigem === 'edital' ? ('oficial' as const) : m.questoesOrigem === 'digitado' ? ('manual' as const) : ('legado' as const) }]))
-      const dpq = calcularDpq({
+      const dpq = calcularDpqComFonte({
         alvo: alvoDoPlano(e, hoje),
         hoje,
         total,
@@ -246,6 +246,7 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
         materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
         provas: provasParaDpq(e, 'todos', hoje),
         parametros: parametrosDoCriterio(e),
+        ...contextoDpq(e, hoje),
       })
       // fixas passando do total = conflito: o motor não estima e a conta NÃO segue (nada de redistribuir em silêncio).
       if (dpq.estado === 'conflito') conflito = dpq.conflitos.join(' ') || `O quadro do bloco ${nome} não fecha com o total oficial.`
