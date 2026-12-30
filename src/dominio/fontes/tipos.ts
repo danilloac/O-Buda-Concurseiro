@@ -179,6 +179,8 @@ export interface EstadoFontes {
   perfilAlvo?: PerfilAlvo
   /** Plano de coleta ("Planejar minhas fontes"): só planejamento, guardado com confirmação. Nunca entra em nenhuma conta estatística. */
   coleta?: PlanoDeColetaSalvo
+  /** Universos U2/U3 e modelo A/B/C (universos.ts). Ausente = comportamento anterior, sem nenhuma mudança. */
+  universos?: import('./universos').ConfigUniversos
 
   series: SerieEstatistica[]
   instantaneos: Instantaneo[]

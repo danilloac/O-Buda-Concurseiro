@@ -7,6 +7,7 @@ import { classificarInstantaneo, type Classificacao } from './escopo'
 import { avisosDaSerie } from './avisos'
 import { chaveDosFiltros, instantaneosEfetivos } from './serie'
 import type { EstadoFontes, Instantaneo } from './tipos'
+import { previsaoDosUniversos } from './universos'
 
 export const VERSAO_INCIDENCIA_FONTES = 'incidencia-fontes-v1'
 export const PARAMETROS_FONTES = { janelaRecenteAnos: 2, deltaMinimoPP: 0.5, amostraMinimaPorJanela: 20 } as const
@@ -143,6 +144,21 @@ export function incidenciaDasFontes(e: Pick<EstadoApp, 'materias' | 'editalItens
  * (nada da foto antiga volta). Matéria sem nenhum ponto fica como "sem dados".
  */
 export function aplicarFontesNosItens<T extends Pick<EstadoApp, 'editalItens' | 'materias' | 'equivalencias' | 'criterioProvas'> & { fontes?: EstadoFontes }>(e: T, hoje: string): T {
+  // Novo cálculo (U2/U3 e modelos A/B/C), só quando a pessoa ligou. Um só serviço de previsão: o resto do app lê estes itens.
+  if (e.fontes?.universos?.ativo) {
+    const pv = previsaoDosUniversos(e as never, hoje)
+    if (pv) {
+      return {
+        ...e,
+        editalItens: e.editalItens.map((i) => {
+          const v = pv.porItem.get(i.n)
+          // provisória (transferência da banca sem histórico do alvo) NÃO vira incidência medida
+          if (!v || v.estado !== 'medida' || v.taxa === null) return { ...i, incid: undefined, pct: undefined }
+          return { ...i, incid: Math.round(v.taxa * 10000) / 100, pct: v.taxa }
+        }),
+      }
+    }
+  }
   const r = incidenciaDasFontes(e, hoje)
   if (!r.temEvidencia) return { ...e, editalItens: e.editalItens.map((i) => (i.incid === undefined && i.pct === undefined ? i : { ...i, incid: undefined, pct: undefined })) }
   const somaMat = new Map<string, number>()
