@@ -412,3 +412,26 @@ describe('adequação por matéria definida pela pessoa', () => {
     expect(r.escolhido!.adequacao ?? 0).toBe(0)
   })
 })
+
+describe('recomendação única para a tela e a auditoria', () => {
+  it('monta a entrada do plano e devolve escolha, próximo passo e o "por quê" com a causa e os dados da pessoa', async () => {
+    const { recomendacaoDoAlvo, porQueDaEscolha } = await import('./recomendacao')
+    const { marcarCausa } = await import('../causasErros')
+    const { assuntosDoEstado } = await import('../dominioAssunto')
+    const { planosDeRecuperacao } = await import('../recuperacao')
+    const { e, id } = base()
+    let x: EstadoApp = { ...e, log: [{ id: 'l1', data: '2027-01-10', materiaId: id, topico: 'Assunto Beta', resolvidas: 40, acertos: 14, obs: '', refeitas: 0, acertosRefeitas: 0 }] }
+    x = marcarCausa(x, { data: HOJE, materiaId: id, topico: 'Assunto Beta', causa: 'confusao', qtd: 10 })
+    const plano = planosDeRecuperacao(x, HOJE, assuntosDoEstado(x, HOJE)).find((p) => p.n === 2)!
+    expect(plano).toBeTruthy()
+    const r = recomendacaoDoAlvo(x, neutro(), plano, plano, { hoje: HOJE, tempo: null, contexto: 'exclusivo' })
+    expect(r.entrada.sinal).toBe('confusao')
+    expect(r.statusCausa).toBe('confirmada')
+    expect(r.escolha.escolhido).toBeTruthy()
+    expect(r.proximo.acao).toBe('iniciar')
+    const porque = porQueDaEscolha(neutro(), r.escolha.escolhido!, r.statusCausa, plano)
+    expect(porque).toContain('a causa dos seus erros foi confirmada')
+    expect(porque).toContain('ainda sem dados seus')
+    expect(recomendacaoDoAlvo(x, neutro(), plano, plano, { hoje: HOJE, tempo: null, contexto: 'exclusivo' }).escolha.escolhido!.protocolo.id).toBe(r.escolha.escolhido!.protocolo.id)
+  })
+})

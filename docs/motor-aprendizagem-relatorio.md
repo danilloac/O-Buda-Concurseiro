@@ -50,11 +50,17 @@ Migração (comparada campo a campo com o arquivo): 3 planos preservados. Plano 
 - Hoje: bloco "Como estudar" com "Por quê", "Começar", "Mudar método" e detalhes. Recuperação: histórico "Tentativas de método". Desempenho: "Eficácia dos métodos".
 - Nada chama IA, API ou rede. Campos novos são opcionais; a versão do estado não mudou.
 
+## Itens acrescentados depois do primeiro fechamento
+
+- **O que combina com cada matéria** (Perfil → "O que combina com cada matéria"): a pessoa marca quais famílias de método combinam com cada matéria; o palpite dela vale no lugar da hipótese de fábrica daquela matéria e só desempata, nunca libera método bloqueado. "Voltar ao padrão" remove o palpite.
+- **Materiais opcionais**: nome, link http(s) e "onde parei", ligados a uma matéria, a um assunto e/ou a um método. Aparecem no Hoje só quando existem, ficam nos Detalhes e no Perfil ("Materiais"). O app nunca abre nem lê o material e o plano funciona sem eles.
+- **Prompts para outra IA**, sem API: Hoje → Detalhes → "Pedir ajuda a outra IA" gera texto local (roteiro de áudio, roteiro de videoaula, tabela comparativa, exemplos e analogias, questões originais, plano de microestudo, indicação de materiais). A resposta de "indicar materiais" é colada de volta em JSON `buda-materiais` v1 e passa por prévia: cada item precisa apontar para matéria e item do edital que existem e, se citar método, para um do catálogo; link só http(s) e marcado como "não verificado"; nada é gravado sem a confirmação e nada toca em nota, incidência ou preferência.
+- **Exportação de auditoria**: `node --experimental-strip-types scripts/auditoria/exportar-aprendizagem.mjs . saida.md [backup.json] [AAAA-MM-DD]` gera um Markdown com arquivos-fonte, schemas, critérios, comandos e, para cada assunto com plano, a recomendação com o "por quê", as alternativas e o que foi descartado (mesma função da tela Hoje). Sem backup usa dados fictícios; um exemplo está em `docs/auditoria-aprendizagem-exemplo.md`. Não lê nem escreve credenciais.
+
 ## Limitações e riscos
 
 - Sem hora no Log, só se compara por dia: lançamentos do mesmo dia ficam fora, salvo vínculo manual.
-- Tabela de adequação por matéria (`HIPOTESES_DE_ADEQUACAO`) é fixa no código e não editável na tela.
-- Sem vínculo de material a método e sem modelos de prompt externo opcionais (seção 12 do pedido): não feitos.
+- A hipótese de fábrica por matéria (`HIPOTESES_DE_ADEQUACAO`) segue no código como ponto de partida; a pessoa a substitui por matéria na tela.
 - Verificação visual feita só por medidas de layout e contraste, sem inspeção humana de capturas.
 - Tentativa sem questões inéditas depois segue em andamento até somar o tempo previsto ou até alguém usar "Encerrar tentativa".
 - Os scripts de auditoria que dependem do backup real não foram rodados; só o sintético (15 PASS, 0 FAIL; os testes que precisam do backup foram pulados).
