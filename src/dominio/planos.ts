@@ -198,6 +198,13 @@ export function planoNovo(origem: EstadoApp, o: OpcoesNovoPlano, hoje: string, p
     importacoes: o.historico === 'trazer' ? origem.importacoes : [],
     log,
     historicoBase,
+    // Plano novo nasce sem provas anteriores: trazer as de outro plano só por escolha explícita (Central > Provas > Aproveitar de outro plano).
+    provasAnteriores: undefined,
+    criterioProvas: undefined,
+    incidenciaEmprestada: undefined,
+    decisoesAssuntos: undefined,
+    ultimaRetiradaDeProvas: undefined,
+    quadros: undefined,
     sessoes: [],
     agendadas: [],
     simulados: [],

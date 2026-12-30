@@ -23,6 +23,16 @@ describe('planos', () => {
     expect(migrar(serializar(c)).parametros.concurso).toBe('TRF 3')
   })
 
+  it('plano novo nasce sem provas anteriores do plano de origem', () => {
+    const a = { ...base(), provasAnteriores: [{ id: 'p1' } as never], incidenciaEmprestada: { 1: {} as never } }
+    for (const historico of ['nao', 'balancear', 'trazer'] as const) {
+      const b = planoNovo(a, { ...opc, historico }, '2026-12-04', a.parametros)
+      expect(b.provasAnteriores).toBeUndefined()
+      expect(b.incidenciaEmprestada).toBeUndefined()
+    }
+    expect(a.provasAnteriores).toHaveLength(1)
+  })
+
   it('troca e apaga planos, sem apagar o último', () => {
     const a = base()
     const b = planoNovo(a, { ...opc, historico: 'nao' }, '2026-12-04', a.parametros)
