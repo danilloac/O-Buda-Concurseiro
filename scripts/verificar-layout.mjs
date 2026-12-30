@@ -48,7 +48,7 @@ const LARGURAS = args['so-deitado'] ? [] : lista(args.larguras, Number) ?? (comp
 const FONTES = lista(args.fontes, Number) ?? (completa ? [100, 130, 200] : [100, 200])
 const ESTADOS_TODOS = [
   'padrao', 'foco-rodando', 'foco-pausado', 'foco-mesma-materia', 'recuperacao', 'dois-concursos', 'plano-em-espera', 'dia-sem-tempo',
-  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas',
+  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas', 'roteiro-coleta',
 ]
 const ESTADOS = lista(args.estados, String) ?? (completa ? ESTADOS_TODOS : ['padrao', 'foco-rodando', 'nomes-longos', 'vazio'])
 const CHAVE_TEMA = 'buda:tema'
@@ -151,6 +151,20 @@ async function montarSementes(page) {
           f = importar(f, { serieId: 's1', periodoInicio: `${ano}-01-01`, periodoFim: `${ano}-12-31`, capturadoEm: hoje, hoje, arvore: a, conferencia: conferir(a), texto: texto.slice(0, 3000), arvoreCompleta: true }).fontes
         }
         e.fontes = { ...f, efetiva: { modo: 'comparar', serieIds: ['s1'], desde: hoje } }
+      }
+      if (nome === 'roteiro-coleta') {
+        // Roteiro de coleta fictício (aba Tarefas): provas e filtros, nomes longos e um item em cada andamento.
+        const pf = await import('/src/dominio/planejarFontes.ts')
+        const { fontesVazias } = await import('/src/dominio/fontes/serie.ts')
+        const prova = (i, o = {}) => ({ id: `p${i}`, concurso: `Prova sintética ${i} — ${longo}`, orgao: `Órgão ${longo}`, banca: 'Banca Beta', cargo: `Analista ${longo}`, dataAplicacao: `${2018 + i}-05-10`, universos: i % 2 ? ['U1', 'U2'] : ['U2', 'U3'], prioridade: i < 3 ? 'essencial' : 'ampliada', similaridade: 'alta', justificativa: `Justificativa longa ${longo} ${longo}`, status: i % 3 ? 'verificada' : 'a-verificar', urlFonte: 'https://exemplo.org/' + 'p'.repeat(60), urlProva: null, urlGabarito: null, ...o })
+        const filtro = (i, o = {}) => ({ id: `f${i}`, serie: `Série ${longo}`, universos: ['U3'], prioridade: 'essencial', anoInicio: 2022 + i, anoFim: 2022 + i, bancas: ['Banca Beta'], orgaosIncluir: [], orgaosExcluir: [`Órgão ${longo}`], cargosAreas: ['Analista'], escopo: 'completo', incluirAnuladas: true, semFiltroDesempenho: true, exportacoes: ['materia-assunto', 'concurso-provas'], sobreposicao: 'a-verificar', justificativa: `Justificativa ${longo}`, status: 'proposto', ...o })
+        const alvo = { concurso: `Concurso ${longo}`, orgao: `Órgão ${longo}`, banca: 'Banca Beta', cargo: 'Analista', area: '', dataCorte: hoje }
+        const resposta = JSON.stringify({ versao: pf.VERSAO_PLANO_FONTES, alvo: { orgao: alvo.orgao, banca: 'Banca Beta' }, provas: [1, 2, 3, 4, 5, 6].map((i) => prova(i)), filtros: [filtro(1), filtro(2), filtro(3)], lacunas: [], observacoes: [] })
+        const opcoes = pf.opcoesPadrao()
+        const itens = pf.consolidarColeta(pf.validarResposta(resposta, alvo).plano, pf.inventarioDoEstado(e, alvo, opcoes))
+        const ciclo = ['a-verificar', 'a-baixar', 'baixado', 'importado', 'descartado']
+        const etapas = Object.fromEntries(itens.map((it, k) => [it.chave, ciclo[k % ciclo.length]]))
+        e.fontes = { ...fontesVazias(), coleta: { versao: pf.VERSAO_PLANO_FONTES, salvoEm: hoje, alvo, opcoes, resposta, etapas } }
       }
       let extra = null
       if (nome.startsWith('cartoes-novos')) {

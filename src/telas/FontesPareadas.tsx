@@ -6,6 +6,8 @@ import { avaliarSuficiencia, decidirPedido, proximoPedido } from '../dominio/fon
 import { lerArvore } from '../dominio/fontes/leitor'
 import { conferir } from '../dominio/fontes/reconciliar'
 import { validarProvasContraArvores } from '../dominio/fontes/validacaoPreditiva'
+import { acaoDaDimensao } from '../dominio/fontes/qualidadeAcoes'
+import type { AbaFontes } from '../dominio/fontes/visaoGeral'
 import { provasParaDpq } from '../dominio/dpqProvas'
 import type { EstadoFontes, FonteDpq, PerfilAlvo, SerieEstatistica } from '../dominio/fontes/tipos'
 import type { EstadoApp } from '../dominio/tipos'
@@ -28,7 +30,7 @@ const FONTES: [FonteDpq, string, string][] = [
 const ROTULO_STATUS = { pareado: 'Pareado', incompleto: 'Incompleto', incompativel: 'Incompatível', 'nao-confirmado': 'Não confirmado' } as const
 
 /** Lote pareado (duas árvores), perfil do alvo, fonte das questões por matéria, suficiência, próximo pedido e validação. */
-export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte }: Base & { parte: 'importar' | 'alvo' | 'qualidade' }) {
+export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte, ir }: Base & { parte: 'importar' | 'alvo' | 'qualidade'; ir?: (aba: AbaFontes, ancora?: string) => void }) {
   const [ano, setAno] = useState(String(new Date().getFullYear() - 1))
   const [caderno, setCaderno] = useState('')
   const [tAssuntos, setTAssuntos] = useState('')
@@ -264,7 +266,23 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte }: B
         <ul className="lista-simples">
           {sufic!.dimensoes.map((d) => (
             <li key={d.chave}>
-              <b>{d.rotulo}</b>: {{ ok: 'ok', parcial: 'parcial', falta: 'falta', 'nao-medida': 'não medida' }[d.estado]} <small className="discreto">{d.texto}</small>
+              <b>{d.rotulo}</b>: {{ ok: 'adequado', parcial: 'insuficiente (parcial)', falta: 'insuficiente', 'nao-medida': 'não medido' }[d.estado]} <small className="discreto">{d.texto}</small>
+              {(() => {
+                const a = acaoDaDimensao(d)
+                if (!a) return null
+                return (
+                  <div className="discreto">
+                    <div>Por que importa: {a.porQueImporta} Serve a {a.serveA.join(', ')}.</div>
+                    {a.acao ? (
+                      <button type="button" className="botao secundario pequeno" onClick={() => ir?.(a.acao!.aba, a.acao!.ancora)}>
+                        {a.acao.texto}
+                      </button>
+                    ) : (
+                      <div>{a.semAcaoPorque}</div>
+                    )}
+                  </div>
+                )
+              })()}
             </li>
           ))}
         </ul>
@@ -356,7 +374,20 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte }: B
             )}
           </div>
         ) : (
-          <p className="discreto">Nenhum pedido agora: ou os dados já bastam para decidir, ou o esforço escolhido não pede mais.</p>
+          <div className="discreto">
+            {lotes.length === 0 ? (
+              <>
+                <p>Sem pedido de complemento porque ainda não há lote pareado: os dados ainda não foram avaliados. O primeiro passo é importar as duas árvores de um ano.</p>
+                <button type="button" className="botao secundario pequeno" onClick={() => ir?.('coletar', 'lote-pareado')}>
+                  Importar o primeiro lote
+                </button>
+              </>
+            ) : (fontes.esforco ?? 'pareado') === 'basico' ? (
+              <p>Sem pedido por causa do limite de esforço escolhido (Básico). Isso não significa que os dados bastem; mude o esforço em Previsão e ativação se quiser pedidos de complemento.</p>
+            ) : (
+              <p>Nenhum complemento é justificado pelos dados atuais dentro do esforço escolhido. Veja acima o que continua insuficiente: isso não é o mesmo que suficiência comprovada.</p>
+            )}
+          </div>
         )}
         {lotes.filter((l) => l.status === 'pareado').map((l) => {
           const rec = recortesDoLote(fontes, l.id)
