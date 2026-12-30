@@ -14,6 +14,7 @@
 
 import { emprestimosValidos } from './emprestimos'
 import { aplicarFontesNosItens, usaArvores } from './fontes/incidencia'
+import { universosSemEvidencia } from './fontes/universos'
 import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
@@ -82,7 +83,8 @@ export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnt
  */
 export function comIncidenciaVigente<T extends Pick<EstadoApp, 'editalItens'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas' | 'materias' | 'central' | 'incidenciaEmprestada' | 'parametros' | 'fontes' | 'equivalencias'>>>(e: T, hoje: string): T {
   // Fonte efetiva = árvores do Tec: a incidência vem só delas (condicional ao edital). Não soma com as provas (a mesma questão pode estar nas duas).
-  if (usaArvores(e)) return aplicarFontesNosItens(e as never, hoje) as T
+  // Com o novo cálculo ligado mas sem taxa nenhuma, nada é apagado: segue a leitura anterior até haver fonte.
+  if (usaArvores(e) && !universosSemEvidencia(e as never, hoje)) return aplicarFontesNosItens(e as never, hoje) as T
   const provas = provasDoEstado(e)
   if (!provas.length) return e
   const criterio = criterioDoPlano(e, provasBancaDe(e as never), hoje)

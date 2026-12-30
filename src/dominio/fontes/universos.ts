@@ -309,3 +309,10 @@ export function desfazerUniversos(f: EstadoFontes): EstadoFontes {
   void _u; void efetiva
   return semUniversos as EstadoFontes
 }
+
+/** Novo cálculo ligado, mas sem nenhuma taxa medida (séries ausentes, inelegíveis ou sem edital ligado): não vale. Nunca apaga a incidência que existe. */
+export function universosSemEvidencia(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'equivalencias' | 'criterioProvas' | 'provas' | 'provasAnteriores'> & { fontes?: EstadoFontes }, hoje: string): boolean {
+  if (!e.fontes?.universos?.ativo) return false
+  const pv = previsaoDosUniversos(e, hoje)
+  return !pv || ![...pv.porItem.values()].some((v) => v.estado === 'medida')
+}

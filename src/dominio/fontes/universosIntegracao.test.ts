@@ -96,7 +96,7 @@ describe('MU06/MU08/MU19: banca errada e amostra pequena', () => {
     const sem = { ...e, fontes: { ...e.fontes!, universos: { ...e.fontes!.universos!, modelo: 'A' as const, u2SerieIds: [] } } }
     const v = taxas(sem)['Crase']
     expect(v.estado).toBe('provisoria')
-    expect(comIncidenciaVigente(sem, HOJE).editalItens.every((i) => i.incid === undefined)).toBe(true)
+    expect(JSON.stringify(comIncidenciaVigente(sem, HOJE).editalItens)).toBe(JSON.stringify(sem.editalItens)) // nada de B vira incidência medida
   })
 })
 
@@ -139,5 +139,15 @@ describe('MU16/MU17: gravar, desfazer e backtest com dados do app', () => {
     const r = backtestUniversos(dados)
     expect(r.veredito).toBe('inconclusivo')
     expect(r.casos.length).toBeGreaterThan(0)
+  })
+})
+
+describe('MU21/MU22: ligar sem fonte nunca apaga a incidência existente', () => {
+  it('universos ligado sem séries elegíveis: itens como estavam (modo anterior)', () => {
+    const e = montar()
+    const sem = { ...e, fontes: { ...e.fontes!, universos: { ...e.fontes!.universos!, u2SerieIds: [], u3SerieIds: [] } } }
+    const comItens = { ...sem, editalItens: sem.editalItens.map((i) => ({ ...i, incid: 7, pct: 0.5 })), provasAnteriores: undefined }
+    const r = comIncidenciaVigente(comItens, HOJE)
+    expect(r.editalItens.every((i) => i.incid === 7)).toBe(true)
   })
 })

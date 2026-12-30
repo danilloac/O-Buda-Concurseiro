@@ -45,6 +45,7 @@ export function UniversosEstatisticos() {
       .slice(0, 15)
   }, [pv, estado.editalItens, estrutura])
   const series = fontes.series
+  const temEvidencia = !!pv && [...pv.porItem.values()].some((v) => v.estado === 'medida')
 
   return (
     <section className="cartao formulario universos" aria-labelledby="universos-titulo">
@@ -112,11 +113,12 @@ export function UniversosEstatisticos() {
       {bt.casos.length > 0 && <p className="discreto">Casos: {bt.casos.length}. Erro médio em assuntos (pontos percentuais), só onde há estimativa — A: {bt.porModelo.A.maePP?.toFixed(1) ?? '—'} ({bt.porModelo.A.semEstimativa} sem estimativa), B: {bt.porModelo.B.maePP?.toFixed(1) ?? '—'} ({bt.porModelo.B.semEstimativa}), C: {bt.porModelo.C.maePP?.toFixed(1) ?? '—'} ({bt.porModelo.C.semEstimativa}). Não é garantia de desempenho futuro.</p>}
 
       <div className="linha-acoes">
-        {!confirmando && <button className="botao" onClick={() => setConfirmando(true)}>{salvo?.ativo ? 'Aplicar esta configuração' : 'Ligar o novo cálculo'}</button>}
+        {!confirmando && <button className="botao" disabled={!temEvidencia} onClick={() => setConfirmando(true)}>{salvo?.ativo ? 'Aplicar esta configuração' : 'Ligar o novo cálculo'}</button>}
         {confirmando && (<><span>Ligar muda o ranking e a nota estimada. Dá para desfazer. Continuar?</span><button className="botao" onClick={() => gravar(true)}>Sim, aplicar</button><button className="botao secundario" onClick={() => setConfirmando(false)}>Cancelar</button></>)}
         {salvo?.ativo && !confirmando && <button className="botao secundario" onClick={() => gravar(false)}>Desligar (voltar ao modo anterior)</button>}
         {salvo?.anterior && !confirmando && <button className="botao secundario" onClick={() => { atualizar((e) => ({ ...e, fontes: desfazerUniversos(e.fontes ?? fontesVazias()) })); setCfg(configPadrao(hoje)); setMsg('Última mudança desfeita.') }}>Desfazer a última mudança</button>}
       </div>
+      {!temEvidencia && <p className="aviso">Para ligar, escolha ao menos uma série do perfil histórico com árvores ligadas ao seu edital. Sem isso nada é calculado e a incidência que você tem hoje continua valendo.</p>}
       {msg && <p className="aviso-ok" aria-live="polite">{msg}</p>}
     </section>
   )
