@@ -6,11 +6,14 @@ import { useEstado } from '../dados/Estado'
 import { usePerfil } from '../dados/perfil'
 import { hojeDoApp } from '../dados/hoje'
 import { FAMILIAS, type FamiliaMetodo } from '../dominio/aprendizado/metodos'
+import { hipoteseDeFabrica } from '../dominio/aprendizado/escolha'
 import {
   ESTADOS_PREFERENCIA,
   PERGUNTAS,
   PRESETS,
   adicionarMetodo,
+  adequacaoDaPessoa,
+  definirAdequacao,
   aplicarAjustesDasRespostas,
   aplicarPreset,
   aplicarSugestoes,
@@ -209,6 +212,60 @@ function LinhaDoMetodo({ id }: { id: string }) {
         </div>
       )}
     </li>
+  )
+}
+
+function Adequacao() {
+  const { perfil, alterar } = usePerfil()
+  const { estado } = useEstado()
+  const [materia, setMateria] = useState(estado.materias[0]?.id ?? '')
+  const nome = estado.materias.find((m) => m.id === materia)?.nome ?? ''
+  const propria = adequacaoDaPessoa(perfil, materia)
+  const fabrica = hipoteseDeFabrica(nome)
+  const familias = FAMILIAS.filter((f) => f.id !== 'personalizada')
+  const marcadas = new Set(propria ?? [])
+  const alternar = (id: FamiliaMetodo) => {
+    const prox = new Set(marcadas)
+    if (prox.has(id)) prox.delete(id)
+    else prox.add(id)
+    alterar((p, agora) => definirAdequacao(p, materia, [...prox], agora))
+  }
+  const comPalpite = Object.keys(perfil.adequacao ?? {}).length
+  return (
+    <div>
+      <p className="discreto">
+        Quais tipos de método combinam com cada matéria, segundo você. Isso só desempata entre métodos que já cabem no seu perfil: não libera um método bloqueado. Sem palpite seu, o app usa uma hipótese inicial (quando há) e a troca pelo que você medir.
+      </p>
+      <label className="campo">
+        <span>Matéria</span>
+        <select value={materia} onChange={(ev) => setMateria(ev.target.value)}>
+          {estado.materias.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+              {perfil.adequacao?.[m.id] ? ' •' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="discreto">
+        {propria ? (propria.length ? 'Seu palpite para esta matéria:' : 'Seu palpite: nenhum tipo em especial.') : fabrica ? fabrica.texto : 'Sem hipótese inicial para esta matéria.'}
+      </p>
+      <ul className="lista-sem-marcador">
+        {familias.map((f) => (
+          <li key={f.id}>
+            <label className="check-linha">
+              <input type="checkbox" checked={marcadas.has(f.id)} onChange={() => alternar(f.id)} /> {f.nome}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {propria && (
+        <button className="botao secundario pequeno" onClick={() => alterar((p, agora) => definirAdequacao(p, materia, null, agora))}>
+          Voltar ao padrão desta matéria
+        </button>
+      )}
+      <p className="discreto">{comPalpite} matéria(s) com palpite seu.</p>
+    </div>
   )
 }
 
@@ -484,6 +541,10 @@ export function PerfilAprendizagem() {
 
       <Recolhivel id="perfil-materias" titulo="Exceções por matéria" resumo={`${perfil.preferencias.filter((x) => x.escopo.tipo !== 'global').length} regra(s)`}>
         <Excecoes />
+      </Recolhivel>
+
+      <Recolhivel id="perfil-adequacao" titulo="O que combina com cada matéria" resumo={`${Object.keys(perfil.adequacao ?? {}).length} palpite(s)`}>
+        <Adequacao />
       </Recolhivel>
 
       <Recolhivel id="perfil-novo" titulo="Cadastrar um método">

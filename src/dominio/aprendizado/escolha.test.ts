@@ -6,7 +6,7 @@ import type { EstadoApp, ItemEdital } from '../tipos'
 import { sinalDeEstagnacao } from '../aprendizagem'
 import { COOLDOWN_DIAS, escolherProtocolo, ganhoEstimadoDaTentativa, replanejar, sinalDaIntervencao, type EntradaDeEscolha } from './escolha'
 import { encerrarIntervencao, iniciarIntervencao, recalcularEvidencias, retencaoPrevista } from './intervencoes'
-import { definirExperimentacao, definirPreferencia, perfilNeutro, type PerfilAprendizagem } from './perfil'
+import { definirAdequacao, definirExperimentacao, definirPreferencia, perfilNeutro, type PerfilAprendizagem } from './perfil'
 import { PROTOCOLOS_BASE, dimensionar, custoDoProtocoloMin, execucaoDoProtocoloMin, sessaoDoProtocolo } from './protocolos'
 import { CATALOGO_BASE } from './metodos'
 import type { Intervencao } from './tipos'
@@ -378,5 +378,37 @@ describe('tempo de execução do protocolo', () => {
       const aval = et.filter((x) => x.papel === 'avaliacao').reduce((t, x) => t + x.minutos, 0)
       expect(execucaoDoProtocoloMin(et) + aval).toBe(custoDoProtocoloMin(et))
     }
+  })
+})
+
+describe('adequação por matéria definida pela pessoa', () => {
+  const quem = (perfil: PerfilAprendizagem) => escolherProtocolo(entrada({ sinal: 'confusao', perfil })).escolhido!.protocolo.id
+  it('o palpite da pessoa para a matéria troca a hipótese de fábrica e muda o desempate', () => {
+    const e = entrada()
+    const audio = quem(definirAdequacao(neutro(), e.materiaId, ['auditiva'], AGORA))
+    const visual = quem(definirAdequacao(neutro(), e.materiaId, ['visual-consulta'], AGORA))
+    expect(PROTOCOLOS_BASE.find((p) => p.id === audio)!.etapas[0].metodoId.startsWith('aud-')).toBe(true)
+    expect(PROTOCOLOS_BASE.find((p) => p.id === visual)!.etapas[0].metodoId.startsWith('vis-')).toBe(true)
+  })
+  it('nunca libera um método bloqueado, mesmo que a família combine', () => {
+    const e = entrada()
+    let perfil = definirAdequacao(neutro(), e.materiaId, ['auditiva'], AGORA)
+    for (const m of CATALOGO_BASE.filter((x) => x.familia === 'auditiva')) perfil = definirPreferencia(perfil, m.id, 'bloqueado', AGORA)
+    const r = escolherProtocolo(entrada({ sinal: 'confusao', perfil }))
+    expect(r.escolhido!.protocolo.etapas.some((et) => et.metodoId.startsWith('aud-'))).toBe(false)
+  })
+  it('voltar ao padrão remove o palpite e é idempotente; outra matéria não é afetada', () => {
+    const e = entrada()
+    const com = definirAdequacao(neutro(), e.materiaId, ['pratica'], AGORA)
+    expect(com.adequacao).toEqual({ [e.materiaId]: ['pratica'] })
+    const sem = definirAdequacao(com, e.materiaId, null, AGORA)
+    expect(sem.adequacao).toBeUndefined()
+    expect(definirAdequacao(sem, e.materiaId, null, AGORA).adequacao).toBeUndefined()
+    expect(definirAdequacao(com, 'outra', ['ativa'], AGORA).adequacao).toEqual({ [e.materiaId]: ['pratica'], outra: ['ativa'] })
+  })
+  it('lista vazia = sem palpite: nenhuma adequação, sem cair na hipótese de fábrica', () => {
+    const e = entrada()
+    const r = escolherProtocolo(entrada({ sinal: 'confusao', perfil: definirAdequacao(neutro(), e.materiaId, [], AGORA) }))
+    expect(r.escolhido!.adequacao ?? 0).toBe(0)
   })
 })

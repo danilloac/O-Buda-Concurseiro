@@ -65,6 +65,11 @@ export interface PerfilAprendizagem {
   /** Contextos em que a pessoa costuma ouvir áudio (resposta do questionário). */
   contextosAudio: ContextoExecucao[]
   respostas: Record<string, RespostaQuestionario>
+  /**
+   * Quais famílias de método a pessoa acha que combinam com cada matéria (id da matéria). Vale no lugar da hipótese de fábrica daquela matéria
+   * e só desempata entre candidatos que já cabem no perfil: nunca libera um método bloqueado. Lista vazia = "sem palpite" para a matéria.
+   */
+  adequacao?: Record<string, FamiliaMetodo[]>
   /** Preset de exemplo aplicado por escolha da pessoa (nunca preenchido sozinho). */
   presetAplicado?: { id: string; em: string }
 }
@@ -171,6 +176,19 @@ export function definirLimiteTeoria(p: PerfilAprendizagem, minutos: number | nul
 export function definirTempoPadrao(p: PerfilAprendizagem, minutos: number | null, agora: string): PerfilAprendizagem {
   return toca(p, agora, { tempoPadraoMin: minutos === null || !(minutos > 0) ? null : Math.round(minutos) })
 }
+
+/** Define (ou, com `null`, volta ao padrão de fábrica) as famílias de método que combinam com uma matéria. */
+export function definirAdequacao(p: PerfilAprendizagem, materiaId: string, familias: FamiliaMetodo[] | null, agora: string): PerfilAprendizagem {
+  const atual = { ...(p.adequacao ?? {}) }
+  if (familias === null) delete atual[materiaId]
+  else atual[materiaId] = [...new Set(familias)].sort()
+  const adequacao = Object.keys(atual).length ? atual : undefined
+  const { adequacao: _antes, ...resto } = p
+  void _antes
+  return { ...resto, ...(adequacao ? { adequacao } : {}), atualizadoEm: agora }
+}
+
+export const adequacaoDaPessoa = (p: PerfilAprendizagem, materiaId: string): FamiliaMetodo[] | undefined => p.adequacao?.[materiaId]
 
 export function ajustarMetodo(p: PerfilAprendizagem, metodoId: string, ajuste: AjusteDeMetodo, agora: string): PerfilAprendizagem {
   const atual = p.ajustes[metodoId] ?? {}
