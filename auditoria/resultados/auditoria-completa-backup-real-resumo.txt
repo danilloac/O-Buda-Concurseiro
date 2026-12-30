@@ -1,0 +1,52 @@
+PASS A01 Amostra A: 244 nós, 21 matérias, 110 agrupadores, 134 folhas, nível máximo 4
+PASS A02 Amostra A: raízes = folhas = 289; todas as linhas = 872 (soma ERRADA de propósito)
+PASS A03 Amostra A: 7 folhas "Sem Classificação" = 42; 247 com assunto nomeado
+PASS A04 Amostra A: 244 percentuais coerentes com 289 (±0,01 pp) e raízes somam 100,01%
+PASS A05 Amostra A: nenhuma linha descartada em silêncio; contagem e percentual são campos distintos
+PASS A06 Amostra A: filhos de pai somam o pai (sem residual positivo escondido) ou o desvio é avisado :: 0 pai(s) com soma de filhos diferente
+PASS B01 Amostra B: 14 grupos, total 430, ano 2025, ids únicos apesar de links genéricos iguais
+PASS B02 Amostra B: 8 grupos de TI somam 324, demais 106; banca NÃO aparece nos títulos
+PASS B03 A=289 e B=430 não formam par (total diferente), nem 719 é aceito
+PASS S01 HTML com <script>/onerror não é executado: texto seguro e aviso de conteúdo ativo
+PASS S02 Colagens malformadas/vazias não lançam exceção nem criam nós de lixo
+PASS S03 Planilha de acerto/erro colada na árvore é detectada e não vira incidência
+PASS S04 Limite de tamanho (2.000.000 caracteres) responde com aviso e sem travar
+FAIL S05 Entrada com 20 000 linhas de MESMO caminho é lida em < 5 s (resposta da interface) :: 12419 ms: o leitor é quadrático em caminho repetido (while porId.has(id) em leitor.ts)
+PASS P-PERF Performance: 6 000 nós em menos de 5 s e sem perda de questões :: 6060 nós em 40 ms
+PASS PA01 validarPar: casos de borda (incompleto, incompatível, ano fora, não confirmado, pareado)
+PASS PA02 Lote sintético coerente: pareado, N=100 (não 200), idempotente, sem nova versão ao reimportar
+PASS PA03 Versão nova do mesmo período guarda a anterior (nada apagado) e só a nova fica ativa
+PASS PA04 Períodos sobrepostos na mesma série são recusados; anos separados coexistem
+PASS PA05 Mesmo total, ano diferente nos grupos: incompatível (não pareia por coincidência)
+PASS PA06 Sem confirmação do mesmo caderno: "não confirmado", e não alimenta a DPQ por árvores
+PASS PA07 Lote com só uma árvore: rascunho incompleto, sem inventar a outra
+PASS PA08 Marginais não viram matriz assunto × prova (nenhuma célula observada sem observação)
+PASS I01 Tendência 10/100 → 5/20: taxa SOBE de 10% para 25% (+15 pp) apesar de a contagem cair
+PASS I02 Sem evidência elegível, a fonte não devolve incidência antiga (C1)
+PASS I03 Ponto único/amostra pequena nunca vira tendência (inconclusiva/indisponível); ausência não é zero
+PASS I04 tendenciaDaSerie: série sem variação e empate não valida; série crescente forte é alta
+PASS D01 maioresRestos: soma exata do bloco, erro < 1 por matéria (1 000 casos pseudo-aleatórios, semente fixa)
+PASS D02 DPQ por árvores bate com a fórmula manual: 2 estratos de 100 questões (70/30 e 50/50), prior 30
+PASS D03 Travas oficial/manual intactas; só a sobra é distribuída; total do bloco fecha
+PASS D04 Fixas acima do total = conflito; nada é estimado nem redistribuído em silêncio
+PASS D05 Sem total oficial: só participação (sem inventar nº de questões)
+PASS D06 Estrato inelegível (conteúdo restrito) não compõe a prova: recuo para provas, com aviso
+PASS D07 Recência vale uma vez: estrato antigo pesa 2^(-idade/meia-vida) e muda a participação como previsto
+PASS G01 INTEGRAÇÃO: árvores sem provas alimentam a prova (pesosNaProva) com o número previsto à mão
+PASS G02 INTEGRAÇÃO: trocar a fonte altera o ganho em pontos (prioridadesDasMaterias) na proporção das questões previstas
+PASS G03 Contaminação entre concursos: trocar fonte NÃO altera desempenho pessoal nem o log
+PASS G04 Árvore de matéria isolada/escopo restrito não compõe a prova inteira (P21)
+PASS G05 Quantidade de itens do edital nunca vira número de questões (matéria sem total fica indisponível)
+PASS V01 Fórmula (MAE_A − MAE_P)/MAE_P: P=2, A=2,1 → +5% de ERRO (não "95% de precisão", não 5 pp)
+PASS V02 MAE_P=0: relativo nulo (sem divisão por zero); 0/0 é empate e NÃO prova melhora; n<3 é inconclusivo
+PASS V03 Sem dados: INCONCLUSIVO, nenhum número inventado
+PASS V04 Vazamento: lote cujo período alcança a prova de teste é excluído e o backtest vira não independente
+PASS V05 Modo mesma-amostra: previsões usam só provas ANTERIORES à de teste (MAE recalculado à mão em 4 provas)
+PASS V06 Backtest com backup real: MAE independente (fórmula própria) coincide com o do app, plano 0 :: 2 bloco(s) com ≥1 teste; planos sem provas datadas ≥90% classificadas ficam INCONCLUSIVOS
+PASS Z01 Nenhuma chamada a API de IA paga no código-fonte do app (src/ e api/)
+PASS Z02 Dependências de produção não incluem SDK de IA
+PASS Z03 Varredura de segredos nos arquivos versionados (chaves privadas, JWT, sk-, tokens GitHub/AWS, .env, backup) :: 446 arquivos varridos por padrões; a varredura NÃO prova ausência de segredo com formato desconhecido
+PASS Z04 Dados pessoais da carga inicial no repositório (ciente): log, edital e erros iniciais da planilha do usuário :: ATENÇÃO (informativo, não é falha do app): src/dados/log-inicial.json, src/dados/edital-inicial.json, src/dados/erros-inicial.ts contêm a carga inicial da planilha pessoal;
+FALHAS:
+- S05 Entrada com 20 000 linhas de MESMO caminho é lida em < 5 s (resposta da interface): 12419 ms: o leitor é quadrático em caminho repetido (while porId.has(id) em leitor.ts)
+FACT tests {"pass":48,"fail":1,"skip":0,"hoje":"2026-12-30","modo":"real"}

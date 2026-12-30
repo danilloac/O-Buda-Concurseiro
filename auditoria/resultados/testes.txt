@@ -1,0 +1,17 @@
+
+> o-buda-concurseiro@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /home/user/repo
+
+
+ Test Files  111 passed | 1 skipped (112)
+      Tests  1385 passed | 2 skipped (1387)
+   Start at  09:37:54
+   Duration  14.15s (tests 59%, transform 19%, import 19%, setup 3%, worker 1%)
+
+    Isolate  112 workers spawned · ~76ms startup each (spawn + environment, per file)
+             at least ~2.77s faster with isolate: false — reuses workers across files instead of one per file
+
+exit 0
