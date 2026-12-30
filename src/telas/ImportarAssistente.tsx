@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { hojeDoApp } from '../dados/hoje'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { linhasDoPdf } from '../dados/pdf'
 import { metasDoGiro } from '../dominio/giro'
 import { TresTempos } from '../componentes/TresTempos'
 import {
@@ -10,13 +9,6 @@ import {
   arvoreParaTexto,
   faixas,
   forcaDaMateria,
-  inicioProvavel,
-  lerConteudo,
-  secoesDoCargo,
-  secoesDoEdital,
-  soDasSecoes,
-  limparPaginas,
-  ocorrencias,
   pctDosItens,
   promptParaIA,
   provasBancaDe,
@@ -30,7 +22,6 @@ import {
   tirarProvaDoRascunho,
   tirarTodasAsProvasDoRascunho,
   devolverProvasAoRascunho,
-  trechoAPartirDe,
   zerarContagensDoRascunho,
   type Contagem,
   type EscopoRetificacao,
@@ -95,10 +86,7 @@ function gravarSalvo(s: Salvo | null) {
 
 const VAZIO: Rascunho = { concurso: '', banca: '', data: '', materias: [] }
 
-/** Leitura de PDF/texto direto no app: desligada (o edital vem só da IA externa). O código fica para o caso de voltar. */
-const LER_PDF_NO_APP = false as boolean
-
-/** Assistente de 5 passos: concurso, edital (PDF ou texto), quadro de provas, incidência e prévia do balanceamento. */
+/** Assistente de 5 passos: concurso, edital (resposta da IA), quadro de provas, incidência e prévia do balanceamento. */
 export function ImportarAssistente() {
   const { estado, atualizar, cofre } = useEstado()
   const navegar = useNavigate()
@@ -119,7 +107,7 @@ export function ImportarAssistente() {
   const [modo, setModo] = useState<OpcoesAplicar['modo']>(retif ? 'atualizar' : (salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir')))
   const [fonte, setFonte] = useState((!retif && salvo?.fonte) || '') // texto inteiro do edital (para o quadro)
   const [arvore, setArvore] = useState((!retif && salvo?.arvore) || '')
-  // A árvore veio da resposta da IA (etapa Concurso): a etapa Edital vira conferência, sem pedir o PDF de novo.
+  // A árvore veio da resposta da IA (etapa Concurso): a etapa Edital vira conferência.
   const [origemIA, setOrigemIA] = useState(!retif && !!salvo?.origemIA && !!salvo?.arvore)
   const [novasNoGiro, setNovasNoGiro] = useState(true)
   const [tirar, setTirar] = useState(true)
@@ -270,7 +258,7 @@ export function ImportarAssistente() {
           <CartaoIAExterna r={r} aberto={pedirIA} usar={usarRespostaIA} />
         </>
       )}
-      {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} fonte={fonte} setFonte={(t) => { setFonte(t); setOrigemIA(false) }} daIA={origemIA} trocarPeloPdf={() => setOrigemIA(false)} conhecidas={estado.materias.map((m) => m.nome)} />}
+      {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} daIA={origemIA} retif={retif} voltarAoPrompt={() => setPasso(0)} />}
       {nomePasso === 'Quadro de provas' && <PassoQuadro r={r} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} estado={estado} cofre={cofre} />}
       {nomePasso === 'Incidência' && temProvasParaAproveitar && (
         <section className="cartao formulario">
@@ -388,7 +376,7 @@ function PassoRetificacao({ dados, mudar }: { dados: DadosRetif; mudar: (d: Dado
         {dados.escopo === 'materia' && 'Matérias que o texto não citar ficam como estão. Nas que ele citar, a lista dele vale como a lista completa da matéria: o que faltar nela sai (você vê isso antes de aplicar).'}
         {dados.escopo === 'pontual' && 'Nada sai por falta no texto. Os itens que o texto trouxer são adicionados ou atualizados; os que ele não citar ficam, e você marca no próximo passo só os que quer mesmo retirar.'}
       </p>
-      <h3>Prefere deixar uma IA ler o PDF?</h3>
+      <h3>Use uma IA para ler a retificação</h3>
       <p className="discreto">
         O app não chama IA. Copie o prompt, cole numa IA (ChatGPT, Claude, Gemini) com o PDF da retificação e traga a resposta para o próximo passo, na caixa de
         texto.
@@ -396,7 +384,7 @@ function PassoRetificacao({ dados, mudar }: { dados: DadosRetif; mudar: (d: Dado
       <button className="botao secundario pequeno" onClick={() => copiar(promptDeRetificacao(estado, dados.concursoAlvo))}>
         {copiado === 'copiado' ? 'Prompt copiado' : 'Copiar prompt para a IA'}
       </button>
-      {copiado === 'falhou' && <p className="erro">Não consegui copiar sozinho. Tente de novo ou use o texto do edital direto.</p>}
+      {copiado === 'falhou' && <p className="erro">Não consegui copiar sozinho. Tente de novo.</p>}
     </section>
   )
 }
@@ -533,189 +521,24 @@ function PassoConcurso(p: {
 
 // ---------------------------------------------------------------- 2. Edital
 
-function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) => void; fonte: string; setFonte: (t: string) => void; daIA: boolean; trocarPeloPdf: () => void; conhecidas: string[] }) {
-  const [lendo, setLendo] = useState('')
-  const [erro, setErro] = useState('')
-  const [busca, setBusca] = useState('')
-  const [inicio, setInicio] = useState<number | null>(null)
-  const [colado, setColado] = useState('')
-  const achados = useMemo(() => ocorrencias(p.fonte, busca), [p.fonte, busca])
+function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) => void; daIA: boolean; retif: boolean; voltarAoPrompt: () => void }) {
   const soltas = useMemo(() => textoParaArvore(p.arvore).soltas, [p.arvore])
-
-  // Edital com vários cargos: as partes (bloco + para quais cargos) e as que ficam.
-  const [lidas, setLidas] = useState<MateriaRascunho[]>([])
-  const [cargo, setCargo] = useState(p.r.concurso)
-  const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
-  const secoes = useMemo(() => secoesDoEdital(lidas), [lidas])
-  const mostrarPartes = secoes.length > 1 && secoes.some((s) => s.secao)
-
-  const montar = (materias: MateriaRascunho[], ficam: Set<string>) => {
-    setMarcadas(ficam)
-    p.mudarArvore(arvoreParaTexto(soDasSecoes(materias, ficam)))
-  }
-  const ler = (texto: string, de: number) => {
-    setInicio(de)
-    const m = lerConteudo(trechoAPartirDe(texto, de), p.conhecidas)
-    setLidas(m)
-    montar(m, secoesDoCargo(secoesDoEdital(m), cargo))
-  }
-
-  const abrir = async (arquivo: File | undefined) => {
-    if (!arquivo) return
-    setErro('')
-    try {
-      let texto: string
-      if (/\.pdf$/i.test(arquivo.name) || arquivo.type === 'application/pdf') {
-        const paginas = await linhasDoPdf(arquivo, (a, t) => setLendo(`Lendo página ${a} de ${t}…`))
-        texto = limparPaginas(paginas)
-      } else texto = await arquivo.text()
-      setLendo('')
-      if (texto.trim().length < 50) {
-        setErro('Não achei texto neste arquivo. Se o PDF é escaneado (imagem), copie o conteúdo programático e cole abaixo.')
-        return
-      }
-      p.setFonte(texto)
-      ler(texto, inicioProvavel(texto))
-    } catch {
-      setLendo('')
-      setErro('Não consegui abrir este arquivo. Tente outro PDF ou cole o texto.')
-    }
-  }
+  // Sem a resposta da IA (e fora da retificação, que cola a árvore aqui mesmo): leva de volta ao prompt.
+  const semResposta = !p.retif && !p.daIA && p.arvore.trim().length === 0
 
   return (
     <>
-      {p.daIA && (
+      {semResposta && (
         <section className="cartao formulario">
-          <h2>Confira a árvore da IA</h2>
-          <p className="discreto">
-            A resposta da IA já trouxe as matérias e os itens do edital, então não precisa subir o PDF de novo. Confira a árvore logo abaixo, corrija o
-            que for preciso e siga.
-          </p>
-          <details className="colar-edital">
-            <summary>Prefiro usar o PDF ou o texto do edital</summary>
-            <p className="aviso">
-              Ao ler o PDF ou o texto, a árvore pronta da IA (com as correções que você fez nela) é substituída pela que o app montar do arquivo. As
-              questões e a incidência vindas da IA ficam guardadas nas matérias de mesmo nome, mas confira depois.
-            </p>
-            <button className="botao secundario pequeno" onClick={p.trocarPeloPdf}>
-              Entendi, quero enviar o PDF ou o texto
-            </button>
-          </details>
+          <h2>Falta a resposta da IA</h2>
+          <p className="discreto">O edital vem da IA externa: copie o prompt, cole na sua IA com o edital e traga a resposta de volta.</p>
+          <button className="botao" onClick={p.voltarAoPrompt}>
+            Voltar ao prompt
+          </button>
         </section>
       )}
 
-      {!p.daIA && (
-        <section className="cartao formulario">
-          <h2>O edital</h2>
-          <p className="discreto">
-            O edital agora vem só da IA externa. Volte ao passo “Concurso”, copie o prompt, cole na sua IA com o edital e traga a resposta de volta. Se
-            preferir, monte ou corrija a árvore à mão na caixa logo abaixo.
-          </p>
-        </section>
-      )}
-
-      {!p.daIA && LER_PDF_NO_APP && (
-      <section className="cartao formulario">
-          <h2>O edital</h2>
-          <p className="discreto">
-            Suba o PDF do edital: o app acha o conteúdo programático e monta as matérias e os itens. Você confere e corrige logo abaixo. Também dá para
-            colar só o texto do conteúdo programático na caixa da árvore.
-          </p>
-          <label className="botao arquivo">
-            Escolher o PDF do edital
-            <input type="file" accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => abrir(e.target.files?.[0])} />
-          </label>
-          <details className="colar-edital">
-            <summary>Ou cole o texto do edital</summary>
-            <textarea rows={6} value={colado} onChange={(e) => setColado(e.target.value)} placeholder="Cole aqui o edital inteiro ou só o conteúdo programático" aria-label="Texto do edital" />
-            <button
-              className="botao secundario pequeno"
-              disabled={colado.trim().length < 20}
-              onClick={() => {
-                p.setFonte(colado)
-                ler(colado, inicioProvavel(colado))
-                setColado('')
-              }}
-            >
-              Ler o texto
-            </button>
-          </details>
-          {lendo && <p className="discreto" aria-live="polite">{lendo}</p>}
-          {erro && <p className="erro">{erro}</p>}
-  
-          {p.fonte && (
-            <div className="recorte-edital">
-              <p className="discreto">
-                Li {p.fonte.length.toLocaleString('pt-BR')} caracteres.{' '}
-                {inicio !== null && inicio > 0 ? 'Comecei no último “Conteúdo programático”.' : 'Comecei do início do texto.'} Se o edital tem vários
-                cargos, procure o nome do seu cargo (ou da primeira matéria) e escolha onde começa:
-              </p>
-              <input className="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: Analista Judiciário – Tecnologia" aria-label="Procurar no edital" />
-              {busca.trim().length >= 3 && (
-                <ul className="ocorrencias">
-                  {achados.length === 0 && <li className="discreto">Nada encontrado.</li>}
-                  {achados.map((o) => (
-                    <li key={o.pos}>
-                      <button type="button" className={inicio === o.pos ? 'ativo' : ''} onClick={() => ler(p.fonte, o.pos)}>
-                        …{o.trecho}…
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
-  
-      )}
-
-      {mostrarPartes && (
-        <section className="cartao formulario partes-edital">
-          <h2>Partes do edital</h2>
-          <p className="discreto">
-            Este edital tem conteúdo para vários cargos. Marquei as partes que valem para todos e as do seu cargo. Confira: o que ficar desmarcado sai da
-            árvore (as correções feitas à mão na árvore se perdem ao mudar aqui).
-          </p>
-          <label className="campo">
-            <span>Seu cargo</span>
-            <input
-              value={cargo}
-              onChange={(e) => {
-                setCargo(e.target.value)
-                montar(lidas, secoesDoCargo(secoes, e.target.value))
-              }}
-              placeholder="Ex.: Analista Judiciário – Tecnologia da Informação"
-              aria-label="Seu cargo"
-            />
-          </label>
-          <ul className="lista-partes">
-            {secoes.map((s) => (
-              <li key={s.chave}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={marcadas.has(s.chave)}
-                    onChange={(e) => {
-                      const nova = new Set(marcadas)
-                      if (e.target.checked) nova.add(s.chave)
-                      else nova.delete(s.chave)
-                      montar(lidas, nova)
-                    }}
-                  />
-                  <span>
-                    <b>{s.bloco || 'Sem bloco'}</b> {s.secao ? `— ${curto(s.secao.replace(/[\s:]+$/, ''))}` : '— para todos'}
-                    <span className="discreto">
-                      {' '}
-                      · {s.materias} matéria(s), {s.itens} itens
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
+      {!semResposta && (
       <section className="cartao formulario">
         <div className="secao-titulo">
           <h2>Árvore do edital</h2>
@@ -724,7 +547,7 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
         <p className="discreto">
           <b># Matéria</b> abre uma matéria, <b>## Bloco</b> (Conhecimentos Gerais, Específicos…) agrupa matérias, e cada linha depois é um item. Dois
           espaços no começo fazem um subitem. Um <b>[4]</b> no fim do item é a relevância dele, de 0 a 5. Apague o que não cai e junte o que for
-          muito parecido.
+          muito parecido.{p.retif ? ' Cole aqui a resposta da IA para a retificação.' : ' Veio da resposta da IA: confira e corrija o que for preciso.'}
         </p>
         <textarea
           className="arvore-texto"
@@ -737,11 +560,10 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
         {soltas > 0 && <p className="erro">{soltas} linha(s) antes da primeira “# Matéria” ficam de fora.</p>}
         <Resumo materias={p.r.materias} />
       </section>
+      )}
     </>
   )
 }
-
-const curto = (t: string, max = 200) => (t.length > max ? `${t.slice(0, max).replace(/\s+\S*$/, '')}…` : t)
 
 function Resumo({ materias }: { materias: MateriaRascunho[] }) {
   if (!materias.length) return null
