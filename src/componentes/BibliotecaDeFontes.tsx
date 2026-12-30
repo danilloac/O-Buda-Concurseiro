@@ -1,0 +1,54 @@
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import { useEstado } from '../dados/Estado'
+import { hojeDoApp } from '../dados/hoje'
+import { FILTROS_BIBLIOTECA, bibliotecaDeFontes, filtrarBiblioteca, type FiltroBiblioteca } from '../dominio/fontes/biblioteca'
+import { useLembrado } from './lembrarDaTela'
+
+const ROTULO_TIPO = { prova: 'Prova', arvore: 'Árvore', lote: 'Lote' } as const
+const validoFiltro = (v: unknown): v is FiltroBiblioteca => FILTROS_BIBLIOTECA.some((f) => f.id === v)
+
+/** Inventário único das fontes já guardadas. Só leitura: editar, ativar e excluir continuam nas seções abaixo e na Central de Inteligência. */
+export function BibliotecaDeFontes() {
+  const { estado } = useEstado()
+  const hoje = hojeDoApp()
+  const [filtro, setFiltro] = useLembrado<FiltroBiblioteca>('fontes:biblioteca:filtro', 'todas', validoFiltro)
+  const [busca, setBusca] = useLembrado<string>('fontes:biblioteca:busca', '')
+  const todas = useMemo(() => bibliotecaDeFontes(estado, hoje), [estado, hoje])
+  const linhas = useMemo(() => filtrarBiblioteca(todas, filtro, busca), [todas, filtro, busca])
+  return (
+    <section className="cartao formulario" aria-labelledby="biblioteca-titulo" id="inventario-fontes">
+      <h2 id="biblioteca-titulo">Tudo o que já foi guardado</h2>
+      <p className="discreto">Provas, árvores por ano e lotes pareados num lugar só. Nada é duplicado: cada linha é o registro real, com a quantidade na sua unidade.</p>
+      <label className="campo">
+        Buscar por concurso, órgão, banca, cargo, série ou ano
+        <input type="search" value={busca} onChange={(ev) => setBusca(ev.target.value)} />
+      </label>
+      <div className="segmentado" role="group" aria-label="Filtrar fontes">
+        {FILTROS_BIBLIOTECA.map((f) => (
+          <button key={f.id} type="button" aria-pressed={filtro === f.id} className={filtro === f.id ? 'ativo' : ''} onClick={() => setFiltro(f.id)}>
+            {f.nome}
+          </button>
+        ))}
+      </div>
+      <p className="discreto" role="status">{linhas.length} de {todas.length} fonte(s).</p>
+      {todas.length === 0 && <p className="vazio">Nada guardado ainda. Importe uma prova ou uma árvore para ela aparecer aqui.</p>}
+      {todas.length > 0 && linhas.length === 0 && <p className="vazio">Nenhuma fonte neste filtro.</p>}
+      <ul className="lista-coleta">
+        {linhas.map((l) => (
+          <li key={l.id} className="cartao interno">
+            <div>
+              <span className="selo">{ROTULO_TIPO[l.tipo]}</span> <b>{l.titulo}</b>
+            </div>
+            <p className="discreto">{[l.detalhe, l.periodo, l.quantidade].filter(Boolean).join(' · ')}</p>
+            <p>
+              {l.situacao}
+              {l.incompleta && l.tipo !== 'prova' ? ' · incompleta' : ''}
+            </p>
+            {l.tipo === 'prova' && <Link className="botao secundario pequeno" to="/central?aba=provas">Ver e editar a prova</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
