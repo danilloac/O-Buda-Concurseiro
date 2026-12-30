@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { estadoInicial as estadoVazio } from '../dados/inicial'
 import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { migrar } from '../dados/migracao'
 import { novaMateria } from './config'
@@ -31,6 +32,20 @@ describe('planos', () => {
       expect(b.incidenciaEmprestada).toBeUndefined()
     }
     expect(a.provasAnteriores).toHaveLength(1)
+  })
+
+  it('plano sem aproveitar dados nasce vazio e não mexe no outro plano', () => {
+    const a = { ...base(), provasAnteriores: [{ id: 'p1' } as never] }
+    const antes = JSON.stringify(a)
+    const b = planoNovo(estadoVazio(), { ...opc, copiarParametros: false, historico: 'nao' }, '2026-12-04', a.parametros)
+    expect(b.materias).toEqual([])
+    expect(b.editalItens).toEqual([])
+    expect(b.log).toEqual([])
+    expect(b.revisao).toEqual([])
+    expect(b.provasAnteriores).toBeUndefined()
+    expect(b.fontes).toBeUndefined()
+    expect(b.planoId).not.toBe(a.planoId)
+    expect(JSON.stringify(a)).toBe(antes)
   })
 
   it('troca e apaga planos, sem apagar o último', () => {
