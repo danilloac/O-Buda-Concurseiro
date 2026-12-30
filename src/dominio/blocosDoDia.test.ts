@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { blocosDaFila, intercalarRevisoes, revisoesDeHoje, textoDoCaderno } from './blocosDoDia'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
 import { filaDoDia, registrarSessao } from './sessoes'

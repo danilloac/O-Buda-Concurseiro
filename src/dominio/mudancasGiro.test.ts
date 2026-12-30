@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { metasDoGiro, nivelDaMateria } from './giro'
 import { mudancasDoGiro } from './mudancasGiro'
 import type { EstadoApp } from './tipos'

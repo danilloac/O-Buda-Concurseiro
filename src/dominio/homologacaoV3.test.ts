@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { comTrt4, comTrt8, HOJE as HOJE_C, plano as planoDeConcursos } from './concursos.test.helpers'
 import { ativarProva, incorporarProva, previaDaProva, provaDaPrevia } from './centralProvas'
 import { aplicarRetificacao, compararEditais } from './centralEdital'

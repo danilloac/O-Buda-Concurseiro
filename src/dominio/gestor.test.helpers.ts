@@ -1,6 +1,6 @@
 // Fixtures compartilhadas dos testes de aceite do gestor autônomo (copiadas de auditoriaRegressao2.test.ts, que continua com as suas).
 import { expect } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import {
   incorporarProva,
   previaDaProva,

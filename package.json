@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b && tsc -p tsconfig.api.json",
     "verificar:layout": "node scripts/verificar-layout.mjs",
-    "auditoria:pacote": "node scripts/pacote-auditoria.mjs"
+    "auditoria:pacote": "node scripts/pacote-auditoria.mjs",
+    "verificar:bundle": "node scripts/verificar-bundle-limpo.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

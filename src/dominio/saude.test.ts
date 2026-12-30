@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { saudeDaPreparacao, type IdIndicador, type Saude } from './saude'
 import type { EstadoApp, LogQuestao } from './tipos'
 

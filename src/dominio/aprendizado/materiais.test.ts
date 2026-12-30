@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../../dados/inicial'
+import { estadoSemente as estadoInicial } from '../../teste/semente/inicial'
 import type { EstadoApp, ItemEdital } from '../tipos'
 import { adicionarMaterial, editarMaterial, importarMateriais, lerMateriais, linkValido, materiaisDoAlvo } from './materiais'
 import { perfilNeutro } from './perfil'

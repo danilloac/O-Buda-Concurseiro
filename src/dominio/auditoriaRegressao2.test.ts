@@ -1,7 +1,7 @@
 // Auditoria de regressão (28/12/2026), etapa 2: anuladas/importação idempotente e tendência de ponta a ponta.
 // Fixtures isoladas em memória: nada aqui lê ou grava a conta ou o banco reais.
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { aplicarRetificacao } from './centralEdital'
 import {
   atualizarGabarito,

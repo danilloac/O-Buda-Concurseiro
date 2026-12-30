@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { definirErros, faixaDeErros, faixaDeRevisao, faseDoGiro, linhasDoGiro, oQueFazerAgora, planoDoDia, resumoDoGiro } from './giro'
 import { filaDoDia } from './sessoes'
 import type { EstadoApp } from './tipos'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { alternarFolga, diaDaSemanaSeg, diasEntre, ultimoDiaDoMes, folgasNaSemana, podeMarcarFolga, recadoDeConstancia, diasDoGiro, minutosPorDia, faixaConstancia, fmtMin, giroAGiro, resumoTopo, sequencias, somarDias, tempoNoPeriodo } from './evolucao'
 import { registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'

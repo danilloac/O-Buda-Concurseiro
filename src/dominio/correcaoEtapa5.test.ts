@@ -1,7 +1,7 @@
 // Etapa 5 da correção (P2 + lacunas dos testes de aceitação): causa em lote, plano de recuperação que começa ao registrar,
 // laço completo diagnóstico → recuperação → reavaliação → consolidação, desempenho com lote grande de provas e ausência de IA.
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { assuntosDoEstado } from './dominioAssunto'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { linhasDoGiro } from './giro'

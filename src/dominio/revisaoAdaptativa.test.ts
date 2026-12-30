@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { agendarRevisoes, concluirPelaSessao, marcarAgendada } from './agendadas'
 import { fatorDaRevisao } from './revisaoAdaptativa'
 import type { EstadoApp } from './tipos'

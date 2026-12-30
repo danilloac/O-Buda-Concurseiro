@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { conferirContagens, extrairJson, lerRespostaEdital, promptEditalExterno, resumoDaResposta } from './iaExterna'
 import { aplicarRascunho, arvoreParaTexto, textoParaArvore } from './importacao'
 import { calcularNota, regrasDe } from './notaSimulada'

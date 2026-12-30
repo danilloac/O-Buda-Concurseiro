@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { agendarAutomatico } from './agendadas'
 import { HOJE, comTrt4, comTrt8, plano as planoDeConcursos } from './concursos.test.helpers'
 import { assuntosDoEstado, ehAprendido, rotuloDoAssunto } from './dominioAssunto'

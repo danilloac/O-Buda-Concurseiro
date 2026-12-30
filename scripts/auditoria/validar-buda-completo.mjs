@@ -51,7 +51,8 @@ const Inc = await import(U('dominio/fontes/incidencia.ts'))
 const Dpq = await import(U('dominio/dpq.ts'))
 const { pesosNaProva, prioridadesDasMaterias } = await import(U('dominio/dominioMateria.ts'))
 const { linhasDoGiro } = await import(U('dominio/giro.ts'))
-const { estadoInicial } = await import(U('dados/inicial.ts'))
+const { estadoSemente: estadoInicial } = await import(U('teste/semente/inicial.ts'))
+const _limpo = await import(U('dados/inicial.ts'))
 
 const AMOSTRA_A = readFileSync(F('fixtures/Markdown colado(1).md'), 'utf8')
 const AMOSTRA_B = readFileSync(F('fixtures/provas-trf-trt-2025.md'), 'utf8')
@@ -393,9 +394,13 @@ await t('Z03', 'Varredura de segredos nos arquivos versionados (chaves privadas,
   assert.deepEqual(ruins, [])
   return { nota: `${nomes.length} arquivos varridos por padrões; a varredura NÃO prova ausência de segredo com formato desconhecido` }
 })
-await t('Z04', 'Dados pessoais da carga inicial no repositório (ciente): log, edital e erros iniciais da planilha do usuário', () => {
+await t('Z04', 'Privacidade: nenhum dado pessoal de inicialização em src/dados nem no bundle', () => {
   const pessoais = ['src/dados/log-inicial.json', 'src/dados/edital-inicial.json', 'src/dados/erros-inicial.ts'].filter((p) => existsSync(join(RAIZ, p)))
-  return { nota: `ATENÇÃO (informativo, não é falha do app): ${pessoais.join(', ')} contêm a carga inicial da planilha pessoal; decidir antes de enviar o pacote` }
+  if (pessoais.length) throw new Error('carga pessoal ainda em src/dados: ' + pessoais.join(', '))
+  const { estadoInicial: limpo } = _limpo
+  const e = limpo()
+  if (e.log.length || e.materias.length || e.editalItens.length || e.provas.length) throw new Error('estadoInicial() não está vazio')
+  return { nota: 'estadoInicial() vazio; semente fictícia só em src/teste/semente (fora do bundle, ver npm run verificar:bundle)' }
 })
 
 console.log('\nResumo:', JSON.stringify(res))

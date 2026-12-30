@@ -81,7 +81,7 @@ async function subirServidor() {
 async function montarSementes(page) {
   await page.goto(BASE + '/')
   return page.evaluate(async (estados) => {
-    const { estadoInicial, MATERIAS } = await import('/src/dados/inicial.ts')
+    const { estadoSemente: estadoInicial, MATERIAS } = await import('/src/teste/semente/inicial.ts')
     const { comId, serializar } = await import('/src/dominio/planos.ts')
     const { novoRelogio, iniciar } = await import('/src/dominio/foco.ts')
     const hoje = new Date().toISOString().slice(0, 10)

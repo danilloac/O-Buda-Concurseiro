@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from './inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { carimbar, desfazer, ficaALocal, idsRegistros, nuvemMudou, reaplicar, recuperarCopia, faltandoDaCopia, soDesteAparelho, type Mudanca } from './sincronia'
 import { zerarQuestoes } from '../dominio/zerar'
 import { registrarSessao } from '../dominio/sessoes'

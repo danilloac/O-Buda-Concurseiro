@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { materiaNova } from './config'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { AGORA, HOJE, plano } from './concursos.test.helpers'
 import { backtestDpq, calcularDpq, tendenciaDaSerie, type EntradaDpq, type ProvaDpq } from './dpq'
 import { parametrosDoCriterio, provaParaDpq, provasParaReclassificar } from './dpqProvas'

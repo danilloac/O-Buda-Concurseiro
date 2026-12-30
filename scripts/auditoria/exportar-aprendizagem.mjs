@@ -24,7 +24,7 @@ if (!raiz) { console.error('Uso: node --experimental-strip-types exportar-aprend
 const hoje = dataArg ?? new Date().toISOString().slice(0, 10)
 const url = (p) => pathToFileURL(resolve(raiz, p)).href
 const { migrar } = await import(url('src/dados/migracao.ts'))
-const { estadoInicial } = await import(url('src/dados/inicial.ts'))
+const { estadoSemente: estadoInicial } = await import(url('src/teste/semente/inicial.ts'))
 const { desserializar, todosOsPlanos } = await import(url('src/dominio/planos.ts'))
 const { planosDeRecuperacao, planosDeDiagnostico } = await import(url('src/dominio/recuperacao.ts'))
 const { assuntosDoEstado } = await import(url('src/dominio/dominioAssunto.ts'))
