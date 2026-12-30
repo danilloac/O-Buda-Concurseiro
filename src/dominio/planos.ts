@@ -204,6 +204,7 @@ export function planoNovo(origem: EstadoApp, o: OpcoesNovoPlano, hoje: string, p
     incidenciaEmprestada: undefined,
     decisoesAssuntos: undefined,
     ultimaRetiradaDeProvas: undefined,
+    ultimaRefacaoDeFontes: undefined,
     quadros: undefined,
     sessoes: [],
     agendadas: [],

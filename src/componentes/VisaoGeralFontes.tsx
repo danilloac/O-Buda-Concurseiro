@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { PreencherAlvo } from './PreencherAlvo'
+import { RefazerFontes } from './RefazerFontes'
 import { ROTULO_SITUACAO, visaoGeralFontes, type AbaFontes } from '../dominio/fontes/visaoGeral'
 
 const NOME_INCIDENCIA = { provas: 'provas individuais', arvores: 'árvores do Tec', comparar: 'comparação entre provas e árvores' } as const
@@ -109,6 +110,8 @@ export function VisaoGeralFontes({ ir }: { ir: (aba: AbaFontes, ancora?: string)
           Planejar, importar e revisar não mudam o cálculo em uso. Para ele mudar, você liga o novo cálculo na aba Previsão e ativação. Hoje há {v.inventario.provas} prova(s) individual(is), {v.inventario.series} série(s) do Tec em {v.inventario.periodos} ano(s) e {v.inventario.lotes} lote(s) pareado(s).
         </p>
       </section>
+
+      <RefazerFontes />
     </>
   )
 }

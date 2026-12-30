@@ -331,6 +331,8 @@ export interface EstadoApp {
   ultimoRecalculo?: import('./recalcular').FotoDoRecalculo
   /** Foto da última retirada de todas as provas, para desfazer até `ate`. Ausente = nada para desfazer. */
   ultimaRetiradaDeProvas?: FotoDaRetiradaDeProvas
+  /** Foto das fontes (séries, árvores, lotes, roteiro) antes de "Refazer as fontes", para desfazer até `ate`. Ausente = nada para desfazer. */
+  ultimaRefacaoDeFontes?: import('./fontes/refazer').FotoDeRefazerFontes
   /** Quadro de prova, regras, versão do edital e conclusão de cada concurso do plano (nome do concurso → quadro). Ausente = um quadro só para o plano. */
   quadros?: Record<string, QuadroConcurso>
   parametros: Parametros

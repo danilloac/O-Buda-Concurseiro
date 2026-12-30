@@ -30,6 +30,19 @@ export function gravarLembrado(chave: string, valor: unknown, inicial: unknown, 
   }
 }
 
+/** Apaga os rascunhos lembrados cuja chave começa com o prefixo (nos dois armazéns). Usado quando uma parte do plano é refeita do zero. */
+export function limparLembrados(prefixo: string): void {
+  for (const a of [localStorage, sessionStorage]) {
+    try {
+      const apagar: string[] = []
+      for (let i = 0; i < a.length; i++) { const k = a.key(i); if (k && k.startsWith(PREFIXO + prefixo)) apagar.push(k) }
+      apagar.forEach((k) => a.removeItem(k))
+    } catch {
+      /* ignora */
+    }
+  }
+}
+
 /** Como useState, mas o valor volta ao reabrir a tela na mesma sessão. `valido` barra valor que não existe mais. */
 export function useLembrado<T>(chave: string, inicial: T, valido?: (v: unknown) => v is T, persistente?: boolean): [T, (v: T) => void] {
   const [valor, setValor] = useState<T>(() => lerLembrado(chave, inicial, valido, persistente))
