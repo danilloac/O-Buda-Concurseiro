@@ -2974,3 +2974,9 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .metodo-detalhes { padding-top: 6px; border-top: 1px dashed var(--borda, rgba(128,128,128,.3)); }
 @media (max-width: 480px) { .metodo-dia .proximo-acoes .botao { flex: 1 1 100%; } }
 .barra-pp { display: block; max-width: 220px; margin: 4px 0; }
+
+/* Fontes de estatísticas: botões da série quebram a linha dentro do cartão */
+.fonte-serie .eq-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fonte-serie .eq-topo > b { overflow-wrap: anywhere; min-width: 0; }
+.fonte-serie .eq-topo .botao { flex: 0 1 auto; }
+#importar-arvore textarea, #pendencias-fontes textarea, #pendencias-fontes select { max-width: 100%; }
