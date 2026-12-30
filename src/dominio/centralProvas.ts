@@ -26,7 +26,7 @@ import {
   type ProvaAnterior,
   type RestanteNomeado,
 } from './provasAnteriores'
-import type { EstadoApp, ItemEdital } from './tipos'
+import type { EstadoApp, FotoDaRetiradaDeProvas, ItemEdital } from './tipos'
 import { juntarRestantes, lerRestantes } from './naoMapeadas'
 import type { QuestaoDetalhada, VersaoAnteriorDaProva } from './provasAnteriores'
 
@@ -545,22 +545,72 @@ export function resumoDeRetirarTodas(e: EstadoApp): { provas: number; questoes: 
   return { provas: lista.length, questoes: Math.round(lista.reduce((s, p) => s + somaDaProva(p), 0)) }
 }
 
+export const DIAS_PARA_DESFAZER_RETIRADA = 7
+
+const maisDias = (iso: string, d: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + d * 86400000).toISOString().slice(0, 10)
+
+/** O Desfazer da última retirada ainda vale? (7 dias; some depois ou quando for usado.) */
+export function retiradaDesfazivel(e: EstadoApp, hoje: string): FotoDaRetiradaDeProvas | null {
+  const f = e.ultimaRetiradaDeProvas
+  return f && hoje <= f.ate ? f : null
+}
+
 /**
  * Tira TODAS as provas do plano de uma vez. A incidência que elas geraram sai junto (fica "sem dados", nunca zero);
  * ligações emprestadas entre concursos ficam guardadas, mas sem prova de origem não emprestam nada.
  * Recalcula a partir do estado recebido, para a sincronia refazer a retirada sobre a nuvem sem trazer as provas de volta.
+ * Guarda uma foto (ultimaRetiradaDeProvas) para o Desfazer, que vale por 7 dias.
  */
 export function retirarTodasAsProvas(e: EstadoApp, hoje: string): ResultadoDaAtualizacao {
   const lista = provasDoEstado(e)
   if (!lista.length) return { estado: e, impacto: { linhas: [], resumo: 'Não há provas no plano.', semMudanca: true } }
+  const n = lista.length
+  const q = Math.round(lista.reduce((s, p) => s + somaDaProva(p), 0))
+  const itens: FotoDaRetiradaDeProvas['itens'] = {}
+  for (const i of e.editalItens) if (i.incid !== undefined || i.pct !== undefined) itens[i.n] = { incid: i.incid, pct: i.pct }
+  const foto: FotoDaRetiradaDeProvas = { em: new Date().toISOString(), ate: maisDias(hoje, DIAS_PARA_DESFAZER_RETIRADA), resumo: `${n} ${n === 1 ? 'prova' : 'provas'}, ${q} questões`, provas: lista, legado: !e.provasAnteriores, itens }
   const depois: EstadoApp = {
     ...e,
     provasAnteriores: [],
+    ultimaRetiradaDeProvas: foto,
     editalItens: e.editalItens.map((i) => (i.incid === undefined && i.pct === undefined ? i : { ...i, incid: undefined, pct: undefined })),
   }
-  const n = lista.length
-  const q = Math.round(lista.reduce((s, p) => s + somaDaProva(p), 0))
   return comImpacto(e, depois, { tipo: 'prova-removida', titulo: `Todas as provas retiradas (${n})`, detalhe: `${q} questões deixaram a base` }, hoje)
+}
+
+/**
+ * Devolve as provas da última retirada. Recalcula a partir do estado recebido: provas que ele adicionou depois ficam,
+ * as devolvidas entram junto (sem repetir a mesma prova; id em conflito ganha outro), e o resto do plano não é tocado.
+ * Sem nada adicionado depois, a incidência volta exatamente como estava.
+ */
+export function desfazerRetiradaDeProvas(e: EstadoApp, hoje: string): ResultadoDaAtualizacao {
+  const f = retiradaDesfazivel(e, hoje)
+  if (!f) return { estado: e, impacto: { linhas: [], resumo: 'Não há retirada para desfazer.', semMudanca: true } }
+  const atuais = e.provasAnteriores ?? []
+  const base = { ...e }
+  delete base.ultimaRetiradaDeProvas
+  let depois: EstadoApp
+  if (!atuais.length) {
+    const itens = e.editalItens.map((i) => {
+      const a = f.itens[i.n]
+      return a && i.incid === undefined ? { ...i, incid: a.incid, pct: a.pct } : i
+    })
+    depois = { ...base, editalItens: itens }
+    if (f.legado) delete depois.provasAnteriores
+    else depois.provasAnteriores = f.provas
+  } else {
+    const ids = new Set(atuais.map((p) => p.id))
+    const devolver: ProvaAnterior[] = []
+    for (const p of f.provas) {
+      if (provaRepetida(p, [...atuais, ...devolver])) continue
+      let id = p.id
+      for (let k = 2; ids.has(id); k++) id = `${p.id}-d${k}`
+      ids.add(id)
+      devolver.push({ ...p, id })
+    }
+    depois = recalcular(base, [...devolver, ...atuais], hoje)
+  }
+  return comImpacto(e, depois, { tipo: 'prova', titulo: 'Retirada das provas desfeita', detalhe: f.resumo }, hoje)
 }
 
 export function corrigirFicha(e: EstadoApp, id: string, mudar: Partial<FichaProva>, hoje: string): ResultadoDaAtualizacao {

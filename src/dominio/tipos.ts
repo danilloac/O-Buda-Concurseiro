@@ -6,6 +6,19 @@ import type { CriterioProvas, ProvaAnterior } from './provasAnteriores'
 import type { DadosCentral } from './central'
 import type { QuadroConcurso } from './quadroConcurso'
 
+export interface FotoDaRetiradaDeProvas {
+  /** Quando saiu (ISO) e até que dia o Desfazer vale (AAAA-MM-DD). */
+  em: string
+  ate: string
+  resumo: string
+  /** As provas como estavam (inclusive a "sem dados" derivada de estado antigo). */
+  provas: ProvaAnterior[]
+  /** O estado antigo não tinha a lista de provas (só a incidência dos itens). */
+  legado: boolean
+  /** Incidência dos itens antes da retirada (nº do item). */
+  itens: Record<number, { incid?: number; pct?: number }>
+}
+
 export type NivelExperiencia = 'Iniciante' | 'Intermediário' | 'Avançado'
 export type NivelMateria = 'Facilidade' | 'Dificuldade' | 'Lei seca'
 export type Incidencia = 'Altíssima' | 'Alta' | 'Moderada' | 'Baixa' | 'Baixíssima' | ''
@@ -316,6 +329,8 @@ export interface EstadoApp {
   central?: DadosCentral
   /** Foto do que o último "Recalcular tudo" trocou, para desfazer. Ausente = nada para desfazer. */
   ultimoRecalculo?: import('./recalcular').FotoDoRecalculo
+  /** Foto da última retirada de todas as provas, para desfazer até `ate`. Ausente = nada para desfazer. */
+  ultimaRetiradaDeProvas?: FotoDaRetiradaDeProvas
   /** Quadro de prova, regras, versão do edital e conclusão de cada concurso do plano (nome do concurso → quadro). Ausente = um quadro só para o plano. */
   quadros?: Record<string, QuadroConcurso>
   parametros: Parametros
