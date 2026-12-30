@@ -48,6 +48,7 @@ export function BuscaGlobal({ fechar }: { fechar: () => void }) {
           <input
             ref={entrada}
             type="search"
+            aria-label="Buscar no app"
             role="combobox"
             aria-expanded={resultados.length > 0}
             aria-controls="busca-lista"

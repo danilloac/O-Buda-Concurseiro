@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
+import { PreencherAlvo } from './PreencherAlvo'
 import { ROTULO_SITUACAO, visaoGeralFontes, type AbaFontes } from '../dominio/fontes/visaoGeral'
 
 const NOME_INCIDENCIA = { provas: 'provas individuais', arvores: 'árvores do Tec', comparar: 'comparação entre provas e árvores' } as const
@@ -9,7 +10,7 @@ const NOME_COMPOSICAO = { provas: 'provas individuais', arvores: 'árvores do Te
 
 /** Primeira aba da Central de Fontes: o que existe, o que falta e o próximo passo. Só lê o estado; nada aqui altera estatística. */
 export function VisaoGeralFontes({ ir }: { ir: (aba: AbaFontes, ancora?: string) => void }) {
-  const { estado } = useEstado()
+  const { estado, cofre } = useEstado()
   const hoje = hojeDoApp()
   const v = useMemo(() => visaoGeralFontes(estado, hoje), [estado, hoje])
   const principal = v.acoes[0] ?? null
@@ -24,7 +25,8 @@ export function VisaoGeralFontes({ ir }: { ir: (aba: AbaFontes, ancora?: string)
           {a.orgao ? ` · ${a.orgao}` : ''}
           {a.cargo ? ` · ${a.cargo}` : ''}
         </p>
-        {a.desconhecidos.length > 0 && <p className="discreto">O app não sabe: {a.desconhecidos.join(', ')}. Nada é inventado; informe em “Planejar coleta” quando for preciso.</p>}
+        {a.desconhecidos.length > 0 && <p className="discreto">O app não sabe: {a.desconhecidos.join(', ')}. Nada é inventado.</p>}
+        {cofre.outros.length === 0 && <PreencherAlvo />}
         {a.variosConcursos && <p className="aviso">O nome parece juntar mais de um concurso. As fontes são coletadas para um alvo por vez: confirme qual em “Planejar coleta”.</p>}
         <div className="acoes-form">
           {principal ? (
