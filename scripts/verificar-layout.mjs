@@ -48,7 +48,7 @@ const LARGURAS = args['so-deitado'] ? [] : lista(args.larguras, Number) ?? (comp
 const FONTES = lista(args.fontes, Number) ?? (completa ? [100, 130, 200] : [100, 200])
 const ESTADOS_TODOS = [
   'padrao', 'foco-rodando', 'foco-pausado', 'foco-mesma-materia', 'recuperacao', 'dois-concursos', 'plano-em-espera', 'dia-sem-tempo',
-  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas', 'roteiro-coleta',
+  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas', 'roteiro-coleta', 'colagem-anos',
 ]
 const ESTADOS = lista(args.estados, String) ?? (completa ? ESTADOS_TODOS : ['padrao', 'foco-rodando', 'nomes-longos', 'vazio'])
 const CHAVE_TEMA = 'buda:tema'
@@ -166,6 +166,16 @@ async function montarSementes(page) {
         const etapas = Object.fromEntries(itens.map((it, k) => [it.chave, ciclo[k % ciclo.length]]))
         e.fontes = { ...fontesVazias(), coleta: { versao: pf.VERSAO_PLANO_FONTES, salvoEm: hoje, alvo, opcoes, resposta, etapas } }
       }
+      let extraColagem = null
+      if (nome === 'colagem-anos') {
+        // Importação única: série de nome longo e uma colagem com três anos (par válido, só assuntos e ano sem cabeçalho legível).
+        const { filtrosVazios, fontesVazias, novaSerie } = await import('/src/dominio/fontes/serie.ts')
+        e.fontes = { ...fontesVazias(), series: [novaSerie(`FCC · Tribunais · ${longo}`, { ...filtrosVazios(), bancas: ['FCC'], anuladas: 'incluidas' }, hoje, 's1')] }
+        const prov = (a, n) => `* [${a}](https://exemplo.org/q)\n${n} (100.00%)\n   * [ORGAO A / AJ (ORGAO A) / ${a} / Apoio Especializado / ${longo}](https://exemplo.org/q)\n${n - 4} (90.00%)\n   * [ORGAO B / AJ (ORGAO B) / ${a} / Administrativa / Contabilidade](https://exemplo.org/q)\n4 (10.00%)`
+        const ass = (n) => `* [Matéria ${longo}](https://exemplo.org/q)\n${n - 3} (50.00%)\n   * [Assunto ${longo}](https://exemplo.org/q)\n${n - 3} (50.00%)\n* [Matéria Dois](https://exemplo.org/q)\n3 (50.00%)`
+        const colagem = `=== 2023 ===\nConcursos e Provas\n${prov(2023, 20)}\nMatéria e Assunto\n${ass(20)}\n=== 2024 ===\n${ass(30)}\n=== 2025 ===\n${prov(2025, 20)}\nMatéria e Assunto\n${ass(30)}`
+        extraColagem = { 'sessao:buda:tela:fontes:importar:texto': JSON.stringify(colagem) }
+      }
       let extra = null
       if (nome.startsWith('cartoes-novos')) {
         // "Baixa energia hoje" ligada, duração da prova preenchida e simulados com resultado oficial (Previsto × resultado).
@@ -182,7 +192,7 @@ async function montarSementes(page) {
           { id: 's2', data: hoje, nome: 'Prova real', banca: 'FCC', tempoMin: 270, linhas, oficial: { concurso: e.provas[0]?.nome ?? 'TRT 8', nota: 62.5, anuladas: 2 } },
         ]
       }
-      out[nome] = { estado: cof ?? cofre(e), foco: foco ? JSON.stringify(foco) : null, extra }
+      out[nome] = { estado: cof ?? cofre(e), foco: foco ? JSON.stringify(foco) : null, extra: extra ?? extraColagem }
     }
     return out
   }, ESTADOS)
@@ -467,7 +477,7 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
       localStorage.setItem('buda:estado:v1', est)
       localStorage.setItem('buda:tour:v1', '1')
       if (foco) localStorage.setItem('buda:foco:v1', foco)
-      for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v)
+      for (const [k, v] of Object.entries(extra ?? {})) (k.startsWith('sessao:') ? sessionStorage.setItem(k.slice(7), v) : localStorage.setItem(k, v))
       if (escuro) localStorage.setItem(chaveTema, 'escuro')
       if (paleta) localStorage.setItem('buda:paleta', paleta)
     },

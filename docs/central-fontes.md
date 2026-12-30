@@ -40,5 +40,12 @@ A aba `coletar` fica montada (escondida) para o texto colado não se perder ao o
 - Aba Biblioteca abre com um inventário único e só de leitura (`dominio/fontes/biblioteca.ts`): provas, árvores por ano e lotes pareados, com busca sem acento e filtros (todas, provas, árvores por ano, lotes, incompletas, conflitos, em uso). Quantidade sempre com unidade; desconhecido aparece como desconhecido; situação em texto. Filtro e busca sobrevivem a navegação na mesma sessão (`useLembrado`).
 - Nada foi duplicado nem movido: ativar, desativar, excluir e ver o texto de origem seguem na seção Séries logo abaixo; editar prova segue na Central de Inteligência.
 
+## Etapa 5: importação única com recibo
+- Aba Importar abre com "Importar árvores do Tec" (`dominio/fontes/importacaoUnica.ts`, `componentes/ImportarFonteUnica.tsx`): uma colagem só (uma árvore, o par, ou vários anos com `=== 2023 ===`). O app reconhece o tipo (assuntos, provas ou par), o ano (cabeçalho ou raiz da árvore de provas; se não souber, pede) e o total, e SIMULA o resultado de cada ano sem gravar: entra novo, substitui a versão anterior (fica no histórico), já estava salvo (zero duplicata) ou precisa de ajuste.
+- Confirmações nunca são marcadas sozinhas: "mesmo caderno, filtro, período e seleção" e "expandi todos os ramos" são por ano; existe um botão explícito para confirmar em todos os anos que têm as duas árvores. Sem a confirmação o par fica "aguardando confirmação"; totais diferentes ficam "incompatível" mesmo com a confirmação. A amostra do par conta N, não 2N.
+- Ano inválido não vira evidência: só os anos marcados e aceitos são salvos; os outros ficam na colagem. Só uma árvore (assuntos ou provas) é salva como lote incompleto e pode ser completada depois pela mesma colagem.
+- Recibo: o que entrou, o que falta e para que serve (sem ativar nada), com atalhos para vincular ao edital, biblioteca e previsão.
+- Reaproveita `registrarLote`, `lerArvore`, `lerProvas` e `validarPar`: nenhuma regra de pareamento, identidade ou total foi reescrita. As importações antigas (série/árvore avulsa, lote pareado, vários anos) continuam logo abaixo em "Importações avançadas".
+
 ## Próximas etapas (não feitas ainda)
 Planejamento em quatro passos; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.
