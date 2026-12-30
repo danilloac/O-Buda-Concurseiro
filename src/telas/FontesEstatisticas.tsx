@@ -321,7 +321,7 @@ export function FontesEstatisticas() {
       {aba === 'qualidade' && (
         <>
           <PendenciasDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
-          <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} parte="qualidade" />
+          <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} parte="qualidade" ir={ir} />
           <AnaliseDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
         </>
       )}

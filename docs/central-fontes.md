@@ -31,5 +31,10 @@ A aba `coletar` fica montada (escondida) para o texto colado não se perder ao o
 - A aba antes chamada "Coletar e importar" passou a se chamar "Importar".
 - Planejar coleta mostra a origem de cada campo do alvo (do cadastro, informado por você, desconhecido).
 
+## Etapa 3: qualidade com ação direta
+- Em Qualidade, cada um dos oito eixos que não está adequado mostra por que importa, a que perguntas serve (U1/U2/U3) e um botão que leva ao ponto que resolve (`dominio/fontes/qualidadeAcoes.ts`). Quando não há ação útil (cruzamentos), explica o motivo. A avaliação e os limiares (`suficiencia.ts`) não mudaram; só os rótulos passaram a "adequado, insuficiente, não medido".
+- "Nenhum pedido agora" agora distingue: sem lote ainda (dados não avaliados, com botão para importar), limite de esforço Básico, ou nenhum complemento justificado (sem afirmar suficiência).
+- Medição de layout: novo estado `roteiro-coleta` em `scripts/verificar-layout.mjs` (roteiro fictício com provas e filtros em todos os andamentos e nomes longos). Aba Tarefas medida com itens em 320, 412 e 1280 px, fontes 100% e 200%, com cliques: 0 problemas.
+
 ## Próximas etapas (não feitas ainda)
 Planejamento em quatro passos; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.
