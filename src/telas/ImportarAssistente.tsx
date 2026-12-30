@@ -159,7 +159,7 @@ export function ImportarAssistente() {
   const usarRespostaIA = (res: RespostaEdital) => {
     const novo: Rascunho = {
       ...res.rascunho,
-      concurso: res.rascunho.concurso || r.concurso,
+      concurso: r.concurso.trim() || res.rascunho.concurso, // o nome que você deu ao plano não é trocado pela resposta da IA
       banca: res.rascunho.banca || r.banca,
       data: res.rascunho.data || r.data,
       regras: res.regras,
