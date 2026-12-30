@@ -20,6 +20,7 @@ import {
 } from './eficacia'
 import {
   eficaciaPorProtocolo,
+  encerrarAgora,
   encerrarIntervencao,
   iniciarIntervencao,
   ligarSessoes,
@@ -397,5 +398,100 @@ describe('A31 / A44: sem dados, sem invenção; importação não duplica', () =
     const { e } = cenario()
     const x = recalcularEvidencias({ ...e, log: [...e.log] }, HOJE)
     expect(x.avaliacoes).toEqual(e.avaliacoes)
+  })
+})
+
+describe('A29: prova ou edital novo muda a prioridade sem apagar a eficácia', () => {
+  it('a eficácia fica intacta quando a incidência muda e a prioridade é recalculada pelo motor existente', () => {
+    const { e, id } = cenario()
+    const antes = eficaciaPorProtocolo(e)
+    const prioAntes = prioridadesDasMaterias(e, linhasDoGiro(e), '2027-01-20').get(id)
+    const novo: EstadoApp = {
+      ...e,
+      editalItens: e.editalItens.map((i) => (i.n === 1 ? { ...i, incid: 9 } : i)),
+      provas: [...e.provas, { id: 'prova-nova', concurso: 'Prova fictícia', orgao: 'Órgão', cargo: 'Cargo', banca: 'Banca', data: '2027-01-15', total: 10, anuladas: 0, fonte: 'teste', contagens: { 1: 10 } } as never],
+    }
+    const soEdital: EstadoApp = { ...novo, provas: e.provas }
+    const prioDepois = prioridadesDasMaterias(soEdital, linhasDoGiro(soEdital), '2027-01-20').get(id)
+    expect(prioDepois).toBeDefined()
+    expect(prioAntes).toBeDefined()
+    const reproc = recalcularEvidencias(novo, '2027-01-20')
+    expect(reproc.intervencoes).toEqual(e.intervencoes)
+    expect(reproc.avaliacoes).toEqual(e.avaliacoes)
+    expect(eficaciaPorProtocolo(reproc)).toEqual(antes)
+  })
+})
+
+describe('A30: questão anulada conta uma vez na incidência e não vira efeito pedagógico', () => {
+  it('prova com anuladas não cria avaliação nem muda o resultado da tentativa', () => {
+    const { e, id } = cenario()
+    const comAnulada: EstadoApp = {
+      ...e,
+      provas: [...e.provas, { id: 'p-anul', concurso: 'Prova fictícia', orgao: 'Órgão', cargo: 'Cargo', banca: 'Banca', data: '2027-01-08', total: 10, anuladas: 3, fonte: 'teste', contagens: { 1: 10 } } as never],
+    }
+    const r = recalcularEvidencias(comAnulada, '2027-01-20')
+    expect(r.avaliacoes).toEqual(e.avaliacoes)
+    expect(r.intervencoes![0].resultado).toEqual(e.intervencoes![0].resultado)
+    expect(r.log).toHaveLength(e.log.length)
+    expect(id).toBeTruthy()
+  })
+  it('na incidência a anulada conta uma vez só (total = classificadas)', async () => {
+    const { provaParaDpq } = await import('../dpqProvas')
+    const { escalaDaProva } = await import('../provasAnteriores')
+    const p = { id: 'p1', concurso: 'C', orgao: 'O', cargo: 'A', banca: 'B', data: '2024-05-05', total: 10, anuladas: 2, fonte: 't', contagens: { 1: 4, 2: 6 } }
+    const ed = { editalItens: [{ n: 1, bloco: 'G', materiaId: 'a', item: 'x', edital: '' }, { n: 2, bloco: 'G', materiaId: 'b', item: 'y', edital: '' }], materias: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }] } as never
+    const dpq = provaParaDpq(ed, p, 'todos')
+    expect(dpq.classificadas).toBe(10)
+    expect(escalaDaProva(p)).toBe(1)
+  })
+})
+
+describe('encerramento automático e à mão', () => {
+  const montar = (planejados: number, minutosSessao: number, pos: [number, number] | null) => {
+    const { e: e0, id, log } = base()
+    let e: EstadoApp = { ...e0, log: [log('Assunto Alfa', '2027-01-05', 20, 10), ...(pos ? [log('Assunto Alfa', '2027-01-12', pos[0], pos[1])] : [])], sessoes: [sessao('s1', id, minutosSessao)] }
+    e = iniciarIntervencao(e, { materiaId: id, n: 1, protocoloPlanejadoId: 'video+questoes', sinal: 'nao-dominado', inicio: '2027-01-10', minutosPlanejados: planejados })
+    return recalcularEvidencias(e, HOJE)
+  }
+  it('o previsto foi todo feito: fecha sozinha no dia da última sessão', () => {
+    const e = montar(20, 20, null)
+    expect(e.intervencoes![0].status).toBe('concluida')
+    expect(e.intervencoes![0].fim).toBe('2027-01-10')
+  })
+  it('metade ou mais feito e questões inéditas suficientes depois: fecha sozinha e mede', () => {
+    const e = montar(30, 20, [20, 15])
+    expect(e.intervencoes![0].status).toBe('concluida')
+    expect(e.intervencoes![0].resultado!.estado).toBe('melhorou')
+    expect(e.intervencoes![0].resultado!.valida).toBe(true)
+  })
+  it('pouca execução e questões suficientes: inconclusiva, nunca fracasso, mesmo com o acerto pior', () => {
+    const e = montar(120, 20, [20, 6])
+    const iv = e.intervencoes![0]
+    expect(iv.status).toBe('interrompida')
+    expect(iv.resultado!.estado).toBe('inconclusivo')
+    expect(iv.resultado!.valida).toBe(false)
+    expect(iv.resultado!.razao).toContain('Pouca execução')
+    expect(eficaciaPorProtocolo(e)[0].validas).toBe(0)
+  })
+  it('sem questões inéditas depois, segue em andamento (nada fecha por palpite)', () => {
+    const e = montar(120, 20, null)
+    expect(e.intervencoes![0].status).toBe('em-andamento')
+  })
+  it('poucas questões depois (menos que o mínimo) não fecham a tentativa', () => {
+    const e = montar(120, 20, [5, 4])
+    expect(e.intervencoes![0].status).toBe('em-andamento')
+  })
+  it('o botão encerra à mão no dia da última sessão e é idempotente', () => {
+    const e = montar(120, 20, null)
+    const f = encerrarAgora(e, e.intervencoes![0].id, HOJE)
+    expect(f.intervencoes![0].status).toBe('concluida')
+    expect(f.intervencoes![0].fim).toBe('2027-01-10')
+    expect(encerrarAgora(f, f.intervencoes![0].id, HOJE)).toBe(f)
+  })
+  it('sem sessão ligada fica interrompida, nunca fracasso', () => {
+    const { e: e0, id } = base()
+    let e = iniciarIntervencao({ ...e0, sessoes: [] }, { materiaId: id, n: 1, protocoloPlanejadoId: 'video+questoes', sinal: 'nao-dominado', inicio: '2027-01-10' })
+    e = encerrarAgora(e, e.intervencoes![0].id, HOJE)
+    expect(e.intervencoes![0].status).toBe('interrompida')
   })
 })

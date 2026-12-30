@@ -45,6 +45,7 @@ export interface NovaIntervencao {
   motivo?: string
   fonte?: Intervencao['fonte']
   recomendacao?: RegistroDaRecomendacao
+  minutosPlanejados?: number
 }
 
 const ABERTAS: StatusDaIntervencao[] = ['planejada', 'em-andamento']
@@ -82,6 +83,7 @@ export function iniciarIntervencao(e: EstadoApp, p: NovaIntervencao): EstadoApp 
     fonte: p.fonte ?? 'recomendacao',
     motivo: p.motivo ?? '',
     ...(p.recomendacao ? { recomendacao: p.recomendacao } : {}),
+    ...(p.minutosPlanejados ? { minutosPlanejados: p.minutosPlanejados } : {}),
   }
   return { ...e, intervencoes: [...noEstado(e), nova] }
 }
@@ -113,6 +115,18 @@ export function ligarSessoes(e: EstadoApp, id: string, sessaoIds: string[]): Est
 /** Encerra a tentativa. Encerrar de novo com o mesmo status não muda nada. */
 export function encerrarIntervencao(e: EstadoApp, id: string, status: Exclude<StatusDaIntervencao, 'planejada' | 'em-andamento'>, hoje: string): EstadoApp {
   return trocar(e, id, (i) => (i.status === status && i.fim ? i : { ...i, status, fim: i.fim ?? hoje }))
+}
+
+/**
+ * Encerra à mão uma tentativa em andamento. O fim é o dia da última sessão ligada (só questões feitas depois dele medem o pós);
+ * sem nenhuma sessão ligada a tentativa fica "interrompida" e não vira fracasso do método.
+ */
+export function encerrarAgora(e: EstadoApp, id: string, hoje: string): EstadoApp {
+  const iv = (e.intervencoes ?? []).find((i) => i.id === id)
+  if (!iv || (iv.status !== 'em-andamento' && iv.status !== 'planejada')) return e
+  const ids = new Set(iv.sessaoIds)
+  const ult = (e.sessoes ?? []).filter((s) => ids.has(s.id)).map((s) => s.data).sort().pop()
+  return encerrarIntervencao(e, id, ult ? 'concluida' : 'interrompida', ult ?? hoje)
 }
 
 /** A pessoa fez outro protocolo: o resultado passa a ser do que foi feito, e o original e o motivo ficam guardados (uma vez só). */
@@ -164,10 +178,22 @@ function avaliacaoDaLinha(l: LogQuestao, iv: Intervencao, papel: PapelDaAvaliaca
   }
 }
 
+/** Data da primeira prova depois de `data` (ou undefined). */
+export const proximaProvaApos = (e: Pick<EstadoApp, 'provas'>, data: string | undefined): string | undefined => (data ? e.provas.map((p) => p.data).filter((d) => d && d > data).sort()[0] : undefined)
+
 const sobrepoe = (a: Intervencao, b: Intervencao, hoje: string): boolean => a.inicio <= (b.fim ?? hoje) && b.inicio <= (a.fim ?? hoje)
 
 /** Data prevista para medir a retenção: `retencaoDias` depois do fim. */
-export const retencaoPrevista = (iv: Pick<Intervencao, 'fim'>, c: Criterios = CRITERIOS_EFICACIA): string | undefined => (iv.fim ? somarDias(iv.fim, c.retencaoDias) : undefined)
+export function retencaoPrevista(iv: Pick<Intervencao, 'fim'>, c: Criterios = CRITERIOS_EFICACIA, proximaProva?: string): string | undefined {
+  if (!iv.fim) return undefined
+  const data = somarDias(iv.fim, c.retencaoDias)
+  // Nunca agenda a retenção na prova ou depois dela: se não cabe, antecipa para o dia anterior; se nem isso cabe, não agenda.
+  if (proximaProva && proximaProva > iv.fim && data >= proximaProva) {
+    const antes = somarDias(proximaProva, -1)
+    return antes > iv.fim ? antes : undefined
+  }
+  return data
+}
 
 /**
  * As avaliações automáticas de uma tentativa, a partir do Log do plano. Cada linha ganha um papel (pré, pós, retenção) pela
@@ -175,7 +201,7 @@ export const retencaoPrevista = (iv: Pick<Intervencao, 'fim'>, c: Criterios = CR
  */
 export function avaliacoesAutomaticas(e: EstadoApp, iv: Intervencao, hoje: string, c: Criterios = CRITERIOS_EFICACIA): Avaliacao[] {
   const resolver = resolvedorDeEquivalencias(e)
-  const ret = iv.retencaoEm ?? retencaoPrevista(iv, c)
+  const ret = iv.retencaoEm ?? retencaoPrevista(iv, c, proximaProvaApos(e, iv.fim))
   const concorrentes = noEstado(e).filter((o) => o.id !== iv.id && o.chave === iv.chave && sobrepoe(iv, o, hoje) && o.status !== 'recusada')
   const manuais = new Set((e.avaliacoes ?? []).filter((a) => a.intervencaoId === iv.id && a.vinculo === 'manual').map((a) => a.logId))
   const desde = somarDias(iv.inicio, -JANELA_BASELINE_DIAS)
@@ -246,12 +272,14 @@ export function resultadoDaTentativa(iv: Intervencao, avals: Avaliacao[], c: Cri
   let sustentacao: ResultadoDaIntervencao['sustentacao'] = 'pendente'
   if (pRet !== null && pDepois !== null) sustentacao = (pDepois - pRet) * 100 >= c.quedaRetencaoPp ? 'baixa' : 'boa'
   const suficiente = antes.ineditas >= c.minInedFase && depois.ineditas >= c.minInedFase
-  const valida = suficiente && comparavel && iv.status !== 'abortada'
+  const poucaExecucao = !!iv.minutosPlanejados && iv.minutos < iv.minutosPlanejados * c.execucaoMinima && iv.status !== 'em-andamento'
+  const valida = suficiente && comparavel && !poucaExecucao && iv.status !== 'abortada'
   const confianca = comparavel ? confiancaDaTentativa(antes.ineditas ? antes : null, depois.ineditas ? depois : null, c) : 'provisoria'
   const fim = (estado: EstadoDoResultado, razao: string): ResultadoDaIntervencao => ({ ...base, estado, ganhoEstimado: null, confianca, sustentacao, valida, razao })
 
   if (iv.status === 'abortada' || (iv.status === 'interrompida' && !depois.ineditas)) return fim('abortado', 'A tentativa foi interrompida antes de haver questões para medir. Não conta como fracasso do método.')
   if (!depois.ineditas) return fim('pendente', iv.fim ? 'Faltam questões inéditas depois da atividade para medir o resultado.' : 'A tentativa ainda está em andamento.')
+  if (poucaExecucao) return fim('inconclusivo', `Pouca execução: ${iv.minutos} de ${iv.minutosPlanejados} min previstos. Com tão pouco do método feito, o resultado não prova nada sobre ele (não é fracasso).`)
   if (!antes.ineditas) return fim('inconclusivo', 'Não há questões inéditas anteriores do assunto para servir de linha de base.')
   if (!suficiente) return fim('inconclusivo', `Amostra pequena (${antes.ineditas} antes e ${depois.ineditas} depois; preciso de ${c.minInedFase} de cada). Não dá para afirmar.`)
   if (!comparavel) return fim('inconclusivo', 'As questões de antes e de depois são de condições diferentes (bancas sem nenhuma em comum): não dá para comparar como equivalentes.')
@@ -278,17 +306,40 @@ export function recalcularEvidencias(e: EstadoApp, hoje: string, c: Criterios = 
   const ivs = noEstado(e)
   if (!ivs.length && !(e.avaliacoes ?? []).length) return e
   const manuais = (e.avaliacoes ?? []).filter((a) => a.vinculo === 'manual' && ivs.some((i) => i.id === a.intervencaoId))
-  const novas: Avaliacao[] = [...manuais]
-  const refeitas = ivs.map((iv) => {
+  const novas_avaliacoes: Avaliacao[] = []
+  const resolver = resolvedorDeEquivalencias(e)
+  const jaLigadas = new Set(ivs.flatMap((i) => i.sessaoIds))
+  const refeitas = ivs.map((iv0) => {
+    // Sessões do mesmo assunto registradas enquanto a tentativa está aberta entram sozinhas (cada sessão em uma só tentativa).
+    let iv = iv0
+    if (iv.status === 'em-andamento') {
+      const novas = (e.sessoes ?? []).filter((s) => !jaLigadas.has(s.id) && s.materiaId === iv.materiaId && s.data >= iv.inicio && s.topico.trim() && resolver(s.materiaId, s.topico).item?.n === iv.n)
+      if (novas.length) {
+        for (const s of novas) jaLigadas.add(s.id)
+        iv = { ...iv, sessaoIds: [...iv.sessaoIds, ...novas.map((s) => s.id)] }
+      }
+    }
     const minutos = minutosDasSessoes(e, iv.sessaoIds)
-    const retencaoEm = iv.fim ? (iv.retencaoEm ?? retencaoPrevista(iv, c)) : iv.retencaoEm
+    // A tentativa se encerra sozinha no dia da última sessão (o pós é medido depois dele): (1) feito o que o protocolo previa; ou
+    // (2) chegaram questões inéditas suficientes depois da execução. Com pouca execução ela fecha como inconclusiva, nunca como fracasso.
+    if (iv.status === 'em-andamento' && iv.minutosPlanejados) {
+      const ultimo = (e.sessoes ?? []).filter((s) => iv.sessaoIds.includes(s.id)).map((s) => s.data).sort().at(-1)
+      if (minutos >= iv.minutosPlanejados) {
+        iv = { ...iv, status: 'concluida', fim: ultimo ?? iv.inicio }
+      } else if (ultimo && minutos > 0) {
+        const teste: Intervencao = { ...iv, minutos, status: 'concluida', fim: ultimo }
+        const depois = avaliacoesAutomaticas(e, teste, hoje, c).filter((a) => a.papel === 'pos').reduce((t, a) => t + a.ineditas, 0)
+        if (depois >= c.minInedFase) iv = { ...iv, status: minutos >= iv.minutosPlanejados * c.execucaoMinima ? 'concluida' : 'interrompida', fim: ultimo }
+      }
+    }
+    const retencaoEm = iv.fim ? (iv.retencaoEm ?? retencaoPrevista(iv, c, proximaProvaApos(e, iv.fim))) : iv.retencaoEm
     const base: Intervencao = { ...iv, minutos, ...(retencaoEm ? { retencaoEm } : {}) }
     const avals = [...manuais.filter((a) => a.intervencaoId === iv.id), ...avaliacoesAutomaticas(e, base, hoje, c)]
-    novas.push(...avals.filter((a) => a.vinculo !== 'manual'))
+    novas_avaliacoes.push(...avals.filter((a) => a.vinculo !== 'manual'))
     return { ...base, resultado: resultadoDaTentativa(base, avals, c) }
   })
-  const mesmo = JSON.stringify(refeitas) === JSON.stringify(ivs) && JSON.stringify(ordenar(novas)) === JSON.stringify(ordenar(e.avaliacoes ?? []))
-  return mesmo ? e : { ...e, intervencoes: refeitas, avaliacoes: ordenar(novas) }
+  const mesmo = JSON.stringify(refeitas) === JSON.stringify(ivs) && JSON.stringify(ordenar([...manuais, ...novas_avaliacoes])) === JSON.stringify(ordenar(e.avaliacoes ?? []))
+  return mesmo ? e : { ...e, intervencoes: refeitas, avaliacoes: ordenar([...manuais, ...novas_avaliacoes]) }
 }
 
 const ordenar = (xs: Avaliacao[]): Avaliacao[] => [...xs].sort((a, b) => a.id.localeCompare(b.id))
