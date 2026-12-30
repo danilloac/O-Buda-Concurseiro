@@ -12,6 +12,8 @@ const ROTAS = lista(args.rotas, ['/', '/atencao', '/giro', '/materias', '/regist
 const LARGURAS = lista(args.larguras, ['360', '390', '412', '768', '1280']).join(',')
 const PALETAS = lista(args.paletas, ['azul-terracota'])
 const MODOS = lista(args.modos, ['claro', 'escuro'])
+// Rotas em que a varredura também abre folhas, menus e modais (lento); nas demais só mede a tela.
+const COM_CLIQUES = new Set(lista(args.cliques, ['/', '/giro', '/registrar', '/central', '/configuracao', '/fontes']))
 const TIMEOUT = Number(args.timeout ?? 300) * 1000
 const PARALELO = Number(args.paralelo ?? 3)
 const PORTA = 5199
@@ -28,6 +30,7 @@ function rodar(caso, porta) {
     const t0 = Date.now()
     const a = ['scripts/verificar-layout.mjs', `--rotas=${caso.rota}`, `--larguras=${LARGURAS}`, '--fontes=100', '--estados=padrao', `--paleta=${caso.paleta}`, `--porta=${porta}`]
     if (caso.modo === 'escuro') a.push('--escuro')
+    if (!COM_CLIQUES.has(caso.rota)) a.push('--sem-cliques')
     const p = spawn('node', a, { stdio: ['ignore', 'pipe', 'pipe'] })
     let saida = ''
     p.stdout.on('data', (d) => (saida += d)); p.stderr.on('data', (d) => (saida += d))
