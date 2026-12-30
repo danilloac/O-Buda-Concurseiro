@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { materiasParaPedido, estratosDoPlano } from '../dominio/fontes/dpqArvores'
-import { descartarLote, lotesAtivos, matrizParcial, registrarComplemento, registrarLote, validarPar } from '../dominio/fontes/pareamento'
+import { descartarLote, lotesAtivos, matrizParcial, recortesDoLote, registrarComplemento, registrarLote, registrarVariosAnos, validarPar } from '../dominio/fontes/pareamento'
 import { composicaoDosGrupos, lerProvas, perfilVazio } from '../dominio/fontes/provas'
 import { avaliarSuficiencia, decidirPedido, proximoPedido } from '../dominio/fontes/suficiencia'
 import { lerArvore } from '../dominio/fontes/leitor'
@@ -59,6 +59,16 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
     }
   }
 
+  const [tVarios, setTVarios] = useState('')
+  const [linhasVarios, setLinhasVarios] = useState<{ rotulo: string; resultado: string }[]>([])
+  const salvarVarios = () => {
+    if (!serie) return
+    const r = registrarVariosAnos(fontes, { serieId: serie.id, texto: tVarios, hoje, capturadoEm: hoje, confirmouMesmoCaderno: confirma, arvoreCompleta: completa ? true : null })
+    gravar(r.fontes)
+    setLinhasVarios(r.linhas)
+    if (r.linhas.some((l) => 'status' in l)) setTVarios('')
+  }
+
   const materiasPedido = useMemo(() => materiasParaPedido({ ...estado, fontes }, hoje), [estado, fontes, hoje])
   const pedido = useMemo(() => proximoPedido(fontes, { materias: materiasPedido, perfil, hoje, anosEsperados: [2022, 2023, 2024, 2025, 2026] }), [fontes, materiasPedido, perfil, hoje])
   const sensibilidade = materiasPedido.length ? Math.max(...materiasPedido.map((m) => m.divergencia)) : null
@@ -76,6 +86,20 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
   const [filtroOk, setFiltroOk] = useState(false)
   const [completoOk, setCompletoOk] = useState(false)
   const [msgComp, setMsgComp] = useState('')
+  const [gruposEstrato, setGruposEstrato] = useState<string[]>([])
+  const [tRecorte, setTRecorte] = useState('')
+  const [nomeRecorte, setNomeRecorte] = useState('')
+  const registrarRecorte = (tipo: 'estrato' | 'prova', loteId: string, alvoFixo?: string) => {
+    const raizes = lerArvore(tRecorte).nos.filter((n) => n.paiId === null && n.contagem !== null)
+    const porMateria = Object.fromEntries(raizes.map((n) => [n.nome, n.contagem as number]))
+    const total = raizes.reduce((a, n) => a + (n.contagem as number), 0)
+    const lote = lotesAtivos(fontes).find((l) => l.id === loteId)
+    const grupos = (lote?.grupos ?? []).filter((g) => gruposEstrato.includes(g.rotuloOriginal)).map((g) => ({ rotulo: g.rotuloOriginal, contagem: g.contagem }))
+    const r = registrarComplemento(fontes, { loteId, tipo, alvo: alvoFixo ?? (nomeRecorte.trim() || 'Estrato'), grupos: tipo === 'estrato' ? grupos : [], total, porMateria, mesmoFiltroDoPai: filtroOk, visaoCompleta: false, capturadoEm: hoje })
+    gravar(r.fontes)
+    setMsgComp(r.complemento.status === 'aplicado' ? 'Recorte registrado e conferido com o lote pai.' : `Bloqueado: ${r.complemento.motivo}`)
+    if (r.complemento.status === 'aplicado') setTRecorte('')
+  }
   const registrar = () => {
     if (!pedido?.loteId || !pedido.alvo) return
     const lida = lerProvas(tComp)
@@ -148,6 +172,26 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
           </button>
         </div>
         {msg && <p className="aviso-ok">{msg}</p>}
+        <details>
+          <summary>Importar vários anos de uma vez</summary>
+          <p className="discreto">
+            Separe cada ano com "=== 2023 ===" e, dentro dele, as duas árvores com as linhas "Matéria e Assunto" e "Concursos e Provas". Cada ano vira um lote próprio; anos nunca se misturam. As caixas de confirmação acima valem para todos.
+          </p>
+          <label className="campo">
+            Colagem com vários anos
+            <textarea rows={6} value={tVarios} onChange={(ev) => setTVarios(ev.target.value)} spellCheck={false} />
+          </label>
+          <div className="acoes-form">
+            <button type="button" className="botao" disabled={!serie || !tVarios.trim()} onClick={salvarVarios}>
+              Salvar os anos
+            </button>
+          </div>
+          {linhasVarios.map((l) => (
+            <p key={l.rotulo} className="aviso-ok">
+              <b>{l.rotulo}</b>: {l.resultado}
+            </p>
+          ))}
+        </details>
         {lotes.length > 0 && (
           <ul className="lista-simples">
             {lotes.map((l) => (
@@ -252,7 +296,44 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
                 {msgComp && <p className="aviso-ok">{msgComp}</p>}
               </>
             )}
-            {!(pedido.tipo === 'materia' && pedido.loteId && pedido.alvo) && (
+            {(pedido.tipo === 'estrato' || pedido.tipo === 'prova') && pedido.loteId && (
+              <>
+                {pedido.tipo === 'estrato' && (
+                  <fieldset className="grupo-opcoes">
+                    <legend>Quais grupos do lote entram neste estrato</legend>
+                    {(lotes.find((l) => l.id === pedido.loteId)?.grupos ?? []).map((g) => (
+                      <label key={g.id} className="check-simples">
+                        <input type="checkbox" checked={gruposEstrato.includes(g.rotuloOriginal)} onChange={(ev) => setGruposEstrato(ev.target.checked ? [...gruposEstrato, g.rotuloOriginal] : gruposEstrato.filter((x) => x !== g.rotuloOriginal))} /> {g.rotuloOriginal} ({g.contagem})
+                      </label>
+                    ))}
+                    <label className="campo">
+                      Nome do estrato
+                      <input value={nomeRecorte} onChange={(ev) => setNomeRecorte(ev.target.value)} />
+                    </label>
+                  </fieldset>
+                )}
+                <label className="campo">
+                  Cole a árvore Matéria e Assunto do recorte
+                  <textarea rows={4} value={tRecorte} onChange={(ev) => setTRecorte(ev.target.value)} spellCheck={false} />
+                </label>
+                <label className="check-simples">
+                  <input type="checkbox" checked={filtroOk} onChange={(ev) => setFiltroOk(ev.target.checked)} /> Mantive o filtro do lote e mudei só {pedido.tipo === 'estrato' ? 'os cargos/órgãos' : 'o concurso'}
+                </label>
+                <div className="acoes-form">
+                  <button type="button" className="botao" disabled={!tRecorte.trim() || (pedido.tipo === 'estrato' && !gruposEstrato.length)} onClick={() => registrarRecorte(pedido.tipo as 'estrato' | 'prova', pedido.loteId as string, pedido.tipo === 'prova' ? pedido.alvo : undefined)}>
+                    Registrar complemento
+                  </button>
+                  <button type="button" className="botao secundario" onClick={() => gravar(decidirPedido(fontes, pedido.chave, 'adiado', hoje))}>
+                    Adiar
+                  </button>
+                  <button type="button" className="botao secundario" onClick={() => gravar(decidirPedido(fontes, pedido.chave, 'ignorado', hoje))}>
+                    Ignorar
+                  </button>
+                </div>
+                {msgComp && <p className="aviso-ok">{msgComp}</p>}
+              </>
+            )}
+            {!(pedido.tipo === 'estrato' || pedido.tipo === 'prova') && !(pedido.tipo === 'materia' && pedido.loteId && pedido.alvo) && (
               <div className="acoes-form">
                 <button type="button" className="botao secundario" onClick={() => gravar(decidirPedido(fontes, pedido.chave, 'adiado', hoje))}>
                   Adiar
@@ -266,6 +347,22 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
         ) : (
           <p className="discreto">Nenhum pedido agora: ou os dados já bastam para decidir, ou o esforço escolhido não pede mais.</p>
         )}
+        {lotes.filter((l) => l.status === 'pareado').map((l) => {
+          const rec = recortesDoLote(fontes, l.id)
+          return rec.length ? (
+            <details key={`rec-${l.id}`}>
+              <summary>Recortes do lote ({l.periodoInicio.slice(0, 4)})</summary>
+              <ul className="lista-simples">
+                {rec.map((x) => (
+                  <li key={x.rotulo}>
+                    <b>{x.rotulo}</b> · {x.total} questões{x.derivado ? ' · derivado (marginal menos os estratos, só porque são disjuntos e a soma fecha)' : x.tipo === 'prova' ? ' · recorte, não prova completa' : ''}
+                    <small className="discreto"> {Object.entries(x.porMateria).map(([n, q]) => `${n}: ${q}`).join(' · ')}</small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null
+        })}
         {lotes.filter((l) => l.status === 'pareado').map((l) => {
           const m = matrizParcial(fontes, l.id)
           return m && m.linhas.length ? (

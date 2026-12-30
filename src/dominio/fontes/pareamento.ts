@@ -2,6 +2,7 @@
 // Regras: totais iguais são condição necessária e não suficiente; N questões nunca viram 2N; nada é apagado (versões);
 // duas marginais não dão o cruzamento assunto × prova, então nenhuma célula é preenchida sem observação.
 import { lerArvore, normChave } from './leitor'
+import { dividirParesEmBlocos } from './lote'
 import { composicaoDosGrupos, lerProvas } from './provas'
 import { conferir } from './reconciliar'
 import { hash, importar, periodosSobrepostos } from './serie'
@@ -132,6 +133,8 @@ export interface PedidoDeComplemento {
   visaoCompleta: boolean
   capturadoEm: string
   materiaId?: string
+  /** Estrato/prova: questões por matéria do recorte (árvore de assuntos do recorte). */
+  porMateria?: Record<string, number>
 }
 
 /** Total da matéria no lote pai (árvore de assuntos), pelo nome da matéria. null = matéria não encontrada. */
@@ -161,6 +164,16 @@ export function registrarComplemento(f: EstadoFontes, p: PedidoDeComplemento): {
         else if (g.contagem > o.contagem) motivos.push(`O grupo "${g.rotulo}" tem ${g.contagem} questões da matéria, mais que as ${o.contagem} do grupo inteiro.`)
       }
     }
+    if (p.porMateria && (p.tipo === 'estrato' || p.tipo === 'prova')) {
+      const inst = f.instantaneos.find((i) => i.id === pai.instantaneoId)
+      const somaM = Object.values(p.porMateria).reduce((s, v) => s + v, 0)
+      if (somaM !== p.total) motivos.push(`As matérias do recorte somam ${somaM}, mas o total do recorte é ${p.total}.`)
+      for (const [nome, q] of Object.entries(p.porMateria)) {
+        const marginal = inst ? totalDaMateriaNoLote(inst, nome) : null
+        if (marginal === null) motivos.push(`A matéria "${nome}" do recorte não existe na árvore de assuntos do lote pai.`)
+        else if (q > marginal) motivos.push(`A matéria "${nome}" tem ${q} questões no recorte, mais que as ${marginal} do lote pai inteiro.`)
+      }
+    }
     if (p.tipo === 'estrato') {
       const porRotulo = new Map((pai.grupos ?? []).map((g) => [normChave(g.rotuloOriginal), g]))
       const esperado = p.grupos.reduce((s, g) => s + (porRotulo.get(normChave(g.rotulo))?.contagem ?? NaN), 0)
@@ -185,6 +198,7 @@ export function registrarComplemento(f: EstadoFontes, p: PedidoDeComplemento): {
     status: motivos.length ? 'bloqueado' : 'aplicado',
     motivo: motivos.length ? motivos.join(' ') : p.tipo === 'prova' ? 'Recorte de um grupo/prova do lote pai. Não declarado como prova completa sem o total oficial.' : 'Conferido com o lote pai.',
     ...(p.materiaId ? { materiaId: p.materiaId } : {}),
+    ...(p.porMateria && !motivos.length ? { porMateria: p.porMateria } : {}),
   }
   const resto = (f.complementos ?? []).filter((c) => c.id !== complemento.id)
   return { fontes: { ...f, complementos: [...resto, complemento] }, complemento }
@@ -227,6 +241,60 @@ export function matrizParcial(f: EstadoFontes, loteId: string): MatrizParcial | 
     return g.contagem - linhas.reduce((s, l) => s + (l.celulas[k].estado === 'observada' ? (l.celulas[k] as { contagem: number }).contagem : 0), 0)
   })
   return { grupos: lote.grupos, linhas, restante }
+}
+
+export interface RecorteDaMatriz {
+  rotulo: string
+  tipo: 'estrato' | 'prova' | 'restante-derivado'
+  total: number
+  grupos: string[]
+  porMateria: Record<string, number>
+  /** O restante só é derivado quando os estratos aplicados são disjuntos entre si e cada soma bate com a marginal. */
+  derivado: boolean
+}
+
+/**
+ * Recortes de um lote: estratos e provas observados e, quando os estratos aplicados são disjuntos, o RESTANTE do lote por matéria
+ * (marginal da matéria − soma dos estratos). Sem estratos disjuntos e verificados, não há restante: nada é derivado por hipótese.
+ */
+export function recortesDoLote(f: EstadoFontes, loteId: string): RecorteDaMatriz[] {
+  const lote = lotesAtivos(f).find((l) => l.id === loteId)
+  if (!lote?.grupos) return []
+  const inst = f.instantaneos.find((i) => i.id === lote.instantaneoId)
+  const comps = (f.complementos ?? []).filter((c) => c.loteId === loteId && c.status === 'aplicado' && (c.tipo === 'estrato' || c.tipo === 'prova'))
+  const r: RecorteDaMatriz[] = comps.map((c) => ({ rotulo: c.alvo, tipo: c.tipo as 'estrato' | 'prova', total: c.total, grupos: c.tipo === 'estrato' ? c.grupos.map((g) => g.rotulo) : [c.alvo], porMateria: c.porMateria ?? {}, derivado: false }))
+  const estratos = r.filter((x) => x.tipo === 'estrato' && Object.keys(x.porMateria).length)
+  if (!inst || !estratos.length) return r
+  const usados = estratos.flatMap((e) => e.grupos.map((g) => normChave(g)))
+  if (new Set(usados).size !== usados.length) return r // grupos repetidos entre estratos: não são disjuntos
+  const restantes = lote.grupos.filter((g) => !usados.includes(normChave(g.rotuloOriginal)))
+  const totalRestante = restantes.reduce((s, g) => s + g.contagem, 0)
+  const nomes = new Set(estratos.flatMap((e) => Object.keys(e.porMateria)))
+  for (const n of inst.nos.filter((x) => x.paiId === null && x.contagem !== null)) nomes.add(n.nome)
+  const porMateria: Record<string, number> = {}
+  for (const nome of nomes) {
+    const marginal = totalDaMateriaNoLote(inst, nome)
+    if (marginal === null) continue
+    const v = marginal - estratos.reduce((s, e) => s + (e.porMateria[nome] ?? 0), 0)
+    if (v < 0) return r // inconsistente: não deriva
+    if (v > 0) porMateria[nome] = v
+  }
+  if (Object.values(porMateria).reduce((s, v) => s + v, 0) !== totalRestante) return r // não exaustivo/verificado
+  return [...r, { rotulo: 'Restante do lote (derivado)', tipo: 'restante-derivado', total: totalRestante, grupos: restantes.map((g) => g.rotuloOriginal), porMateria, derivado: true }]
+}
+
+/** Registra vários anos pareados de uma vez (um lote por ano; períodos nunca se misturam). */
+export function registrarVariosAnos(f: EstadoFontes, p: { serieId: string; texto: string; hoje: string; capturadoEm: string; confirmouMesmoCaderno: boolean; arvoreCompleta?: boolean | null }): { fontes: EstadoFontes; linhas: { rotulo: string; resultado: string; status?: StatusDoLote }[] } {
+  let fontes = f
+  const linhas: { rotulo: string; resultado: string; status?: StatusDoLote }[] = []
+  const anos = dividirParesEmBlocos(p.texto)
+  if (!anos.length) return { fontes, linhas: [{ rotulo: '—', resultado: 'Não achei nenhum ano. Separe com "=== 2023 ===" e use as marcas "Matéria e Assunto" e "Concursos e Provas".' }] }
+  for (const a of anos) {
+    const r = registrarLote(fontes, { serieId: p.serieId, periodoInicio: a.inicio, periodoFim: a.fim, hoje: p.hoje, capturadoEm: p.capturadoEm, textoAssuntos: a.assuntos, textoProvas: a.provas || undefined, confirmouMesmoCaderno: p.confirmouMesmoCaderno, arvoreCompleta: p.arvoreCompleta })
+    fontes = r.fontes
+    linhas.push(r.resultado.tipo === 'erro' ? { rotulo: a.rotulo, resultado: r.resultado.texto } : { rotulo: a.rotulo, status: r.resultado.lote.status, resultado: `${r.resultado.tipo}: ${r.resultado.lote.motivo} ${a.avisos.join(' ')}`.trim() })
+  }
+  return { fontes, linhas }
 }
 
 export { composicaoDosGrupos }
