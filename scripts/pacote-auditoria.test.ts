@@ -10,7 +10,7 @@ describe('pacote de auditoria sem segredos', () => {
       '.env.local': b('A=1'),
       'buda-backup-2026-12-29.json': b('{}'),
       'src/chave.ts': b('const k = "' + '-----BEGIN ' + 'PRIVATE KEY-----"'),
-      'src/jwt.ts': b('const t = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4ifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"'),
+      'src/jwt.ts': b('const t = "' + 'eyJ' + 'a'.repeat(25) + '.' + 'b'.repeat(25) + '.' + 'c'.repeat(25) + '"'),
       'docs/x.md': b('texto'),
       'src/dados.json': b('{"formato":"buda' + '-backup","dados":{}}'),
       'src/seg.ts': b('const senha = "abcdefghijklmnop1234"'),
