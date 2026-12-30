@@ -22,7 +22,8 @@ import { calcularNota, materiasDaObjetiva, regrasDe, type ResultadoNota } from '
 import { criterioDoPlano } from './incidencia'
 import { provasDoEstado } from './importacao'
 import { repartirInteiro } from './divisaoDoBloco'
-import { calcularDpq, type ConfiancaDpq, type LinhaDpq, type SaidaDpq } from './dpq'
+import { calcularDpqComFonte, contextoDpq } from './fontes/dpqArvores'
+import { type ConfiancaDpq, type LinhaDpq, type SaidaDpq } from './dpq'
 import { alvoDoConcurso, parametrosDoCriterio, provasParaDpq } from './dpqProvas'
 import { incidenciaDasProvas } from './provasAnteriores'
 import { FATOR_PRIORIDADE, fatorUrgencia } from './pesoConcurso'
@@ -311,7 +312,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
       const fixas: Record<string, { valor: number; origem: 'oficial' | 'manual' | 'legado' }> = {}
       for (const [id, x] of informadas) fixas[id] = { valor: x.questoes, origem: x.origem === 'oficial' ? 'oficial' : x.origem === 'estimado' ? 'manual' : 'legado' }
       const alvoCriterio = criterioDoPlano(e, provaDoConcurso(e, concurso, hoje)?.banca ?? '', hoje).alvo
-      dpq = calcularDpq({
+      dpq = calcularDpqComFonte({
         alvo: alvoDoConcurso(alvoCriterio),
         hoje,
         total,
@@ -320,6 +321,7 @@ export function quadroResolvido(e: EstadoApp, concurso: string, hoje: string): Q
         materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
         provas: provasParaDpq(e, concurso, hoje),
         parametros: parametrosDoCriterio(e),
+        ...contextoDpq(e, hoje),
       })
       for (const c of dpq.conflitos) conflito = conflito ? `${conflito} ${c}` : c
       for (const r of resolvidas) {

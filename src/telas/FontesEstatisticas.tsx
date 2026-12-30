@@ -8,6 +8,7 @@ import { incidenciaDasFontes } from '../dominio/fontes/incidencia'
 import { lerArvore } from '../dominio/fontes/leitor'
 import { conferir } from '../dominio/fontes/reconciliar'
 import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './FontesExtras'
+import { FontesPareadas } from './FontesPareadas'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
 import { ativar, desativar, duplicarSerie, excluirInstantaneo, filtrosVazios, fontesVazias, importar, instantaneosEfetivos, novaSerie } from '../dominio/fontes/serie'
 import type { AnuladasPolitica, EstadoFontes, Instantaneo, SerieEstatistica } from '../dominio/fontes/tipos'
@@ -251,6 +252,7 @@ export function FontesEstatisticas() {
       )}
 
       <PendenciasDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
+      <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} />
       <LoteEPlanejamento fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} />
       <AnaliseDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
     </>
