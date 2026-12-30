@@ -10,6 +10,7 @@ import { conferir } from '../dominio/fontes/reconciliar'
 import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './FontesExtras'
 import { FontesPareadas } from './FontesPareadas'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
+import { UniversosEstatisticos } from '../componentes/UniversosEstatisticos'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
 import { ativar, desativar, duplicarSerie, excluirInstantaneo, filtrosVazios, fontesVazias, importar, instantaneosEfetivos, novaSerie } from '../dominio/fontes/serie'
 import type { AnuladasPolitica, EstadoFontes, Instantaneo, SerieEstatistica } from '../dominio/fontes/tipos'
@@ -98,6 +99,7 @@ export function FontesEstatisticas() {
         </div>
       </header>
       <PlanejarFontes />
+      <UniversosEstatisticos />
 
       <IntroTela id="fontes-estatisticas" titulo="Como usar a árvore do Tec">
         <ol>
