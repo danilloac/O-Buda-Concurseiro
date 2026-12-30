@@ -254,10 +254,11 @@ export function AnaliseDasFontes({ estado, fontes, gravar, hoje }: Base) {
         <>
           <h3>Comparar: provas × árvores</h3>
           <p className="discreto">{cmp.provasNaConta} prova(s) na conta e {cmp.periodosArvores} período(s) de árvore. Parte de cada assunto dentro da matéria; nada é somado.</p>
+          <div className="tabela-rolagem" tabIndex={0} role="region" aria-label="Provas e árvores lado a lado">
           <table className="tabela">
             <thead>
               <tr>
-                <th>Assunto</th>
+                <th className="quebra">Assunto</th>
                 <th>Provas</th>
                 <th>Árvores</th>
                 <th>Diferença</th>
@@ -266,7 +267,7 @@ export function AnaliseDasFontes({ estado, fontes, gravar, hoje }: Base) {
             <tbody>
               {cmp.linhas.slice(0, 80).map((l) => (
                 <tr key={l.n}>
-                  <td>{l.item}</td>
+                  <td className="quebra">{l.item}</td>
                   <td>{pct(l.provas)}</td>
                   <td>{pct(l.arvores)}</td>
                   <td>{l.diferencaPP === null ? '—' : `${l.diferencaPP > 0 ? '+' : ''}${l.diferencaPP.toFixed(1)} pp`}</td>
@@ -274,6 +275,7 @@ export function AnaliseDasFontes({ estado, fontes, gravar, hoje }: Base) {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
       <p className="discreto">
