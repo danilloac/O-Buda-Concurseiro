@@ -113,7 +113,7 @@ export function PendenciasDasFontes({ estado, fontes, gravar, hoje }: Base) {
 }
 
 /** Várias árvores de uma vez (um bloco por ano) e o assistente "Planejar filtros do Tec". */
-export function LoteEPlanejamento({ fontes, gravar, hoje, serie }: Base & { serie: SerieEstatistica | null }) {
+export function LoteEPlanejamento({ fontes, gravar, hoje, serie }: Omit<Base, 'estado'> & { serie: SerieEstatistica | null }) {
   const [texto, setTexto] = useState('')
   const [msg, setMsg] = useState('')
   const blocos = useMemo(() => dividirEmBlocos(texto), [texto])
