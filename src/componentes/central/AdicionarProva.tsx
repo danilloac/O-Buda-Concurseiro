@@ -24,16 +24,28 @@ import { provasDoEstado } from '../../dominio/importacao'
 import type { EstadoApp } from '../../dominio/tipos'
 import { promptsDeComplemento } from '../../dominio/promptComplemento'
 import { useCopiar } from './useCopiar'
+import { useLembrado } from '../lembrarDaTela'
 
 type Entrada = 'colar' | 'planilha' | 'ia'
 const NOME_CONFIANCA = { alta: 'alta', media: 'média', baixa: 'baixa', sem: 'sem assunto' } as const
 
 /** Adiciona uma ou várias provas a qualquer momento: entrada, prévia para validar e só então grava. */
-export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, impacto: ImpactoDaAtualizacao) => void }) {
+export function AdicionarProva({ aoTerminar, fichaInicial, rascunhoChave, compacto, aoComecar }: {
+  aoTerminar: (resumo: string, impacto: ImpactoDaAtualizacao) => void
+  /** Dados já conhecidos (de uma tarefa de coleta): concurso, órgão, banca, cargo e data. */
+  fichaInicial?: Partial<FichaProva>
+  /** Onde guardar o texto colado; a mesma chave em dois lugares mostra o mesmo rascunho nos dois. */
+  rascunhoChave?: string
+  compacto?: boolean
+  aoComecar?: () => void
+}) {
   const { estado, lerEstado, atualizar } = useEstado()
   const [entrada, setEntrada] = useState<Entrada>('colar')
-  const [texto, setTexto] = useState('')
-  const [base, setBase] = useState<FichaProva>(fichaVazia())
+  const [textoLocal, setTextoLocal] = useState('')
+  const [textoGuardado, setTextoGuardado] = useLembrado<string>(rascunhoChave ?? 'fontes:adicionar-prova:sem-uso', '', undefined, true)
+  const texto = rascunhoChave ? textoGuardado : textoLocal
+  const setTexto = (t: string) => { (rascunhoChave ? setTextoGuardado : setTextoLocal)(t); if (t.trim()) aoComecar?.() }
+  const [base, setBase] = useState<FichaProva>({ ...fichaVazia(), ...fichaInicial })
   const [fonte, setFonte] = useState('')
   const [escolhas, setEscolhas] = useState<Record<string, number | null>>({})
   const [avisoPlanilha, setAvisoPlanilha] = useState('')
@@ -111,7 +123,7 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
     setDeFora({})
     setSomar({})
     setSubstituir({})
-    setBase(fichaVazia())
+    setBase({ ...fichaVazia(), ...fichaInicial })
     setFonte('')
     aoTerminar(resumo, impacto)
   }
@@ -122,8 +134,8 @@ export function AdicionarProva({ aoTerminar }: { aoTerminar: (resumo: string, im
   const podeIncorporar = comErro === 0 && previas.some((p, k) => entram[k] && Object.keys(contagensDasLinhas(p.linhas, escolhasDoBloco(escolhas, k)).contagens).length > 0)
 
   return (
-    <section className="cartao formulario central-adicionar">
-      <h2>Adicionar prova</h2>
+    <section className={compacto ? 'central-adicionar importar-tarefa' : 'cartao formulario central-adicionar'}>
+      {compacto ? <h4>Adicionar esta prova</h4> : <h2>Adicionar prova</h2>}
       <p className="discreto">
         O app não lê PDF nem foto sozinho e não usa IA por conta própria: você leva o arquivo a uma IA (ChatGPT, Claude, Gemini) com o prompt abaixo e cola a
         resposta aqui. Texto colado e planilha .csv ou .xlsx eu leio direto. Vale uma prova ou várias de uma vez.

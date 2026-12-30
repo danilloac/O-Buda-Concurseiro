@@ -13,39 +13,53 @@ const ESTADOS = { novo: 'Entra como novo', atualizado: 'Substitui a versão ante
  * Importação única de árvores do Tec: cole o que copiou (uma árvore, o par, ou vários anos) e o app reconhece o tipo, o ano e o total.
  * Nada é gravado antes de você confirmar; o mesmo caderno e a árvore completa só valem se você marcar. Ao final, um recibo.
  */
-export function ImportarFonteUnica({ fontes, gravar, hoje, serie, ir }: { fontes: EstadoFontes; gravar: (f: EstadoFontes) => void; hoje: string; serie: SerieEstatistica | null; ir: (aba: AbaFontes, ancora?: string) => void }) {
+export function ImportarFonteUnica({ fontes, gravar, hoje, serie, ir, rascunhoChave, anoPadrao, compacto, aoComecar, aoSalvar }: {
+  fontes: EstadoFontes; gravar: (f: EstadoFontes) => void; hoje: string; serie: SerieEstatistica | null; ir?: (aba: AbaFontes, ancora?: string) => void
+  /** Onde guardar o texto colado; a mesma chave em dois lugares mostra o mesmo rascunho nos dois. */
+  rascunhoChave?: string
+  /** Ano da tarefa: vale quando o texto não traz o ano. */
+  anoPadrao?: number | null
+  /** Dentro de uma tarefa de coleta: sem cartão próprio nem título grande. */
+  compacto?: boolean
+  /** Chamado quando a pessoa começa a colar (a tarefa guarda o plano sozinha). */
+  aoComecar?: () => void
+  /** Chamado quando algum ano foi salvo. */
+  aoSalvar?: () => void
+}) {
   const { estado } = useEstado()
-  const [texto, setTexto] = useLembrado<string>(`${estado.planoId}:fontes:importar:texto`, '', undefined, true)
+  const [texto, setTexto] = useLembrado<string>(rascunhoChave ?? `${estado.planoId}:fontes:importar:texto`, '', undefined, true)
   const [anos, setAnos] = useState<Record<string, string>>({})
   const [mesmo, setMesmo] = useState<Set<string>>(new Set())
   const [completa, setCompleta] = useState<Set<string>>(new Set())
   const [fora, setFora] = useState<Set<string>>(new Set())
   const [recibo, setRecibo] = useState<{ itens: ReciboDoAno[]; naoSalvos: string[] } | null>(null)
   const rec = useMemo(() => reconhecerColagem(texto), [texto])
-  const entrada = { serieId: serie?.id ?? '', hoje, anos, mesmoCaderno: mesmo, completa }
-  const linhas = useMemo(() => (serie ? simularImportacao(fontes, rec, entrada) : []), [fontes, rec, serie, anos, mesmo, completa, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
+  const padrao = (r: { anoDetectado: number | null }) => (r.anoDetectado ? String(r.anoDetectado) : anoPadrao ? String(anoPadrao) : '')
+  const anosEf = { ...Object.fromEntries(rec.map((r) => [r.chave, padrao(r)] as const).filter(([, v]) => v)), ...anos }
+  const entrada = { serieId: serie?.id ?? '', hoje, anos: anosEf, mesmoCaderno: mesmo, completa }
+  const linhas = useMemo(() => (serie ? simularImportacao(fontes, rec, entrada) : []), [fontes, rec, serie, anosEf, mesmo, completa, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
   const alternar = (s: Set<string>, set: (x: Set<string>) => void, k: string) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); set(n) }
   const escolhidos = new Set(linhas.filter((l) => l.salvavel && !fora.has(l.chave)).map((l) => l.chave))
   const salvar = () => {
     const r = aplicarImportacao(fontes, rec, entrada, escolhidos)
-    if (r.recibo.length) gravar(r.fontes)
+    if (r.recibo.length) { gravar(r.fontes); aoSalvar?.() }
     setRecibo({ itens: r.recibo, naoSalvos: r.naoSalvos })
     if (r.recibo.length && !r.naoSalvos.length) { setTexto(''); setAnos({}); setMesmo(new Set()); setCompleta(new Set()); setFora(new Set()) }
   }
   return (
-    <section className="cartao formulario" id="importar-fonte" aria-labelledby="importar-fonte-titulo">
-      <h2 id="importar-fonte-titulo">Importar árvores do Tec</h2>
+    <section className={compacto ? 'importar-tarefa' : 'cartao formulario'} id={compacto ? undefined : 'importar-fonte'} aria-label={compacto ? 'Colar as árvores do Tec' : undefined} aria-labelledby={compacto ? undefined : 'importar-fonte-titulo'}>
+      {compacto ? <h4>Colar as árvores do Tec</h4> : <h2 id="importar-fonte-titulo">Importar árvores do Tec</h2>}
       <p className="discreto">Cole o que copiou do Tec, sem editar: uma árvore, as duas do mesmo caderno ou vários anos (com “=== 2023 ===” antes de cada um). O app reconhece o tipo, o ano e o total, mostra o que vai acontecer e só grava quando você confirmar.</p>
       {!serie && <p className="aviso">Escolha ou crie a série de destino acima para poder salvar.</p>}
       <label className="campo">
         Colagem do Tec
-        <textarea rows={8} value={texto} spellCheck={false} onChange={(ev) => (setTexto(ev.target.value), setRecibo(null))} aria-label="Colagem das árvores do Tec" />
+        <textarea rows={8} value={texto} spellCheck={false} onChange={(ev) => { setTexto(ev.target.value); setRecibo(null); if (ev.target.value.trim()) aoComecar?.() }} aria-label="Colagem das árvores do Tec" />
       </label>
       {texto.trim() && rec.length === 0 && <p className="aviso">Não reconheci nenhuma árvore. Cole a árvore como o Tec mostra: linhas com o nome do assunto e a quantidade de questões.</p>}
       {rec.map((r) => {
         const t = tipoDoAno(r)
         const l = linhas.find((x) => x.chave === r.chave)
-        const ano = anos[r.chave] ?? (r.anoDetectado ? String(r.anoDetectado) : '')
+        const ano = anos[r.chave] ?? padrao(r)
         return (
           <div key={r.chave} className="cartao interno" role="group" aria-label={`Bloco ${r.rotulo}`}>
             <h3>{r.rotulo === 'Colagem' ? 'O que você colou' : `Bloco ${r.rotulo}`}</h3>
@@ -60,6 +74,7 @@ export function ImportarFonteUnica({ fontes, gravar, hoje, serie, ir }: { fontes
               <input inputMode="numeric" value={ano} onChange={(ev) => setAnos({ ...anos, [r.chave]: ev.target.value.replace(/\D/g, '').slice(0, 4) })} />
             </label>
             {r.anoDetectado && <p className="discreto">Ano lido do texto: {r.anoDetectado}. Altere se não for esse.</p>}
+            {anoPadrao && r.anoDetectado && r.anoDetectado !== anoPadrao && <p className="aviso">Esta tarefa é de {anoPadrao}, mas o texto parece ser de {r.anoDetectado}. Confira se colou o filtro certo.</p>}
             {r.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
             {t === 'par' && (
               <label className="check-simples">
@@ -112,7 +127,7 @@ export function ImportarFonteUnica({ fontes, gravar, hoje, serie, ir }: { fontes
             ))}
           </ul>
           {recibo.naoSalvos.length > 0 && <p>Continuam na colagem, sem serem salvos: {recibo.naoSalvos.join(', ')}.</p>}
-          {recibo.itens.length > 0 && (
+          {recibo.itens.length > 0 && ir && (
             <div className="acoes-form">
               <button type="button" className="botao secundario" onClick={() => ir('qualidade', 'pendencias-fontes')}>Vincular assuntos ao edital</button>
               <button type="button" className="botao secundario" onClick={() => ir('biblioteca')}>Ver na biblioteca</button>

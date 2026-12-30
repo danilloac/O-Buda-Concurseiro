@@ -3030,3 +3030,18 @@ pre.receita { max-width: 100%; box-sizing: border-box; white-space: pre-wrap; ov
 .codigo-item { font-size: var(--t-xs); }
 pre.receita { white-space: break-spaces; box-sizing: border-box; }
 .planejar-fontes pre.receita { white-space: break-spaces; }
+/* Tarefa de coleta: a mesma peça no Planejar e na aba Tarefas */
+.tarefa-coleta { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
+.tarefa-coleta p { margin: 0; }
+.tarefa-coleta .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); margin: 0; }
+.tarefa-coleta details { margin: 0; }
+.tarefa-coleta summary { cursor: pointer; font-weight: 600; padding: var(--e1) 0; }
+.preencher-tarefa, .andamento-manual { border-top: 1px solid var(--borda); padding-top: var(--e2); }
+.preencher-tarefa > *:not(summary), .andamento-manual > *:not(summary) { margin-top: var(--e2); }
+.importar-tarefa { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
+.importar-tarefa h4, .importar-tarefa p { margin: 0; }
+.importar-tarefa textarea { width: 100%; box-sizing: border-box; }
+.importar-tarefa .acoes-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); }
+.tarefa-coleta .receita { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tarefa-coleta .receita, pre.receita { box-sizing: border-box; }
+.tarefa-coleta .receita { white-space: break-spaces; }

@@ -385,17 +385,24 @@ export function filtroPorAno(f: FiltroPlanejado): FiltroPlanejado[] {
 }
 
 export function receitaDoFiltro(f: FiltroPlanejado): string {
-  const l = (r: string, v: string[]) => `${r}: ${v.length ? v.join('; ') : '—'}`
+  const val = (v: string[], vazio = 'qualquer') => (v.length ? v.join('; ') : vazio)
+  const anos = f.anoInicio === f.anoFim ? String(f.anoInicio) : `${f.anoInicio} a ${f.anoFim}`
   return [
-    `Série: ${f.serie}`,
-    `Para: ${f.universos.map((u) => `${u} (${NOME_UNIVERSO[u]})`).join(', ')}`,
-    `Ano de aplicação: ${f.anoInicio === f.anoFim ? f.anoInicio : `${f.anoInicio} a ${f.anoFim}`}`,
-    l('Banca', f.bancas), l('Órgãos incluídos', f.orgaosIncluir), l('Órgãos excluídos', f.orgaosExcluir), l('Cargos/área/especialidade', f.cargosAreas),
-    `Escopo: ${f.escopo === 'completo' ? 'prova completa (todas as matérias)' : 'restrito'}`,
-    'Incluir todas as questões, inclusive as anuladas. Sem nenhum filtro de desempenho pessoal (erradas, resolvidas, favoritas).',
-    'Copie as DUAS árvores do mesmo filtro e período: "Matéria e assunto" e "Concurso e provas". Cole as duas na Central de Fontes.',
+    `Filtro: ${f.serie}`,
+    `Serve para: ${f.universos.map((u) => NOME_UNIVERSO[u]).join('; ')}.`,
+    '',
+    'Preencha o filtro de questões do Tec nesta ordem (os nomes dos campos podem variar um pouco):',
+    `1. Banca: ${val(f.bancas)}`,
+    `2. Órgão: ${f.orgaosIncluir.length ? `incluir ${f.orgaosIncluir.join('; ')}` : 'qualquer'}${f.orgaosExcluir.length ? `; excluir ${f.orgaosExcluir.join('; ')}` : ''}`,
+    `3. Ano de aplicação: ${anos}`,
+    `4. Cargo, área ou especialidade: ${val(f.cargosAreas)}`,
+    `5. Prova: ${f.escopo === 'completo' ? 'completa, com todas as matérias' : 'restrita, como a IA descreveu'}`,
+    '6. Questões anuladas: incluir todas (elas contam na frequência dos assuntos).',
+    '',
+    'Não use nenhum filtro do seu desempenho pessoal (erradas, resolvidas, favoritas).',
+    'Depois copie as DUAS árvores do mesmo filtro e período: “Matéria e assunto” e “Concurso e provas”, e cole as duas na tarefa.',
     f.sobreposicao === 'sobreposta' ? '' : `Atenção: ${f.sobreposicao === 'a-verificar' ? 'este filtro pode repetir questões de outras fontes; confira ao importar e não some antes de conferir' : 'a IA diz que este filtro não repete questões de outras fontes, mas o app não garante; confira ao importar'}.`,
-  ].filter(Boolean).join('\n')
+  ].filter((x, n, a) => x !== '' || (a[n - 1] !== '' && n < a.length - 1)).join('\n')
 }
 
 export function consolidarColeta(plano: PlanoDeFontes, inv: Inventario): ItemDeColeta[] {
