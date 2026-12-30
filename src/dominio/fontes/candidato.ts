@@ -1,5 +1,6 @@
 import type { EstadoApp } from '../tipos'
 import { assuntosDoPlano, pontuacao, type Assunto } from '../dominioAssunto'
+import { comIncidenciaVigente } from '../incidencia'
 import { fontesVazias } from './serie'
 import { gravarUniversos, universosSemEvidencia, type ConfigUniversos, type ModeloPrevisao } from './universos'
 
@@ -71,4 +72,22 @@ export interface ResumoEmUso { ligado: boolean; modelo: ModeloPrevisao | null; s
 export function resumoEmUso(e: EstadoApp): ResumoEmUso {
   const u = e.fontes?.universos
   return { ligado: !!u?.ativo, modelo: u?.ativo ? u.modelo : null, series: u ? new Set([...u.u2SerieIds, ...u.u3SerieIds]).size : 0, modo: e.fontes?.efetiva?.modo ?? 'padrão' }
+}
+
+export type ResultadoDaAtivacao = { ok: true; fontes: NonNullable<EstadoApp['fontes']> } | { ok: false; erro: string }
+
+/**
+ * Liga ou desliga o novo cálculo só se o resultado for calculável. Qualquer falha devolve o motivo e NADA para gravar:
+ * a configuração anterior continua exatamente como estava (nenhuma gravação parcial).
+ */
+export function aplicarAtivacao(e: EstadoApp, cfg: Omit<ConfigUniversos, 'anterior' | 'alteradoEm' | 'versao'>, ativo: boolean, hoje: string): ResultadoDaAtivacao {
+  try {
+    const fontes = gravarUniversos(e.fontes ?? fontesVazias(), { ...cfg, ativo }, hoje)
+    const cand = { ...e, fontes }
+    if (ativo && universosSemEvidencia(cand, hoje)) return { ok: false, erro: 'Nenhuma taxa medida com as séries escolhidas: o cálculo anterior foi mantido.' }
+    comIncidenciaVigente(cand, hoje) // exercita a conta: se quebrar, cai no catch e nada é gravado
+    return { ok: true, fontes }
+  } catch (err) {
+    return { ok: false, erro: `Não consegui ${ativo ? 'ligar' : 'desligar'} o novo cálculo (${err instanceof Error ? err.message : 'erro desconhecido'}). O cálculo anterior foi mantido.` }
+  }
 }

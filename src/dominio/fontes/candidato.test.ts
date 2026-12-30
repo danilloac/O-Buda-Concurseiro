@@ -4,15 +4,15 @@ import { estadoInicial } from '../../dados/inicial'
 import { aplicarRascunho } from '../importacao'
 import { lerRespostaEdital } from '../iaExterna'
 import type { EstadoApp } from '../tipos'
-import { decidirNos, pendenciasDasFontes } from './pendencias'
+import { decidirNos, pendenciasDasFontes, removerDecisao } from './pendencias'
 import { registrarVariosAnos } from './pareamento'
 import { ativar, filtrosVazios, fontesVazias, novaSerie } from './serie'
 import type { EstadoFontes } from './tipos'
 import { configPadrao } from './universos'
-import { estadoComCandidato, impactoDaAtivacao, resumoEmUso } from './candidato'
+import { aplicarAtivacao, estadoComCandidato, impactoDaAtivacao, resumoEmUso } from './candidato'
 import { assuntosDoPlano } from '../dominioAssunto'
 import { mapaDoEstado } from '../mapaPontos'
-import { excluirInstantaneo } from './serie'
+import { excluirInstantaneo, instantaneosEfetivos } from './serie'
 import { comIncidenciaVigente } from '../incidencia'
 
 const HOJE = '2026-12-30'
@@ -110,5 +110,78 @@ describe('REG-07: excluir fonte referenciada recalcula só o necessário', () =>
     const depois = comIncidenciaVigente({ ...cand, fontes: tirar(cand.fontes!) }, HOJE)
     const antes = comIncidenciaVigente(cand, HOJE)
     expect(JSON.stringify(depois.editalItens.map((i) => i.pct))).not.toBe(JSON.stringify(antes.editalItens.map((i) => i.pct)))
+  })
+})
+
+describe('ACT-03: falha ao ativar mantém o cálculo anterior', () => {
+  it('sem evidência: não devolve nada para gravar e explica', () => {
+    const e = montar()
+    const r = aplicarAtivacao(e, { ...cfgDe(e), u2SerieIds: [], u3SerieIds: [] }, true, HOJE)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.erro).toMatch(/cálculo anterior foi mantido/)
+  })
+  it('erro interno na conta: capturado, sem gravação parcial, estado original intacto', () => {
+    const e = montar()
+    const antes = JSON.stringify(e)
+    const quebrado = { ...e, editalItens: null } as unknown as EstadoApp
+    const r = aplicarAtivacao(quebrado, cfgDe(e), true, HOJE)
+    expect(r.ok).toBe(false)
+    expect(JSON.stringify(e)).toBe(antes)
+  })
+  it('caso válido: devolve as fontes com o anterior guardado para desfazer', () => {
+    const e = montar()
+    const r = aplicarAtivacao(e, cfgDe(e), true, HOJE)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.fontes.universos).toMatchObject({ ativo: true, anterior: expect.anything() })
+  })
+})
+
+describe('REG-07: substituir fonte e editar vínculo', () => {
+  it('reimportar um ano com conteúdo diferente substitui sem duplicar e recalcula a incidência', () => {
+    const e = montar()
+    const cand = estadoComCandidato(e, cfgDe(e), HOJE)
+    const antes = comIncidenciaVigente(cand, HOJE).editalItens.map((i) => i.pct)
+    const r = registrarVariosAnos(cand.fontes!, { serieId: 's2', texto: arv(2025, 5, 5, 30), hoje: HOJE, capturadoEm: HOJE, confirmouMesmoCaderno: true, arvoreCompleta: true })
+    const f = r.fontes
+    const efetivos = instantaneosEfetivos(f, HOJE, ['s2']).usados
+    expect(efetivos.filter((i) => i.periodoInicio.startsWith('2025'))).toHaveLength(1) // um só vale para 2025
+    expect(f.instantaneos.some((i) => i.substituidoPor)).toBe(true) // o antigo fica rastreável
+    const depois = comIncidenciaVigente({ ...cand, fontes: f }, HOJE).editalItens.map((i) => i.pct)
+    expect(depois).not.toEqual(antes)
+  })
+  it('editar o vínculo de um nó recalcula e é reversível, sem mexer nas fontes', () => {
+    const e = montar()
+    const cand = estadoComCandidato(e, cfgDe(e), HOJE)
+    const base = JSON.stringify(comIncidenciaVigente(cand, HOJE).editalItens.map((i) => i.pct))
+    const no = cand.fontes!.instantaneos.find((i) => i.serieId === 's2')!.nos.find((n) => /Crase/.test(n.nome))!
+    const fora = decidirNos(cand.fontes!, [no.id], { destino: 'fora' })
+    expect(fora.series).toEqual(cand.fontes!.series)
+    expect(fora.instantaneos).toEqual(cand.fontes!.instantaneos)
+    expect(JSON.stringify(comIncidenciaVigente({ ...cand, fontes: fora }, HOJE).editalItens.map((i) => i.pct))).not.toBe(base)
+    const volta = removerDecisao(fora, no.id)
+    expect(JSON.stringify(comIncidenciaVigente({ ...cand, fontes: volta }, HOJE).editalItens.map((i) => i.pct))).toBe(base)
+  })
+})
+
+describe('ACT-02/UX-08: ativar mexe só nas fontes', () => {
+  it('Log, sessões, edital e provas ficam idênticos; muda apenas `fontes`', () => {
+    const e = montar()
+    const r = aplicarAtivacao(e, cfgDe(e), true, HOJE)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const depois = { ...e, fontes: r.fontes }
+    const { fontes: _a, ...resto } = e as EstadoApp & { fontes?: unknown }
+    const { fontes: _b, ...resto2 } = depois as EstadoApp & { fontes?: unknown }
+    void _a; void _b
+    expect(JSON.stringify(resto2)).toBe(JSON.stringify(resto))
+  })
+})
+
+describe('REG-03: parâmetros personalizados não são redefinidos', () => {
+  it('força máxima, amostra mínima, similaridade e modelo escolhidos chegam intactos à configuração gravada', () => {
+    const e = montar()
+    const cfg = { ...cfgDe(e), alfaMax: 0.2, amostraMinima: 45, similaridade: 'mesmo-grupo-igual' as const, modelo: 'B' as const }
+    const r = aplicarAtivacao(e, cfg, true, HOJE)
+    expect(r.ok && r.fontes.universos).toMatchObject({ alfaMax: 0.2, amostraMinima: 45, similaridade: 'mesmo-grupo-igual', modelo: 'B' })
   })
 })

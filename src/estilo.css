@@ -572,7 +572,7 @@ svg { flex: none; }
   transition: border-color var(--transicao), box-shadow var(--transicao), background var(--transicao);
 }
 .campo input:hover, .campo select:hover, .filtro:hover, .busca:hover { border-color: var(--borda-forte); }
-.campo input:focus-visible, .campo select:focus-visible, .filtro:focus-visible, .busca:focus-visible,
+.filtro[type=date]:focus-within, .campo input[type=date]:focus-within, .campo input[type=time]:focus-within, .campo input:focus-visible, .campo select:focus-visible, .filtro:focus-visible, .busca:focus-visible,
 .importar-edital textarea:focus-visible, .importar-tec textarea:focus-visible {
   outline: none; border-color: var(--primaria); box-shadow: var(--anel-foco); background: var(--superficie);
 }
@@ -3010,3 +3010,5 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .planejar-fontes .passos li { min-width: 0; }
 .planejar-fontes .passos .botao { white-space: normal; text-align: left; }
 .planejar-fontes h4, .planejar-fontes p { overflow-wrap: anywhere; }
+.contexto-coleta p, .contexto-coleta li, .contexto-coleta h3 { overflow-wrap: anywhere; }
+pre.receita { max-width: 100%; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; }

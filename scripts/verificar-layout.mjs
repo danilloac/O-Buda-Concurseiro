@@ -28,8 +28,9 @@ try {
 // ---------- opções ----------
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
-    const [k, v] = a.replace(/^--/, '').split('=')
-    return [k, v ?? true]
+    const sem = a.replace(/^--/, '')
+    const i = sem.indexOf('=')
+    return i < 0 ? [sem, true] : [sem.slice(0, i), sem.slice(i + 1)]
   }),
 )
 const completa = !!args.completa
@@ -166,7 +167,7 @@ async function montarSementes(page) {
         const etapas = Object.fromEntries(itens.map((it, k) => [it.chave, ciclo[k % ciclo.length]]))
         e.fontes = { ...fontesVazias(), coleta: { versao: pf.VERSAO_PLANO_FONTES, salvoEm: hoje, alvo, opcoes, resposta, etapas } }
       }
-      let extraColagem = nome.startsWith('roteiro-passo-') ? { 'sessao:buda:tela:fontes.planejar.passo': JSON.stringify(Number(nome.slice(-1))) } : null
+      let extraColagem = nome.startsWith('roteiro-passo-') ? { [`buda:tela:${e.planoId}:fontes.planejar.passo`]: JSON.stringify(Number(nome.slice(-1))) } : null
       if (nome === 'colagem-anos') {
         // Importação única: série de nome longo e uma colagem com três anos (par válido, só assuntos e ano sem cabeçalho legível).
         const { filtrosVazios, fontesVazias, novaSerie } = await import('/src/dominio/fontes/serie.ts')
@@ -174,7 +175,7 @@ async function montarSementes(page) {
         const prov = (a, n) => `* [${a}](https://exemplo.org/q)\n${n} (100.00%)\n   * [ORGAO A / AJ (ORGAO A) / ${a} / Apoio Especializado / ${longo}](https://exemplo.org/q)\n${n - 4} (90.00%)\n   * [ORGAO B / AJ (ORGAO B) / ${a} / Administrativa / Contabilidade](https://exemplo.org/q)\n4 (10.00%)`
         const ass = (n) => `* [Matéria ${longo}](https://exemplo.org/q)\n${n - 3} (50.00%)\n   * [Assunto ${longo}](https://exemplo.org/q)\n${n - 3} (50.00%)\n* [Matéria Dois](https://exemplo.org/q)\n3 (50.00%)`
         const colagem = `=== 2023 ===\nConcursos e Provas\n${prov(2023, 20)}\nMatéria e Assunto\n${ass(20)}\n=== 2024 ===\n${ass(30)}\n=== 2025 ===\n${prov(2025, 20)}\nMatéria e Assunto\n${ass(30)}`
-        extraColagem = { 'sessao:buda:tela:fontes:importar:texto': JSON.stringify(colagem) }
+        extraColagem = { [`buda:tela:${e.planoId}:fontes:importar:texto`]: JSON.stringify(colagem) }
       }
       let extra = null
       if (nome.startsWith('cartoes-novos')) {
@@ -412,6 +413,53 @@ function verificarNaPagina(opcoes) {
     if (alfa < 0.999) registrar('barra-translucida', el, `fundo com opacidade ${alfa}`)
   }
 
+  // 6. Acessibilidade (só com --a11y): contraste do texto e nome acessível dos controles
+  if (opcoes.a11y) {
+    const analisa = (c) => {
+      const m = c.match(/rgba?\(([^)]+)\)/)
+      if (!m) return null
+      const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number)
+      return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }
+    }
+    const sobre = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 })
+    const lum = ({ r, g, b }) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+    const fundoDe = (el) => {
+      const pilha = []
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = getComputedStyle(n)
+        if (cs.backgroundImage && cs.backgroundImage !== 'none') return null
+        const c = analisa(cs.backgroundColor)
+        if (c && c.a > 0) { pilha.push(c); if (c.a >= 0.999) break }
+      }
+      let base = { r: 255, g: 255, b: 255, a: 1 }
+      if (!pilha.length || pilha[pilha.length - 1].a < 0.999) { const cb = analisa(getComputedStyle(document.body).backgroundColor); if (cb && cb.a > 0.999) base = cb }
+      for (let i = pilha.length - 1; i >= 0; i--) base = sobre(pilha[i], base)
+      return base
+    }
+    for (const el of todos) {
+      if (!ehVisivel(el) || el.closest('[aria-hidden=true]') || el.matches(':disabled')) continue
+      const temTexto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1)
+      if (!temTexto) continue
+      const cs = getComputedStyle(el)
+      const fundo = fundoDe(el)
+      const fr = analisa(cs.color)
+      if (!fundo || !fr) continue
+      let op = 1
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity)
+      const cor = sobre({ ...fr, a: fr.a * op }, fundo)
+      const L1 = lum(cor), L2 = lum(fundo)
+      const razao = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)
+      const px = parseFloat(cs.fontSize), negrito = parseInt(cs.fontWeight, 10) >= 700
+      const minimo = px >= 24 || (px >= 18.66 && negrito) ? 3 : 4.5
+      if (razao < minimo) registrar('contraste', el, `razão ${razao.toFixed(2)}:1 (mínimo ${minimo}:1)`)
+    }
+    for (const el of todos) {
+      if (!ehVisivel(el) || !el.matches('button, a[href], select, input:not([type=hidden]), textarea, [role=tab], [role=button]')) continue
+      const nome = (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || el.innerText || el.textContent || '').trim() || (el.labels && el.labels.length ? 'rotulo' : '') || (el.closest('label') ? 'rotulo' : '')
+      if (!nome) registrar('sem-nome-acessivel', el, 'controle sem texto, rótulo ou aria-label')
+    }
+  }
+
   return problemas
 }
 
@@ -423,7 +471,7 @@ async function verificarPagina(page, vistos, ctx0, rotuloEtapa) {
   for (const pos of ['topo', 'fim']) {
     await page.evaluate((p) => window.scrollTo(0, p === 'fim' ? document.documentElement.scrollHeight : 0), pos)
     await page.waitForTimeout(60)
-    const probs = await page.evaluate(verificarNaPagina, { pos })
+    const probs = await page.evaluate(verificarNaPagina, { pos, a11y: !!args.a11y })
     for (const p of probs) {
       // No topo da página, o que está embaixo fica atrás da barra de baixo por rolar; só conta no fim ou se não for conteúdo da página.
       achados.push({ ...p, pos })
@@ -440,6 +488,45 @@ async function verificarPagina(page, vistos, ctx0, rotuloEtapa) {
       ja.total++
     } else vistos.set(k, { rota: ctx.rota, tipo: p.tipo, onde: p.onde, texto: p.texto, detalhe: p.detalhe, outro: p.outro, cenarios: [cenario], total: 1, chave })
   }
+}
+
+// Teclado (só com --a11y): Tab percorre a página; cada controle focado precisa ter indicador de foco visível, caber na janela e não prender o foco.
+async function verificarTeclado(page, vistos, ctx) {
+  await page.evaluate(() => { window.scrollTo(0, 0); document.activeElement && document.activeElement.blur && document.activeElement.blur() })
+  await page.addStyleTag({ content: '*{transition:none!important}' }) // a sombra do foco é animada: mede o valor final
+  let igual = 0, ultimo = ''
+  let focados = 0
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press('Tab')
+    const r = await page.evaluate(() => {
+      const el = document.activeElement
+      if (!el || el === document.body) return null
+      const cs = getComputedStyle(el)
+      const b = el.getBoundingClientRect()
+      const contorno = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0
+      const sombra = cs.boxShadow && cs.boxShadow !== 'none'
+      const rotulo = (el.getAttribute('aria-label') || el.innerText || (el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute('placeholder') || el.getAttribute('title') || '').replace(/\s+/g, ' ').trim().slice(0, 50)
+      const partes = []
+      for (let n = el; n && n.nodeType === 1 && partes.length < 3; n = n.parentElement) partes.unshift(n.tagName.toLowerCase() + (typeof n.className === 'string' && n.className.trim() ? '.' + n.className.trim().split(/\s+/)[0] : ''))
+      window.__vlc = window.__vlc || 0
+      if (!el.__vl) el.__vl = ++window.__vlc
+      return { chave: String(el.__vl), onde: partes.join(' > '), rotulo, visivel: contorno || !!sombra, noQuadro: b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth, vazio: b.width < 1 || b.height < 1, fv: el.matches(':focus-visible'), sombra: cs.boxShadow, contorno: cs.outlineStyle + ' ' + cs.outlineWidth, composto: el.matches('input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week]') }
+    })
+    if (!r) continue
+    focados++
+    igual = r.chave === ultimo ? igual + 1 : 0
+    ultimo = r.chave
+    const reg = (tipo, detalhe) => {
+      const k = `${ctx.rota}|${tipo}|${r.onde}|${r.rotulo}|`
+      const cenario = `${ctx.estado} · ${ctx.largura}px · fonte ${ctx.fonte}%`
+      const ja = vistos.get(k)
+      if (ja) { ja.total++ } else vistos.set(k, { rota: ctx.rota, tipo, onde: r.onde, texto: r.rotulo, detalhe, outro: undefined, cenarios: [cenario], total: 1, chave: `${tipo}|${r.onde}|${r.rotulo}|` })
+    }
+    if (!r.vazio && !r.visivel) reg('foco-invisivel', `sem contorno nem sombra ao receber o foco pelo teclado (:focus-visible=${r.fv}, sombra=${r.sombra}, contorno=${r.contorno})`)
+    if (!r.vazio && !r.noQuadro) reg('foco-fora-da-janela', 'o controle focado não ficou visível na janela')
+    if (igual >= 3 && !r.composto) { reg('foco-preso', 'o foco não saiu deste controle com Tab'); break }
+  }
+  return focados
 }
 
 // Aumenta o texto como a fonte do sistema do Android: reescreve os tamanhos de fonte em px das folhas de estilo.
@@ -492,7 +579,9 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
     await page.evaluate(() => sessionStorage.removeItem('vl')).catch(() => {})
     await page.goto(BASE + rota, { waitUntil: 'load' })
     await page.waitForTimeout(250)
+    if (process.env.VL_CSS_DE_TESTE) await page.addStyleTag({ content: process.env.VL_CSS_DE_TESTE }) // só para provar que a varredura enxerga o defeito
     await verificarPagina(page, vistos, ctx, '')
+    if (args.a11y) stats.focados = (stats.focados ?? 0) + (await verificarTeclado(page, vistos, ctx))
     stats.paginas++
     for (const c of CONFIRMAR[estado] ?? []) {
       if (c.rota !== rota) continue
@@ -585,7 +674,7 @@ for (const [tipo, arr] of Object.entries(porTipo)) {
     linhas.push(`- ${a.rota}  ${a.onde}${a.texto ? `  “${a.texto}”` : ''}\n    ${a.detalhe}${a.outro ? `\n    com: ${a.outro}` : ''}\n    ${a.cenarios.join(' | ')}${a.total > a.cenarios.length ? ` (+${a.total - a.cenarios.length})` : ''}`)
   }
 }
-const resumo = `Varredura de layout: ${stats.paginas} telas e ${stats.cliques} aberturas em ${Math.round((Date.now() - inicio) / 1000)} s. Problemas: ${achados.length}.`
+const resumo = `Varredura de layout: ${stats.paginas} telas, ${stats.cliques} aberturas${args.a11y ? ` e ${stats.focados ?? 0} focos de teclado` : ""} em ${Math.round((Date.now() - inicio) / 1000)} s. Problemas: ${achados.length}.`
 console.log(resumo + linhas.join('\n'))
 if (stats.confirmados.length) console.log('\nCartões conferidos:\n' + [...new Set(stats.confirmados)].join('\n'))
 if (stats.errosJs.length) console.log('\nErros de JavaScript na página:\n' + stats.errosJs.join('\n'))

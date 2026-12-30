@@ -10,6 +10,7 @@ import { conferir } from '../dominio/fontes/reconciliar'
 import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './FontesExtras'
 import { FontesPareadas } from './FontesPareadas'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
+import { ContextoDaColeta } from '../componentes/ContextoDaColeta'
 import { VisaoGeralFontes } from '../componentes/VisaoGeralFontes'
 import { TarefasDeColeta } from '../componentes/TarefasDeColeta'
 import { BibliotecaDeFontes } from '../componentes/BibliotecaDeFontes'
@@ -147,9 +148,10 @@ export function FontesEstatisticas() {
   return (
     <>
       {cabecalho}
-      <nav className="segmentado abas-central" role="tablist" aria-label="Central de Fontes">
+      <ContextoDaColeta />
+      <nav className="segmentado abas-central" aria-label="Áreas da Central de Fontes">
         {ABAS_FONTES.map((a) => (
-          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => ir(a.id)}>
+          <button key={a.id} type="button" aria-current={aba === a.id ? 'page' : undefined} className={aba === a.id ? 'ativo' : undefined} onClick={() => ir(a.id)}>
             {a.nome}
           </button>
         ))}
