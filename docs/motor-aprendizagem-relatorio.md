@@ -21,16 +21,20 @@ Legenda: **passou** = teste automatizado com o código do cenário, rodando na s
 | A22, A23 | passou | `intervencoes.test.ts` (retenção pendente indicada; baixa sustentação sinalizada) |
 | A24 | passou | `intervencoes.test.ts` (paralelo e concentrado em grupos separados) |
 | A25, A26, A27, A28 | passou | `intervencoes.test.ts` (potencial 4, captura 0,5, 1 h = 2 pontos e 2 pontos/h; 3,2 pontos/h; custo zero e valores ausentes sem NaN; captura global não reordena) |
-| A29 | não executado | O motor de prioridade existente não foi alterado e a eficácia fica em estruturas próprias, mas não há teste específico de novo edital preservando eficácia |
-| A30 | existente | Anuladas contam uma vez na incidência (PR #113, testes de `dpq`/`central`); a eficácia não usa incidência. Sem teste novo cruzando os dois |
+| A29 | passou | `intervencoes.test.ts`: com incidência do edital alterada e prova nova registrada, tentativas, avaliações e eficácia seguem idênticas; a prioridade é recalculada pelo motor existente |
+| A30 | passou | `intervencoes.test.ts`: prova com anuladas não cria avaliação nem altera o resultado da tentativa; na incidência a anulada conta uma vez (total = classificadas). Mais os testes de #113 |
 | A32, A33 | passou | `intervencoes.test.ts` (reprocessar não duplica; escopos por plano e assunto isolados) |
 | A34, A35, A36, A37 | passou | `escolha.test.ts` (experimentação desligada nunca sugere; sem candidato explica e oferece diagnóstico; nada usa rede; retenção nunca depois da prova) |
-| A38 | não executado | Sem verificação em navegador (tema escuro, celular, desktop). Só tipos e build conferidos; as telas novas usam as classes e variáveis de tema existentes |
+| A38 | passou | Navegador (Playwright, Chromium, dados fictícios), em celular 390x844 e computador 1280x800, nos temas claro e escuro: Hoje, Perfil, Recuperação e Eficácia abrem sem erro de console, sem rolagem horizontal, fundo do tema correto; o bloco "Como estudar" tem 4 botões dentro da tela e contraste de 14:1 (texto) e 5:1 a 7:1 (botão). Nenhuma captura de tela foi guardada ou enviada |
 | A43, A44 | passou | `intervencoes.test.ts` (áudio não vira acerto sem avaliação; reaproveita o Log sem duplicar) |
 | A46, A47, A48, A49 | passou | `perfil.test.ts`, `escolha.test.ts` (perfil neutro; perfis A e B isolados; preset só por ação e edições persistem; troca manual vale só para a tentativa) |
 | A50, A51, A52 | passou | `perfil.test.ts`, `escolha.test.ts` (limite de teoria individual; método novo vira candidato sem código; evidências por plano, preferências só migram ao importar) |
 
-Resumo: 49 passou ou existente, 3 com ressalva (A29 e A38 não executados; A30 apenas por testes anteriores).
+Resumo: os 52 cenários passaram (A27 está no bloco "A25 a A28" e A38 foi verificado no navegador, não por teste automatizado).
+
+### Fluxo completo no navegador (dados fictícios)
+
+Perfil neutro, Exemplo aplicado só por ação explícita e com prévia; Hoje mostra "Como estudar" com "Por quê" e detalhes; "Mudar método" trocou o protocolo sem alterar o perfil; "Começar" criou a tentativa com protocolo planejado diferente do executado; registro de 85 min e de 15/20 em questões inéditas no dia seguinte (relógio do navegador fixado em 30/12): tentativa concluída, +40 pp (35% para 75%), "melhorou, ainda abaixo da meta", retenção prevista em 5/1; Recuperação ("Tentativas de método") e Eficácia (1 tentativa válida, sem ranking, evidência provisória, +28 pp/h) mostram o mesmo. Limite: a sessão de 85 min e a linha do Log do pós foram gravadas direto no armazenamento do navegador e o app foi acionado por um registro de estudo real para recalcular; o cronômetro não foi percorrido até o fim.
 
 ## O que foi implementado
 
@@ -45,8 +49,9 @@ Resumo: 49 passou ou existente, 3 com ressalva (A29 e A38 não executados; A30 a
 - Sem hora no Log, só se compara por dia: lançamentos do mesmo dia ficam fora, salvo vínculo manual.
 - Tabela de adequação por matéria (`HIPOTESES_DE_ADEQUACAO`) é fixa no código e não editável na tela.
 - Sem vínculo de material a método e sem modelos de prompt externo opcionais (seção 12 do pedido): não feitos.
-- Telas novas sem verificação visual (ver A38).
-- Os scripts de auditoria que dependem do backup real não foram rodados; só o sintético.
+- Verificação visual feita só por medidas de layout e contraste, sem inspeção humana de capturas.
+- No Hoje, a linha "Plano de recuperação" e o bloco "Como estudar" aparecem juntos e repetem a ideia; vale enxugar depois.
+- Os scripts de auditoria que dependem do backup real não foram rodados; só o sintético (15 PASS, 0 FAIL; os testes que precisam do backup foram pulados).
 
 ## Guia curto de uso
 
