@@ -11,6 +11,7 @@ import { assuntosDoEstado } from '../dominio/dominioAssunto'
 import { adicionarNaRevisao, estaNaRevisao } from '../dominio/revisao'
 import { infoDaCausa, tagsDe } from '../dominio/causasErros'
 import { protocoloPorId } from '../dominio/aprendizado/protocolos'
+import { encerrarAgora } from '../dominio/aprendizado/intervencoes'
 
 const PRIORIDADE: Record<Prioridade, { texto: string; classe: string }> = {
   alta: { texto: 'Prioridade alta', classe: 'alerta' },
@@ -273,7 +274,8 @@ const taxaTxt = (r?: { ineditas: number; acertos: number }) => (r && r.ineditas 
 
 /** Histórico das tentativas de método: o que foi feito, quanto tempo e o que mudou (em pontos percentuais de acerto, não pontos de nota). */
 function TentativasDeMetodo() {
-  const { estado } = useEstado()
+  const { estado, atualizar } = useEstado()
+  const hoje = hojeDoApp()
   const lista = [...(estado.intervencoes ?? [])].sort((a, b) => b.inicio.localeCompare(a.inicio))
   if (!lista.length) return null
   const nomes = new Map(estado.materias.map((m) => [m.id, m.nome]))
@@ -296,6 +298,15 @@ function TentativasDeMetodo() {
                 {r?.razao && ` ${r.razao}`}
                 {iv.retencaoEm && !r?.retencao && ` Retenção prevista em ${dataCurta(iv.retencaoEm)}.`}
               </span>
+              {(iv.status === 'em-andamento' || iv.status === 'planejada') && (
+                <>
+                  {' '}
+                  <button type="button" className="link-discreto" onClick={() => atualizar((e) => encerrarAgora(e, iv.id, hoje))}>
+                    Encerrar tentativa
+                  </button>
+                  <span className="discreto"> (as questões inéditas depois do último dia de estudo medem o resultado)</span>
+                </>
+              )}
             </li>
           )
         })}

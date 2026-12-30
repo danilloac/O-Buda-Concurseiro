@@ -20,6 +20,7 @@ import {
 } from './eficacia'
 import {
   eficaciaPorProtocolo,
+  encerrarAgora,
   encerrarIntervencao,
   iniciarIntervencao,
   ligarSessoes,
@@ -442,5 +443,26 @@ describe('A30: questão anulada conta uma vez na incidência e não vira efeito 
     const dpq = provaParaDpq(ed, p, 'todos')
     expect(dpq.classificadas).toBe(10)
     expect(escalaDaProva(p)).toBe(1)
+  })
+})
+
+describe('encerrar à mão', () => {
+  it('fecha no dia da última sessão ligada, deixa o pós medir depois e é idempotente', () => {
+    const { e: e0, id, log } = base()
+    let e: EstadoApp = { ...e0, log: [log('Assunto Alfa', '2027-01-05', 20, 10), log('Assunto Alfa', '2027-01-12', 20, 15)], sessoes: [sessao('s1', id, 20)] }
+    e = iniciarIntervencao(e, { materiaId: id, n: 1, protocoloPlanejadoId: 'video+questoes', sinal: 'nao-dominado', inicio: '2027-01-10', minutosPlanejados: 120 })
+    e = recalcularEvidencias(e, HOJE)
+    expect(e.intervencoes![0].status).toBe('em-andamento')
+    const f = recalcularEvidencias(encerrarAgora(e, e.intervencoes![0].id, HOJE), HOJE)
+    expect(f.intervencoes![0].status).toBe('concluida')
+    expect(f.intervencoes![0].fim).toBe('2027-01-10')
+    expect(f.intervencoes![0].resultado!.deltaPp).toBe(25)
+    expect(encerrarAgora(f, f.intervencoes![0].id, HOJE)).toBe(f)
+  })
+  it('sem sessão ligada fica interrompida, nunca fracasso', () => {
+    const { e: e0, id } = base()
+    let e = iniciarIntervencao({ ...e0, sessoes: [] }, { materiaId: id, n: 1, protocoloPlanejadoId: 'video+questoes', sinal: 'nao-dominado', inicio: '2027-01-10' })
+    e = encerrarAgora(e, e.intervencoes![0].id, HOJE)
+    expect(e.intervencoes![0].status).toBe('interrompida')
   })
 })

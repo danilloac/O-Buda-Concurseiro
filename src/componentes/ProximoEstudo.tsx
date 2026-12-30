@@ -32,7 +32,7 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { adiarRecuperacao, chavePlano, comRetornoDoPlano, topicoDoPlano, etapaDoPlano, iniciarRecuperacao, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
+import { adiarRecuperacao, chavePlano, comRetornoDoPlano, topicoDoPlano, iniciarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import {
   comAlternativa,
@@ -333,19 +333,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         {planoDoItem && (
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
             Plano de recuperação:{' '}
-            {(() => {
-              const et = etapaDoPlano(planoDoItem, minutosDaEtapa(x), minutosFeitosDoPlano(estado, planoDoItem))
-              return et ? (
-                <>
-                  <b>{et.titulo}</b>, {et.hoje} min{et.continua ? ' (o resto fica para a próxima vez)' : ''}
-                  {et.depois ? `, depois ${et.depois.toLowerCase()}` : ''}. Registre com o tópico <b>{topicoPlano}</b>.
-                </>
-              ) : (
-                <>
-                  <b>{planoDoItem.atividades[0].titulo}</b>. Registre com o tópico <b>{topicoPlano}</b>.
-                </>
-              )
-            })()}
+            Registre com o tópico <b>{topicoPlano}</b>.
             {planoDoItem.causa === null ? <span className="provisorio"> · causa não informada</span> : planoDoItem.causaProvavel ? <span className="provisorio"> · causa provável</span> : null}{' '}
             <Link to="/recuperacao">ver plano</Link>
             {!planoDoItem.progresso && (

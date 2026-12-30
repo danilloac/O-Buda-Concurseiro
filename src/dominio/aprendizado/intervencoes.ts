@@ -117,6 +117,18 @@ export function encerrarIntervencao(e: EstadoApp, id: string, status: Exclude<St
   return trocar(e, id, (i) => (i.status === status && i.fim ? i : { ...i, status, fim: i.fim ?? hoje }))
 }
 
+/**
+ * Encerra à mão uma tentativa em andamento. O fim é o dia da última sessão ligada (só questões feitas depois dele medem o pós);
+ * sem nenhuma sessão ligada a tentativa fica "interrompida" e não vira fracasso do método.
+ */
+export function encerrarAgora(e: EstadoApp, id: string, hoje: string): EstadoApp {
+  const iv = (e.intervencoes ?? []).find((i) => i.id === id)
+  if (!iv || (iv.status !== 'em-andamento' && iv.status !== 'planejada')) return e
+  const ids = new Set(iv.sessaoIds)
+  const ult = (e.sessoes ?? []).filter((s) => ids.has(s.id)).map((s) => s.data).sort().pop()
+  return encerrarIntervencao(e, id, ult ? 'concluida' : 'interrompida', ult ?? hoje)
+}
+
 /** A pessoa fez outro protocolo: o resultado passa a ser do que foi feito, e o original e o motivo ficam guardados (uma vez só). */
 export function trocarProtocolo(e: EstadoApp, id: string, novoProtocoloId: string, justificativa: string): EstadoApp {
   return trocar(e, id, (i) => {

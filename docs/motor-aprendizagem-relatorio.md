@@ -34,7 +34,13 @@ Resumo: os 52 cenários passaram (A27 está no bloco "A25 a A28" e A38 foi verif
 
 ### Fluxo completo no navegador (dados fictícios)
 
-Perfil neutro, Exemplo aplicado só por ação explícita e com prévia; Hoje mostra "Como estudar" com "Por quê" e detalhes; "Mudar método" trocou o protocolo sem alterar o perfil; "Começar" criou a tentativa com protocolo planejado diferente do executado; registro de 85 min e de 15/20 em questões inéditas no dia seguinte (relógio do navegador fixado em 30/12): tentativa concluída, +40 pp (35% para 75%), "melhorou, ainda abaixo da meta", retenção prevista em 5/1; Recuperação ("Tentativas de método") e Eficácia (1 tentativa válida, sem ranking, evidência provisória, +28 pp/h) mostram o mesmo. Limite: a sessão de 85 min e a linha do Log do pós foram gravadas direto no armazenamento do navegador e o app foi acionado por um registro de estudo real para recalcular; o cronômetro não foi percorrido até o fim.
+Perfil neutro, Exemplo aplicado só por ação explícita e com prévia; Hoje mostra "Como estudar" com "Por quê" e detalhes; "Mudar método" trocou o protocolo sem alterar o perfil; "Começar" criou a tentativa com protocolo planejado diferente do executado; registro de 85 min e de 15/20 em questões inéditas no dia seguinte (relógio do navegador fixado em 30/12): tentativa concluída, +40 pp (35% para 75%), "melhorou, ainda abaixo da meta", retenção prevista em 5/1; Recuperação ("Tentativas de método") e Eficácia (1 tentativa válida, sem ranking, evidência provisória, +28 pp/h) mostram o mesmo. 
+
+Percurso pelo cronômetro real, com relógio simulado do navegador: "Começar com este método" abre o Modo foco; Iniciar, 10 min simulados, Concluir e "Salvar 10 min" geraram a sessão, ligada sozinha à tentativa (mesma matéria e assunto). Como o protocolo prevê mais tempo (122 min), a tentativa segue "em andamento" até a pessoa tocar em "Encerrar tentativa" em Recuperação (novo botão; o fim é o dia da última sessão). Só então as questões inéditas de dias seguintes (aqui, 15/20 gravadas no armazenamento do navegador, no dia 30/12) medem o pós: +40 pp, "melhorou", retenção em 5/1, igual em Recuperação e Eficácia. O Log do pós foi a única parte gravada fora da interface.
+
+### Backup real (cópia local, fora do repositório)
+
+Migração: 3 planos preservados (298 linhas de Log, 11 sessões, 3 provas, 13 revisões e 2 recuperações no plano ativo; os outros dois também idênticos), perfil neutro criado uma vez, sem preset, sem tentativas nem avaliações, ida e volta idêntica; restaurar um backup sem perfil mantém o perfil atual. Scripts de auditoria com o backup: 27 PASS, 16 PASS e 9 PASS, 0 FAIL. O arquivo não entrou no repositório, no PR nem em arquivos do projeto.
 
 ## O que foi implementado
 
@@ -50,7 +56,7 @@ Perfil neutro, Exemplo aplicado só por ação explícita e com prévia; Hoje mo
 - Tabela de adequação por matéria (`HIPOTESES_DE_ADEQUACAO`) é fixa no código e não editável na tela.
 - Sem vínculo de material a método e sem modelos de prompt externo opcionais (seção 12 do pedido): não feitos.
 - Verificação visual feita só por medidas de layout e contraste, sem inspeção humana de capturas.
-- No Hoje, a linha "Plano de recuperação" e o bloco "Como estudar" aparecem juntos e repetem a ideia; vale enxugar depois.
+- Tentativas de protocolos longos só se fecham sozinhas ao somar o tempo previsto; antes disso, "Encerrar tentativa" em Recuperação.
 - Os scripts de auditoria que dependem do backup real não foram rodados; só o sintético (15 PASS, 0 FAIL; os testes que precisam do backup foram pulados).
 
 ## Guia curto de uso
