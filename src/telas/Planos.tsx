@@ -221,17 +221,21 @@ const OPCOES_HISTORICO: { valor: UsoHistorico; titulo: string; texto: string }[]
   },
 ]
 
+const SEM_DADOS = '__sem_dados__'
+
 function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: boolean) => void }) {
   const { cofre, atualizarCofre } = useEstado()
   const planos = todosOsPlanos(cofre)
   const [nome, setNome] = useState('')
-  const [origemId, setOrigemId] = useState(cofre.atual.planoId ?? '')
+  const [origemId, setOrigemId] = useState(SEM_DADOS)
   const [copiarMaterias, setCopiarMaterias] = useState(false)
   const [copiarParametros, setCopiarParametros] = useState(true)
   const [deixarEmEspera, setDeixarEmEspera] = useState(false)
-  const origem = planos.find((p) => p.planoId === origemId) ?? cofre.atual
+  const semDados = origemId === SEM_DADOS
+  // Sem aproveitar dados: o plano nasce a partir de um estado vazio, sem nada de outro plano.
+  const origem = semDados ? estadoInicial() : (planos.find((p) => p.planoId === origemId) ?? cofre.atual)
   const base = baseHistorica(origem)
-  const temHistorico = base.length > 0
+  const temHistorico = !semDados && base.length > 0
   const [historico, setHistorico] = useState<UsoHistorico>(temHistorico ? 'balancear' : 'nao')
   const resolvidas = base.reduce((s, b) => s + b.resolvidas, 0)
   const acertos = base.reduce((s, b) => s + b.acertos, 0)
@@ -243,7 +247,7 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
   )
 
   const criar = () => {
-    const novo = planoNovo(origem, { nome, origemId, copiarMaterias, copiarParametros, historico: temHistorico ? historico : 'nao' }, hojeDoApp(), estadoInicial().parametros)
+    const novo = planoNovo(origem, { nome, origemId, copiarMaterias: !semDados && copiarMaterias, copiarParametros: !semDados && copiarParametros, historico: temHistorico ? historico : 'nao' }, hojeDoApp(), estadoInicial().parametros)
     if (deixarEmEspera) {
       // Entra guardado: o plano ativo continua o mesmo e o novo não se mistura com nada.
       atualizarCofre((c) => ({ ...c, outros: [...c.outros, { ...novo, emEspera: true }] }))
@@ -261,10 +265,11 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
         <span>Nome do concurso ou edital</span>
         <input autoFocus value={nome} onChange={(ev) => setNome(ev.target.value)} placeholder="Ex.: TRF 3 – Analista de TI" />
       </label>
-      {planos.length > 1 && (
+      {(
         <label className="campo">
           <span>Aproveitar dados de</span>
           <select value={origemId} onChange={(ev) => setOrigemId(ev.target.value)}>
+            <option value={SEM_DADOS}>Não aproveitar dados</option>
             {planos.map((p) => (
               <option key={p.planoId} value={p.planoId}>
                 {p.parametros.concurso}
@@ -273,6 +278,9 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
           </select>
         </label>
       )}
+      {semDados ? (
+        <p className="discreto cfg-nota">O plano nasce vazio: sem edital, matérias, registros, erros, revisões, provas nem fontes de outro plano. Os outros planos não mudam.</p>
+      ) : (<>
       <div className="checks">
         {caixa(copiarParametros, () => setCopiarParametros((v) => !v), 'Mesmas horas por dia e divisão do tempo')}
         {caixa(copiarMaterias, () => setCopiarMaterias((v) => !v), `Copiar as ${origem.materias.length} matérias de “${origem.parametros.concurso}”`)}
@@ -303,6 +311,7 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
           <p className="discreto cfg-nota">Ainda não há questões registradas para aproveitar. As matérias começam como Facilidade até ter questões.</p>
         )}
       </div>
+      </>)}
 
       <div className="checks">
         {caixa(deixarEmEspera, () => setDeixarEmEspera((v) => !v), 'Deixar em espera (não vira o plano ativo)')}
