@@ -142,6 +142,8 @@ export interface ComplementoTec {
   status: 'aplicado' | 'bloqueado'
   motivo: string
   materiaId?: string
+  /** Estrato ou prova: questões por matéria (nome da matéria) lidas da árvore de assuntos do recorte. */
+  porMateria?: Record<string, number>
 }
 
 export type FonteDpq = 'provas' | 'arvores' | 'automatico' | 'comparar'

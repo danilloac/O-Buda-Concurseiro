@@ -29,5 +29,7 @@ Evolução de `docs/fontes-estatisticas.md`. Tudo local: sem API de IA, sem scra
 ## Limites
 - Não medimos ainda a perda real: o app só mede quando há ao menos 4 provas individuais com data. Nenhum percentual de perda foi afirmado.
 - A DPQ por árvore não foi validada contra provas reais do Danillo neste ambiente.
-- Complemento por estrato e por prova valida totais, mas a matriz parcial só usa os de matéria.
+- Complementos por estrato e por prova entram em "Recortes do lote"; o restante do lote só é derivado quando os estratos são disjuntos e a soma fecha com a marginal.
+- Importação de vários anos: `=== 2023 ===` + marcas "Matéria e Assunto" / "Concursos e Provas" (`dividirParesEmBlocos`).
+- Medição com dados reais: `docs/medicao-provas-arvores.md`.
 - Tendência com ajuste além da recência continua não calibrada.

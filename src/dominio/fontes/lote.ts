@@ -77,3 +77,45 @@ export function serieDoPlano(f: EstadoFontes, p: PedidoDeFiltros, hoje: string):
   const serie = novaSerie(nomeSerie, { ...filtrosVazios(), bancas: p.banca.trim() ? [p.banca.trim()] : [], orgaos: p.orgaos, cargos: p.cargos, area: p.area.trim(), anuladas: 'incluidas', amostragem: 'sem-corte' }, hoje)
   return { fontes: { ...f, series: [...f.series, serie] }, serie }
 }
+
+// ---------------------------------------------------------------- vários anos pareados de uma vez
+
+export interface AnoPareado {
+  rotulo: string
+  inicio: string
+  fim: string
+  assuntos: string
+  provas: string
+  avisos: string[]
+}
+
+const MARCA_ASSUNTOS = /^\s*(?:={2,}|#{1,4}|-{3,}|\*{2,})?\s*mat[eé]ria\s+e\s+assuntos?\s*(?:={2,}|\*{2,}|-{3,})?\s*:?\s*$/i
+const MARCA_PROVAS = /^\s*(?:={2,}|#{1,4}|-{3,}|\*{2,})?\s*concursos?\s+e\s+provas?\s*(?:={2,}|\*{2,}|-{3,})?\s*:?\s*$/i
+
+/**
+ * Divide uma colagem de vários anos em pares. Cada ano começa em "=== 2023 ===" e traz as duas árvores separadas pelas linhas
+ * "Matéria e Assunto" e "Concursos e Provas" (com marca: ===, #, --- ou **). Sem marcas, o bloco inteiro vale como árvore de
+ * assuntos (modalidade antiga) e o par fica incompleto. Anos nunca se misturam.
+ */
+export function dividirParesEmBlocos(texto: string): AnoPareado[] {
+  return dividirEmBlocos(texto).map((b) => {
+    const avisos: string[] = []
+    const lados: Record<'assuntos' | 'provas', string[]> = { assuntos: [], provas: [] }
+    let atual: 'assuntos' | 'provas' | null = null
+    let marcas = 0
+    for (const l of b.texto.split('\n')) {
+      if (MARCA_ASSUNTOS.test(l)) {
+        atual = 'assuntos'
+        marcas++
+      } else if (MARCA_PROVAS.test(l)) {
+        atual = 'provas'
+        marcas++
+      } else if (atual) lados[atual].push(l)
+      else lados.assuntos.push(l)
+    }
+    if (!marcas) avisos.push('Sem as marcas "Matéria e Assunto" e "Concursos e Provas": li tudo como árvore de assuntos.')
+    else if (!lados.provas.join('').trim()) avisos.push('Faltou a árvore Concursos e Provas deste ano: o par fica incompleto.')
+    else if (!lados.assuntos.join('').trim()) avisos.push('Faltou a árvore Matéria e Assunto deste ano: o par fica incompleto.')
+    return { rotulo: b.rotulo, inicio: b.inicio, fim: b.fim, assuntos: lados.assuntos.join('\n').trim(), provas: lados.provas.join('\n').trim(), avisos }
+  })
+}
