@@ -57,6 +57,7 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 - Planejar coleta virou assistente em 4 passos (mesmos campos e validação; só a apresentação mudou).
 - Limitação: multi-concurso só gera aviso por heurística ("A e B" no nome); não separa contextos.
 - Pesos e limites do modelo (alfa, credibilidade, semelhança) não foram validados com dados reais; o modelo C segue experimental.
+- Correção de medição: o analisador de argumentos de `verificar-layout.mjs` cortava `--rotas` no segundo `=`, então `/fontes?aba=x` media a Visão geral. Corrigido; as sete abas foram medidas de novo (320 e 1280 px, fonte 200%) e a varredura achou e corrigiu a receita do filtro estourando a largura na aba Tarefas.
 - `prettier --check` já falhava em arquivos do repositório antes do redesign (não usado como critério).
 - Comandos de layout acima de ~2 min são interrompidos no ambiente; a varredura roda em lotes.
 
@@ -65,12 +66,12 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 |---|---|---|
 | UX-01 | atendido | `visaoGeral.test.ts`; layout estado `vazio` |
 | UX-02 | parcial | origem dos campos do alvo mostrada (#193); sugestão de campos ambíguos é a já existente; sem teste de ponta a ponta |
-| UX-03 | parcial | só aviso por heurística para nome que junta dois concursos |
+| UX-03 | atendido | `contexto.test.ts` e `ContextoDaColeta`: com vários planos a Central diz de qual concurso são as fontes, mostra banca, órgão e cargo de cada plano e que nada é misturado; cada plano tem as suas fontes e os seus rascunhos (chave por plano). Estudar vários concursos juntos só afeta o ciclo |
 | UX-04 | atendido | importação única não exige plano (`importacaoUnica.test.ts`) |
-| UX-05 | parcial | aba Importar fica montada e filtros persistem na sessão; recarregar a página perde o texto colado |
+| UX-05 | parcial | `rascunhoPersistente.test.ts`: alvo, opções, passo, resposta da IA e texto colado sobrevivem a recarregar e fechar (localStorage, por plano, fora do backup). Não persistem de propósito as confirmações marcadas. Os textareas dos fluxos antigos em "Importações avançadas" continuam sem rascunho |
 | UX-06 | atendido | `qualidadeAcoes.test.ts` distingue sem lote, esforço Básico, sem complemento |
-| UX-07 | parcial | layout medido 320/412/1280 e fonte 200%; auditoria de teclado e do tema escuro não feita |
-| UX-08 | parcial | nenhum código de estudo/Log alterado; sem teste dedicado |
+| UX-07 | atendido | `verificar:layout --a11y` (claro e escuro, 412 e 1280 px, abas da Central): contraste mínimo 4,5:1, nome acessível, Tab por todos os controles com foco visível e sem prender o foco: 0 problemas depois das correções (campo de data sem foco visível e abas sem semântica certa). A varredura foi provada com um defeito injetado. Não substitui teste com leitor de tela |
+| UX-08 | atendido | `candidato.test.ts`: ativar altera só `fontes`; Log, sessões, edital e provas ficam idênticos |
 | PLN-01 | atendido | `planejarFontes.test.ts` ("só metadados públicos") |
 | PLN-02 | atendido | `planejarFontes.test.ts` (guardar coleta não altera incidência) |
 | PLN-03 | atendido | `planejarFontes.test.ts` (JSON inválido, URL, verificada sem URL) |
@@ -97,16 +98,16 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 | VAL-01 | atendido | `universos.test.ts` (poucos casos = inconclusivo) |
 | VAL-02 | atendido | `universos.test.ts`, `pareadas.test.ts` (só dados anteriores) |
 | ACT-01 | atendido | `candidato.test.ts` (nada é gravado), `planejarFontes.test.ts` |
-| ACT-02 | parcial | `gravarUniversos` testado; sem teste de que o Log permanece intacto |
-| ACT-03 | parcial | prévia falha sem lançar e sem gravar; ativação é uma única atualização de estado, sem teste de falha |
+| ACT-02 | atendido | `candidato.test.ts`: ativar altera só `fontes`; o anterior fica guardado para desfazer |
+| ACT-03 | atendido | `candidato.test.ts`: `aplicarAtivacao` devolve o motivo e nada para gravar quando não há evidência ou a conta quebra; a tela só grava se o resultado for ok |
 | ACT-04 | atendido | `candidato.test.ts`: `mapaDoEstado` (base de Pontos da Prova e da Central) muda o esperado por tópico com o modelo e não muda questões nem pontos por matéria. A tela em si não foi aberta no navegador |
 | REG-01 | atendido | backup real (29/12, três planos: 239, 323 e 277 assuntos), cópia local fora do repositório: antes (commit anterior ao #192) e depois geram JSON byte a byte idêntico (SHA-256 igual) para `assuntosDoPlano`, `mapaDoEstado`, `estruturaDaProva` e `comIncidenciaVigente`. Não reproduzível no repositório por não haver dados reais nele |
 | REG-02 | atendido | nenhum campo novo; `pareadas.test.ts` P34/P35 |
-| REG-03 | parcial | rascunho nasce do valor salvo e não grava sem confirmação; sem teste |
+| REG-03 | atendido | `candidato.test.ts`: força máxima, amostra mínima, similaridade e modelo escolhidos chegam intactos à configuração gravada; a tela nasce do valor salvo e só grava após confirmar. Modos de fonte e esforço não foram tocados |
 | REG-04 | parcial | rota `/fontes` e importadores antigos mantidos em "Importações avançadas"; sem teste de links |
 | REG-05 | parcial | importador de provas não foi tocado; sem caso novo |
 | REG-06 | parcial | duas decisões em controles separados; sem teste de que uma não mexe na outra além de P25 |
-| REG-07 | parcial | `candidato.test.ts`: excluir as fontes de uma série recalcula a incidência e preserva séries e demais fontes; a interface já pede confirmação antes de excluir. Substituição de fonte e edição de mapeamento não ganharam teste novo |
+| REG-07 | atendido | `candidato.test.ts`: excluir fonte, reimportar com conteúdo diferente (substitui sem duplicar, anterior rastreável) e editar vínculo de nó (reversível) recalculam a incidência sem mexer nas outras fontes. A confirmação de excluir já existe na interface |
 
 Metas de UX: pendência com botão (qualidade, tarefas): atendido; importar da visão geral ou da biblioteca sem passar pelo planejamento: atendido; vários anos por confirmação de lote: atendido; caminho principal sem opções avançadas: atendido; botão desabilitado sem explicação: atendido nas telas novas, não auditado nas antigas.
 Tela 2 (planejar em 4 passos): atendido: alvo, estratégia (com os anos das janelas calculados), pedido (com "Já tenho a resposta") e conferir/criar plano; rascunho (alvo, opções, passo, resposta) lembrado na sessão; layout medido nos 4 passos. Limites: multi-concurso é só aviso por heurística e não há teste de interface automatizado dos passos.

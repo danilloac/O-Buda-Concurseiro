@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { aplicarImportacao, reconhecerColagem, simularImportacao, tipoDoAno, type ReciboDoAno } from '../dominio/fontes/importacaoUnica'
 import type { EstadoFontes, SerieEstatistica } from '../dominio/fontes/tipos'
 import type { AbaFontes } from '../dominio/fontes/visaoGeral'
+import { useEstado } from '../dados/Estado'
 import { useLembrado } from './lembrarDaTela'
 
 const TIPOS = { par: 'As duas árvores (Matéria e Assunto e Concursos e Provas)', 'so-assuntos': 'Só a árvore Matéria e Assunto', 'so-provas': 'Só a árvore Concursos e Provas', vazio: 'Nada reconhecido' } as const
@@ -13,7 +14,8 @@ const ESTADOS = { novo: 'Entra como novo', atualizado: 'Substitui a versão ante
  * Nada é gravado antes de você confirmar; o mesmo caderno e a árvore completa só valem se você marcar. Ao final, um recibo.
  */
 export function ImportarFonteUnica({ fontes, gravar, hoje, serie, ir }: { fontes: EstadoFontes; gravar: (f: EstadoFontes) => void; hoje: string; serie: SerieEstatistica | null; ir: (aba: AbaFontes, ancora?: string) => void }) {
-  const [texto, setTexto] = useLembrado<string>('fontes:importar:texto', '')
+  const { estado } = useEstado()
+  const [texto, setTexto] = useLembrado<string>(`${estado.planoId}:fontes:importar:texto`, '', undefined, true)
   const [anos, setAnos] = useState<Record<string, string>>({})
   const [mesmo, setMesmo] = useState<Set<string>>(new Set())
   const [completa, setCompleta] = useState<Set<string>>(new Set())

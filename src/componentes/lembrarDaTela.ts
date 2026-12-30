@@ -6,9 +6,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  */
 const PREFIXO = 'buda:tela:'
 
-export function lerLembrado<T>(chave: string, inicial: T, valido?: (v: unknown) => v is T): T {
+/** Rascunho que precisa sobreviver a recarregar e a fechar o app: localStorage, só neste aparelho (não entra no backup nem na nuvem). */
+const armazem = (persistente?: boolean) => (persistente ? localStorage : sessionStorage)
+
+export function lerLembrado<T>(chave: string, inicial: T, valido?: (v: unknown) => v is T, persistente?: boolean): T {
   try {
-    const bruto = sessionStorage.getItem(PREFIXO + chave)
+    const bruto = armazem(persistente).getItem(PREFIXO + chave)
     if (bruto == null) return inicial
     const v: unknown = JSON.parse(bruto)
     if (valido ? valido(v) : typeof v === typeof inicial) return v as T
@@ -18,22 +21,22 @@ export function lerLembrado<T>(chave: string, inicial: T, valido?: (v: unknown) 
   return inicial
 }
 
-export function gravarLembrado(chave: string, valor: unknown, inicial: unknown): void {
+export function gravarLembrado(chave: string, valor: unknown, inicial: unknown, persistente?: boolean): void {
   try {
-    if (JSON.stringify(valor) === JSON.stringify(inicial)) sessionStorage.removeItem(PREFIXO + chave)
-    else sessionStorage.setItem(PREFIXO + chave, JSON.stringify(valor))
+    if (JSON.stringify(valor) === JSON.stringify(inicial)) armazem(persistente).removeItem(PREFIXO + chave)
+    else armazem(persistente).setItem(PREFIXO + chave, JSON.stringify(valor))
   } catch {
     /* ignora */
   }
 }
 
 /** Como useState, mas o valor volta ao reabrir a tela na mesma sessão. `valido` barra valor que não existe mais. */
-export function useLembrado<T>(chave: string, inicial: T, valido?: (v: unknown) => v is T): [T, (v: T) => void] {
-  const [valor, setValor] = useState<T>(() => lerLembrado(chave, inicial, valido))
+export function useLembrado<T>(chave: string, inicial: T, valido?: (v: unknown) => v is T, persistente?: boolean): [T, (v: T) => void] {
+  const [valor, setValor] = useState<T>(() => lerLembrado(chave, inicial, valido, persistente))
   const ini = useRef(inicial)
   useEffect(() => {
-    gravarLembrado(chave, valor, ini.current)
-  }, [chave, valor])
+    gravarLembrado(chave, valor, ini.current, persistente)
+  }, [chave, valor, persistente])
   const mudar = useCallback((v: T) => setValor(v), [])
   return [valor, mudar]
 }

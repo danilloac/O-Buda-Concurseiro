@@ -3,7 +3,8 @@ import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { backtestUniversos, dadosDoEstado } from '../dominio/fontes/backtestUniversos'
 import { fontesVazias } from '../dominio/fontes/serie'
-import { CATEGORIAS_SIMILARIDADE, configPadrao, desfazerUniversos, gravarUniversos, previsaoDosUniversos, questoesEsperadas, type CategoriaSimilaridade, type ConfigUniversos, type ModeloPrevisao } from '../dominio/fontes/universos'
+import { CATEGORIAS_SIMILARIDADE, configPadrao, desfazerUniversos, previsaoDosUniversos, questoesEsperadas, type CategoriaSimilaridade, type ConfigUniversos, type ModeloPrevisao } from '../dominio/fontes/universos'
+import { aplicarAtivacao } from '../dominio/fontes/candidato'
 import { PreviaDoCandidato } from './PreviaDoCandidato'
 import { estruturaDaProva } from '../dominio/notaSimulada'
 
@@ -16,7 +17,7 @@ const NOMES: Record<ModeloPrevisao, string> = { A: 'A. Histórico do seu alvo', 
  * Desligado por padrão: nada muda no seu plano até você confirmar. A tendência da banca nunca muda quantas questões a matéria tem.
  */
 export function UniversosEstatisticos() {
-  const { estado, atualizar } = useEstado()
+  const { estado, atualizar, lerEstado } = useEstado()
   const hoje = hojeDoApp()
   const fontes = estado.fontes ?? fontesVazias()
   const salvo = fontes.universos
@@ -29,8 +30,10 @@ export function UniversosEstatisticos() {
   const bt = useMemo(() => backtestUniversos(dadosDoEstado(rascunho, cfg, hoje)), [estado, cfg, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
   const alternar = (k: 'u2SerieIds' | 'u3SerieIds', id: string) => setCfg((c) => ({ ...c, [k]: c[k].includes(id) ? c[k].filter((x) => x !== id) : [...c[k], id] }))
   const gravar = (ativo: boolean) => {
-    atualizar((e) => ({ ...e, fontes: gravarUniversos(e.fontes ?? fontesVazias(), { ativo, modelo: cfg.modelo, u2SerieIds: cfg.u2SerieIds, u3SerieIds: cfg.u3SerieIds, similaridade: cfg.similaridade, alfaMax: cfg.alfaMax, credMax: cfg.credMax, amostraMinima: cfg.amostraMinima }, hoje) }))
+    const r = aplicarAtivacao(lerEstado(), cfg, ativo, hoje)
     setConfirmando(false)
+    if (!r.ok) { setMsg(r.erro); return } // nada é gravado: o cálculo anterior continua valendo
+    atualizar((e) => ({ ...e, fontes: r.fontes }))
     setMsg(ativo ? 'Novo cálculo ligado. As notas e os rankings de antes podem não ser comparáveis com os de agora.' : 'Novo cálculo desligado: volta o modo anterior. Nenhuma fonte foi apagada.')
   }
   const linhas = useMemo(() => {
@@ -119,7 +122,7 @@ export function UniversosEstatisticos() {
         {salvo?.anterior && !confirmando && <button className="botao secundario" onClick={() => { atualizar((e) => ({ ...e, fontes: desfazerUniversos(e.fontes ?? fontesVazias()) })); setCfg(configPadrao(hoje)); setMsg('Última mudança desfeita.') }}>Desfazer a última mudança</button>}
       </div>
       {!temEvidencia && <p className="aviso">Para ligar, escolha ao menos uma série do perfil histórico com árvores ligadas ao seu edital. Sem isso nada é calculado e a incidência que você tem hoje continua valendo.</p>}
-      {msg && <p className="aviso-ok" aria-live="polite">{msg}</p>}
+      {msg && <p className={/^(Não consegui|Nenhuma)/.test(msg) ? 'erro' : 'aviso-ok'} role="status" aria-live="polite">{msg}</p>}
     </section>
   )
 }
