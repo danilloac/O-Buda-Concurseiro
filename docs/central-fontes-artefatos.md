@@ -112,3 +112,10 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 
 Metas de UX: pendência com botão (qualidade, tarefas): atendido; importar da visão geral ou da biblioteca sem passar pelo planejamento: atendido; vários anos por confirmação de lote: atendido; caminho principal sem opções avançadas: atendido; botão desabilitado sem explicação: atendido nas telas novas, não auditado nas antigas.
 Tela 2 (planejar em 4 passos): atendido: alvo, estratégia (com os anos das janelas calculados), pedido (com "Já tenho a resposta") e conferir/criar plano; rascunho (alvo, opções, passo, resposta) lembrado na sessão; layout medido nos 4 passos. Limites: multi-concurso é só aviso por heurística e não há teste de interface automatizado dos passos.
+
+## Planejar coleta com ajuda (passos 1 a 4)
+
+- Passo 1: campos no estilo do app, preenchidos com o cadastro; vazio mostra ajuda (o que é, exemplo, onde achar no edital) e sugestões de órgão/cargo (sigla de tribunal como TJPB, TRF 4, TRE-PB, só sugestão). Órgão, cargo e área gravam no plano ao sair do campo (mesmo valor do quadro "Para qual concurso você está coletando"); com "Dar mais peso às provas parecidas" ligado não grava aqui, para não mudar a previsão.
+- Edital por IA: o pedido passa a pedir `orgao` e `area` (opcionais); ao salvar o edital, só o que estava vazio é preenchido (`preencherAlvoSeVazio`).
+- Passo 2: cada opção explica o que faz de verdade (só entram no pedido à IA e na janela de anos); vazio em "Limite de provas" = sem limite no pedido.
+- Passos 3 e 4: ajuda curta, campos `.campo` e espaço entre botões. Nenhuma conta nem validação mudou.

@@ -60,7 +60,7 @@ export function alvoSugerido(e: Partial<EstadoApp>, hoje: string): AlvoDoPlaneja
   const a = alvoDoPlano(e, hoje)
   const banca = (e.provas?.[0]?.banca || a.banca || '').trim()
   // Órgão e cargo: o critério do plano (único lugar quando ele existe); sem critério, o que foi informado na Central. Só apresentação.
-  return { concurso: e.parametros?.concurso ?? '', orgao: e.criterioProvas?.alvo.orgao || a.orgao || e.fontes?.alvoManual?.orgao || '', banca: banca || null, cargo: e.criterioProvas?.alvo.cargo || a.cargo || e.fontes?.alvoManual?.cargo || '', area: '', dataCorte: hoje }
+  return { concurso: e.parametros?.concurso ?? '', orgao: e.criterioProvas?.alvo.orgao || a.orgao || e.fontes?.alvoManual?.orgao || '', banca: banca || null, cargo: e.criterioProvas?.alvo.cargo || a.cargo || e.fontes?.alvoManual?.cargo || '', area: e.fontes?.alvoManual?.area ?? '', dataCorte: hoje }
 }
 
 /** O que já existe, só com metadados públicos das provas e dos filtros. Nunca inclui logs, acertos ou dados de conta. */

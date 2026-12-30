@@ -37,6 +37,7 @@ REGRAS DO JSON
 - "questoes": nº de questões da matéria na prova objetiva; null se o edital só dá o total do bloco ou não diz. Se der o número, ele deve constar no edital; na dúvida, use null (o app prevê pelas provas e marca como previsão).
 - "regras.blocos[].questoes": total oficial do bloco, só se constar no edital; senão null.
 - "peso": peso de cada questão da matéria (1, 2…). Sem peso no edital, use 1.
+- "orgao" (quem abre o concurso), "banca" (quem aplica a prova), "cargo" e "area" (área ou especialidade do cargo): só o que o edital diz; o que não constar vai como "". Não invente.
 - "dataProva": AAAA-MM-DD, ou "" se ainda não tem data.
 - "provas[].data": AAAA-MM-DD (ou só AAAA se for o que a prova diz); "totalQuestoes" e "anuladas": números, ou null/0 se não achar.
 - "regras.formula": "blocos" quando a nota é a média ponderada das notas de cada bloco (comum na FCC); "pontos" quando é a soma de acertos × peso (Cebraspe, FGV, Vunesp…).
@@ -51,7 +52,9 @@ Responda SOMENTE com o JSON abaixo, preenchido, dentro de um bloco \`\`\`json. S
 {
   "concurso": "TRT 4 – Analista Judiciário – Tecnologia da Informação",
   "banca": "FCC",
+  "orgao": "TRT da 4ª Região",
   "cargo": "Analista Judiciário – Apoio Especializado – Tecnologia da Informação",
+  "area": "Tecnologia da Informação",
   "dataProva": "2027-03-14",
   "provas": [
     { "concurso": "TRT 4 2022", "orgao": "TRT da 4ª Região", "cargo": "Analista Judiciário – TI", "banca": "FCC", "data": "2022-05-08", "totalQuestoes": 60, "anuladas": 0, "fonte": "prova em PDF" }
@@ -89,6 +92,9 @@ Responda SOMENTE com o JSON abaixo, preenchido, dentro de um bloco \`\`\`json. S
 export interface RespostaEdital {
   rascunho: Rascunho
   cargo: string
+  /** Órgão e área do cargo, se a IA os trouxe (opcionais: respostas antigas não têm). Vazio = a resposta não disse. */
+  orgao?: string
+  area?: string
   /** Regras da Nota simulada; null quando a resposta não trouxe. */
   regras: Partial<RegrasNota> | null
   /** O que veio torto mas deu para usar (ajustado ou deixado de fora). */
@@ -305,6 +311,8 @@ export function lerRespostaEdital(bruto: string): LeituraEdital {
         ...(provasLidas.some((p) => Object.keys(p.contagens).length) ? { provas: provasLidas.filter((p) => Object.keys(p.contagens).length) } : {}),
       },
       cargo,
+      orgao: texto(campo(raiz, 'orgao', 'órgão')),
+      area: texto(campo(raiz, 'area', 'área', 'especialidade')),
       regras,
       avisos: avisos.length > MAX_LISTA ? [...avisos.slice(0, MAX_LISTA), `… e mais ${avisos.length - MAX_LISTA} aviso(s).`] : avisos,
     },

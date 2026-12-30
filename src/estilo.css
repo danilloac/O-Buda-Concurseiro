@@ -3013,3 +3013,11 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .contexto-coleta p, .contexto-coleta li, .contexto-coleta h3 { overflow-wrap: anywhere; }
 pre.receita { max-width: 100%; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preencher-alvo p, .preencher-alvo label, .preencher-alvo span { overflow-wrap: anywhere; } .preencher-alvo .campo input { max-width: 100%; }
+
+/* Planejar coleta: campos no estilo do app, ajuda visível e botões com espaço */
+.campo-ajuda { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+.ajuda-campo { margin: 0; color: var(--texto-2); font-size: var(--t-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.sugestoes-campo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) var(--e2); }
+.planejar-fontes .linha-acoes, .preencher-alvo .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); margin: var(--e3) 0 0; }
+.planejar-fontes .campo textarea, .planejar-fontes .campo input, .planejar-fontes .campo select { width: 100%; box-sizing: border-box; }
+.planejar-fontes .grade-campos { align-items: start; }

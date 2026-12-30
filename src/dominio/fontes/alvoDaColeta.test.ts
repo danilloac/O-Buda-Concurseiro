@@ -4,7 +4,7 @@ import { estadoInicial } from '../../dados/inicial'
 import { alvoSugerido } from '../planejarFontes'
 import { criterioPadrao } from '../provasAnteriores'
 import type { EstadoApp } from '../tipos'
-import { gravarAlvoDaColeta, sugestoesDoAlvo } from './alvoDaColeta'
+import { gravarAlvoDaColeta, preencherAlvoSeVazio, sugestoesDoAlvo } from './alvoDaColeta'
 
 const HOJE = '2026-12-30'
 const base = (nome: string, extra: Partial<EstadoApp> = {}): EstadoApp => ({ ...estadoInicial(), parametros: { ...estadoInicial().parametros, concurso: nome }, provas: [{ id: 'p', nome, banca: 'FCC', data: '2027-03-01' }], ...extra })
@@ -48,5 +48,31 @@ describe('gravarAlvoDaColeta', () => {
     const r = gravarAlvoDaColeta(e, { orgao: 'TRT 8' }, HOJE)
     expect(r.criterioProvas!.semelhanca).toBe(true)
     expect(r.criterioProvas!.alvo.orgao).toBe('TRT 8')
+  })
+})
+
+describe('sugestão pelo nome com siglas de tribunal', () => {
+  it.each([['TJPB', 'TJPB'], ['TRF 4', 'TRF 4'], ['TRE-PB', 'TRE-PB'], ['TJ-SP', 'TJ-SP'], ['TJPB – Analista Judiciário', 'TJPB'], ['TRT 8 / Analista', 'TRT 8']])('%s sugere %s como sugestão', (nome, esperado) => {
+    expect(sugestoesDoAlvo(base(nome)).orgao.map((o) => o.valor)).toContain(esperado)
+  })
+  it('nome comum não vira sugestão', () => {
+    expect(sugestoesDoAlvo(base('Concurso de Teste')).orgao).toEqual([])
+  })
+})
+
+describe('área e preenchimento só do que está vazio', () => {
+  it('a área fica em alvoManual e volta em alvoSugerido', () => {
+    const r = gravarAlvoDaColeta(base('TJPB'), { area: 'Tecnologia da Informação' }, HOJE)
+    expect(alvoSugerido(r, HOJE).area).toBe('Tecnologia da Informação')
+    expect(r.criterioProvas).toBeUndefined()
+  })
+  it('preencherAlvoSeVazio não sobrescreve o que a pessoa já informou', () => {
+    const e = gravarAlvoDaColeta(base('TJPB'), { orgao: 'TJPB' }, HOJE)
+    const r = preencherAlvoSeVazio(e, { orgao: 'Outro', cargo: 'Analista', area: 'TI' }, HOJE)
+    expect(alvoSugerido(r, HOJE)).toMatchObject({ orgao: 'TJPB', cargo: 'Analista', area: 'TI' })
+  })
+  it('com a semelhança ligada não mexe em nada', () => {
+    const e = base('TJPB', { criterioProvas: { ...criterioPadrao('FCC'), semelhanca: true } })
+    expect(preencherAlvoSeVazio(e, { orgao: 'TJPB' }, HOJE)).toBe(e)
   })
 })
