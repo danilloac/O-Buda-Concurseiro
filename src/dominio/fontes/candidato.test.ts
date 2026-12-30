@@ -11,6 +11,9 @@ import type { EstadoFontes } from './tipos'
 import { configPadrao } from './universos'
 import { estadoComCandidato, impactoDaAtivacao, resumoEmUso } from './candidato'
 import { assuntosDoPlano } from '../dominioAssunto'
+import { mapaDoEstado } from '../mapaPontos'
+import { excluirInstantaneo } from './serie'
+import { comIncidenciaVigente } from '../incidencia'
 
 const HOJE = '2026-12-30'
 const RESP = JSON.stringify({
@@ -75,5 +78,37 @@ describe('prévia do cálculo candidato', () => {
     const quebrado = { ...e, materias: null } as unknown as EstadoApp
     const r = impactoDaAtivacao(quebrado, cfgDe(e), HOJE)
     expect(r.calculavel).toBe(false)
+  })
+})
+
+describe('ACT-04: Pontos da Prova e Central de Inteligência leem o modelo ativo', () => {
+  it('ligar o modelo muda os tópicos esperados, nunca as questões por matéria', () => {
+    const e = montar()
+    const cfg = cfgDe(e)
+    const a = estadoComCandidato(e, { ...cfg, modelo: 'A' }, HOJE)
+    const c = estadoComCandidato(e, { ...cfg, modelo: 'C' }, HOJE)
+    const ma = mapaDoEstado(a, HOJE)
+    const mc = mapaDoEstado(c, HOJE)
+    expect(mc.materias.map((m) => m.questoes)).toEqual(ma.materias.map((m) => m.questoes))
+    expect(mc.totalPontos).toBe(ma.totalPontos)
+    const esp = (m: typeof ma) => m.materias.flatMap((x) => x.topicos.map((t) => t.esperado))
+    expect(esp(mc)).not.toEqual(esp(ma))
+  })
+})
+
+describe('REG-07: excluir fonte referenciada recalcula só o necessário', () => {
+  it('sem a última fonte a incidência deixa de vir dela; as outras fontes e séries seguem intactas', () => {
+    const e = montar()
+    const f = e.fontes!
+    const ids = f.instantaneos.filter((i) => i.serieId === 's2').map((i) => i.id)
+    const tirar = (g: typeof f) => ids.reduce(excluirInstantaneo, g)
+    const f2 = tirar(f)
+    expect(f2.instantaneos.length).toBe(f.instantaneos.length - ids.length)
+    expect(f2.series).toEqual(f.series)
+    expect(f2.instantaneos.filter((i) => i.serieId === 's3').length).toBe(f.instantaneos.filter((i) => i.serieId === 's3').length)
+    const cand = estadoComCandidato(e, cfgDe(e), HOJE)
+    const depois = comIncidenciaVigente({ ...cand, fontes: tirar(cand.fontes!) }, HOJE)
+    const antes = comIncidenciaVigente(cand, HOJE)
+    expect(JSON.stringify(depois.editalItens.map((i) => i.pct))).not.toBe(JSON.stringify(antes.editalItens.map((i) => i.pct)))
   })
 })

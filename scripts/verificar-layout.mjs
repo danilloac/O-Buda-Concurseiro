@@ -48,7 +48,7 @@ const LARGURAS = args['so-deitado'] ? [] : lista(args.larguras, Number) ?? (comp
 const FONTES = lista(args.fontes, Number) ?? (completa ? [100, 130, 200] : [100, 200])
 const ESTADOS_TODOS = [
   'padrao', 'foco-rodando', 'foco-pausado', 'foco-mesma-materia', 'recuperacao', 'dois-concursos', 'plano-em-espera', 'dia-sem-tempo',
-  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas', 'roteiro-coleta', 'colagem-anos',
+  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas', 'roteiro-coleta', 'roteiro-passo-2', 'roteiro-passo-3', 'roteiro-passo-4', 'colagem-anos',
 ]
 const ESTADOS = lista(args.estados, String) ?? (completa ? ESTADOS_TODOS : ['padrao', 'foco-rodando', 'nomes-longos', 'vazio'])
 const CHAVE_TEMA = 'buda:tema'
@@ -152,7 +152,7 @@ async function montarSementes(page) {
         }
         e.fontes = { ...f, efetiva: { modo: 'comparar', serieIds: ['s1'], desde: hoje } }
       }
-      if (nome === 'roteiro-coleta') {
+      if (nome.startsWith('roteiro-')) {
         // Roteiro de coleta fictício (aba Tarefas): provas e filtros, nomes longos e um item em cada andamento.
         const pf = await import('/src/dominio/planejarFontes.ts')
         const { fontesVazias } = await import('/src/dominio/fontes/serie.ts')
@@ -166,7 +166,7 @@ async function montarSementes(page) {
         const etapas = Object.fromEntries(itens.map((it, k) => [it.chave, ciclo[k % ciclo.length]]))
         e.fontes = { ...fontesVazias(), coleta: { versao: pf.VERSAO_PLANO_FONTES, salvoEm: hoje, alvo, opcoes, resposta, etapas } }
       }
-      let extraColagem = null
+      let extraColagem = nome.startsWith('roteiro-passo-') ? { 'sessao:buda:tela:fontes.planejar.passo': JSON.stringify(Number(nome.slice(-1))) } : null
       if (nome === 'colagem-anos') {
         // Importação única: série de nome longo e uma colagem com três anos (par válido, só assuntos e ano sem cabeçalho legível).
         const { filtrosVazios, fontesVazias, novaSerie } = await import('/src/dominio/fontes/serie.ts')

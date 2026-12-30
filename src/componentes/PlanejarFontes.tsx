@@ -8,7 +8,13 @@ import {
   type AlvoDoPlanejamento, type EtapaDaColeta, type OpcoesDoPlanejamento, type ResultadoDaValidacao,
 } from '../dominio/planejarFontes'
 import { useCopiar } from './central/useCopiar'
+import { useLembrado } from './lembrarDaTela'
+import { pareceConcursoCombinado } from '../dominio/fontes/visaoGeral'
 
+const PASSOS: [number, string][] = [[1, 'Alvo'], [2, 'Estratégia'], [3, 'Pedido'], [4, 'Conferir']]
+const anoDe = (a: AlvoDoPlanejamento) => Number(String(a.dataCorte).slice(0, 4)) || new Date().getFullYear()
+const FIM_H = (a: AlvoDoPlanejamento, o: OpcoesDoPlanejamento) => `${anoDe(a) - o.anosHistorico + 1} a ${anoDe(a)}`
+const FIM_T = (a: AlvoDoPlanejamento, o: OpcoesDoPlanejamento) => `${anoDe(a) - o.anosTendencia + 1} a ${anoDe(a)}`
 const ETAPAS: [EtapaDaColeta, string][] = [['a-baixar', 'A baixar/criar'], ['baixado', 'Baixado/criado'], ['importado', 'Importado'], ['a-verificar', 'A verificar'], ['descartado', 'Descartado']]
 const SITUACAO = { 'ja-importada': 'já importada', 'possivel-duplicidade': 'possível duplicidade', pendente: 'pendente de coleta' } as const
 
@@ -23,8 +29,11 @@ export function PlanejarFontes() {
   const { estado, atualizar } = useEstado()
   const hoje = hojeDoApp()
   const salvo = estado.fontes?.coleta ?? null
-  const [alvo, setAlvo] = useState<AlvoDoPlanejamento>(() => salvo?.alvo ?? alvoSugerido(estado, hoje))
-  const [op, setOp] = useState<OpcoesDoPlanejamento>(() => salvo?.opcoes ?? opcoesPadrao())
+  const [alvo, setAlvo0] = useLembrado<AlvoDoPlanejamento>('fontes.planejar.alvo', salvo?.alvo ?? alvoSugerido(estado, hoje))
+  const [op, setOp0] = useLembrado<OpcoesDoPlanejamento>('fontes.planejar.op', salvo?.opcoes ?? opcoesPadrao())
+  const [passo, setPasso] = useLembrado<number>('fontes.planejar.passo', 1)
+  const setAlvo = (f: AlvoDoPlanejamento | ((a: AlvoDoPlanejamento) => AlvoDoPlanejamento)) => setAlvo0(typeof f === 'function' ? f(alvo) : f)
+  const setOp = (o: OpcoesDoPlanejamento) => setOp0(o)
   const [resposta, setResposta] = useState(() => salvo?.resposta ?? memoria.resposta)
   const [etapas, setEtapas] = useState<Record<string, EtapaDaColeta>>(() => salvo?.etapas ?? memoria.etapas)
   const [resultado, setResultado] = useState<ResultadoDaValidacao | null>(() => { const r = salvo?.resposta ?? memoria.resposta; return r ? validarResposta(r, salvo?.alvo ?? alvoSugerido(estado, hoje)) : null })
@@ -56,7 +65,14 @@ export function PlanejarFontes() {
         Nada é chamado sozinho e a lista não vira estatística: só valem os dados reais que você importar e ativar.
       </p>
 
-      <div className="grade-campos">
+      <ol className="passos" aria-label="Passos do planejamento">
+        {PASSOS.map(([n, rot]) => <li key={n}><button type="button" className={passo === n ? 'botao' : 'botao secundario'} aria-current={passo === n ? 'step' : undefined} onClick={() => setPasso(n)}>{n}. {rot}</button></li>)}
+      </ol>
+      {passo === 1 && (
+        <>
+          <h4>1. Definir o alvo</h4>
+          <p className="discreto">Os campos vêm do seu cadastro; só falta o que o app não sabe. Cada campo continua editável.</p>
+          <div className="grade-campos">
         <label>Concurso<input value={alvo.concurso} onChange={(e) => campo('concurso', e.target.value)} /></label>
         <label>Órgão do seu concurso<input value={alvo.orgao} onChange={(e) => campo('orgao', e.target.value)} placeholder="Se não souber, deixe vazio" /></label>
         <label>Banca do seu concurso<input value={alvo.banca ?? ''} onChange={(e) => campo('banca', e.target.value)} placeholder="Desconhecida: a tendência da banca fica pendente" /></label>
@@ -74,7 +90,16 @@ export function PlanejarFontes() {
       </p>
       {!alvo.banca && <p className="aviso">Sem a banca, a tendência da banca (U3) não pode ser concluída. Confira no edital.</p>}
 
-      <div className="grade-campos">
+          {pareceConcursoCombinado(alvo.concurso) && <p className="aviso">O nome parece juntar mais de um concurso. A coleta é feita para um alvo por vez: deixe aqui só o concurso que você quer planejar agora.</p>}
+          <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setAlvo(sugerido)}>Voltar aos dados do cadastro</button></div>
+      <div className="linha-acoes"><button type="button" className="botao" onClick={() => setPasso(2)}>Continuar</button></div>
+        </>
+      )}
+      {passo === 2 && (
+        <>
+          <h4>2. Escolher a estratégia</h4>
+          <p className="discreto">Janelas calculadas com a data de corte {alvo.dataCorte || 'de hoje'}: histórico de {FIM_H(alvo, op)} e tendência de {FIM_T(alvo, op)} contra os {op.anosTendencia} anos anteriores. Ano sem prova não vira assunto com zero questões.</p>
+          <div className="grade-campos">
         <label>Coletar
           <select value={op.modo} onChange={(e) => setOp({ ...op, modo: e.target.value as OpcoesDoPlanejamento['modo'] })}>
             <option value="ambos">Provas individuais e filtros do Tec</option>
@@ -92,8 +117,15 @@ export function PlanejarFontes() {
           </select>
         </label>
       </div>
-      {inv.anosSemFonte.length > 0 && <p className="discreto">Anos da janela ainda sem nenhuma fonte importada: {inv.anosSemFonte.join(', ')}. Ano sem prova não é assunto com zero questões.</p>}
 
+      <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(1)}>Voltar</button><button type="button" className="botao" onClick={() => setPasso(3)}>Continuar</button></div>
+        </>
+      )}
+      {passo === 3 && (
+        <>
+          <h4>3. Gerar o pedido</h4>
+          {inv.anosSemFonte.length > 0 && <p className="discreto">Anos da janela ainda sem nenhuma fonte importada: {inv.anosSemFonte.join(', ')}. Ano sem prova não é assunto com zero questões.</p>}
+          <p className="discreto">Inventário que vai junto: {inv.provas.length} prova(s) e {inv.series.length} série(s) já importadas, {inv.materiasDoEdital.length} matéria(s) do edital.</p>
       <details>
         <summary>Ver exatamente o que será enviado à IA</summary>
         <p className="discreto">Só dados públicos do concurso, as provas e os filtros já importados (nome, órgão, banca, cargo e data) e os nomes das matérias do edital. Seus registros de estudo, acertos e dados de conta nunca entram.</p>
@@ -105,6 +137,13 @@ export function PlanejarFontes() {
         {copiado === 'falhou' && <span className="erro">Não consegui copiar: abra “Ver exatamente o que será enviado” e copie à mão.</span>}
       </div>
 
+          <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(4)}>Já tenho a resposta</button></div>
+      <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(2)}>Voltar</button><button type="button" className="botao" onClick={() => setPasso(4)}>Continuar</button></div>
+        </>
+      )}
+      {passo === 4 && (
+        <>
+          <h4>4. Conferir e criar o plano de coleta</h4>
       <label>Resposta da IA (cole aqui)
         <textarea rows={6} value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="Cole o JSON, com ou sem o texto em volta" />
       </label>
@@ -183,6 +222,9 @@ export function PlanejarFontes() {
           <p className="discreto">
             Depois de baixar as provas ou criar os filtros: importe as provas em “Importar provas” ou cole o par de árvores (Matéria e assunto e Concurso e provas, do mesmo filtro e ano) na Central de Fontes (aba Importar). Depois, rode o planejamento de novo: o app marca o que já tem e sugere só o que falta.
           </p>
+        </>
+      )}
+      <div className="linha-acoes"><button type="button" className="botao secundario" onClick={() => setPasso(3)}>Voltar</button></div>
         </>
       )}
     </section>

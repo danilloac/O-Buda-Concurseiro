@@ -54,7 +54,7 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 ## 7. Decisões, limitações e defeitos preexistentes
 - Tarefas e visão geral são derivadas, não gravadas: evita estado duplicado.
 - A prévia do candidato roda `assuntosDoPlano` duas vezes (hoje e com o estado que `gravarUniversos` produziria) e compara os 10 primeiros assuntos por pontos por hora e o tempo por matéria. É sob demanda (botão), não grava nada. Não há prévia separada do "ciclo" além do tempo sugerido por matéria.
-- Limitação: o assistente de planejamento ainda é um formulário único, não os 4 passos da Tela 2.
+- Planejar coleta virou assistente em 4 passos (mesmos campos e validação; só a apresentação mudou).
 - Limitação: multi-concurso só gera aviso por heurística ("A e B" no nome); não separa contextos.
 - Pesos e limites do modelo (alfa, credibilidade, semelhança) não foram validados com dados reais; o modelo C segue experimental.
 - `prettier --check` já falhava em arquivos do repositório antes do redesign (não usado como critério).
@@ -75,7 +75,7 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 | PLN-02 | atendido | `planejarFontes.test.ts` (guardar coleta não altera incidência) |
 | PLN-03 | atendido | `planejarFontes.test.ts` (JSON inválido, URL, verificada sem URL) |
 | PLN-04 | atendido | `planejarFontes.test.ts` (importada, possível duplicidade) |
-| PLN-05 | **não atendido** | sem teste específico de data de aplicação desconhecida |
+| PLN-05 | atendido | `evidenciaMatriz.test.ts`: null segue null, só o ano não ganha dia, data impossível não passa como completa |
 | IMP-01 | atendido | `pareadas.test.ts` P03; `importacaoUnica.test.ts` |
 | IMP-02 | atendido | `pareadas.test.ts` P05; `importacaoUnica.test.ts` |
 | IMP-03 | atendido | `pareadas.test.ts` (rascunho concluído depois), `importacaoUnica.test.ts` |
@@ -84,8 +84,8 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 | IMP-06 | atendido | `pareadas.test.ts` P07; `importacaoUnica.test.ts` |
 | IMP-07 | atendido | `pareadas.test.ts` P18/P21 |
 | IMP-08 | atendido | `importacaoUnica.test.ts` (confirmações nascem desmarcadas) |
-| MAP-01 | parcial | motor existente (P09/P10); sem caso novo |
-| MAP-02 | **não atendido** | sem teste de múltiplos candidatos a item nesta entrega |
+| MAP-01 | atendido | `fontes.test.ts` T14 (sem equivalência fica pendente, não vira fora nem é inferida), T54 (equivalência confirmada) |
+| MAP-02 | atendido | `fontes.test.ts` T15/T54: item agrupado conserva o total (bruto = soma), sem repartir nem duplicar |
 | U1-01 | parcial | P19/P20 preservam total oficial; sem teste novo |
 | U1-02 | atendido | `pareadas.test.ts` (comparar sem somar) |
 | U1-03 | atendido | `pareadas.test.ts` (automático) |
@@ -99,14 +99,14 @@ Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importac
 | ACT-01 | atendido | `candidato.test.ts` (nada é gravado), `planejarFontes.test.ts` |
 | ACT-02 | parcial | `gravarUniversos` testado; sem teste de que o Log permanece intacto |
 | ACT-03 | parcial | prévia falha sem lançar e sem gravar; ativação é uma única atualização de estado, sem teste de falha |
-| ACT-04 | **não atendido** | Pontos da Prova e Central de Inteligência não foram reverificados |
-| REG-01 | **não atendido** | comparação numérica antes/depois com o backup real não foi executada; só a suíte existente (1512 testes) segue verde e o código de cálculo não foi tocado |
+| ACT-04 | atendido | `candidato.test.ts`: `mapaDoEstado` (base de Pontos da Prova e da Central) muda o esperado por tópico com o modelo e não muda questões nem pontos por matéria. A tela em si não foi aberta no navegador |
+| REG-01 | atendido | backup real (29/12, três planos: 239, 323 e 277 assuntos), cópia local fora do repositório: antes (commit anterior ao #192) e depois geram JSON byte a byte idêntico (SHA-256 igual) para `assuntosDoPlano`, `mapaDoEstado`, `estruturaDaProva` e `comIncidenciaVigente`. Não reproduzível no repositório por não haver dados reais nele |
 | REG-02 | atendido | nenhum campo novo; `pareadas.test.ts` P34/P35 |
 | REG-03 | parcial | rascunho nasce do valor salvo e não grava sem confirmação; sem teste |
 | REG-04 | parcial | rota `/fontes` e importadores antigos mantidos em "Importações avançadas"; sem teste de links |
 | REG-05 | parcial | importador de provas não foi tocado; sem caso novo |
 | REG-06 | parcial | duas decisões em controles separados; sem teste de que uma não mexe na outra além de P25 |
-| REG-07 | **não atendido** | fluxo de excluir/substituir fonte referenciada não foi revisado nem testado |
+| REG-07 | parcial | `candidato.test.ts`: excluir as fontes de uma série recalcula a incidência e preserva séries e demais fontes; a interface já pede confirmação antes de excluir. Substituição de fonte e edição de mapeamento não ganharam teste novo |
 
 Metas de UX: pendência com botão (qualidade, tarefas): atendido; importar da visão geral ou da biblioteca sem passar pelo planejamento: atendido; vários anos por confirmação de lote: atendido; caminho principal sem opções avançadas: atendido; botão desabilitado sem explicação: atendido nas telas novas, não auditado nas antigas.
-Tela 2 (planejar em 4 passos): **não atendido**.
+Tela 2 (planejar em 4 passos): atendido: alvo, estratégia (com os anos das janelas calculados), pedido (com "Já tenho a resposta") e conferir/criar plano; rascunho (alvo, opções, passo, resposta) lembrado na sessão; layout medido nos 4 passos. Limites: multi-concurso é só aviso por heurística e não há teste de interface automatizado dos passos.
