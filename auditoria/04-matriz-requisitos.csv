@@ -1,0 +1,40 @@
+id,requisito,estado,caminho_e_simbolo,teste,resultado,limitacao
+R-01,C1 sem prova elegível não recupera incidência antiga,implementado,src/dominio/fontes/incidencia.ts incidenciaDasFontes,I02 + pareadas.test P24,PASS,
+R-02,C2 estimativas recalculáveis preservando oficiais/travados,implementado,src/dominio/dpq.ts calcularDpq; quadroConcurso.ts quadroResolvido,D03 + validar-buda-auditoria,PASS,
+R-03,C3 tendência não valida com empate/0-0,implementado,validacaoPreditiva.ts deltaDeErro,V02 + validar-buda-segunda-auditoria,PASS,
+R-04,C4 scripts executam até o fim com exit code correto,implementado,scripts/auditoria/*.mjs,execução das 5 + novo,PASS (exit 0 nos 4 antigos; novo exit 1 por A-01),
+R-05,Parser Amostra A (244/21/110/134/nível 4/289/872/7=42),implementado,fontes/leitor.ts lerArvore,A01-A06,PASS,fixture real do pedido
+R-06,Parser Amostra B (14 grupos/430/324/106),implementado,fontes/provas.ts lerProvas,B01-B02,PASS,
+R-07,A=289 e B=430 nunca pareados,implementado,pareamento.ts validarPar,B03 PA01,PASS,
+R-08,Par válido/incompleto/incompatível/não confirmado/ano diferente,implementado,pareamento.ts validarPar registrarLote,PA01-PA07,PASS,"total igual não prova identidade: depende da confirmação humana"
+R-09,N questões = N (não 2N); marginais não viram cruzamento,implementado,questoesDistintasDosLotes matrizParcial,PA02 PA08,PASS,PA08 só checa ausência de célula observada sem complemento
+R-10,Reimportação idempotente; versões; sobreposição de períodos,implementado,registrarLote,PA02-PA04,PASS,
+R-11,HTML seguro / entradas malformadas / limite de tamanho,implementado,leitor.ts htmlParaTexto lerArvore,S01-S04,PASS,
+R-12,Colagem grande sem travar,parcial,leitor.ts linha 394-396 while porId.has(id),S05,FAIL,achado A-01 (quadrático com caminho repetido)
+R-13,Planilha de acerto/erro detectada e redirecionada,parcial,leitor.ts,S03,PASS (fraco),teste só confirma que não vira incidência; o redirecionamento na interface não foi exercitado
+R-14,Edital: fora/dentro/pendente/sem classificação distintos,implementado,dpqArvores.ts estratosDoPlano classificarInstantaneo,pareadas.test P09 P10,PASS (suíte do app),não reexecutado por script próprio
+R-15,Mesmo lote em editais diferentes sem contaminar,implementado,instantaneosEfetivos,fontes2.test,PASS (suíte do app),não reexecutado por script próprio
+R-16,Prompt externo de equivalências (IDs válidos; sem inventar),implementado,src/dominio/promptComplemento.ts iaExterna.ts,iaExterna.test.ts,PASS (suíte do app),não reexecutado por script próprio
+R-17,Complemento por matéria/estrato/prova,implementado,pareamento.ts registrarComplemento recortesDoLote,pareadas.test P12-P18 pareadas2.test,PASS (suíte do app),nunca com lote real do Tec
+R-18,Assistente de suficiência (um pedido por vez; adiar/ignorar),implementado,suficiencia.ts proximoPedido decidirPedido,pareadas.test,PASS (suíte do app),não reexecutado por script próprio
+R-19,Tendência por taxa (10/100→5/20 = 10%→25%),implementado,incidencia.ts,I01,PASS,independe de período parcial: não testado
+R-20,Recência uma vez; sensibilidade,implementado,dpqArvores.ts participacoes,D07,PASS,
+R-21,DPQ por árvores bate com fórmula manual,implementado,dpqArvores.ts calcularDpqAgregado,D02 D03 D05,PASS,prior de 30 questões é heurístico
+R-22,DPQ por árvores ALIMENTA nota/mapa/prioridade/ganho,implementado,quadroConcurso.ts:324 notaSimulada.ts:249 contextoDpq; dominioMateria.ts prioridadesDasMaterias,G01 G02,PASS,verificado no domínio; Hoje na interface não verificado no navegador
+R-23,Árvore restrita não compõe a prova inteira,implementado,estratosDoPlano,G04 D06,PASS,
+R-24,Itens do edital nunca viram questões,implementado,notaSimulada.ts estruturaDaProva,G05,PASS,
+R-25,Backtest P×A cronológico sem vazamento,implementado,validacaoPreditiva.ts,V01-V05,PASS,
+R-26,Backtest empírico,parcial,medicaoBackup.test.ts,V06,PASS,só 1 plano com 9 provas; modo universo maior nunca medido (não há lotes reais); A+ e híbrido ausentes de medição
+R-27,Modelo A+ e híbrido,parcial,"A+ = recortes de lote (recortesDoLote); híbrido = fonteDpq 'automatico'",pareadas2.test,PASS (unitário),sem medição de erro
+R-28,Nenhuma IA paga,implementado,src/ api/ package.json,Z01 Z02,PASS,
+R-29,Sem segredos no pacote,implementado,git ls-files,Z03,PASS,varredura por padrão
+R-30,Dados pessoais fora do pacote,ausente,src/dados/log-inicial.json edital-inicial.json erros-inicial.ts,Z04,INFORMATIVO,achado A-07
+R-31,Motor de aprendizagem adaptativa,implementado,src/dominio/aprendizado/*,aprendizado/*.test.ts (132 it) passam; docs/motor-aprendizagem-relatorio.md A01-A52,PASS (suíte),mapeamento A01-A52 por ID NÃO reauditado linha a linha; eficácia empírica NÃO calibrada (sem histórico individual)
+R-32,55 cenários da árvore TEC,implementado,fontes/fontes.test.ts fontes2.test.ts,passam,PASS (suíte),contagem por ID não reconstruída
+R-33,38 cenários pareados/DPQ,implementado,pareadas.test.ts P01-P37 pareadas2.test.ts,passam (60 it),PASS (suíte),
+R-34,Backup/restauração pela interface,parcial,backup.ts migracao.ts,3 auditorias com backup real,PASS (domínio),interface não testada
+R-35,RLS/isolamento entre usuários,não verificável,supabase/ scripts/testar-rls.sh,—,NÃO HOMOLOGADO,exige projeto de teste
+R-36,PWA/offline,não verificável,vite-plugin-pwa,—,NÃO VERIFICADO,
+R-37,UI mobile/desktop/temas/E2E,parcial,scripts/verificar-layout.mjs,/fontes 390 e 1280,PASS 0 problemas,varredura completa não terminou; E2E visual não feito
+R-38,npm audit produção,implementado,—,npm audit --omit=dev,PASS 0 vulnerabilidades,
+R-39,npm audit completo,parcial,—,npm audit,4 moderadas,achado A-05 (ferramenta de build)
