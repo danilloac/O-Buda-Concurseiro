@@ -2,15 +2,19 @@ import { useMemo, useRef, useState } from 'react'
 import { IntroTela } from '../componentes/Ajuda'
 import { Recolhivel } from '../componentes/Recolhivel'
 import { Numero } from '../componentes/CamposMateria'
+import { LinhaDeMaterial, NovoMaterial } from '../componentes/MateriaisDoAssunto'
 import { useEstado } from '../dados/Estado'
 import { usePerfil } from '../dados/perfil'
 import { hojeDoApp } from '../dados/hoje'
 import { FAMILIAS, type FamiliaMetodo } from '../dominio/aprendizado/metodos'
+import { hipoteseDeFabrica } from '../dominio/aprendizado/escolha'
 import {
   ESTADOS_PREFERENCIA,
   PERGUNTAS,
   PRESETS,
   adicionarMetodo,
+  adequacaoDaPessoa,
+  definirAdequacao,
   aplicarAjustesDasRespostas,
   aplicarPreset,
   aplicarSugestoes,
@@ -209,6 +213,103 @@ function LinhaDoMetodo({ id }: { id: string }) {
         </div>
       )}
     </li>
+  )
+}
+
+function Adequacao() {
+  const { perfil, alterar } = usePerfil()
+  const { estado } = useEstado()
+  const [materia, setMateria] = useState(estado.materias[0]?.id ?? '')
+  const nome = estado.materias.find((m) => m.id === materia)?.nome ?? ''
+  const propria = adequacaoDaPessoa(perfil, materia)
+  const fabrica = hipoteseDeFabrica(nome)
+  const familias = FAMILIAS.filter((f) => f.id !== 'personalizada')
+  const marcadas = new Set(propria ?? [])
+  const alternar = (id: FamiliaMetodo) => {
+    const prox = new Set(marcadas)
+    if (prox.has(id)) prox.delete(id)
+    else prox.add(id)
+    alterar((p, agora) => definirAdequacao(p, materia, [...prox], agora))
+  }
+  const comPalpite = Object.keys(perfil.adequacao ?? {}).length
+  return (
+    <div>
+      <p className="discreto">
+        Quais tipos de método combinam com cada matéria, segundo você. Isso só desempata entre métodos que já cabem no seu perfil: não libera um método bloqueado. Sem palpite seu, o app usa uma hipótese inicial (quando há) e a troca pelo que você medir.
+      </p>
+      <label className="campo">
+        <span>Matéria</span>
+        <select value={materia} onChange={(ev) => setMateria(ev.target.value)}>
+          {estado.materias.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+              {perfil.adequacao?.[m.id] ? ' •' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="discreto">
+        {propria ? (propria.length ? 'Seu palpite para esta matéria:' : 'Seu palpite: nenhum tipo em especial.') : fabrica ? fabrica.texto : 'Sem hipótese inicial para esta matéria.'}
+      </p>
+      <ul className="lista-sem-marcador">
+        {familias.map((f) => (
+          <li key={f.id}>
+            <label className="check-linha">
+              <input type="checkbox" checked={marcadas.has(f.id)} onChange={() => alternar(f.id)} /> {f.nome}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {propria && (
+        <button className="botao secundario pequeno" onClick={() => alterar((p, agora) => definirAdequacao(p, materia, null, agora))}>
+          Voltar ao padrão desta matéria
+        </button>
+      )}
+      <p className="discreto">{comPalpite} matéria(s) com palpite seu.</p>
+    </div>
+  )
+}
+
+function Materiais() {
+  const { estado } = useEstado()
+  const { perfil } = usePerfil()
+  const [materia, setMateria] = useState('')
+  const lista = estado.materiais ?? []
+  const nomeMateria = (id?: string) => (id ? (estado.materias.find((m) => m.id === id)?.nome ?? id) : 'Qualquer matéria')
+  return (
+    <div>
+      <p className="discreto">
+        Links, apostilas e playlists que você usa, ligados a uma matéria (ou a todas). Totalmente opcional: o app nunca abre nem lê o material e sempre recomenda o tipo de método, com ou sem material. Para ligar a um assunto ou método específico, use "Detalhes" no Hoje.
+      </p>
+      {lista.length > 0 ? (
+        <ul className="lista-sem-marcador">
+          {lista.map((m) => (
+            <div key={m.id}>
+              <LinhaDeMaterial id={m.id} />
+              <p className="discreto">
+                {nomeMateria(m.materiaId)}
+                {m.n !== undefined ? ` · item ${m.n} do edital` : ''}
+                {m.metodoIds.length ? ` · ${m.metodoIds.map((id) => metodoPorId(perfil, id)?.nome ?? id).join(', ')}` : ''}
+              </p>
+            </div>
+          ))}
+        </ul>
+      ) : (
+        <p className="discreto">Nenhum material cadastrado.</p>
+      )}
+      <label className="campo">
+        <span>Para qual matéria?</span>
+        <select value={materia} onChange={(ev) => setMateria(ev.target.value)}>
+          <option value="">Qualquer matéria</option>
+          {estado.materias.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+            </option>
+          ))}
+        </select>
+      </label>
+      <NovoMaterial materiaId={materia || undefined} />
+    </div>
   )
 }
 
@@ -428,6 +529,7 @@ function ExportarImportar() {
 /** Configurações → Perfil de aprendizagem. */
 export function PerfilAprendizagem() {
   const { perfil, alterar } = usePerfil()
+  const { estado } = useEstado()
   const familias = metodosPorFamilia(perfil)
   const definidos = perfil.preferencias.filter((x) => x.escopo.tipo === 'global').length
   const hoje = hojeDoApp()
@@ -484,6 +586,14 @@ export function PerfilAprendizagem() {
 
       <Recolhivel id="perfil-materias" titulo="Exceções por matéria" resumo={`${perfil.preferencias.filter((x) => x.escopo.tipo !== 'global').length} regra(s)`}>
         <Excecoes />
+      </Recolhivel>
+
+      <Recolhivel id="perfil-adequacao" titulo="O que combina com cada matéria" resumo={`${Object.keys(perfil.adequacao ?? {}).length} palpite(s)`}>
+        <Adequacao />
+      </Recolhivel>
+
+      <Recolhivel id="perfil-materiais" titulo="Materiais (opcional)" resumo={`${(estado.materiais ?? []).filter((m) => !m.arquivado).length} material(is)`}>
+        <Materiais />
       </Recolhivel>
 
       <Recolhivel id="perfil-novo" titulo="Cadastrar um método">

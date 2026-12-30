@@ -303,3 +303,20 @@ describe('catálogo', () => {
     expect(estadoDoMetodo(lido, 'aud-audiobook').estado).toBe('preferencial')
   })
 })
+
+describe('adequação por matéria no backup', () => {
+  it('sobrevive à ida e volta e descarta lixo (famílias inexistentes, formatos errados)', async () => {
+    const { desserializar, serializar } = await import('../planos')
+    const { migrar } = await import('../../dados/migracao')
+    const { estadoInicial } = await import('../../dados/inicial')
+    const { definirAdequacao, perfilNeutro } = await import('./perfil')
+    const c = { atual: estadoInicial(), outros: [], perfil: definirAdequacao(perfilNeutro('2026-01-01'), 'portugues', ['questoes', 'ativa'], '2026-02-01') }
+    const volta = desserializar(JSON.parse(JSON.stringify(serializar(c))), migrar)
+    expect(volta.perfil!.adequacao).toEqual({ portugues: ['ativa', 'questoes'] })
+    const sujo = JSON.parse(JSON.stringify(serializar(c)))
+    sujo.perfil.adequacao = { portugues: ['questoes', 'inventada', 3], redes: 'texto' }
+    expect(desserializar(sujo, migrar).perfil!.adequacao).toEqual({ portugues: ['questoes'] })
+    sujo.perfil.adequacao = ['x']
+    expect(desserializar(sujo, migrar).perfil!.adequacao).toBeUndefined()
+  })
+})

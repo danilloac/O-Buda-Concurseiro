@@ -2975,6 +2975,12 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 @media (max-width: 480px) { .metodo-dia .proximo-acoes .botao { flex: 1 1 100%; } }
 .barra-pp { display: block; max-width: 220px; margin: 4px 0; }
 
+/* Materiais opcionais e prompts para outra IA */
+.grade-campos { display: grid; gap: 10px; margin-top: 8px; }
+.materiais-assunto { display: grid; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--borda, rgba(128,128,128,.3)); }
+.materiais-assunto h4 { margin: 0; font-size: var(--t-sm); }
+.materiais-assunto textarea, .grade-campos textarea { width: 100%; font: inherit; border: 1px solid var(--borda, rgba(128,128,128,.4)); border-radius: 8px; padding: 8px; background: transparent; color: inherit; }
+.materiais-assunto input, .grade-campos input[type="text"], .grade-campos input:not([type]) { max-width: 100%; }
 /* Fontes de estatísticas: botões da série quebram a linha dentro do cartão */
 .fonte-serie .eq-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fonte-serie .eq-topo > b { overflow-wrap: anywhere; min-width: 0; }

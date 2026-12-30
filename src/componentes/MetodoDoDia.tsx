@@ -3,14 +3,15 @@ import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { usePerfil } from '../dados/perfil'
 import { hojeDoApp } from '../dados/hoje'
-import { intervencaoDaTag } from '../dominio/causasErros'
-import { sinaisDoAssunto } from '../dominio/aprendizagem'
 import { CONTEXTOS, cabeNoContexto, recursosDoContexto } from '../dominio/aprendizado/metodos'
-import { escolherProtocolo, replanejar, sinalDaIntervencao, type CandidatoAvaliado, type EntradaDeEscolha } from '../dominio/aprendizado/escolha'
-import { iniciarIntervencao, proximaProvaApos, trocarProtocolo, chaveDoAssunto } from '../dominio/aprendizado/intervencoes'
-import { estadoDoMetodo, metodoPorId, type PerfilAprendizagem } from '../dominio/aprendizado/perfil'
+import type { CandidatoAvaliado, EntradaDeEscolha } from '../dominio/aprendizado/escolha'
+import { iniciarIntervencao, trocarProtocolo, chaveDoAssunto } from '../dominio/aprendizado/intervencoes'
+import { metodoPorId, type PerfilAprendizagem } from '../dominio/aprendizado/perfil'
 import { PROTOCOLOS_BASE, custoDoProtocoloMin, execucaoDoProtocoloMin, sessaoDoProtocolo } from '../dominio/aprendizado/protocolos'
 import type { PlanoRecuperacao, PlanoDiagnostico } from '../dominio/recuperacao'
+import { porQueDaEscolha, recomendacaoDoAlvo } from '../dominio/aprendizado/recomendacao'
+import { materiaisDoAlvo } from '../dominio/aprendizado/materiais'
+import { MateriaisDoAssunto } from './MateriaisDoAssunto'
 import { useContextoDeEstudo } from './contextoDeEstudo'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
 
@@ -52,26 +53,8 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
 
   const dados = useMemo(() => {
     if (!alvo) return null
-    const causaId = plano?.causa ?? null
-    let sinal = sinalDaIntervencao(causaId ? intervencaoDaTag(estado, causaId) : null)
-    // Possível memorização sem causa confirmada: o app não afirma, mas manda medir com questões novas.
-    if (!causaId && sinaisDoAssunto(estado, alvo.materiaId, alvo.n).mem.estado === 'possivel') sinal = 'memorizacao'
-    const statusCausa: EntradaDeEscolha['causa'] = causaId ? 'confirmada' : plano?.causaProvavel ? 'hipotese' : 'desconhecida'
-    const entrada: EntradaDeEscolha = {
-      perfil,
-      estado,
-      materiaId: alvo.materiaId,
-      n: alvo.n,
-      sinal,
-      causa: statusCausa,
-      hoje,
-      tempo,
-      contexto,
-      potencial: alvo.ganho,
-      proximaProva: proximaProvaApos(estado, hoje),
-      critico: plano?.prioridade === 'alta',
-    }
-    return { entrada, escolha: escolherProtocolo(entrada), proximo: replanejar(entrada), causaId, statusCausa, sinal }
+    const r = recomendacaoDoAlvo(estado, perfil, alvo, plano, { hoje, tempo, contexto })
+    return { entrada: r.entrada, escolha: r.escolha, proximo: r.proximo, causaId: r.causaId, statusCausa: r.statusCausa, sinal: r.entrada.sinal }
     // `versao` força refazer depois de uma troca manual.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alvo, estado, perfil, hoje, tempo, contexto, versao])
@@ -93,15 +76,10 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
   const metodoNome = (id: string) => metodoPorId(perfil, id)?.nome ?? id
   const passo = (manualCand ? sessaoDeManual(manualCand, perfil, tempo, entrada) : escolha.sessao)[0]
   const total = custoDoProtocoloMin(atual.etapas)
+  const metodosDoProtocolo = atual.protocolo.etapas.map((et) => et.metodoId)
+  const materialLigado = materiaisDoAlvo(estado, { materiaId: alvo.materiaId, n: alvo.n, metodoIds: metodosDoProtocolo })[0]
   const execucao = execucaoDoProtocoloMin(atual.etapas)
-  const pref = estadoDoMetodo(perfil, atual.protocolo.etapas[0].metodoId, { materiaId: alvo.materiaId, n: alvo.n }).estado
-  const motivo = [
-    dados.statusCausa === 'confirmada' ? 'a causa dos seus erros foi confirmada' : dados.statusCausa === 'hipotese' ? 'a causa é só uma hipótese, confirme nos erros' : 'a causa dos erros ainda é desconhecida',
-    pref === 'preferencial' ? 'combina com o que você prefere' : null,
-    atual.evidencia.captura !== null ? `${atual.evidencia.validas} tentativas suas com este método` : 'ainda sem dados seus sobre este método (recomendação provisória)',
-  ]
-    .filter(Boolean)
-    .join('; ')
+  const motivo = porQueDaEscolha(perfil, atual, dados.statusCausa, alvo)
 
   const comecar = () => {
     const executado = atual.protocolo.id
@@ -142,6 +120,19 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
         </p>
       )}
       <p className="proximo-assunto">Por quê: {motivo}.</p>
+      {materialLigado && (
+        <p className="proximo-assunto">
+          Material:{' '}
+          {materialLigado.link ? (
+            <a href={materialLigado.link} target="_blank" rel="noopener noreferrer">
+              {materialLigado.nome}
+            </a>
+          ) : (
+            <b>{materialLigado.nome}</b>
+          )}
+          {materialLigado.retomada ? ` · retomar em: ${materialLigado.retomada}` : ''}
+        </p>
+      )}
       <div className="proximo-acoes">
         <button type="button" className="botao pequeno" onClick={() => { comecar(); iniciar(preset) }}>
           Começar com este método
@@ -200,6 +191,7 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
               ))}
             </select>
           </label>
+          <MateriaisDoAssunto materiaId={alvo.materiaId} n={alvo.n} metodoIds={metodosDoProtocolo} metodo={atual.protocolo.nome} minutos={minutosHoje} />
           <p className="discreto">O contexto só filtra o que cabe (sem tela na caminhada, por exemplo). Áudio com outra atividade não conta como estudo concentrado e é avaliado à parte.</p>
         </div>
       )}

@@ -50,7 +50,13 @@ function perfilValido(p: unknown): PerfilAprendizagem | null {
   if (!x || typeof x !== 'object' || x.versao !== 1 || !Array.isArray(x.preferencias)) return null
   const neutro = perfilNeutro(typeof x.criadoEm === 'string' ? x.criadoEm : '')
   // Campos que faltarem (versões futuras ou arquivo incompleto) voltam ao padrão neutro, sem perder o resto.
-  return { ...neutro, ...(x as PerfilAprendizagem), personalizados: x.personalizados ?? [], ajustes: x.ajustes ?? {}, respostas: x.respostas ?? {}, contextosAudio: x.contextosAudio ?? [], experimentacao: x.experimentacao ?? neutro.experimentacao }
+  const familias = new Set(['auditiva', 'visual-consulta', 'visual-producao', 'teorica', 'ativa', 'questoes', 'pratica', 'personalizada'])
+  const adequacao = x.adequacao && typeof x.adequacao === 'object' && !Array.isArray(x.adequacao)
+    ? Object.fromEntries(Object.entries(x.adequacao).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).filter((f): f is string => typeof f === 'string' && familias.has(f))]))
+    : undefined
+  const { adequacao: _a, ...semAdequacao } = x as PerfilAprendizagem
+  void _a
+  return { ...neutro, ...semAdequacao, ...(adequacao && Object.keys(adequacao).length ? { adequacao: adequacao as PerfilAprendizagem['adequacao'] } : {}), personalizados: x.personalizados ?? [], ajustes: x.ajustes ?? {}, respostas: x.respostas ?? {}, contextosAudio: x.contextosAudio ?? [], experimentacao: x.experimentacao ?? neutro.experimentacao }
 }
 
 /** Todos os planos, o ativo primeiro e os outros na ordem em que foram criados. */

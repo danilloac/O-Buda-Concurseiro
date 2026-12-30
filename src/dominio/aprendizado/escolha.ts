@@ -1,7 +1,7 @@
 import { somarDias } from '../evolucao'
 import type { EstadoApp } from '../tipos'
 import { cabeNoContexto, recursosDoContexto, type ContextoExecucao, type Recurso } from './metodos'
-import { estadoDoMetodo, metodoPorId, pesoDePreferencia, podeRecomendarSozinho, type PerfilAprendizagem } from './perfil'
+import { adequacaoDaPessoa, estadoDoMetodo, metodoPorId, pesoDePreferencia, podeRecomendarSozinho, type PerfilAprendizagem } from './perfil'
 import { CRITERIOS_EFICACIA, capturaPlausivel, capturaSuavizada, fracaoDaDistancia, ganhoProvavelDe, retornoEsperadoPorHora, type Criterios } from './eficacia'
 import { VERSAO_DA_REGRA } from './intervencoes'
 import { PROTOCOLOS_BASE, custoDoProtocoloMin, dimensionar, sessaoDoProtocolo, type EtapaDimensionada, type PassoDaSessao } from './protocolos'
@@ -94,7 +94,17 @@ export const HIPOTESES_DE_ADEQUACAO: { padrao: RegExp; metodos: string[]; texto:
   { padrao: /portugu|l[oó]gic|racioc|matem/i, metodos: ['que-'], texto: 'Hipótese inicial: questões comentadas e exercícios costumam servir a português e lógica.' },
 ]
 
+/** A hipótese de fábrica para o nome de uma matéria (ponto de partida, nunca regra). */
+export const hipoteseDeFabrica = (nomeDaMateria: string) => HIPOTESES_DE_ADEQUACAO.find((x) => x.padrao.test(nomeDaMateria))
+
 function adequacaoDaMateria(e: EntradaDeEscolha, proto: Protocolo): number {
+  // O palpite da pessoa para a matéria vale no lugar da hipótese de fábrica (que é só um ponto de partida).
+  const propria = adequacaoDaPessoa(e.perfil, e.materiaId)
+  if (propria) {
+    if (!propria.length) return 0
+    const acerta = proto.etapas.filter((et) => { const f = metodoPorId(e.perfil, et.metodoId)?.familia; return !!f && propria.includes(f) }).length
+    return acerta / Math.max(1, proto.etapas.length)
+  }
   const nome = e.estado.materias.find((m) => m.id === e.materiaId)?.nome ?? ''
   const h = HIPOTESES_DE_ADEQUACAO.find((x) => x.padrao.test(nome))
   if (!h) return 0

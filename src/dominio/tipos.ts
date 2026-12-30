@@ -378,6 +378,8 @@ export interface EstadoApp {
   /** Motor de aprendizagem adaptativa: tentativas de intervenção do plano e as avaliações ligadas a elas. Ausentes nos backups antigos: nada é inferido. */
   intervencoes?: import('./aprendizado/tipos').Intervencao[]
   avaliacoes?: import('./aprendizado/tipos').Avaliacao[]
+  /** Materiais que a pessoa vinculou a métodos e assuntos (opcional; nada é lido nem inferido automaticamente). */
+  materiais?: import('./aprendizado/materiais').MaterialDeEstudo[]
   /** Fontes de estatísticas (árvores do Tec): séries, instantâneos, decisões e fonte efetiva. Ausente = só provas individuais. */
   fontes?: import('./fontes/tipos').EstadoFontes
 }
