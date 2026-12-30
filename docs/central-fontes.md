@@ -1,0 +1,28 @@
+# Central de Fontes (redesign, 30/12/2026)
+
+Rota `/fontes` preservada; a entrada do menu passou a se chamar **Central de Fontes**. A abertura é a Visão geral; `?aba=` abre cada área e o botão voltar do navegador funciona entre elas.
+
+## Etapa 1: estrutura e visão geral (este PR)
+Nenhuma conta, parser, limiar ou dado foi alterado. As seções antigas só mudaram de lugar.
+
+| Aba (`?aba=`) | O que mostra | Onde estava antes |
+|---|---|---|
+| (vazio) Visão geral | alvo, três cartões U1/U2/U3, "O que fazer agora", o que está em uso | nova, só lê o estado (`dominio/fontes/visaoGeral.ts`) |
+| `planejar` | Planejar minhas fontes (prompt, resposta v1, lista de coleta) | topo da tela |
+| `coletar` | série de destino, árvore avulsa, lote pareado, vários anos, checklist de filtros | Séries/Importar/Lote |
+| `biblioteca` | séries, anos, ativar/desativar/excluir, texto de origem | Séries |
+| `qualidade` | pendências de ligação ao edital, 8 eixos, próximo pedido, o que as árvores dizem, validação | Pendências, Qualidade, Análise |
+| `previsao` | fonte da incidência, alvo e fonte das questões por matéria, U2/U3 e modelos A/B/C | Fonte efetiva, Alvo, Universos |
+
+A aba `coletar` fica montada (escondida) para o texto colado não se perder ao olhar outra aba.
+
+## Regras da Visão geral
+- Só lê. Planejar, importar e revisar não mudam o cálculo em uso; o cartão "O que está em uso" mostra a fonte da incidência, a origem das questões por matéria e se o novo cálculo está ligado.
+- Cada universo mostra situação (sem dados, em coleta, com pendência, elegível, em uso), fonte atual com unidade (provas, séries, anos nunca somados), uma lacuna e uma ação.
+- Campo desconhecido (banca, órgão, cargo) aparece como desconhecido; nada é inventado.
+- Nome de concurso que parece juntar dois ("TRT 8 e TRT 4") só gera um aviso para confirmar o alvo.
+- Progresso do roteiro é operacional (tarefas resolvidas), rotulado como tal. Não há percentual de qualidade.
+- Sem ação: mostra o motivo, sem dizer "tudo certo".
+
+## Próximas etapas (não feitas ainda)
+Planejamento em passos com pré-preenchimento e origem de cada campo; tarefas de coleta com estados; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.
