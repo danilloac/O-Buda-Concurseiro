@@ -1,0 +1,112 @@
+# Central de Fontes: artefatos de entrega (seção 8 e matriz da seção 9)
+
+Redesign de 30/12/2026, PRs #192 a #196 e a prévia do candidato. Tudo com dados sintéticos; o backup real do Danillo nunca entrou no repositório.
+Convenção da matriz: **atendido** (teste ou medição citados), **parcial** (parte coberta, lacuna dita), **não atendido** (sem evidência produzida nesta entrega).
+
+## 1. Mapa de rotas, telas e fluxos
+Rota única `/fontes` (preservada). Abas por `?aba=`; o botão voltar do navegador funciona entre elas.
+
+| `?aba=` | Tela | Fluxo principal |
+|---|---|---|
+| (vazio) | Visão geral (`VisaoGeralFontes`) | alvo, U1/U2/U3, "o que fazer agora" levam às outras abas |
+| `planejar` | Planejar minhas fontes | prompt para IA externa, colar JSON `buda-plano-fontes-v1`, prévia, guardar roteiro |
+| `tarefas` | Tarefas de coleta | roteiro guardado vira lista de trabalho com andamento e atalhos |
+| `coletar` | Importar | importação única (colar tudo), depois "Importações avançadas" (fluxos antigos) |
+| `biblioteca` | Biblioteca | inventário único (provas, árvores por ano, lotes) com busca e filtros |
+| `qualidade` | Qualidade | pendências de ligação, oito eixos com ação, próximo pedido, validação |
+| `previsao` | Previsão e ativação | fonte da incidência, alvo, questões por matéria, U2/U3, modelos A/B/C, prévia do candidato |
+
+## 2. Inventário antes/depois
+| Funcionalidade original | Onde está agora | Regra preservada |
+|---|---|---|
+| Fonte efetiva da incidência (provas/árvores/comparar) | Previsão | `incidencia.ts` intocado |
+| Fonte das questões por matéria (provas/árvores/automático/comparar) | Previsão | motor DPQ intocado; decisão separada da anterior |
+| Alvo | Planejar e Previsão | mesma estrutura; agora mostra a origem de cada campo |
+| Planejar coleta (prompt, JSON v1, lista) | Planejar e Tarefas | validação e limites (60 provas, 80 filtros) intocados |
+| Séries, anos, ativar/desativar/excluir | Biblioteca | funções de `serie.ts` |
+| Árvore avulsa, lote pareado, vários anos | Importar, "Importações avançadas" | `registrarLote`/`registrarVariosAnos` |
+| Importação nova de uma colagem só | Importar (`importacaoUnica.ts`) | reutiliza `registrarLote`; simula antes, salva por ano |
+| Pendências de ligação ao edital | Qualidade | `pendencias.ts` |
+| Eixos de qualidade e próximo pedido | Qualidade | `suficiencia.ts` (limiares intocados; só rótulos) |
+| Universos U2/U3, modelos, backtest, ligar/desligar/desfazer | Previsão | `universos.ts`, `backtestUniversos.ts` intocados |
+
+Nenhuma fórmula, limiar, parser ou ordenação foi alterado: o diff do redesign não toca `src/dominio/*.ts` de cálculo, só adiciona módulos que leem o estado.
+
+## 3. Contratos de dados e adaptadores
+Módulos novos, todos puros (sem React) em `src/dominio/fontes/`:
+- `visaoGeral.ts`: `EstadoApp` → painel (situação por universo, ações).
+- `tarefas.ts`: `fontes.coleta` + inventário → tarefas (derivado, sem campo novo).
+- `qualidadeAcoes.ts`: eixo de qualidade → por que importa, universo servido, ação.
+- `biblioteca.ts`: `EstadoFontes` → inventário filtrável.
+- `importacaoUnica.ts`: texto colado → anos reconhecidos → simulação → aplicação com recibo.
+- `candidato.ts`: estado + configuração candidata → impacto da ativação.
+**Persistência:** nenhum campo novo e nenhuma migração. Tarefas usam `fontes.coleta.etapas`; filtros e buscas ficam em `sessionStorage` (`useLembrado`), fora do backup. Dados legados e backups carregam como antes (teste P34/P35 em `pareadas.test.ts`). JSON `buda-plano-fontes-v1` inalterado; entrada colada é tratada como dado e nunca executada (HTML vira texto, ver `planejarFontes.test.ts`).
+
+## 4. Componentes, tokens e padrão de estados
+Componentes: `VisaoGeralFontes`, `TarefasDeColeta`, `BibliotecaDeFontes`, `ImportarFonteUnica`, `PreviaDoCandidato`. Estilos usam as variáveis de tema existentes; grades usam `minmax(min(Xrem,100%),1fr)` para não gerar rolagem horizontal. Estados sempre em texto (nunca só cor): sem dados, em coleta, com pendência, elegível, em uso. Desconhecido aparece como desconhecido. Botão desabilitado sempre vem com a explicação logo abaixo.
+
+## 5. Fixtures sintéticas e verificação
+Testes novos: `visaoGeral`, `tarefas`, `qualidadeAcoes`, `biblioteca`, `importacaoUnica`, `candidato` (todos com dados fictícios). Medição de layout pelo DOM (`npm run verificar:layout`, estados `padrao`, `vazio`, `fontes-importadas`, `roteiro-coleta`, `colagem-anos`), 320, 412 e 1280 px, fonte 100% e 200%: 0 problemas ao fim de cada etapa. Sem capturas de tela.
+
+## 6. Portabilidade para o Buda 2.0
+**Compartilhável sem mudança:** todos os módulos de `src/dominio/fontes/` (funções puras sobre `EstadoApp`/`EstadoFontes`) e seus testes. **Depende do original:** `useEstado()`/`atualizar` (storage e sincronia), `react-router` (`?aba=`), `useLembrado` (sessionStorage) e as classes CSS do app. Para portar: implementar um adaptador que entregue `EstadoApp` e receba o próximo `EstadoFontes`, reaproveitar os módulos de domínio e reescrever só os cinco componentes.
+
+## 7. Decisões, limitações e defeitos preexistentes
+- Tarefas e visão geral são derivadas, não gravadas: evita estado duplicado.
+- A prévia do candidato roda `assuntosDoPlano` duas vezes (hoje e com o estado que `gravarUniversos` produziria) e compara os 10 primeiros assuntos por pontos por hora e o tempo por matéria. É sob demanda (botão), não grava nada. Não há prévia separada do "ciclo" além do tempo sugerido por matéria.
+- Limitação: o assistente de planejamento ainda é um formulário único, não os 4 passos da Tela 2.
+- Limitação: multi-concurso só gera aviso por heurística ("A e B" no nome); não separa contextos.
+- Pesos e limites do modelo (alfa, credibilidade, semelhança) não foram validados com dados reais; o modelo C segue experimental.
+- `prettier --check` já falhava em arquivos do repositório antes do redesign (não usado como critério).
+- Comandos de layout acima de ~2 min são interrompidos no ambiente; a varredura roda em lotes.
+
+## 8. Matriz de critérios de aceitação
+| ID | Situação | Evidência ou lacuna |
+|---|---|---|
+| UX-01 | atendido | `visaoGeral.test.ts`; layout estado `vazio` |
+| UX-02 | parcial | origem dos campos do alvo mostrada (#193); sugestão de campos ambíguos é a já existente; sem teste de ponta a ponta |
+| UX-03 | parcial | só aviso por heurística para nome que junta dois concursos |
+| UX-04 | atendido | importação única não exige plano (`importacaoUnica.test.ts`) |
+| UX-05 | parcial | aba Importar fica montada e filtros persistem na sessão; recarregar a página perde o texto colado |
+| UX-06 | atendido | `qualidadeAcoes.test.ts` distingue sem lote, esforço Básico, sem complemento |
+| UX-07 | parcial | layout medido 320/412/1280 e fonte 200%; auditoria de teclado e do tema escuro não feita |
+| UX-08 | parcial | nenhum código de estudo/Log alterado; sem teste dedicado |
+| PLN-01 | atendido | `planejarFontes.test.ts` ("só metadados públicos") |
+| PLN-02 | atendido | `planejarFontes.test.ts` (guardar coleta não altera incidência) |
+| PLN-03 | atendido | `planejarFontes.test.ts` (JSON inválido, URL, verificada sem URL) |
+| PLN-04 | atendido | `planejarFontes.test.ts` (importada, possível duplicidade) |
+| PLN-05 | **não atendido** | sem teste específico de data de aplicação desconhecida |
+| IMP-01 | atendido | `pareadas.test.ts` P03; `importacaoUnica.test.ts` |
+| IMP-02 | atendido | `pareadas.test.ts` P05; `importacaoUnica.test.ts` |
+| IMP-03 | atendido | `pareadas.test.ts` (rascunho concluído depois), `importacaoUnica.test.ts` |
+| IMP-04 | parcial | vários anos por colagem coberto; formato legado só pelo leitor existente |
+| IMP-05 | atendido | `importacaoUnica.test.ts` (ano inválido não salva, parcial só escolhido) |
+| IMP-06 | atendido | `pareadas.test.ts` P07; `importacaoUnica.test.ts` |
+| IMP-07 | atendido | `pareadas.test.ts` P18/P21 |
+| IMP-08 | atendido | `importacaoUnica.test.ts` (confirmações nascem desmarcadas) |
+| MAP-01 | parcial | motor existente (P09/P10); sem caso novo |
+| MAP-02 | **não atendido** | sem teste de múltiplos candidatos a item nesta entrega |
+| U1-01 | parcial | P19/P20 preservam total oficial; sem teste novo |
+| U1-02 | atendido | `pareadas.test.ts` (comparar sem somar) |
+| U1-03 | atendido | `pareadas.test.ts` (automático) |
+| U2-01 | atendido | `planejarFontes.test.ts` (uma prova, dois selos) |
+| U3-01 | atendido | `universos.test.ts` (só a banca do concurso) |
+| U3-02 | atendido | `universos.test.ts` (null não vira zero) |
+| U3-03 | atendido | `universosIntegracao.test.ts` MU03/MU04 |
+| U3-04 | parcial | sobreposição no plano (`planejarFontes.test.ts`); no motor, só a regra de períodos disjuntos |
+| VAL-01 | atendido | `universos.test.ts` (poucos casos = inconclusivo) |
+| VAL-02 | atendido | `universos.test.ts`, `pareadas.test.ts` (só dados anteriores) |
+| ACT-01 | atendido | `candidato.test.ts` (nada é gravado), `planejarFontes.test.ts` |
+| ACT-02 | parcial | `gravarUniversos` testado; sem teste de que o Log permanece intacto |
+| ACT-03 | parcial | prévia falha sem lançar e sem gravar; ativação é uma única atualização de estado, sem teste de falha |
+| ACT-04 | **não atendido** | Pontos da Prova e Central de Inteligência não foram reverificados |
+| REG-01 | **não atendido** | comparação numérica antes/depois com o backup real não foi executada; só a suíte existente (1512 testes) segue verde e o código de cálculo não foi tocado |
+| REG-02 | atendido | nenhum campo novo; `pareadas.test.ts` P34/P35 |
+| REG-03 | parcial | rascunho nasce do valor salvo e não grava sem confirmação; sem teste |
+| REG-04 | parcial | rota `/fontes` e importadores antigos mantidos em "Importações avançadas"; sem teste de links |
+| REG-05 | parcial | importador de provas não foi tocado; sem caso novo |
+| REG-06 | parcial | duas decisões em controles separados; sem teste de que uma não mexe na outra além de P25 |
+| REG-07 | **não atendido** | fluxo de excluir/substituir fonte referenciada não foi revisado nem testado |
+
+Metas de UX: pendência com botão (qualidade, tarefas): atendido; importar da visão geral ou da biblioteca sem passar pelo planejamento: atendido; vários anos por confirmação de lote: atendido; caminho principal sem opções avançadas: atendido; botão desabilitado sem explicação: atendido nas telas novas, não auditado nas antigas.
+Tela 2 (planejar em 4 passos): **não atendido**.
