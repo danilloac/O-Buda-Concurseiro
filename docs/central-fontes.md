@@ -36,5 +36,9 @@ A aba `coletar` fica montada (escondida) para o texto colado não se perder ao o
 - "Nenhum pedido agora" agora distingue: sem lote ainda (dados não avaliados, com botão para importar), limite de esforço Básico, ou nenhum complemento justificado (sem afirmar suficiência).
 - Medição de layout: novo estado `roteiro-coleta` em `scripts/verificar-layout.mjs` (roteiro fictício com provas e filtros em todos os andamentos e nomes longos). Aba Tarefas medida com itens em 320, 412 e 1280 px, fontes 100% e 200%, com cliques: 0 problemas.
 
+## Etapa 4: biblioteca unificada
+- Aba Biblioteca abre com um inventário único e só de leitura (`dominio/fontes/biblioteca.ts`): provas, árvores por ano e lotes pareados, com busca sem acento e filtros (todas, provas, árvores por ano, lotes, incompletas, conflitos, em uso). Quantidade sempre com unidade; desconhecido aparece como desconhecido; situação em texto. Filtro e busca sobrevivem a navegação na mesma sessão (`useLembrado`).
+- Nada foi duplicado nem movido: ativar, desativar, excluir e ver o texto de origem seguem na seção Séries logo abaixo; editar prova segue na Central de Inteligência.
+
 ## Próximas etapas (não feitas ainda)
 Planejamento em quatro passos; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.

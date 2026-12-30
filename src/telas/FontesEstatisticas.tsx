@@ -12,6 +12,7 @@ import { FontesPareadas } from './FontesPareadas'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { VisaoGeralFontes } from '../componentes/VisaoGeralFontes'
 import { TarefasDeColeta } from '../componentes/TarefasDeColeta'
+import { BibliotecaDeFontes } from '../componentes/BibliotecaDeFontes'
 import { ABAS_FONTES, abaDeParametro, type AbaFontes } from '../dominio/fontes/visaoGeral'
 import { UniversosEstatisticos } from '../componentes/UniversosEstatisticos'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
@@ -278,6 +279,7 @@ export function FontesEstatisticas() {
 
       {aba === 'biblioteca' && (
         <>
+          <BibliotecaDeFontes />
       <section className="cartao formulario">
         <h2>Séries</h2>
         {fontes.series.length === 0 && <p className="vazio">Nenhuma série ainda. Crie uma para o filtro que você usa no Tec.</p>}
