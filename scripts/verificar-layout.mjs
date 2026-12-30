@@ -446,7 +446,7 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
   await rotearFonte(contexto, fonte)
   const s = sementes[estado]
   await contexto.addInitScript(
-    ({ estado: est, foco, extra, escuro, chaveTema }) => {
+    ({ estado: est, foco, extra, escuro, chaveTema, paleta }) => {
       if (sessionStorage.getItem('vl')) return
       sessionStorage.setItem('vl', '1')
       localStorage.clear()
@@ -455,8 +455,9 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
       if (foco) localStorage.setItem('buda:foco:v1', foco)
       for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v)
       if (escuro) localStorage.setItem(chaveTema, 'escuro')
+      if (paleta) localStorage.setItem('buda:paleta', paleta)
     },
-    { estado: s.estado, foco: s.foco, extra: s.extra, escuro: !!args.escuro, chaveTema: CHAVE_TEMA },
+    { estado: s.estado, foco: s.foco, extra: s.extra, escuro: !!args.escuro, chaveTema: CHAVE_TEMA, paleta: typeof args.paleta === 'string' ? args.paleta : null },
   )
   const page = await contexto.newPage()
   page.on('dialog', (d) => d.dismiss().catch(() => {}))
