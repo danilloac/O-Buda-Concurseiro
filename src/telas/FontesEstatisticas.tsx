@@ -1,4 +1,5 @@
 import { useMemo, useState, type ClipboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { IntroTela } from '../componentes/Ajuda'
@@ -6,6 +7,8 @@ import { classificar, classificarInstantaneo, marcarMateriasSemCorrespondenciaCo
 import { incidenciaDasFontes } from '../dominio/fontes/incidencia'
 import { lerArvore } from '../dominio/fontes/leitor'
 import { conferir } from '../dominio/fontes/reconciliar'
+import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './FontesExtras'
+import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
 import { ativar, desativar, duplicarSerie, excluirInstantaneo, filtrosVazios, fontesVazias, importar, instantaneosEfetivos, novaSerie } from '../dominio/fontes/serie'
 import type { AnuladasPolitica, EstadoFontes, Instantaneo, SerieEstatistica } from '../dominio/fontes/tipos'
 
@@ -41,6 +44,8 @@ export function FontesEstatisticas() {
 
   const arvore = useMemo(() => (texto.trim() || html ? lerArvore(texto, { html }) : null), [texto, html])
   const conf = useMemo(() => (arvore ? conferir(arvore) : null), [arvore])
+  const planilhaDeAcertos = useMemo(() => pareceDesempenhoPessoal(texto), [texto])
+  const [completa, setCompleta] = useState(false)
   const periodoIni = inicio || `${ano}-01-01`
   const periodoFim = fim || `${ano}-12-31`
   const previa = useMemo(() => (conf ? classificar(estado, fontes, conf.nos, conf.parcelas) : null), [conf, estado, fontes])
@@ -62,7 +67,7 @@ export function FontesEstatisticas() {
   const salvar = () => {
     if (!serie || !arvore || !conf) return
     const t = total.trim() ? Number(total.replace(/\./g, '')) : null
-    const { fontes: nf, resultado } = importar(fontes, { serieId: serie.id, periodoInicio: periodoIni, periodoFim: periodoFim, capturadoEm: hoje, hoje, anuladas, totalDeclarado: Number.isFinite(t as number) ? t : null, arvore, conferencia: conf, texto })
+    const { fontes: nf, resultado } = importar(fontes, { serieId: serie.id, periodoInicio: periodoIni, periodoFim: periodoFim, capturadoEm: hoje, hoje, anuladas, totalDeclarado: Number.isFinite(t as number) ? t : null, arvore, conferencia: conf, texto, arvoreCompleta: completa ? true : null })
     if (resultado.tipo !== 'identico') gravar(nf)
     setMsg(
       resultado.tipo === 'novo' ? 'Árvore salva como nova versão da série.' : resultado.tipo === 'identico' ? 'Esta árvore já estava salva (mesmo filtro, período e conteúdo). Nada mudou.' : resultado.tipo === 'revisao' ? 'Mesmo período com conteúdo novo: a versão anterior ficou no histórico e esta passou a valer. Nada foi somado.' : 'Guardei, mas ela se sobrepõe a outro período ativo da série e NÃO vale nas contas até você escolher qual usar (botão Usar este).',
@@ -180,7 +185,15 @@ export function FontesEstatisticas() {
               </select>
             </label>
           </div>
-          {arvore && conf && previa && (
+          {planilhaDeAcertos && (
+            <p className="aviso">
+              Isto parece uma planilha de acertos e erros, que mede o seu desempenho e não a incidência da banca. Não vou usá-la como fonte de incidência: importe-a na <Link to="/tec-planilha">Planilha do Tec</Link>.
+            </p>
+          )}
+          <label className="check-simples">
+            <input type="checkbox" checked={completa} onChange={(ev) => setCompleta(ev.target.checked)} /> Expandi todos os ramos antes de copiar (a árvore está completa)
+          </label>
+          {arvore && conf && previa && !planilhaDeAcertos && (
             <div className="eq-lote" role="region" aria-label="Prévia da árvore">
               <p>
                 <b>{conf.metricas.nos}</b> assuntos em <b>{conf.metricas.materias}</b> matérias, {conf.metricas.folhas} folhas, níveis até {conf.metricas.profundidadeMax}. Total das matérias: <b>{conf.totalReconstruido}</b> questões
@@ -229,13 +242,17 @@ export function FontesEstatisticas() {
             </div>
           )}
           <div className="acoes-form">
-            <button type="button" className="botao" disabled={!arvore || !conf || conf.nos.length === 0 || periodoIni > periodoFim} onClick={salvar}>
+            <button type="button" className="botao" disabled={!arvore || !conf || conf.nos.length === 0 || periodoIni > periodoFim || planilhaDeAcertos} onClick={salvar}>
               Salvar como instantâneo da série
             </button>
           </div>
           {msg && <p className="aviso-ok">{msg}</p>}
         </section>
       )}
+
+      <PendenciasDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
+      <LoteEPlanejamento fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} />
+      <AnaliseDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
     </>
   )
 }

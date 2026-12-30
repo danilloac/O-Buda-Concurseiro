@@ -40,7 +40,7 @@ const BASE = `http://127.0.0.1:${PORTA}`
 const ROTAS_TODAS = [
   '/', '/atencao', '/giro', '/materias', '/registrar', '/revisao', '/erros', '/recuperacao', '/painel', '/saude', '/evolucao',
   '/raio-x', '/simulados', '/nota-simulada', '/historico', '/central', '/central?aproveitar=1', '/edital', '/pontos-da-prova', '/matriz-assuntos',
-  '/importar', '/concursos', '/planos', '/equivalencias', '/tec-planilha', '/configuracao', '/conta',
+  '/importar', '/fontes', '/concursos', '/planos', '/equivalencias', '/tec-planilha', '/configuracao', '/conta',
 ]
 const LARGURAS_COMPLETAS = [320, 360, 390, 412, 768, 1024, 1280, 1440]
 const ROTAS = lista(args.rotas, String) ?? ROTAS_TODAS
@@ -48,9 +48,10 @@ const LARGURAS = args['so-deitado'] ? [] : lista(args.larguras, Number) ?? (comp
 const FONTES = lista(args.fontes, Number) ?? (completa ? [100, 130, 200] : [100, 200])
 const ESTADOS_TODOS = [
   'padrao', 'foco-rodando', 'foco-pausado', 'foco-mesma-materia', 'recuperacao', 'dois-concursos', 'plano-em-espera', 'dia-sem-tempo',
-  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas',
+  'vazio', 'nomes-longos', 'cartoes-novos', 'cartoes-novos-longos', 'ligacoes-longas', 'fontes-importadas',
 ]
 const ESTADOS = lista(args.estados, String) ?? (completa ? ESTADOS_TODOS : ['padrao', 'foco-rodando', 'nomes-longos', 'vazio'])
+const CHAVE_TEMA = 'buda:tema'
 const COM_CLIQUES = !args['sem-cliques']
 // Celular deitado: 800 x 360 (e 740 x 360 no Android mais comum).
 const DEITADOS = completa || args.deitado || args['so-deitado'] ? [{ w: 844, h: 360 }] : []
@@ -137,6 +138,19 @@ async function montarSementes(page) {
         Object.assign(e, { log: [], historico: [], revisao: [], lembretes: [], sessoes: [], editalItens: [], edital: {}, provas: [], provasAnteriores: [] })
         e.materias = []
         e.giro = { ...e.giro, marcacoes: {}, sessoes: [] }
+      }
+      if (nome === 'fontes-importadas') {
+        // Fontes de estatísticas: série com nome longo, dois anos da amostra real, pendências, modo Comparar e avisos de limites.
+        const { lerArvore } = await import('/src/dominio/fontes/leitor.ts')
+        const { conferir } = await import('/src/dominio/fontes/reconciliar.ts')
+        const { filtrosVazios, fontesVazias, importar, novaSerie } = await import('/src/dominio/fontes/serie.ts')
+        const texto = (await import('/src/dominio/fontes/fixtures/Markdown colado(1).md?raw')).default
+        let f = { ...fontesVazias(), series: [novaSerie(`FCC · Tribunais · ${longo}`, { ...filtrosVazios(), bancas: ['FCC', 'FGV'], anuladas: 'excluidas' }, hoje, 's1')] }
+        for (const ano of ['2024', '2025']) {
+          const a = lerArvore(texto)
+          f = importar(f, { serieId: 's1', periodoInicio: `${ano}-01-01`, periodoFim: `${ano}-12-31`, capturadoEm: hoje, hoje, arvore: a, conferencia: conferir(a), texto: texto.slice(0, 3000), arvoreCompleta: true }).fontes
+        }
+        e.fontes = { ...f, efetiva: { modo: 'comparar', serieIds: ['s1'], desde: hoje } }
       }
       let extra = null
       if (nome.startsWith('cartoes-novos')) {
@@ -432,7 +446,7 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
   await rotearFonte(contexto, fonte)
   const s = sementes[estado]
   await contexto.addInitScript(
-    ({ estado: est, foco, extra }) => {
+    ({ estado: est, foco, extra, escuro, chaveTema }) => {
       if (sessionStorage.getItem('vl')) return
       sessionStorage.setItem('vl', '1')
       localStorage.clear()
@@ -440,8 +454,9 @@ async function rodarCenario(browser, sementes, estado, largura, altura, fonte, r
       localStorage.setItem('buda:tour:v1', '1')
       if (foco) localStorage.setItem('buda:foco:v1', foco)
       for (const [k, v] of Object.entries(extra ?? {})) localStorage.setItem(k, v)
+      if (escuro) localStorage.setItem(chaveTema, 'escuro')
     },
-    { estado: s.estado, foco: s.foco, extra: s.extra },
+    { estado: s.estado, foco: s.foco, extra: s.extra, escuro: !!args.escuro, chaveTema: CHAVE_TEMA },
   )
   const page = await contexto.newPage()
   page.on('dialog', (d) => d.dismiss().catch(() => {}))

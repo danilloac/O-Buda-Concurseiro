@@ -4,7 +4,8 @@
 import { criterioPadrao, idadeEmAnos } from '../provasAnteriores'
 import type { EstadoApp } from '../tipos'
 import { classificarInstantaneo, type Classificacao } from './escopo'
-import { instantaneosEfetivos } from './serie'
+import { avisosDaSerie } from './avisos'
+import { chaveDosFiltros, instantaneosEfetivos } from './serie'
 import type { EstadoFontes, Instantaneo } from './tipos'
 
 export const VERSAO_INCIDENCIA_FONTES = 'incidencia-fontes-v1'
@@ -46,6 +47,8 @@ export interface ResultadoDasFontes {
   temEvidencia: boolean
   semDadosElegiveis: boolean
   recencia: { ligada: boolean; meiaVidaAnos: number }
+  /** Limites do que a evidência afirma (anuladas, corte, bancas misturadas, filtros diferentes). */
+  avisos: string[]
 }
 
 const peso = (ligada: boolean, meiaVida: number, fim: string, hoje: string) => {
@@ -61,9 +64,18 @@ export function incidenciaDasFontes(e: Pick<EstadoApp, 'materias' | 'editalItens
   const f = e.fontes
   const criterio = e.criterioProvas ?? criterioPadrao('')
   const recencia = { ligada: criterio.recencia, meiaVidaAnos: criterio.meiaVidaAnos || 2 }
-  const vazio: ResultadoDasFontes = { versao: VERSAO_INCIDENCIA_FONTES, porItem: new Map(), instantaneos: [], descartados: [], temEvidencia: false, semDadosElegiveis: true, recencia }
+  const vazio: ResultadoDasFontes = { versao: VERSAO_INCIDENCIA_FONTES, porItem: new Map(), instantaneos: [], descartados: [], temEvidencia: false, semDadosElegiveis: true, recencia, avisos: [] }
   if (!f) return vazio
-  const { usados, descartados } = instantaneosEfetivos(f, hoje, serieIds ?? f.efetiva?.serieIds)
+  const { usados: todos, descartados } = instantaneosEfetivos(f, hoje, serieIds ?? f.efetiva?.serieIds)
+  // Séries com filtros diferentes não são comparáveis no tempo (banca, cargo, escopo, corte, anuladas): não se misturam numa taxa só.
+  // Fica o grupo com mais períodos (empate: o primeiro); os outros aparecem como descartados e a tela pede uma escolha.
+  const chaveSerie = (id: string) => chaveDosFiltros(f.series.find((s) => s.id === id)!.filtros)
+  const grupos = new Map<string, typeof todos>()
+  for (const i of todos) grupos.set(chaveSerie(i.serieId), [...(grupos.get(chaveSerie(i.serieId)) ?? []), i])
+  const melhor = [...grupos.values()].sort((a, b) => b.length - a.length)[0] ?? []
+  const usados = melhor
+  for (const i of todos) if (!melhor.includes(i)) descartados.push({ instantaneo: i, motivo: 'A série tem filtros diferentes das demais ativas: os anos só se comparam com o mesmo filtro. Escolha uma série.' })
+  const avisos = [...new Set(usados.flatMap((i) => avisosDaSerie(f.series.find((s) => s.id === i.serieId)!)))]
   const rotulo = (i: Instantaneo) => `${f.series.find((s) => s.id === i.serieId)?.rotulo ?? i.serieId} (${i.periodoInicio.slice(0, 4)}${i.periodoFim.slice(0, 4) !== i.periodoInicio.slice(0, 4) ? `–${i.periodoFim.slice(0, 4)}` : ''})`
   const itens = new Map(e.editalItens.map((i) => [i.n, i.materiaId]))
   const acc = new Map<number, { pontos: PontoDaSerie[]; obs: number }>()
@@ -122,7 +134,7 @@ export function incidenciaDasFontes(e: Pick<EstadoApp, 'materias' | 'editalItens
     porItem.set(n, { n, materiaId, observadas: a.obs, taxa: den > 0 ? num / den : null, taxaHistorica, taxaRecente, deltaPP, tendencia, pontos: a.pontos })
   }
   const temEvidencia = instantaneos.some((i) => !i.classificacao.semDadosElegiveis)
-  return { versao: VERSAO_INCIDENCIA_FONTES, porItem, instantaneos, descartados: descartados.map((d) => ({ id: d.instantaneo.id, motivo: d.motivo })), temEvidencia, semDadosElegiveis: !temEvidencia, recencia }
+  return { versao: VERSAO_INCIDENCIA_FONTES, porItem, instantaneos, descartados: descartados.map((d) => ({ id: d.instantaneo.id, motivo: d.motivo })), temEvidencia, semDadosElegiveis: !temEvidencia, recencia, avisos }
 }
 
 /**

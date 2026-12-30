@@ -25,6 +25,8 @@ export interface SerieEstatistica {
   tipo: 'arvore-tec'
   filtros: FiltrosDaSerie
   criadaEm: string
+  /** Para que a série serve: distribuição dos tópicos (padrão), composição por matéria ou as duas. */
+  finalidade?: 'topico' | 'dpq' | 'ambas'
 }
 
 export interface NoDaFonte {
