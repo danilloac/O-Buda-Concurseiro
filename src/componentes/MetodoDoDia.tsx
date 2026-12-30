@@ -11,6 +11,8 @@ import { iniciarIntervencao, proximaProvaApos, trocarProtocolo, chaveDoAssunto }
 import { estadoDoMetodo, metodoPorId, type PerfilAprendizagem } from '../dominio/aprendizado/perfil'
 import { PROTOCOLOS_BASE, custoDoProtocoloMin, execucaoDoProtocoloMin, sessaoDoProtocolo } from '../dominio/aprendizado/protocolos'
 import type { PlanoRecuperacao, PlanoDiagnostico } from '../dominio/recuperacao'
+import { materiaisDoAlvo } from '../dominio/aprendizado/materiais'
+import { MateriaisDoAssunto } from './MateriaisDoAssunto'
 import { useContextoDeEstudo } from './contextoDeEstudo'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
 
@@ -93,6 +95,8 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
   const metodoNome = (id: string) => metodoPorId(perfil, id)?.nome ?? id
   const passo = (manualCand ? sessaoDeManual(manualCand, perfil, tempo, entrada) : escolha.sessao)[0]
   const total = custoDoProtocoloMin(atual.etapas)
+  const metodosDoProtocolo = atual.protocolo.etapas.map((et) => et.metodoId)
+  const materialLigado = materiaisDoAlvo(estado, { materiaId: alvo.materiaId, n: alvo.n, metodoIds: metodosDoProtocolo })[0]
   const execucao = execucaoDoProtocoloMin(atual.etapas)
   const pref = estadoDoMetodo(perfil, atual.protocolo.etapas[0].metodoId, { materiaId: alvo.materiaId, n: alvo.n }).estado
   const motivo = [
@@ -142,6 +146,19 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
         </p>
       )}
       <p className="proximo-assunto">Por quê: {motivo}.</p>
+      {materialLigado && (
+        <p className="proximo-assunto">
+          Material:{' '}
+          {materialLigado.link ? (
+            <a href={materialLigado.link} target="_blank" rel="noopener noreferrer">
+              {materialLigado.nome}
+            </a>
+          ) : (
+            <b>{materialLigado.nome}</b>
+          )}
+          {materialLigado.retomada ? ` · retomar em: ${materialLigado.retomada}` : ''}
+        </p>
+      )}
       <div className="proximo-acoes">
         <button type="button" className="botao pequeno" onClick={() => { comecar(); iniciar(preset) }}>
           Começar com este método
@@ -200,6 +217,7 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
               ))}
             </select>
           </label>
+          <MateriaisDoAssunto materiaId={alvo.materiaId} n={alvo.n} metodoIds={metodosDoProtocolo} metodo={atual.protocolo.nome} minutos={minutosHoje} />
           <p className="discreto">O contexto só filtra o que cabe (sem tela na caminhada, por exemplo). Áudio com outra atividade não conta como estudo concentrado e é avaliado à parte.</p>
         </div>
       )}
