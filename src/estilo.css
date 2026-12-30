@@ -3021,3 +3021,10 @@ pre.receita { max-width: 100%; box-sizing: border-box; white-space: pre-wrap; ov
 .planejar-fontes .linha-acoes, .preencher-alvo .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); margin: var(--e3) 0 0; }
 .planejar-fontes .campo textarea, .planejar-fontes .campo input, .planejar-fontes .campo select { width: 100%; box-sizing: border-box; }
 .planejar-fontes .grade-campos { align-items: start; }
+.resultado-conferencia { display: flex; flex-direction: column; gap: var(--e2); margin: var(--e3) 0; }
+.resultado-conferencia h4, .resultado-conferencia h5, .resultado-conferencia p, .resultado-conferencia ul { margin: 0; }
+.grupo-feedback { display: flex; flex-direction: column; gap: var(--e1); padding: var(--e3); border: 1px solid var(--borda); border-radius: var(--r-md); }
+.grupo-feedback ul { padding-left: 1.1em; display: flex; flex-direction: column; gap: var(--e2); }
+.grupo-fora { border-left: 3px solid var(--perigo, currentColor); }
+.grupo-confira { border-left: 3px solid var(--alerta, currentColor); }
+.codigo-item { opacity: 0.7; font-size: var(--t-xs); }

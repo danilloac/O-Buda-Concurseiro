@@ -7,6 +7,7 @@ import {
   NOME_UNIVERSO, UNIVERSOS, alvoSugerido, consolidarColeta, etapaInicial, gerarPromptPlanejamento, inventarioDoEstado, opcoesPadrao, resumoPorUniverso, urlHttpSegura, validarResposta,
   type AlvoDoPlanejamento, type EtapaDaColeta, type OpcoesDoPlanejamento, type ResultadoDaValidacao,
 } from '../dominio/planejarFontes'
+import { resumirConferencia } from '../dominio/fontes/feedbackColeta'
 import { useCopiar } from './central/useCopiar'
 import { useLembrado } from './lembrarDaTela'
 import { pareceConcursoCombinado } from '../dominio/fontes/visaoGeral'
@@ -53,6 +54,33 @@ function CampoComAjuda({ id, rotulo, ajuda, sugestoes, onSugestao, children }: {
   )
 }
 
+/** Resultado da conferência em linguagem simples: começa pelo resultado e agrupa os avisos iguais, por nome do item. */
+function ResultadoDaConferencia({ r, onUsarOrgao }: { r: ResultadoDaValidacao; onUsarOrgao: (v: string) => void }) {
+  const res = resumirConferencia(r)
+  return (
+    <section className="resultado-conferencia" aria-label="Resultado da conferência" aria-live="polite">
+      <h4 className="resultado-titulo">{res.titulo}</h4>
+      <p className={res.podeContinuar ? 'aviso-ok' : 'erro'}>{res.seguir}</p>
+      {res.erros.map((e) => <p key={e} className="erro">{e}</p>)}
+      {res.grupos.map((g) => (
+        <div key={g.chave} className={`grupo-feedback grupo-${g.chave}`}>
+          <h5>{g.titulo} ({g.itens.reduce((n, i) => n + Math.max(1, i.nomes.length), 0)})</h5>
+          <p className="discreto">{g.oQueFazer}</p>
+          <ul>
+            {g.itens.map((i) => (
+              <li key={i.motivo}>
+                <span>{i.motivo}</span>
+                {i.nomes.length > 0 && <span className="discreto"> Vale para: {i.nomes.map((n, k) => <span key={n.nome + k}>{k > 0 ? '; ' : ''}{n.nome}{n.codigo ? <span className="codigo-item"> ({n.codigo})</span> : null}</span>)}.</span>}
+                {i.sugestao && <> <button type="button" className="botao secundario pequeno" onClick={() => onUsarOrgao(i.sugestao!.valor)}>Usar “{i.sugestao.valor}”</button></>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 /** Rascunho da sessão; só vai para o plano de estudo (backup e nuvem) quando a pessoa confirma. */
 const memoria: { resposta: string; etapas: Record<string, EtapaDaColeta> } = { resposta: '', etapas: {} }
 
@@ -96,6 +124,12 @@ export function PlanejarFontes() {
     const atual = { orgao: sugeridoAgora.orgao, cargo: sugeridoAgora.cargo, area: sugeridoAgora.area }
     const mudou = (Object.keys(c) as (keyof typeof c)[]).some((k) => (c[k] ?? '').trim() !== (atual[k] ?? '').trim())
     if (mudou) atualizar((e) => gravarAlvoDaColeta(e, c, hoje))
+  }
+  /** A IA escreveu o órgão por extenso: com um clique o nome completo vale aqui e no plano, e a resposta é conferida de novo. */
+  const usarOrgaoDaIA = (valor: string) => {
+    campo('orgao', valor)
+    gravarNoPlano({ orgao: valor })
+    setResultado(validarResposta(resposta, { ...alvo, orgao: valor }))
   }
   const campo = (k: keyof AlvoDoPlanejamento, v: string) => setAlvo((a) => ({ ...a, [k]: k === 'banca' ? v.trim() || null : v }))
   const etapaDe = (chave: string, i: (typeof itens)[number]) => etapas[chave] ?? etapaInicial(i)
@@ -223,7 +257,7 @@ export function PlanejarFontes() {
         <button className="botao secundario" disabled={!resposta.trim()} onClick={() => { memoria.resposta = resposta; setResultado(validarResposta(resposta, alvo)) }}>Conferir resposta</button>
       </div>
 
-      {resultado && !resultado.ok && resultado.erros.map((e) => <p key={e} className="erro">{e}</p>)}
+      {resultado && <ResultadoDaConferencia r={resultado} onUsarOrgao={usarOrgaoDaIA} />}
       {resultado?.plano && (
         <>
           <div className="linha-acoes">
@@ -240,17 +274,8 @@ export function PlanejarFontes() {
           {msg && <p className="aviso-ok" aria-live="polite">{msg}</p>}
           {!salvo && <p className="discreto">Enquanto não for guardado, o plano fica só nesta sessão.</p>}
           <p className="aviso" role="note">
-            Esta lista é um plano de coleta, não estatística. DPQ, incidência, tendência e “Hoje” só mudam depois que você importar os dados reais e ativar pelo fluxo normal. 
+            Esta lista é um plano de coleta, não estatística. A previsão, a frequência dos assuntos, a tendência da banca e a tela “Hoje” só mudam depois que você importar os dados reais e ativar pelo fluxo normal. 
           </p>
-          {(resultado.bloqueios.length > 0 || resultado.avisos.length > 0) && (
-            <details open={resultado.bloqueios.length > 0}>
-              <summary>{resultado.bloqueios.length} recusadas e {resultado.avisos.length} avisos</summary>
-              <ul>
-                {resultado.bloqueios.map((b, i) => <li key={`b${i}`} className="erro"><b>{b.id ?? 'Geral'}:</b> recusada. {b.motivo}</li>)}
-                {resultado.avisos.map((b, i) => <li key={`a${i}`}><b>{b.id ?? 'Geral'}:</b> {b.motivo}</li>)}
-              </ul>
-            </details>
-          )}
           <div className="grade-cartoes">
             {UNIVERSOS.map((u) => (
               <article key={u} className="cartao interno">
