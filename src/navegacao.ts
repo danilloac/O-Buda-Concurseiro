@@ -73,7 +73,7 @@ export const AREAS: Area[] = [
       { rota: '/pontos-da-prova', nome: 'Pontos da prova', descricao: 'Quantas questões cada tópico deve ter na prova' },
       { rota: '/matriz-assuntos', nome: 'Matriz de assuntos', descricao: 'Onde investir: incidência × domínio de cada assunto (agora em Central de Inteligência, aba Prioridades)', oculto: true },
       { rota: '/fontes', nome: 'Central de Fontes', descricao: 'O que falta coletar, importar fontes, ligar ao edital e ativar o cálculo, em passos' },
-      { rota: '/importar', nome: 'Importar edital e provas', descricao: 'Assistente com prompt para IA externa e resposta colada de volta' },
+      { rota: '/importar', nome: 'Edital por IA externa e provas', descricao: 'Importar edital e provas: assistente com prompt para IA externa e resposta colada de volta' },
     ],
   },
   {

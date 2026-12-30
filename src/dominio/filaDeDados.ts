@@ -50,7 +50,7 @@ export function solicitacoesDeDados(e: EstadoApp, hoje: string): Solicitacao[] {
   const analise = analiseDaIncidencia(e, hoje)
   const itens = e.editalItens.length
 
-  if (!itens) out.push({ id: 'edital', nivel: 1, alcance: 99, texto: 'Nenhum edital no plano.', porque: 'É dele que saem matérias, assuntos, pesos e escopo.', fonte: 'Edital oficial e retificações', acao: 'Importar o edital', para: '/importar' })
+  if (!itens) out.push({ id: 'edital', nivel: 1, alcance: 99, texto: 'Nenhum edital no plano.', porque: 'É dele que saem matérias, assuntos, pesos e escopo.', fonte: 'Edital oficial e retificações', acao: 'Montar o edital com uma IA', para: '/importar?ia=1' })
   if (!e.provas.some((p) => p.data)) out.push({ id: 'data-prova', nivel: 1, alcance: 50, texto: 'O concurso ainda não tem data de prova.', porque: 'Define urgência, tempo disponível e reta final.', fonte: 'Edital ou comunicado da banca', acao: 'Informar a data', para: '/configuracao' })
   if (!e.notaSimulada) out.push({ id: 'regras', nivel: 1, alcance: 40, texto: 'Sem regras de pontuação do edital: a Nota simulada usa o padrão.', porque: 'Pesos, penalização e mínimos mudam quanto vale cada acerto.', fonte: 'Edital: critérios de avaliação', acao: 'Informar as regras', para: '/nota-simulada' })
 

@@ -20,9 +20,9 @@ export function EditaisCentral() {
     return (
       <section className="cartao vazio-grande">
         <h2>Nenhum edital no plano</h2>
-        <p className="discreto">Importe o edital para a Central acompanhar as versões e as retificações.</p>
-        <Link className="botao" to="/importar">
-          Importar o edital
+        <p className="discreto">Monte o edital com uma IA para a Central acompanhar as versões e as retificações.</p>
+        <Link className="botao" to="/importar?ia=1">
+          Montar o edital com uma IA
         </Link>
       </section>
     )
@@ -84,7 +84,7 @@ export function EditaisCentral() {
         </div>
         {copiado === 'falhou' && <p className="erro">Não consegui copiar sozinho: copie o texto do passo “Retificação”.</p>}
         <p className="discreto">
-          O prompt pede à IA só o conteúdo programático depois da retificação. Para um edital de outro concurso, use <Link to="/importar">Importar edital</Link> (somar ou trocar).
+          O prompt pede à IA só o conteúdo programático depois da retificação. Para um edital de outro concurso, use <Link to="/importar?ia=1">Edital por IA externa</Link> (somar ou trocar).
         </p>
       </section>
 

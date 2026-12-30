@@ -59,7 +59,7 @@ export function Planos() {
         </p>
       </IntroTela>
 
-      {criando && <NovoPlano fechar={() => setCriando(false)} criado={(emEspera) => (setCriando(false), emEspera ? undefined : ir('/materias'))} />}
+      {criando && <NovoPlano fechar={() => setCriando(false)} criado={(emEspera, paraEdital) => (setCriando(false), emEspera ? undefined : ir(paraEdital ? '/importar?ia=1&novo=1' : '/materias'))} />}
 
       <div className="planos-lista">
         {planos.map((p) => (
@@ -223,7 +223,7 @@ const OPCOES_HISTORICO: { valor: UsoHistorico; titulo: string; texto: string }[]
 
 const SEM_DADOS = '__sem_dados__'
 
-function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: boolean) => void }) {
+function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: boolean, paraEdital: boolean) => void }) {
   const { cofre, atualizarCofre } = useEstado()
   const planos = todosOsPlanos(cofre)
   const [nome, setNome] = useState('')
@@ -251,10 +251,10 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
     if (deixarEmEspera) {
       // Entra guardado: o plano ativo continua o mesmo e o novo não se mistura com nada.
       atualizarCofre((c) => ({ ...c, outros: [...c.outros, { ...novo, emEspera: true }] }))
-      criado(true)
+      criado(true, false)
     } else {
       atualizarCofre((c) => ({ ...c, atual: novo, outros: [...c.outros, c.atual] }))
-      criado(false)
+      criado(false, semDados)
     }
   }
 
@@ -279,7 +279,7 @@ function NovoPlano({ fechar, criado }: { fechar: () => void; criado: (emEspera: 
         </label>
       )}
       {semDados ? (
-        <p className="discreto cfg-nota">O plano nasce vazio: sem edital, matérias, registros, erros, revisões, provas nem fontes de outro plano. Os outros planos não mudam.</p>
+        <p className="discreto cfg-nota">O plano nasce vazio e abre direto no assistente do edital por IA externa: sem edital, matérias, registros, erros, revisões, provas nem fontes de outro plano. Os outros planos não mudam.</p>
       ) : (<>
       <div className="checks">
         {caixa(copiarParametros, () => setCopiarParametros((v) => !v), 'Mesmas horas por dia e divisão do tempo')}

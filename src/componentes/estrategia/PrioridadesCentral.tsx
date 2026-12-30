@@ -51,9 +51,9 @@ export function PrioridadesCentral() {
     return (
       <section className="cartao vazio-grande">
         <h2>Sem edital para cruzar</h2>
-        <p className="discreto">Importe o edital e as provas anteriores para saber a incidência de cada assunto e montar o mapa de prioridades.</p>
-        <Link className="botao" to="/importar">
-          Importar o edital
+        <p className="discreto">Monte o edital com uma IA e importe as provas anteriores para saber a incidência de cada assunto e montar o mapa de prioridades.</p>
+        <Link className="botao" to="/importar?ia=1">
+          Montar o edital com uma IA
         </Link>
       </section>
     )

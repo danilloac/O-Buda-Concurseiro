@@ -137,7 +137,7 @@ export function Edital() {
               {versao ? `Versão: ${versao.rotulo}` : 'Central de Inteligência'}
             </Link>
             <Link className="botao secundario pequeno" to="/importar">
-              Importar ou revisar edital
+              Montar ou revisar edital por IA
             </Link>
           </div>
         )}
@@ -150,16 +150,13 @@ export function Edital() {
       {EDITAL.length === 0 && (
         <section className="cartao vazio-edital">
           <h2>Comece pelo edital</h2>
-          <p className="discreto">Suba o PDF do edital e, se quiser, as últimas provas. O app monta as matérias e os itens e balanceia o tempo do ciclo.</p>
+          <p className="discreto">Peça a uma IA para ler o edital (e, se quiser, as últimas provas). A resposta colada no app monta as matérias e os itens e balanceia o tempo do ciclo.</p>
           <div className="acoes-vazio">
-            <Link className="botao" to="/importar">
-              Importar edital
-            </Link>
-            <Link className="botao secundario" to="/importar?ia=1">
-              Usar uma IA por fora
+            <Link className="botao" to="/importar?ia=1">
+              Montar o edital com uma IA
             </Link>
           </div>
-          <p className="discreto">Com a IA por fora, o app gera um prompt para o ChatGPT, Claude ou Gemini e a resposta preenche tudo.</p>
+          <p className="discreto">O app gera um prompt para o ChatGPT, Claude ou Gemini. Você cola a resposta de volta e ela preenche tudo.</p>
         </section>
       )}
       {EDITAL.length > 0 && (
@@ -359,7 +356,7 @@ export function Edital() {
           })}
         </div>
         <p className="discreto legenda-meta">
-          O acerto vem do Log da matéria inteira. Raiz e ramos vêm da incidência (Importar ou revisar edital → Incidência). Estudado é o status que você marca; aprendido exige domínio confiável na meta de acerto. Os pontos possíveis são estimativas.
+          O acerto vem do Log da matéria inteira. Raiz e ramos vêm da incidência (Montar ou revisar edital por IA → Incidência). Estudado é o status que você marca; aprendido exige domínio confiável na meta de acerto. Os pontos possíveis são estimativas.
         </p>
       </section>
         </>

@@ -84,9 +84,9 @@ export function NotaSimulada() {
       {res.blocos.length === 0 ? (
         <section className="cartao vazio-grande">
           <h2>Nenhuma matéria da prova objetiva</h2>
-          <p className="discreto">Importe o edital ou cadastre as matérias com as questões de cada uma para simular a nota.</p>
-          <Link className="botao" to="/importar">
-            Importar edital
+          <p className="discreto">Monte o edital com uma IA ou cadastre as matérias com as questões de cada uma para simular a nota.</p>
+          <Link className="botao" to="/importar?ia=1">
+            Montar o edital com uma IA
           </Link>
         </section>
       ) : (
