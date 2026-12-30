@@ -384,7 +384,9 @@ await t('Z02', 'Dependências de produção não incluem SDK de IA', () => {
   assert.ok(!/anthropic|openai|langchain|generative-ai/i.test(dep))
 })
 await t('Z03', 'Varredura de segredos nos arquivos versionados (chaves privadas, JWT, sk-, tokens GitHub/AWS, .env, backup)', () => {
-  const nomes = execFileSync('git', ['-C', RAIZ, 'ls-files', '-z']).toString().split('\0').filter(Boolean)
+  let nomes
+  try { nomes = execFileSync('git', ['-C', RAIZ, 'ls-files', '-z'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().split('\0').filter(Boolean) } catch { nomes = [] }
+  if (!nomes.length) nomes = arquivos(RAIZ, /./).map((p) => p.slice(RAIZ.length + 1))
   const pad = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, /\bsk-[A-Za-z0-9_-]{20,}/, /\bgh[pousr]_[A-Za-z0-9]{30,}/, /\bAKIA[0-9A-Z]{16}\b/, /"formato"\s*:\s*"buda-backup"/]
   const ruins = []
   for (const n of nomes) { if ((/(^|\/)\.env(\.|$)/.test(n) && !/\.env\.example$/.test(n)) || /backup.*\.json$/i.test(n)) { ruins.push(n + ' (nome)'); continue } let b; try { b = readFileSync(join(RAIZ, n)) } catch { continue } if (b.includes(0)) continue; const s = b.toString('utf8'); if (pad.some((r) => r.test(s))) ruins.push(n) }
