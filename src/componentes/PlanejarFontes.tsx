@@ -4,9 +4,12 @@ import type { PlanoDeColetaSalvo } from '../dominio/fontes/tipos'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import {
-  NOME_UNIVERSO, UNIVERSOS, alvoSugerido, consolidarColeta, etapaInicial, gerarPromptPlanejamento, inventarioDoEstado, opcoesPadrao, resumoPorUniverso, urlHttpSegura, validarResposta,
+  NOME_UNIVERSO, UNIVERSOS, alvoSugerido, consolidarColeta, gerarPromptPlanejamento, inventarioDoEstado, opcoesPadrao, resumoPorUniverso, validarResposta,
   type AlvoDoPlanejamento, type EtapaDaColeta, type OpcoesDoPlanejamento, type ResultadoDaValidacao,
 } from '../dominio/planejarFontes'
+import { resumirConferencia } from '../dominio/fontes/feedbackColeta'
+import { montarTarefa } from '../dominio/fontes/tarefas'
+import { CartaoDeTarefa } from './CartaoDeTarefa'
 import { useCopiar } from './central/useCopiar'
 import { useLembrado } from './lembrarDaTela'
 import { pareceConcursoCombinado } from '../dominio/fontes/visaoGeral'
@@ -16,8 +19,6 @@ const PASSOS: [number, string][] = [[1, 'Alvo'], [2, 'Estratégia'], [3, 'Pedido
 const anoDe = (a: AlvoDoPlanejamento) => Number(String(a.dataCorte).slice(0, 4)) || new Date().getFullYear()
 const FIM_H = (a: AlvoDoPlanejamento, o: OpcoesDoPlanejamento) => `${anoDe(a) - o.anosHistorico + 1} a ${anoDe(a)}`
 const FIM_T = (a: AlvoDoPlanejamento, o: OpcoesDoPlanejamento) => `${anoDe(a) - o.anosTendencia + 1} a ${anoDe(a)}`
-const ETAPAS: [EtapaDaColeta, string][] = [['a-baixar', 'A baixar/criar'], ['baixado', 'Baixado/criado'], ['importado', 'Importado'], ['a-verificar', 'A verificar'], ['descartado', 'Descartado']]
-const SITUACAO = { 'ja-importada': 'já importada', 'possivel-duplicidade': 'possível duplicidade', pendente: 'pendente de coleta' } as const
 
 /** O que cada opção do passo 2 faz de verdade: só entra no pedido à IA (gerarPromptPlanejamento) e na janela de anos do inventário. */
 const AJUDA_MODO: Record<OpcoesDoPlanejamento['modo'], string> = {
@@ -53,6 +54,33 @@ function CampoComAjuda({ id, rotulo, ajuda, sugestoes, onSugestao, children }: {
   )
 }
 
+/** Resultado da conferência em linguagem simples: começa pelo resultado e agrupa os avisos iguais, por nome do item. */
+function ResultadoDaConferencia({ r, onUsarOrgao }: { r: ResultadoDaValidacao; onUsarOrgao: (v: string) => void }) {
+  const res = resumirConferencia(r)
+  return (
+    <section className="resultado-conferencia" aria-label="Resultado da conferência" aria-live="polite">
+      <h4 className="resultado-titulo">{res.titulo}</h4>
+      <p className={res.podeContinuar ? 'aviso-ok' : 'erro'}>{res.seguir}</p>
+      {res.erros.map((e) => <p key={e} className="erro">{e}</p>)}
+      {res.grupos.map((g) => (
+        <div key={g.chave} className={`grupo-feedback grupo-${g.chave}`}>
+          <h5>{g.titulo} ({g.itens.reduce((n, i) => n + Math.max(1, i.nomes.length), 0)})</h5>
+          <p className="discreto">{g.oQueFazer}</p>
+          <ul>
+            {g.itens.map((i) => (
+              <li key={i.motivo}>
+                <span>{i.motivo}</span>
+                {i.nomes.length > 0 && <span className="discreto"> Vale para: {i.nomes.map((n, k) => <span key={n.nome + k}>{k > 0 ? '; ' : ''}{n.nome}{n.codigo ? <span className="codigo-item"> ({n.codigo})</span> : null}</span>)}.</span>}
+                {i.sugestao && <> <button type="button" className="botao secundario pequeno" onClick={() => onUsarOrgao(i.sugestao!.valor)}>Usar “{i.sugestao.valor}”</button></>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 /** Rascunho da sessão; só vai para o plano de estudo (backup e nuvem) quando a pessoa confirma. */
 const memoria: { resposta: string; etapas: Record<string, EtapaDaColeta> } = { resposta: '', etapas: {} }
 
@@ -81,7 +109,6 @@ export function PlanejarFontes() {
   const montar = (et: Record<string, EtapaDaColeta>): PlanoDeColetaSalvo => ({ versao: 'buda-plano-fontes-v1', salvoEm: hoje, alvo, opcoes: op, resposta, etapas: et })
   const sugerido = useMemo(() => alvoSugerido(estado, hoje), [estado, hoje])
   const { estado: copiado, copiar } = useCopiar()
-  const { estado: copiadoReceita, copiar: copiarReceita } = useCopiar()
 
   const inv = useMemo(() => inventarioDoEstado(estado, alvo, op), [estado, alvo, op])
   const prompt = useMemo(() => gerarPromptPlanejamento(alvo, op, inv), [alvo, op, inv])
@@ -97,8 +124,15 @@ export function PlanejarFontes() {
     const mudou = (Object.keys(c) as (keyof typeof c)[]).some((k) => (c[k] ?? '').trim() !== (atual[k] ?? '').trim())
     if (mudou) atualizar((e) => gravarAlvoDaColeta(e, c, hoje))
   }
+  /** A IA escreveu o órgão por extenso: com um clique o nome completo vale aqui e no plano, e a resposta é conferida de novo. */
+  const usarOrgaoDaIA = (valor: string) => {
+    campo('orgao', valor)
+    gravarNoPlano({ orgao: valor })
+    setResultado(validarResposta(resposta, { ...alvo, orgao: valor }))
+  }
   const campo = (k: keyof AlvoDoPlanejamento, v: string) => setAlvo((a) => ({ ...a, [k]: k === 'banca' ? v.trim() || null : v }))
-  const etapaDe = (chave: string, i: (typeof itens)[number]) => etapas[chave] ?? etapaInicial(i)
+  /** Quem começa a preencher uma tarefa não precisa "guardar" antes: o plano é guardado sozinho (nenhum cálculo é ativado). */
+  const guardarSozinho = () => { if (!salvo && resultado?.plano) { gravar(montar(etapas)); setMsg('Plano de coleta guardado sozinho: você pode continuar depois, aqui ou na aba Tarefas de coleta.') } }
   const mudar = (chave: string, e: EtapaDaColeta) => {
     const novo = (memoria.etapas = { ...etapas, [chave]: e })
     setEtapas(novo)
@@ -223,7 +257,7 @@ export function PlanejarFontes() {
         <button className="botao secundario" disabled={!resposta.trim()} onClick={() => { memoria.resposta = resposta; setResultado(validarResposta(resposta, alvo)) }}>Conferir resposta</button>
       </div>
 
-      {resultado && !resultado.ok && resultado.erros.map((e) => <p key={e} className="erro">{e}</p>)}
+      {resultado && <ResultadoDaConferencia r={resultado} onUsarOrgao={usarOrgaoDaIA} />}
       {resultado?.plano && (
         <>
           <div className="linha-acoes">
@@ -240,17 +274,8 @@ export function PlanejarFontes() {
           {msg && <p className="aviso-ok" aria-live="polite">{msg}</p>}
           {!salvo && <p className="discreto">Enquanto não for guardado, o plano fica só nesta sessão.</p>}
           <p className="aviso" role="note">
-            Esta lista é um plano de coleta, não estatística. DPQ, incidência, tendência e “Hoje” só mudam depois que você importar os dados reais e ativar pelo fluxo normal. 
+            Esta lista é um plano de coleta, não estatística. A previsão, a frequência dos assuntos, a tendência da banca e a tela “Hoje” só mudam depois que você importar os dados reais e ativar pelo fluxo normal. 
           </p>
-          {(resultado.bloqueios.length > 0 || resultado.avisos.length > 0) && (
-            <details open={resultado.bloqueios.length > 0}>
-              <summary>{resultado.bloqueios.length} recusadas e {resultado.avisos.length} avisos</summary>
-              <ul>
-                {resultado.bloqueios.map((b, i) => <li key={`b${i}`} className="erro"><b>{b.id ?? 'Geral'}:</b> recusada. {b.motivo}</li>)}
-                {resultado.avisos.map((b, i) => <li key={`a${i}`}><b>{b.id ?? 'Geral'}:</b> {b.motivo}</li>)}
-              </ul>
-            </details>
-          )}
           <div className="grade-cartoes">
             {UNIVERSOS.map((u) => (
               <article key={u} className="cartao interno">
@@ -264,33 +289,11 @@ export function PlanejarFontes() {
           {resultado.plano.observacoes.map((o) => <p key={o} className="discreto">{o}</p>)}
 
           <h4>Lista de coleta</h4>
-          <p className="discreto">Depois de guardar o plano, acompanhe e retome estas tarefas na aba Tarefas de coleta.</p>
+          <p className="discreto">Preencha cada tarefa aqui mesmo, em “Preencher aqui”. Você pode parar e continuar depois, nesta lista ou na aba Tarefas de coleta: o rascunho e o andamento são os mesmos.</p>
           {itens.length === 0 && <p className="discreto">A IA não trouxe itens aproveitáveis.</p>}
           <ul className="lista-coleta">
-            {itens.map((i) => {
-              const link = urlHttpSegura(i.prova?.urlFonte)
-              return (
-                <li key={i.chave} className="cartao interno">
-                  <div>
-                    <b>{i.titulo}</b>{' '}
-                    {i.universos.map((u) => <span key={u} className="selo">{u}</span>)}{' '}
-                    <span className="discreto">{i.prioridade === 'essencial' ? 'essencial' : 'ampliada'} · {SITUACAO[i.situacao]} · {i.verificacao === 'verificada' ? 'verificada pela IA (confira)' : 'a verificar'}</span>
-                  </div>
-                  {i.prova && <p className="discreto">{i.prova.cargo}. Similaridade {i.prova.similaridade}: {i.prova.justificativa}{i.prova.dataAplicacao ? '' : ' Sem data confirmada.'}</p>}
-                  {i.filtro && <p className="discreto">{i.filtro.justificativa}</p>}
-                  <div className="linha-acoes">
-                    <select aria-label={`Etapa de ${i.titulo}`} value={etapaDe(i.chave, i)} onChange={(e) => mudar(i.chave, e.target.value as EtapaDaColeta)}>
-                      {ETAPAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-                    </select>
-                    {link && <a className="botao secundario pequeno" href={link} target="_blank" rel="noopener noreferrer">Abrir fonte</a>}
-                    {i.receita && <button className="botao secundario pequeno" onClick={() => copiarReceita(i.receita!)}>Copiar receita do filtro</button>}
-                  </div>
-                  {i.receita && <details><summary>Receita para criar no Tec</summary><pre className="receita">{i.receita}</pre></details>}
-                </li>
-              )
-            })}
+            {itens.map((i) => <CartaoDeTarefa key={i.chave} t={montarTarefa(i, etapas, estado)} aoMarcar={mudar} aoComecar={guardarSozinho} />)}
           </ul>
-          {copiadoReceita === 'copiado' && <p className="aviso-ok" aria-live="polite">Receita copiada.</p>}
           <p className="discreto">
             Depois de baixar as provas ou criar os filtros: importe as provas em “Importar provas” ou cole o par de árvores (Matéria e assunto e Concurso e provas, do mesmo filtro e ano) na Central de Fontes (aba Importar). Depois, rode o planejamento de novo: o app marca o que já tem e sugere só o que falta.
           </p>

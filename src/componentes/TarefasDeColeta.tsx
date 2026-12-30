@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { ETAPAS_ORDEM, ROTULO_ETAPA, filtrarTarefas, tarefasDeColeta } from '../dominio/fontes/tarefas'
 import { fontesVazias } from '../dominio/fontes/serie'
-import { NOME_UNIVERSO, UNIVERSOS, urlHttpSegura, type EtapaDaColeta, type Universo } from '../dominio/planejarFontes'
+import { NOME_UNIVERSO, UNIVERSOS, type EtapaDaColeta, type Universo } from '../dominio/planejarFontes'
 import type { AbaFontes } from '../dominio/fontes/visaoGeral'
-import { useCopiar } from './central/useCopiar'
+import { CartaoDeTarefa } from './CartaoDeTarefa'
 
 /**
  * Tarefas de coleta: o roteiro guardado em "Planejar coleta", como lista de trabalho.
@@ -18,7 +17,7 @@ export function TarefasDeColeta({ ir }: { ir: (aba: AbaFontes, ancora?: string) 
   const r = useMemo(() => tarefasDeColeta(estado, hoje), [estado, hoje])
   const [universo, setUniverso] = useState<Universo | ''>('')
   const [etapa, setEtapa] = useState<EtapaDaColeta | 'abertas' | ''>('abertas')
-  const { estado: copiado, copiar } = useCopiar()
+  const [recem, setRecem] = useState<Set<string>>(new Set())
 
   if (!r) {
     return (
@@ -39,7 +38,8 @@ export function TarefasDeColeta({ ir }: { ir: (aba: AbaFontes, ancora?: string) 
       if (!f.coleta) return s
       return { ...s, fontes: { ...f, coleta: { ...f.coleta, etapas: { ...f.coleta.etapas, [chave]: e } } } }
     })
-  const visiveis = filtrarTarefas(r.tarefas, { universo, etapa })
+  // quem acabou de ser concluído aqui continua à vista, com o recibo, até a pessoa sair da aba
+  const visiveis = r.tarefas.filter((t) => recem.has(t.item.chave) || filtrarTarefas([t], { universo, etapa }).length > 0)
   return (
     <section className="cartao formulario" aria-labelledby="tarefas-titulo">
       <h2 id="tarefas-titulo">Tarefas de coleta</h2>
@@ -73,35 +73,8 @@ export function TarefasDeColeta({ ir }: { ir: (aba: AbaFontes, ancora?: string) 
           </div>
           {visiveis.length === 0 && <p className="discreto">Nenhuma tarefa neste filtro.</p>}
           <ul className="lista-coleta">
-            {visiveis.map((t) => {
-              const link = urlHttpSegura(t.item.prova?.urlFonte)
-              return (
-                <li key={t.item.chave} className="cartao interno">
-                  <div>
-                    <b>{t.item.titulo}</b> {t.item.universos.map((u) => <span key={u} className="selo">{u}</span>)}{' '}
-                    <span className="discreto">{t.item.prioridade === 'essencial' ? 'essencial' : 'ampliada'} · {ROTULO_ETAPA[t.etapa]}{t.derivada ? ' (encontrada na biblioteca)' : ''}</span>
-                  </div>
-                  {t.motivo && <p className="discreto">Por quê: {t.motivo}</p>}
-                  <p>Próximo passo: {t.proximoPasso}</p>
-                  {t.semConfirmacao && <p className="aviso">Marcada como importada, mas não encontrei esta fonte na biblioteca. Confira se a importação foi feita.</p>}
-                  <div className="linha-acoes">
-                    {!t.derivada && (
-                      <select aria-label={`Andamento de ${t.item.titulo}`} value={t.etapa} onChange={(ev) => marcar(t.item.chave, ev.target.value as EtapaDaColeta)}>
-                        {ETAPAS_ORDEM.map((x) => <option key={x} value={x}>{ROTULO_ETAPA[x]}</option>)}
-                      </select>
-                    )}
-                    {link && <a className="botao secundario pequeno" href={link} target="_blank" rel="noopener noreferrer">Abrir fonte</a>}
-                    {t.item.tipo === 'prova' && t.etapa !== 'importado' && <Link className="botao secundario pequeno" to="/importar">Importar prova</Link>}
-                    {t.item.tipo === 'filtro' && t.etapa !== 'importado' && <button type="button" className="botao secundario pequeno" onClick={() => ir('coletar')}>Colar árvores</button>}
-                    {t.item.receita && <button type="button" className="botao secundario pequeno" onClick={() => copiar(t.item.receita!)}>Copiar receita do filtro</button>}
-                  </div>
-                  {t.item.receita && <details><summary>Receita para criar no Tec</summary><pre className="receita">{t.item.receita}</pre></details>}
-                </li>
-              )
-            })}
+            {visiveis.map((t) => <CartaoDeTarefa key={t.item.chave} t={t} aoMarcar={marcar} aoComecar={() => undefined} aoConcluir={(c) => setRecem((x) => new Set(x).add(c))} />)}
           </ul>
-          {copiado === 'copiado' && <p className="aviso-ok" aria-live="polite">Receita copiada.</p>}
-          {copiado === 'falhou' && <p className="erro">Não consegui copiar: abra a receita e copie à mão.</p>}
         </>
       )}
     </section>

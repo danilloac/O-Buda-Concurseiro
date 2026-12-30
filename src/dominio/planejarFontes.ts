@@ -177,7 +177,11 @@ export interface FiltroPlanejado {
 }
 export interface Lacuna { universo: Universo | null; motivo: string; acao: string }
 export interface PlanoDeFontes { provas: ProvaPlanejada[]; filtros: FiltroPlanejado[]; lacunas: Lacuna[]; observacoes: string[] }
-export interface Bloqueio { id: string | null; motivo: string }
+/**
+ * Item recusado ou aviso. `nome` é como a pessoa reconhece o item (série do filtro ou concurso da prova); `nivel` separa o que pede
+ * conferência ("confira", o padrão) do que é só informação ("saber"); `sugestao` é um ajuste que a pessoa pode aceitar com um clique.
+ */
+export interface Bloqueio { id: string | null; motivo: string; nome?: string; nivel?: 'confira' | 'saber'; sugestao?: { campo: 'orgao'; valor: string } }
 export interface ResultadoDaValidacao {
   ok: boolean
   /** Erros do documento inteiro (nada é aproveitado). */
@@ -228,18 +232,18 @@ export function extrairJson(texto: string): unknown {
   const ini = t.indexOf('{')
   const fim = t.lastIndexOf('}')
   if (ini >= 0 && fim > ini) { try { return JSON.parse(t.slice(ini, fim + 1)) } catch { /* segue */ } }
-  throw new Error('Não achei um JSON válido na resposta.')
+  throw new Error('Não encontrei o JSON na resposta. Cole a resposta inteira da IA, com as chaves { } do começo e do fim.')
 }
 
 export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): ResultadoDaValidacao {
   const falha = (e: string): ResultadoDaValidacao => ({ ok: false, erros: [e], bloqueios: [], avisos: [], plano: null })
-  if (texto.length > LIMITES_PLANO.tamanhoTexto) return falha('A resposta é grande demais para ser lida com segurança.')
+  if (texto.length > LIMITES_PLANO.tamanhoTexto) return falha('A resposta é grande demais para ser lida com segurança. Peça à IA uma lista menor.')
   let j: unknown
   try { j = extrairJson(texto) } catch (e) { return falha((e as Error).message) }
-  if (!eObj(j)) return falha('A resposta não é um objeto JSON.')
-  if (j.versao !== VERSAO_PLANO_FONTES) return falha(`Versão do contrato desconhecida (esperado ${VERSAO_PLANO_FONTES}).`)
-  if (!Array.isArray(j.provas) || !Array.isArray(j.filtros)) return falha('Faltam as listas "provas" e "filtros" (podem ser vazias).')
-  if (j.provas.length > LIMITES_PLANO.provas || j.filtros.length > LIMITES_PLANO.filtros) return falha('Registros demais na resposta; peça uma lista menor.')
+  if (!eObj(j)) return falha('A resposta não está no formato pedido: o JSON precisa começar com { e terminar com }.')
+  if (j.versao !== VERSAO_PLANO_FONTES) return falha(`Não reconheci o formato da resposta: falta "versao": "${VERSAO_PLANO_FONTES}" (versão do contrato). Peça à IA para seguir exatamente o formato do pedido.`)
+  if (!Array.isArray(j.provas) || !Array.isArray(j.filtros)) return falha('Faltam as listas "provas" e "filtros" no JSON (elas podem estar vazias, mas precisam existir).')
+  if (j.provas.length > LIMITES_PLANO.provas || j.filtros.length > LIMITES_PLANO.filtros) return falha('A resposta trouxe itens demais para ler com segurança. Peça à IA uma lista menor.')
 
   const bloqueios: Bloqueio[] = []
   const avisos: Bloqueio[] = []
@@ -251,8 +255,12 @@ export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): Result
     const b = txtOuNulo(j.alvo.banca)
     if (bancaAlvo && b && norm(b) !== bancaAlvo) avisos.push({ id: null, motivo: `A IA entendeu a banca como "${b}", mas o concurso informado é de "${alvo.banca}". Vale conferir antes de seguir.` })
     const o = txtOuNulo(j.alvo.orgao)
-    if (alvo.orgao && o && norm(o) !== norm(alvo.orgao)) avisos.push({ id: null, motivo: `A IA entendeu o órgão como "${o}", mas o informado é "${alvo.orgao}".` })
-  } else avisos.push({ id: null, motivo: 'A resposta não repete o concurso-alvo; não dá para conferir se a IA entendeu o mesmo concurso.' })
+    if (alvo.orgao && o && norm(o) !== norm(alvo.orgao)) {
+      const a = norm(alvo.orgao), n = norm(o)
+      if (n.includes(a)) avisos.push({ id: null, nivel: 'saber', motivo: `A IA escreveu o órgão por extenso: "${o}". É o mesmo órgão que "${alvo.orgao}".`, sugestao: { campo: 'orgao', valor: o } })
+      else if (!a.includes(n)) avisos.push({ id: null, motivo: `A IA entendeu o órgão como "${o}", mas o informado é "${alvo.orgao}". Confira qual está certo.` })
+    }
+  } else avisos.push({ id: null, motivo: 'A resposta não repete o concurso; não dá para conferir se a IA entendeu o mesmo.', nivel: 'saber' })
 
   const ids = new Set<string>()
   const provas: ProvaPlanejada[] = []
@@ -260,10 +268,11 @@ export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): Result
     const r = eObj(raw) ? raw : {}
     const id = txt(r.id) ?? ''
     const rot = id || `prova ${i + 1}`
-    const bloquear = (m: string) => bloqueios.push({ id: rot, motivo: m })
-    if (!eObj(raw)) { bloquear('Entrada malformada.'); continue }
-    if (!id) { bloquear('Sem identificador.'); continue }
-    if (ids.has(id)) { bloquear('Identificador repetido.'); continue }
+    const nome = typeof r.concurso === 'string' && r.concurso.trim() ? r.concurso.trim().slice(0, 120) : undefined
+    const bloquear = (m: string) => bloqueios.push({ id: rot, motivo: m, nome })
+    if (!eObj(raw)) { bloquear('Esta entrada veio com formato inválido.'); continue }
+    if (!id) { bloquear('Veio sem código de identificação.'); continue }
+    if (ids.has(id)) { bloquear('Repetiu o código de outra entrada (identificador repetido).'); continue }
     ids.add(id)
     const u = universos(r.universos)
     const data = dataDeAplicacao(r.dataAplicacao)
@@ -271,9 +280,9 @@ export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): Result
     const urlP = r.urlProva == null ? null : urlHttpSegura(r.urlProva)
     const urlG = r.urlGabarito == null ? null : urlHttpSegura(r.urlGabarito)
     const concurso = txt(r.concurso), orgao = txt(r.orgao), banca = txt(r.banca), cargo = txt(r.cargo), just = txt(r.justificativa)
-    if (!u) { bloquear('Universos inválidos (use um subconjunto de U1, U2, U3, sem repetir).'); continue }
+    if (!u) { bloquear('Não disse para que uso serve (use U1, U2 e/ou U3, sem repetir).'); continue }
     if (concurso === null || orgao === null || banca === null || cargo === null || just === null) { bloquear('Campos de texto ausentes ou grandes demais.'); continue }
-    if (r.prioridade !== 'essencial' && r.prioridade !== 'ampliada') { bloquear('Prioridade inválida.'); continue }
+    if (r.prioridade !== 'essencial' && r.prioridade !== 'ampliada') { bloquear('Prioridade inválida (use essencial ou ampliada).'); continue }
     if (!['alta', 'media', 'baixa', 'desconhecida'].includes(r.similaridade as string)) { bloquear('Similaridade inválida.'); continue }
     if (r.status !== 'verificada' && r.status !== 'a-verificar') { bloquear('Status inválido.'); continue }
     if (data === undefined) { bloquear('Data de aplicação inválida (use AAAA-MM-DD, AAAA ou null).'); continue }
@@ -283,13 +292,13 @@ export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): Result
     if (r.status === 'verificada' && !urlF) { bloquear('Marcada como verificada, mas sem endereço de evidência.'); continue }
     const a = data ? Number(data.slice(0, 4)) : null
     if (a !== null && (a > anoCorte || (data!.length === 10 && data! > alvo.dataCorte))) { bloquear(`Prova com data depois da data de corte (${alvo.dataCorte}): não existe ainda.`); continue }
-    if (u.includes('U3') && !bancaAlvo) avisos.push({ id: rot, motivo: 'Banca do concurso desconhecida: a prova fica para U3 só depois de confirmar a banca.' })
+    if (u.includes('U3') && !bancaAlvo) avisos.push({ id: rot, nome, motivo: 'Banca do concurso desconhecida: a prova só entra na tendência da banca (U3) depois que você informar a banca.' })
     else if (u.includes('U3') && norm(banca) !== bancaAlvo) {
       if (u.length === 1) { bloquear(`Outra banca (${banca}) não representa a tendência da banca do seu concurso (U3).`); continue }
-      avisos.push({ id: rot, motivo: `Outra banca (${banca}): serve no máximo a U1/U2, não a U3.` })
+      avisos.push({ id: rot, nome, motivo: `Outra banca (${banca}): serve à composição e ao perfil de assuntos, mas não à tendência da banca (U3).` })
       u.splice(u.indexOf('U3'), 1)
     }
-    if (data === null) avisos.push({ id: rot, motivo: 'Sem data de aplicação confirmada (pendência temporal).' })
+    if (data === null) avisos.push({ id: rot, nome, motivo: 'Sem data de aplicação confirmada.' })
     provas.push({ id, concurso, orgao, banca, cargo, dataAplicacao: data, universos: u, prioridade: r.prioridade, similaridade: r.similaridade as ProvaPlanejada['similaridade'], justificativa: just, status: r.status, urlFonte: urlF, urlProva: urlP, urlGabarito: urlG })
   }
 
@@ -298,40 +307,41 @@ export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): Result
     const r = eObj(raw) ? raw : {}
     const id = txt(r.id) ?? ''
     const rot = id || `filtro ${i + 1}`
-    const bloquear = (m: string) => bloqueios.push({ id: rot, motivo: m })
-    if (!eObj(raw)) { bloquear('Entrada malformada.'); continue }
-    if (!id) { bloquear('Sem identificador.'); continue }
-    if (ids.has(id)) { bloquear('Identificador repetido.'); continue }
+    const nome = typeof r.serie === 'string' && r.serie.trim() ? r.serie.trim().slice(0, 120) : undefined
+    const bloquear = (m: string) => bloqueios.push({ id: rot, motivo: m, nome })
+    if (!eObj(raw)) { bloquear('Esta entrada veio com formato inválido.'); continue }
+    if (!id) { bloquear('Veio sem código de identificação.'); continue }
+    if (ids.has(id)) { bloquear('Repetiu o código de outra entrada (identificador repetido).'); continue }
     ids.add(id)
     const u = universos(r.universos)
     const serie = txt(r.serie), just = txt(r.justificativa)
     const bancas = lista(r.bancas), inc = lista(r.orgaosIncluir), exc = lista(r.orgaosExcluir), cargos = lista(r.cargosAreas), exp = lista(r.exportacoes)
-    if (!u) { bloquear('Universos inválidos.'); continue }
-    if (serie === null || just === null || !bancas || !inc || !exc || !cargos || !exp) { bloquear('Campos ausentes ou malformados.'); continue }
-    if (r.prioridade !== 'essencial' && r.prioridade !== 'ampliada') { bloquear('Prioridade inválida.'); continue }
+    if (!u) { bloquear('Não disse para que uso serve (composição da prova, perfil de assuntos ou tendência da banca).'); continue }
+    if (serie === null || just === null || !bancas || !inc || !exc || !cargos || !exp) { bloquear('Faltam campos ou algum veio em formato errado.'); continue }
+    if (r.prioridade !== 'essencial' && r.prioridade !== 'ampliada') { bloquear('Prioridade inválida (use essencial ou ampliada).'); continue }
     const ai = r.anoInicio, af = r.anoFim
-    if (!Number.isInteger(ai) || !Number.isInteger(af) || (ai as number) < 1990 || (af as number) < (ai as number) || (af as number) - (ai as number) > 15) { bloquear('Período inválido (anos de aplicação inteiros, início ≤ fim).'); continue }
+    if (!Number.isInteger(ai) || !Number.isInteger(af) || (ai as number) < 1990 || (af as number) < (ai as number) || (af as number) - (ai as number) > 15) { bloquear('Período inválido: use anos inteiros, com o início antes do fim.'); continue }
     if ((af as number) > anoCorte) { bloquear(`Período depois da data de corte (${alvo.dataCorte}).`); continue }
-    if (r.escopo !== 'completo' && r.escopo !== 'restrito') { bloquear('Escopo inválido.'); continue }
+    if (r.escopo !== 'completo' && r.escopo !== 'restrito') { bloquear('Não disse se o filtro é de prova completa ou restrita.'); continue }
     if (typeof r.incluirAnuladas !== 'boolean' || typeof r.semFiltroDesempenho !== 'boolean') { bloquear('Faltam "incluirAnuladas" e "semFiltroDesempenho".'); continue }
-    if (!['disjunta-declarada', 'a-verificar', 'sobreposta'].includes(r.sobreposicao as string)) { bloquear('Sobreposição inválida.'); continue }
+    if (!['disjunta-declarada', 'a-verificar', 'sobreposta'].includes(r.sobreposicao as string)) { bloquear('Não disse se este filtro repete questões de outras fontes.'); continue }
     if (r.status !== 'proposto' && r.status !== 'a-verificar') { bloquear('Status inválido.'); continue }
-    if (!r.incluirAnuladas) { bloquear('Exclui as anuladas: elas contam na incidência da banca. Corrija a receita.'); continue }
-    if (!r.semFiltroDesempenho) { bloquear('Usa filtro de desempenho pessoal (erradas, resolvidas, favoritas): isso não mede a banca.'); continue }
-    if (r.sobreposicao === 'sobreposta') { bloquear('Declarada como sobreposta a outra fonte: somar duplicaria questões.'); continue }
-    if (u.includes('U1') && r.escopo !== 'completo') { bloquear('U1 exige filtro de prova completa; filtro restrito não mede a composição.'); continue }
-    if (!(exp.includes('materia-assunto') && exp.includes('concurso-provas'))) { bloquear('Faltam as duas árvores do mesmo filtro (matéria e assunto + concurso e provas).'); continue }
+    if (!r.incluirAnuladas) { bloquear('O filtro deixa de fora as questões anuladas, mas elas contam na frequência dos assuntos. Peça à IA para incluí-las.'); continue }
+    if (!r.semFiltroDesempenho) { bloquear('O filtro usa seu desempenho pessoal (erradas, resolvidas, favoritas), que não mede a banca. Peça um filtro sem isso.'); continue }
+    if (r.sobreposicao === 'sobreposta') { bloquear('Repete questões de outra fonte: somar as duas contaria a mesma questão duas vezes (sobreposta).'); continue }
+    if (u.includes('U1') && r.escopo !== 'completo') { bloquear('Para a composição da prova (U1) o filtro precisa ser de prova completa; um filtro restrito não mede a composição.'); continue }
+    if (!(exp.includes('materia-assunto') && exp.includes('concurso-provas'))) { bloquear('Faltam as duas árvores do mesmo filtro: “Matéria e assunto” e “Concurso e provas”.'); continue }
     let uu = u
     if (u.includes('U3')) {
-      if (!bancaAlvo) { avisos.push({ id: rot, motivo: 'Banca desconhecida: U3 fica pendente até confirmar a banca.' }) }
+      if (!bancaAlvo) { avisos.push({ id: rot, nome, motivo: 'Banca desconhecida: a tendência da banca (U3) fica pendente até você informar a banca do concurso.' }) }
       else if (bancas.length === 0 || bancas.some((b) => norm(b) !== bancaAlvo)) {
-        if (u.length === 1) { bloquear('U3 só aceita a banca do seu concurso (e só ela).'); continue }
+        if (u.length === 1) { bloquear('A tendência da banca (U3) só aceita a banca do seu concurso, e só ela.'); continue }
         uu = u.filter((x) => x !== 'U3')
-        avisos.push({ id: rot, motivo: 'Para U3 o filtro precisa ter só a banca do seu concurso; o U3 foi tirado deste filtro.' })
+        avisos.push({ id: rot, nome, motivo: 'Este filtro mistura outras bancas, então não serve à tendência da banca (U3). Ele continua para os outros usos.' })
       }
     }
-    if (r.sobreposicao === 'a-verificar') avisos.push({ id: rot, motivo: 'Sobreposição com outras fontes ainda não verificada: não some antes de conferir.' })
-    if (r.sobreposicao === 'disjunta-declarada') avisos.push({ id: rot, motivo: 'Disjunção só declarada pela IA; o app não a certifica. Confira ao importar.' })
+    if (r.sobreposicao === 'a-verificar') avisos.push({ id: rot, nome, motivo: 'Pode repetir questões de outras fontes. Confira ao importar e não some antes de conferir.' })
+    if (r.sobreposicao === 'disjunta-declarada') avisos.push({ id: rot, nome, nivel: 'saber', motivo: 'A IA diz que não repete questões de outras fontes, mas o app não consegue garantir isso. Confira ao importar.' })
     filtros.push({ id, serie, universos: uu, prioridade: r.prioridade, anoInicio: ai as number, anoFim: af as number, bancas, orgaosIncluir: inc, orgaosExcluir: exc, cargosAreas: cargos, escopo: r.escopo, incluirAnuladas: true, semFiltroDesempenho: true, exportacoes: exp, sobreposicao: r.sobreposicao as FiltroPlanejado['sobreposicao'], justificativa: just, status: r.status })
   }
 
@@ -375,17 +385,24 @@ export function filtroPorAno(f: FiltroPlanejado): FiltroPlanejado[] {
 }
 
 export function receitaDoFiltro(f: FiltroPlanejado): string {
-  const l = (r: string, v: string[]) => `${r}: ${v.length ? v.join('; ') : '—'}`
+  const val = (v: string[], vazio = 'qualquer') => (v.length ? v.join('; ') : vazio)
+  const anos = f.anoInicio === f.anoFim ? String(f.anoInicio) : `${f.anoInicio} a ${f.anoFim}`
   return [
-    `Série: ${f.serie}`,
-    `Para: ${f.universos.map((u) => `${u} (${NOME_UNIVERSO[u]})`).join(', ')}`,
-    `Ano de aplicação: ${f.anoInicio === f.anoFim ? f.anoInicio : `${f.anoInicio} a ${f.anoFim}`}`,
-    l('Banca', f.bancas), l('Órgãos incluídos', f.orgaosIncluir), l('Órgãos excluídos', f.orgaosExcluir), l('Cargos/área/especialidade', f.cargosAreas),
-    `Escopo: ${f.escopo === 'completo' ? 'prova completa (todas as matérias)' : 'restrito'}`,
-    'Incluir todas as questões, inclusive as anuladas. Sem nenhum filtro de desempenho pessoal (erradas, resolvidas, favoritas).',
-    'Copie as DUAS árvores do mesmo filtro e período: "Matéria e assunto" e "Concurso e provas". Cole as duas na Central de Fontes.',
-    f.sobreposicao === 'sobreposta' ? '' : `Sobreposição: ${f.sobreposicao === 'a-verificar' ? 'a verificar (não some antes de conferir)' : 'declarada disjunta pela IA; o app não certifica'}.`,
-  ].filter(Boolean).join('\n')
+    `Filtro: ${f.serie}`,
+    `Serve para: ${f.universos.map((u) => NOME_UNIVERSO[u]).join('; ')}.`,
+    '',
+    'Preencha o filtro de questões do Tec nesta ordem (os nomes dos campos podem variar um pouco):',
+    `1. Banca: ${val(f.bancas)}`,
+    `2. Órgão: ${f.orgaosIncluir.length ? `incluir ${f.orgaosIncluir.join('; ')}` : 'qualquer'}${f.orgaosExcluir.length ? `; excluir ${f.orgaosExcluir.join('; ')}` : ''}`,
+    `3. Ano de aplicação: ${anos}`,
+    `4. Cargo, área ou especialidade: ${val(f.cargosAreas)}`,
+    `5. Prova: ${f.escopo === 'completo' ? 'completa, com todas as matérias' : 'restrita, como a IA descreveu'}`,
+    '6. Questões anuladas: incluir todas (elas contam na frequência dos assuntos).',
+    '',
+    'Não use nenhum filtro do seu desempenho pessoal (erradas, resolvidas, favoritas).',
+    'Depois copie as DUAS árvores do mesmo filtro e período: “Matéria e assunto” e “Concurso e provas”, e cole as duas na tarefa.',
+    f.sobreposicao === 'sobreposta' ? '' : `Atenção: ${f.sobreposicao === 'a-verificar' ? 'este filtro pode repetir questões de outras fontes; confira ao importar e não some antes de conferir' : 'a IA diz que este filtro não repete questões de outras fontes, mas o app não garante; confira ao importar'}.`,
+  ].filter((x, n, a) => x !== '' || (a[n - 1] !== '' && n < a.length - 1)).join('\n')
 }
 
 export function consolidarColeta(plano: PlanoDeFontes, inv: Inventario): ItemDeColeta[] {

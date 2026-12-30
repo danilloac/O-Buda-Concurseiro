@@ -119,3 +119,10 @@ Tela 2 (planejar em 4 passos): atendido: alvo, estratégia (com os anos das jane
 - Edital por IA: o pedido passa a pedir `orgao` e `area` (opcionais); ao salvar o edital, só o que estava vazio é preenchido (`preencherAlvoSeVazio`).
 - Passo 2: cada opção explica o que faz de verdade (só entram no pedido à IA e na janela de anos); vazio em "Limite de provas" = sem limite no pedido.
 - Passos 3 e 4: ajuda curta, campos `.campo` e espaço entre botões. Nenhuma conta nem validação mudou.
+
+## Concluir a tarefa de coleta onde ela está
+
+- A mesma peça (`CartaoDeTarefa`) aparece na Lista de coleta do Planejar e na aba Tarefas de coleta. Em “Preencher aqui”: filtro = colar as duas árvores do ano (reaproveita `ImportarFonteUnica`, com prévia, confirmação e recibo; série, ano, banca, órgão e cargo vêm da tarefa); prova = `AdicionarProva` com os dados da tarefa.
+- O rascunho colado é guardado por plano e por tarefa (`fontes.coleta.rascunho.<tarefa>`), o mesmo nas duas telas. O plano de coleta é guardado sozinho quando a pessoa começa a colar.
+- O andamento muda sozinho quando a fonte entra; o seletor manual fica em “Ajustar o andamento à mão”. Só uma árvore: entra incompleta e a tarefa continua em aberto, dizendo o que falta. A confirmação de mesmo filtro continua sendo da pessoa (nunca marcada sozinha).
+- Verificação: backup real (3 planos) idêntico antes e depois de preencher alvo/área e de registrar série e lote sem ativar nada.
