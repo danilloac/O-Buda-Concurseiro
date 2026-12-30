@@ -23,6 +23,7 @@ import { criterioDoPlano } from '../../dominio/incidencia'
 import { provasQuePrecisamDeCorrecao, situacaoDaClassificacao, situacaoDaProva, textoDaCobertura } from '../../dominio/validacaoProva'
 import { escalaDaProva, possivelmenteSemAnuladas, motivoDeFora, rotuloDaProva, semDadosDaProva, somaDaProva, type FichaProva, type ProvaAnterior } from '../../dominio/provasAnteriores'
 import { AjudaProvas } from '../AjudaProvas'
+import { PlanejarFontes } from '../PlanejarFontes'
 import { AdicionarProva } from './AdicionarProva'
 import { AproveitarProvas } from './AproveitarProvas'
 import { ligacoesFracasDaProva, tirarLigacoesFracas } from '../../dominio/reaproveitarProvas'
@@ -117,6 +118,10 @@ export function ProvasCentral() {
       )}
 
       <AjudaProvas provas={provas} />
+      <details className="cartao">
+        <summary>Planejar minhas fontes: quais provas baixar e quais filtros criar</summary>
+        <PlanejarFontes />
+      </details>
 
       <QuestoesSemItem />
       <ProvasParaReclassificar />
