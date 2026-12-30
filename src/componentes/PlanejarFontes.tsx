@@ -84,6 +84,9 @@ function ResultadoDaConferencia({ r, onUsarOrgao }: { r: ResultadoDaValidacao; o
 /** Rascunho da sessão; só vai para o plano de estudo (backup e nuvem) quando a pessoa confirma. */
 const memoria: { resposta: string; etapas: Record<string, EtapaDaColeta> } = { resposta: '', etapas: {} }
 
+/** "Refazer as fontes": esquece o rascunho desta sessão. */
+export function limparMemoriaDoPlanejamento() { memoria.resposta = ''; memoria.etapas = {} }
+
 /**
  * "Planejar minhas fontes": ajuda a descobrir quais provas baixar e quais filtros criar no Tec, por universo (U1, U2, U3).
  * Gera um prompt para qualquer IA externa e valida a resposta colada. Não chama IA, não acessa o Tec e não altera nenhuma estatística.

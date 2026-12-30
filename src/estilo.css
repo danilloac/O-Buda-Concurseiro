@@ -3045,3 +3045,6 @@ pre.receita { white-space: break-spaces; box-sizing: border-box; }
 .tarefa-coleta .receita { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tarefa-coleta .receita, pre.receita { box-sizing: border-box; }
 .tarefa-coleta .receita { white-space: break-spaces; }
+.refazer-fontes .linha-acoes, .refazer-confirmacao .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); margin: var(--e3) 0 0; }
+.refazer-confirmacao { display: flex; flex-direction: column; gap: var(--e2); }
+.refazer-confirmacao h3, .refazer-confirmacao p { margin: 0; }

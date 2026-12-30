@@ -30,6 +30,7 @@ export type TipoDeEvento =
   | 'versao'
   | 'criterio'
   | 'recalculo'
+  | 'fontes-refeitas'
 
 export interface LinhaImpacto {
   tipo: 'escopo' | 'materia' | 'assunto' | 'faixa' | 'ganho' | 'saiu' | 'entrou'

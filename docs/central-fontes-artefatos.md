@@ -126,3 +126,7 @@ Tela 2 (planejar em 4 passos): atendido: alvo, estratégia (com os anos das jane
 - O rascunho colado é guardado por plano e por tarefa (`fontes.coleta.rascunho.<tarefa>`), o mesmo nas duas telas. O plano de coleta é guardado sozinho quando a pessoa começa a colar.
 - O andamento muda sozinho quando a fonte entra; o seletor manual fica em “Ajustar o andamento à mão”. Só uma árvore: entra incompleta e a tarefa continua em aberto, dizendo o que falta. A confirmação de mesmo filtro continua sendo da pessoa (nunca marcada sozinha).
 - Verificação: backup real (3 planos) idêntico antes e depois de preencher alvo/área e de registrar série e lote sem ativar nada.
+
+## Refazer as fontes
+
+- Visão geral > "Refazer as fontes": recomeça a coleta do plano ativo. Mostra antes o que sai (séries, árvores, pares, recortes, decisões, roteiro e rascunhos) e o que fica (provas, registros de estudo, outros planos, alvo informado, ajustes de esforço). As provas ficam por padrão; uma caixa, desmarcada, tira também as provas. Se o cálculo usa hoje as árvores, avisa que a previsão pode mudar e mostra a diferença depois. Foto para desfazer por 7 dias (`ultimaRefacaoDeFontes`). Verificado no backup real (3 planos): sem tirar provas, resultado idêntico; desfazer volta idêntico.
