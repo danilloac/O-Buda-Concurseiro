@@ -66,6 +66,8 @@ interface Salvo {
   fonte: string
   arvore: string
   origemIA?: boolean
+  /** Órgão, cargo e área já informados (digitados ou vindos da IA): seguem até o salvamento, mesmo se a tela for fechada. */
+  alvoIA?: { orgao: string; cargo: string; area: string }
 }
 
 function lerSalvo(): Salvo | null {
@@ -109,6 +111,8 @@ export function ImportarAssistente() {
   const [fonte, setFonte] = useState((!retif && salvo?.fonte) || '') // texto inteiro do edital (para o quadro)
   const [arvore, setArvore] = useState((!retif && salvo?.arvore) || '')
   // A árvore veio da resposta da IA (etapa Concurso): a etapa Edital vira conferência.
+  // Órgão, cargo e área que a IA trouxe: vão para o quadro do alvo ao salvar, só onde estiver vazio.
+  const [alvoIA, setAlvoIA] = useState({ orgao: '', cargo: '', area: '', ...(!retif ? salvo?.alvoIA : undefined) })
   const [origemIA, setOrigemIA] = useState(!retif && !!salvo?.origemIA && !!salvo?.arvore)
   const [novasNoGiro, setNovasNoGiro] = useState(true)
   const [tirar, setTirar] = useState(true)
@@ -119,8 +123,8 @@ export function ImportarAssistente() {
   const mapa = useMemo(() => (janela ? mapaDePontos(r.materias) : null), [janela, r.materias])
 
   useEffect(() => {
-    if (!retif) gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore, origemIA })
-  }, [retif, passo, r, modo, fonte, arvore, origemIA])
+    if (!retif) gravarSalvo({ passo, r, modo, fonte: fonte.length < 1_500_000 ? fonte : '', arvore, origemIA, alvoIA })
+  }, [retif, passo, r, modo, fonte, arvore, origemIA, alvoIA])
 
   const mudarArvore = (texto: string) => {
     setArvore(texto)
@@ -145,8 +149,6 @@ export function ImportarAssistente() {
           ? r.materias.some((m) => m.itens.length)
           : true
 
-  // Órgão, cargo e área que a IA trouxe: vão para o quadro do alvo ao salvar, só onde estiver vazio.
-  const [alvoIA, setAlvoIA] = useState({ orgao: '', cargo: '', area: '' })
   const usarRespostaIA = (res: RespostaEdital) => {
     const novo: Rascunho = {
       ...res.rascunho,
@@ -160,7 +162,7 @@ export function ImportarAssistente() {
     setFonte('')
     setOrigemIA(novo.materias.some((m) => m.itens.length))
     setDaIA({ resumo: resumoDaResposta(res), avisos: res.avisos })
-    setAlvoIA({ orgao: res.orgao ?? '', cargo: res.cargo ?? '', area: res.area ?? '' })
+    setAlvoIA((a) => ({ orgao: res.orgao || a.orgao, cargo: res.cargo || a.cargo, area: res.area || a.area }))
     setPasso(1)
     if (novo.materias.some((m) => m.itens.length)) setJanela('Edital e provas lidos pela IA')
     window.scrollTo({ top: 0 })
@@ -260,7 +262,7 @@ export function ImportarAssistente() {
       {nomePasso === 'Concurso' && (
         <>
           <PassoConcurso r={r} setR={setR} modo={modo} setModo={setModo} temEdital={temEdital} revisarAtual={revisarAtual} />
-          <CartaoIAExterna r={r} aberto={pedirIA} usar={usarRespostaIA} />
+          <CartaoIAExterna r={r} aberto={pedirIA} usar={usarRespostaIA} cargoInicial={alvoIA.cargo} aoMudarCargo={(c) => setAlvoIA((a) => ({ ...a, cargo: c }))} />
         </>
       )}
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} daIA={origemIA} retif={retif} voltarAoPrompt={() => setPasso(0)} />}
@@ -1141,8 +1143,9 @@ function PassoPrevia(p: {
 
 // ---------------------------------------------------------------- IA por fora (edital inteiro)
 
-function CartaoIAExterna({ r, aberto, usar }: { r: Rascunho; aberto: boolean; usar: (res: RespostaEdital) => void }) {
-  const [cargo, setCargo] = useState('')
+function CartaoIAExterna({ r, aberto, usar, cargoInicial, aoMudarCargo }: { r: Rascunho; aberto: boolean; usar: (res: RespostaEdital) => void; cargoInicial: string; aoMudarCargo: (c: string) => void }) {
+  const [cargo, setCargo0] = useState(cargoInicial)
+  const setCargo = (c: string) => { setCargo0(c); aoMudarCargo(c) }
   const [resposta, setResposta] = useState('')
   const [erros, setErros] = useState<string[]>([])
   const [copiado, setCopiado] = useState(false)
