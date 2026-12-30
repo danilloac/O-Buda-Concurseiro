@@ -27,6 +27,7 @@ import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { Concursos } from './telas/Concursos'
 import { TecPlanilha } from './telas/TecPlanilha'
+import { FontesEstatisticas } from './telas/FontesEstatisticas'
 import { Equivalencias } from './telas/Equivalencias'
 import { PerfilAprendizagem } from './telas/PerfilAprendizagem'
 import { EficaciaDosMetodos } from './telas/EficaciaDosMetodos'
@@ -84,6 +85,7 @@ const ELEMENTOS: Record<string, ReactNode> = {
   '/pontos-da-prova': <PontosDaProva />,
   '/matriz-assuntos': <MatrizAssuntos />,
   '/importar': <ImportarAssistente />,
+  '/fontes': <FontesEstatisticas />,
   '/concursos': <Concursos />,
   '/planos': <Planos />,
   '/equivalencias': <Equivalencias />,
