@@ -62,13 +62,40 @@ describe('P01-P02: árvore Concursos e Provas (amostra real)', () => {
     expect(r.grupos.find((x) => x.rotuloOriginal.includes('Sem especialidade'))?.especialidade).toBe('Sem especialidade')
     expect(JSON.stringify(r.grupos)).not.toMatch(/banca|FCC/i)
   })
-  it('8 grupos de TI somam 324, 6 outros 106; alta similaridade (AJ/TI/TRT) = 175 em 4 grupos; 324 não é "amostra do cargo-alvo"', () => {
-    const c = composicaoDosGrupos(r.grupos, PERFIL)
+  it('8 grupos de TI somam 324, 6 outros 106; sem completar provas, alta similaridade (AJ/TI/TRT) = 175 em 4 grupos', () => {
+    const c = composicaoDosGrupos(r.grupos, PERFIL, { completarProvas: false })
     expect(c.porPerfil.alta).toMatchObject({ grupos: 4, questoes: 175 })
     expect(c.porPerfil.alta.questoes + c.porPerfil.media.questoes).toBe(324)
     expect(c.porPerfil.baixa).toMatchObject({ grupos: 6, questoes: 106 })
+    expect(c.complementos.grupos).toBe(0)
     expect(c.avisos.join(' ')).toMatch(/NÃO subtrai/)
     expect(c.avisos.join(' ')).toMatch(/banca não aparece/i)
+  })
+  it('padrão: os outros cargos do mesmo órgão, cargo e ano completam a prova (20+40, 18+42, 17+43, 17+43, 10+50, 24+26) e não são contaminação', () => {
+    const c = composicaoDosGrupos(r.grupos, PERFIL)
+    expect(c.complementos).toMatchObject({ conjuntos: 6, grupos: 6, questoes: 106 })
+    expect(c.porPerfil.baixa.questoes).toBe(0)
+    expect(c.porPerfil.alta.questoes + c.porPerfil.media.questoes).toBe(430)
+    expect(c.porPerfil.alta).toMatchObject({ grupos: 8, questoes: 240 })
+    expect(c.avisos.join(' ')).toMatch(/completam a mesma prova/)
+    expect(c.avisos.join(' ')).not.toMatch(/NÃO subtrai/)
+  })
+  it('a pessoa corrige: perfil manual "baixa" num complemento vence a inferência', () => {
+    const g = r.grupos.map((x) => (x.especialidade === 'Contabilidade' && x.contagem === 20 ? { ...x, perfilManual: 'baixa' as const } : x))
+    const c = composicaoDosGrupos(g, PERFIL)
+    expect(c.porPerfil.baixa).toMatchObject({ grupos: 1, questoes: 20 })
+    expect(c.complementos.grupos).toBe(5)
+  })
+  it('soma quebrada (não redonda) ou conjunto sem grupo parecido: continua pouco parecido', () => {
+    const base = r.grupos.find((x) => x.especialidade === 'Contabilidade' && x.contagem === 20)!
+    const quebrado = r.grupos.map((x) => (x.id === base.id ? { ...x, contagem: 21 } : x))
+    expect(composicaoDosGrupos(quebrado, PERFIL).porPerfil.baixa).toMatchObject({ grupos: 1, questoes: 21 })
+    const sozinho = [{ ...base, orgao: 'Outro', cargo: 'XX' }]
+    expect(composicaoDosGrupos(sozinho, PERFIL).porPerfil.baixa.questoes).toBe(20)
+  })
+  it('"Ana Jur (TRT 21)" vale como AJ (iniciais antes do parêntese)', () => {
+    const g = { ...r.grupos[0], id: 'x', orgao: 'TRT 21', cargo: 'Ana Jur (TRT 21)', especialidade: 'Tecnologia da Informação' }
+    expect(perfilDoGrupo(g, PERFIL)).toBe('alta')
   })
   it('perfil vazio não inventa similaridade', () => {
     expect(perfilDoGrupo(r.grupos[0], { cargos: [], orgaos: [], especialidades: [], areas: [] })).toBe('desconhecida')
