@@ -382,7 +382,7 @@ export function receitaDoFiltro(f: FiltroPlanejado): string {
     l('Banca', f.bancas), l('Órgãos incluídos', f.orgaosIncluir), l('Órgãos excluídos', f.orgaosExcluir), l('Cargos/área/especialidade', f.cargosAreas),
     `Escopo: ${f.escopo === 'completo' ? 'prova completa (todas as matérias)' : 'restrito'}`,
     'Incluir todas as questões, inclusive as anuladas. Sem nenhum filtro de desempenho pessoal (erradas, resolvidas, favoritas).',
-    'Copie as DUAS árvores do mesmo filtro e período: "Matéria e assunto" e "Concurso e provas". Cole as duas em Fontes de estatísticas.',
+    'Copie as DUAS árvores do mesmo filtro e período: "Matéria e assunto" e "Concurso e provas". Cole as duas na Central de Fontes.',
     f.sobreposicao === 'sobreposta' ? '' : `Sobreposição: ${f.sobreposicao === 'a-verificar' ? 'a verificar (não some antes de conferir)' : 'declarada disjunta pela IA; o app não certifica'}.`,
   ].filter(Boolean).join('\n')
 }

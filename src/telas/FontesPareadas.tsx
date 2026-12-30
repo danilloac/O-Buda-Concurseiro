@@ -28,7 +28,7 @@ const FONTES: [FonteDpq, string, string][] = [
 const ROTULO_STATUS = { pareado: 'Pareado', incompleto: 'Incompleto', incompativel: 'Incompatível', 'nao-confirmado': 'Não confirmado' } as const
 
 /** Lote pareado (duas árvores), perfil do alvo, fonte das questões por matéria, suficiência, próximo pedido e validação. */
-export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
+export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte }: Base & { parte: 'importar' | 'alvo' | 'qualidade' }) {
   const [ano, setAno] = useState(String(new Date().getFullYear() - 1))
   const [caderno, setCaderno] = useState('')
   const [tAssuntos, setTAssuntos] = useState('')
@@ -69,18 +69,21 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
     if (r.linhas.some((l) => 'status' in l)) setTVarios('')
   }
 
-  const materiasPedido = useMemo(() => materiasParaPedido({ ...estado, fontes }, hoje), [estado, fontes, hoje])
-  const pedido = useMemo(() => proximoPedido(fontes, { materias: materiasPedido, perfil, hoje, anosEsperados: [2022, 2023, 2024, 2025, 2026] }), [fontes, materiasPedido, perfil, hoje])
+  // Só a aba Qualidade precisa destes cálculos: nas outras abas esta função só desenha o que a aba pede.
+  const q = parte === 'qualidade'
+  const materiasPedido = useMemo(() => (q ? materiasParaPedido({ ...estado, fontes }, hoje) : []), [q, estado, fontes, hoje])
+  const pedido = useMemo(() => (!q ? null : proximoPedido(fontes, { materias: materiasPedido, perfil, hoje, anosEsperados: [2022, 2023, 2024, 2025, 2026] })), [q, fontes, materiasPedido, perfil, hoje])
   const sensibilidade = materiasPedido.length ? Math.max(...materiasPedido.map((m) => m.divergencia)) : null
   const validacao = useMemo(() => {
+    if (!q) return null
     const ids = estado.materias.map((m) => m.id)
     const provas = provasParaDpq(estado, 'todos', hoje).filter((p) => !p.excluidaPor && p.ativa !== false && p.data).map((p) => ({ id: p.id, data: p.data, porMateria: p.porMateria }))
     if (provas.length < 4) return null
     const estratos = estratosDoPlano({ ...estado, fontes }, hoje).filter((s) => s.elegivel)
     const l = estratos.map((s) => ({ id: s.id, periodoInicio: s.data.slice(0, 4) + '-01-01', periodoFim: s.data, porMateria: s.porMateria }))
     return { mesma: validarProvasContraArvores(provas, ids, 'mesma-amostra'), maior: l.length ? validarProvasContraArvores(provas, ids, 'universo-maior', l) : null }
-  }, [estado, fontes, hoje])
-  const sufic = useMemo(() => avaliarSuficiencia(fontes, { coberturaDoEdital: null, sensibilidade, validado: validacao ? validacao.mesma.delta.veredito === 'dentro-da-tolerancia' || validacao.mesma.delta.veredito === 'melhora' : null, perfil, hoje }), [fontes, sensibilidade, validacao, perfil, hoje])
+  }, [q, estado, fontes, hoje])
+  const sufic = useMemo(() => (!q ? null : avaliarSuficiencia(fontes, { coberturaDoEdital: null, sensibilidade, validado: validacao ? validacao.mesma.delta.veredito === 'dentro-da-tolerancia' || validacao.mesma.delta.veredito === 'melhora' : null, perfil, hoje })), [q, fontes, sensibilidade, validacao, perfil, hoje])
 
   const [tComp, setTComp] = useState('')
   const [filtroOk, setFiltroOk] = useState(false)
@@ -111,6 +114,8 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
 
   return (
     <>
+      {parte === 'importar' && (
+      <>
       <section className="cartao formulario" id="lote-pareado">
         <h2>Importar lote do Tec (duas árvores)</h2>
         <p className="discreto">
@@ -206,7 +211,10 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
           </ul>
         )}
       </section>
+      </>
+      )}
 
+      {parte === 'alvo' && (
       <section className="cartao formulario" id="alvo-e-fonte">
         <h2>Alvo, fonte das questões por matéria e esforço</h2>
         <p className="discreto">Tudo editável: o alvo define quais grupos de provas se parecem com o seu concurso. Vazio = nenhuma similaridade é inventada.</p>
@@ -246,12 +254,15 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
           <input inputMode="numeric" defaultValue={fontes.limiteDeFiltros ?? ''} onBlur={(ev) => gravar({ ...fontes, limiteDeFiltros: ev.target.value.trim() ? Number(ev.target.value.replace(/\D/g, '')) : null })} />
         </label>
       </section>
+      )}
 
+      {parte === 'qualidade' && (
+      <>
       <section className="cartao formulario" id="suficiencia-fontes">
         <h2>Qualidade dos dados e próximo pedido</h2>
-        <p>{sufic.resumo}</p>
+        <p>{sufic!.resumo}</p>
         <ul className="lista-simples">
-          {sufic.dimensoes.map((d) => (
+          {sufic!.dimensoes.map((d) => (
             <li key={d.chave}>
               <b>{d.rotulo}</b>: {{ ok: 'ok', parcial: 'parcial', falta: 'falta', 'nao-medida': 'não medida' }[d.estado]} <small className="discreto">{d.texto}</small>
             </li>
@@ -420,6 +431,8 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie }: Base) {
           </>
         )}
       </section>
+      </>
+      )}
     </>
   )
 }
