@@ -13,6 +13,7 @@ import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { VisaoGeralFontes } from '../componentes/VisaoGeralFontes'
 import { TarefasDeColeta } from '../componentes/TarefasDeColeta'
 import { BibliotecaDeFontes } from '../componentes/BibliotecaDeFontes'
+import { ImportarFonteUnica } from '../componentes/ImportarFonteUnica'
 import { ABAS_FONTES, abaDeParametro, type AbaFontes } from '../dominio/fontes/visaoGeral'
 import { UniversosEstatisticos } from '../componentes/UniversosEstatisticos'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
@@ -163,6 +164,8 @@ export function FontesEstatisticas() {
       {/* Esta aba fica montada (só escondida) para o texto colado e os rascunhos dos lotes não se perderem ao olhar outra aba. */}
       <div hidden={aba !== 'coletar'}>
         {destino}
+        <ImportarFonteUnica fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} ir={ir} />
+        <h2 className="sobre">Importações avançadas</h2>
       <IntroTela id="fontes-estatisticas" titulo="Como importar a árvore do Tec">
         <ol>
           <li>No Tec, monte o filtro (banca, cargo, órgão, ano). Para medir a banca, não remova anuladas e não restrinja a erradas, resolvidas ou favoritas.</li>

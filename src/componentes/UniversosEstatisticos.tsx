@@ -4,6 +4,7 @@ import { hojeDoApp } from '../dados/hoje'
 import { backtestUniversos, dadosDoEstado } from '../dominio/fontes/backtestUniversos'
 import { fontesVazias } from '../dominio/fontes/serie'
 import { CATEGORIAS_SIMILARIDADE, configPadrao, desfazerUniversos, gravarUniversos, previsaoDosUniversos, questoesEsperadas, type CategoriaSimilaridade, type ConfigUniversos, type ModeloPrevisao } from '../dominio/fontes/universos'
+import { PreviaDoCandidato } from './PreviaDoCandidato'
 import { estruturaDaProva } from '../dominio/notaSimulada'
 
 const pct = (v: number | null) => (v === null ? '—' : `${(Math.round(v * 1000) / 10).toLocaleString('pt-BR')}%`)
@@ -112,9 +113,8 @@ export function UniversosEstatisticos() {
       <p className="discreto">{bt.casos.length === 0 ? 'Sem dados suficientes: o teste usa cada ano só com o que existia antes dele. Inconclusivo / pendente de dados reais.' : bt.texto}</p>
       {bt.casos.length > 0 && <p className="discreto">Casos: {bt.casos.length}. Erro médio em assuntos (pontos percentuais), só onde há estimativa — A: {bt.porModelo.A.maePP?.toFixed(1) ?? '—'} ({bt.porModelo.A.semEstimativa} sem estimativa), B: {bt.porModelo.B.maePP?.toFixed(1) ?? '—'} ({bt.porModelo.B.semEstimativa}), C: {bt.porModelo.C.maePP?.toFixed(1) ?? '—'} ({bt.porModelo.C.semEstimativa}). Não é garantia de desempenho futuro.</p>}
 
+      <PreviaDoCandidato estado={estado} cfg={cfg} hoje={hoje} temEvidencia={temEvidencia} bloqueios={[]} confirmando={confirmando} onConfirmar={() => setConfirmando(true)} onCancelar={() => setConfirmando(false)} onAplicar={() => gravar(true)} />
       <div className="linha-acoes">
-        {!confirmando && <button className="botao" disabled={!temEvidencia} onClick={() => setConfirmando(true)}>{salvo?.ativo ? 'Aplicar esta configuração' : 'Ligar o novo cálculo'}</button>}
-        {confirmando && (<><span>Ligar muda o ranking e a nota estimada. Dá para desfazer. Continuar?</span><button className="botao" onClick={() => gravar(true)}>Sim, aplicar</button><button className="botao secundario" onClick={() => setConfirmando(false)}>Cancelar</button></>)}
         {salvo?.ativo && !confirmando && <button className="botao secundario" onClick={() => gravar(false)}>Desligar (voltar ao modo anterior)</button>}
         {salvo?.anterior && !confirmando && <button className="botao secundario" onClick={() => { atualizar((e) => ({ ...e, fontes: desfazerUniversos(e.fontes ?? fontesVazias()) })); setCfg(configPadrao(hoje)); setMsg('Última mudança desfeita.') }}>Desfazer a última mudança</button>}
       </div>

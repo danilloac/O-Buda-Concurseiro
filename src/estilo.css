@@ -3006,3 +3006,7 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .universos-visao p, .universos-visao h3 { overflow-wrap: anywhere; }
 .universos .linha-check { align-items: flex-start; overflow-wrap: anywhere; }
 .universos .linha-check input { flex: 0 0 auto; width: auto; margin-top: 3px; }
+.planejar-fontes .passos { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0.5rem 0; padding: 0; }
+.planejar-fontes .passos li { min-width: 0; }
+.planejar-fontes .passos .botao { white-space: normal; text-align: left; }
+.planejar-fontes h4, .planejar-fontes p { overflow-wrap: anywhere; }
