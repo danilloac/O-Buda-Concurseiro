@@ -36,11 +36,11 @@ Resumo: os 52 cenários passaram (A27 está no bloco "A25 a A28" e A38 foi verif
 
 Perfil neutro, Exemplo aplicado só por ação explícita e com prévia; Hoje mostra "Como estudar" com "Por quê" e detalhes; "Mudar método" trocou o protocolo sem alterar o perfil; "Começar" criou a tentativa com protocolo planejado diferente do executado; registro de 85 min e de 15/20 em questões inéditas no dia seguinte (relógio do navegador fixado em 30/12): tentativa concluída, +40 pp (35% para 75%), "melhorou, ainda abaixo da meta", retenção prevista em 5/1; Recuperação ("Tentativas de método") e Eficácia (1 tentativa válida, sem ranking, evidência provisória, +28 pp/h) mostram o mesmo. 
 
-Percurso pelo cronômetro real, com relógio simulado do navegador: "Começar com este método" abre o Modo foco; Iniciar, 10 min simulados, Concluir e "Salvar 10 min" geraram a sessão, ligada sozinha à tentativa (mesma matéria e assunto). Como o protocolo prevê mais tempo (122 min), a tentativa segue "em andamento" até a pessoa tocar em "Encerrar tentativa" em Recuperação (novo botão; o fim é o dia da última sessão). Só então as questões inéditas de dias seguintes (aqui, 15/20 gravadas no armazenamento do navegador, no dia 30/12) medem o pós: +40 pp, "melhorou", retenção em 5/1, igual em Recuperação e Eficácia. O Log do pós foi a única parte gravada fora da interface.
+Percurso pelo cronômetro real, com relógio simulado do navegador: \"Começar com este método\" abre o Modo foco; Iniciar, 10 min simulados, Concluir e \"Salvar 10 min\" geraram a sessão, ligada sozinha à tentativa (mesma matéria e assunto). O tempo previsto de execução é só o de estudo e prática (52 min no protocolo do exemplo, em várias sessões); a avaliação com questões inéditas é a medida do resultado e não entra nesse tempo. A tentativa fecha sozinha (1) quando o previsto foi feito ou (2) quando chegam 10 questões inéditas ou mais depois da última sessão: com pelo menos metade do previsto executado ela conclui e mede; com menos, fecha como interrompida e o resultado é **inconclusivo** (\"Pouca execução: 10 de 52 min\"), nunca fracasso do método. Esse último caso foi o que o navegador mostrou com 10 min e 15/20 no dia seguinte. O botão \"Encerrar tentativa\" em Recuperação continua como opção. O Log do pós foi gravado direto no armazenamento do navegador.
 
 ### Backup real (cópia local, fora do repositório)
 
-Migração: 3 planos preservados (298 linhas de Log, 11 sessões, 3 provas, 13 revisões e 2 recuperações no plano ativo; os outros dois também idênticos), perfil neutro criado uma vez, sem preset, sem tentativas nem avaliações, ida e volta idêntica; restaurar um backup sem perfil mantém o perfil atual. Scripts de auditoria com o backup: 27 PASS, 16 PASS e 9 PASS, 0 FAIL. O arquivo não entrou no repositório, no PR nem em arquivos do projeto.
+Migração (comparada campo a campo com o arquivo): 3 planos preservados. Plano ativo: 3 simulados, 15 provas anteriores, 298 linhas de Log, 11 sessões, 13 revisões e 2 recuperações; os outros dois planos: 1 simulado e 15 provas anteriores cada, 5 linhas de Log. Nenhum item se perde. As únicas diferenças vêm da migração que já existia (normalização de `editalItens`, mesma contagem) e do `concursos`, que sobe para o nível do cofre. Perfil neutro criado uma vez, sem preset, sem tentativas nem avaliações; ida e volta idêntica; restaurar um backup sem perfil mantém o perfil atual. (Um relato anterior citava \"3 provas\": eram os simulados, `provas`, e não as 15 `provasAnteriores`.) Scripts de auditoria com o backup: 27 PASS, 16 PASS e 9 PASS, 0 FAIL. O arquivo não entrou no repositório, no PR nem em arquivos do projeto.
 
 ## O que foi implementado
 
@@ -56,7 +56,7 @@ Migração: 3 planos preservados (298 linhas de Log, 11 sessões, 3 provas, 13 r
 - Tabela de adequação por matéria (`HIPOTESES_DE_ADEQUACAO`) é fixa no código e não editável na tela.
 - Sem vínculo de material a método e sem modelos de prompt externo opcionais (seção 12 do pedido): não feitos.
 - Verificação visual feita só por medidas de layout e contraste, sem inspeção humana de capturas.
-- Tentativas de protocolos longos só se fecham sozinhas ao somar o tempo previsto; antes disso, "Encerrar tentativa" em Recuperação.
+- Tentativa sem questões inéditas depois segue em andamento até somar o tempo previsto ou até alguém usar "Encerrar tentativa".
 - Os scripts de auditoria que dependem do backup real não foram rodados; só o sintético (15 PASS, 0 FAIL; os testes que precisam do backup foram pulados).
 
 ## Guia curto de uso

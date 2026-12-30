@@ -7,7 +7,7 @@ import { sinalDeEstagnacao } from '../aprendizagem'
 import { COOLDOWN_DIAS, escolherProtocolo, ganhoEstimadoDaTentativa, replanejar, sinalDaIntervencao, type EntradaDeEscolha } from './escolha'
 import { encerrarIntervencao, iniciarIntervencao, recalcularEvidencias, retencaoPrevista } from './intervencoes'
 import { definirExperimentacao, definirPreferencia, perfilNeutro, type PerfilAprendizagem } from './perfil'
-import { PROTOCOLOS_BASE, dimensionar, custoDoProtocoloMin, sessaoDoProtocolo } from './protocolos'
+import { PROTOCOLOS_BASE, dimensionar, custoDoProtocoloMin, execucaoDoProtocoloMin, sessaoDoProtocolo } from './protocolos'
 import { CATALOGO_BASE } from './metodos'
 import type { Intervencao } from './tipos'
 
@@ -366,6 +366,17 @@ describe('A36: sem internet nem IA', () => {
     for (const f of ['escolha', 'protocolos', 'intervencoes', 'eficacia', 'perfil', 'metodos']) {
       const t = readFileSync(`src/dominio/aprendizado/${f}.ts`, 'utf8')
       expect(t, f).not.toMatch(/fetch\(|XMLHttpRequest|anthropic|openai|api[_-]?key|new Date\(|Date\.now\(|Math\.random\(/i)
+    }
+  })
+})
+
+describe('tempo de execução do protocolo', () => {
+  it('a avaliação com questões inéditas não entra no tempo de execução (é a medida do resultado)', () => {
+    for (const p of PROTOCOLOS_BASE) {
+      const et = dimensionar(p, estadoInicial().parametros, neutro())
+      expect(execucaoDoProtocoloMin(et)).toBeLessThanOrEqual(custoDoProtocoloMin(et))
+      const aval = et.filter((x) => x.papel === 'avaliacao').reduce((t, x) => t + x.minutos, 0)
+      expect(execucaoDoProtocoloMin(et) + aval).toBe(custoDoProtocoloMin(et))
     }
   })
 })

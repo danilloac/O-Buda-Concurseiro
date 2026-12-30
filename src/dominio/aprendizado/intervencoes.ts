@@ -272,12 +272,14 @@ export function resultadoDaTentativa(iv: Intervencao, avals: Avaliacao[], c: Cri
   let sustentacao: ResultadoDaIntervencao['sustentacao'] = 'pendente'
   if (pRet !== null && pDepois !== null) sustentacao = (pDepois - pRet) * 100 >= c.quedaRetencaoPp ? 'baixa' : 'boa'
   const suficiente = antes.ineditas >= c.minInedFase && depois.ineditas >= c.minInedFase
-  const valida = suficiente && comparavel && iv.status !== 'abortada'
+  const poucaExecucao = !!iv.minutosPlanejados && iv.minutos < iv.minutosPlanejados * c.execucaoMinima && iv.status !== 'em-andamento'
+  const valida = suficiente && comparavel && !poucaExecucao && iv.status !== 'abortada'
   const confianca = comparavel ? confiancaDaTentativa(antes.ineditas ? antes : null, depois.ineditas ? depois : null, c) : 'provisoria'
   const fim = (estado: EstadoDoResultado, razao: string): ResultadoDaIntervencao => ({ ...base, estado, ganhoEstimado: null, confianca, sustentacao, valida, razao })
 
   if (iv.status === 'abortada' || (iv.status === 'interrompida' && !depois.ineditas)) return fim('abortado', 'A tentativa foi interrompida antes de haver questões para medir. Não conta como fracasso do método.')
   if (!depois.ineditas) return fim('pendente', iv.fim ? 'Faltam questões inéditas depois da atividade para medir o resultado.' : 'A tentativa ainda está em andamento.')
+  if (poucaExecucao) return fim('inconclusivo', `Pouca execução: ${iv.minutos} de ${iv.minutosPlanejados} min previstos. Com tão pouco do método feito, o resultado não prova nada sobre ele (não é fracasso).`)
   if (!antes.ineditas) return fim('inconclusivo', 'Não há questões inéditas anteriores do assunto para servir de linha de base.')
   if (!suficiente) return fim('inconclusivo', `Amostra pequena (${antes.ineditas} antes e ${depois.ineditas} depois; preciso de ${c.minInedFase} de cada). Não dá para afirmar.`)
   if (!comparavel) return fim('inconclusivo', 'As questões de antes e de depois são de condições diferentes (bancas sem nenhuma em comum): não dá para comparar como equivalentes.')
@@ -318,10 +320,17 @@ export function recalcularEvidencias(e: EstadoApp, hoje: string, c: Criterios = 
       }
     }
     const minutos = minutosDasSessoes(e, iv.sessaoIds)
-    // Feito o que o protocolo previa, a tentativa se encerra no dia da última sessão (o pós-teste é medido depois dele).
-    if (iv.status === 'em-andamento' && iv.minutosPlanejados && minutos >= iv.minutosPlanejados) {
+    // A tentativa se encerra sozinha no dia da última sessão (o pós é medido depois dele): (1) feito o que o protocolo previa; ou
+    // (2) chegaram questões inéditas suficientes depois da execução. Com pouca execução ela fecha como inconclusiva, nunca como fracasso.
+    if (iv.status === 'em-andamento' && iv.minutosPlanejados) {
       const ultimo = (e.sessoes ?? []).filter((s) => iv.sessaoIds.includes(s.id)).map((s) => s.data).sort().at(-1)
-      iv = { ...iv, status: 'concluida', fim: ultimo ?? iv.inicio }
+      if (minutos >= iv.minutosPlanejados) {
+        iv = { ...iv, status: 'concluida', fim: ultimo ?? iv.inicio }
+      } else if (ultimo && minutos > 0) {
+        const teste: Intervencao = { ...iv, minutos, status: 'concluida', fim: ultimo }
+        const depois = avaliacoesAutomaticas(e, teste, hoje, c).filter((a) => a.papel === 'pos').reduce((t, a) => t + a.ineditas, 0)
+        if (depois >= c.minInedFase) iv = { ...iv, status: minutos >= iv.minutosPlanejados * c.execucaoMinima ? 'concluida' : 'interrompida', fim: ultimo }
+      }
     }
     const retencaoEm = iv.fim ? (iv.retencaoEm ?? retencaoPrevista(iv, c, proximaProvaApos(e, iv.fim))) : iv.retencaoEm
     const base: Intervencao = { ...iv, minutos, ...(retencaoEm ? { retencaoEm } : {}) }

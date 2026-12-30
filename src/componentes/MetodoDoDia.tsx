@@ -9,7 +9,7 @@ import { CONTEXTOS, cabeNoContexto, recursosDoContexto } from '../dominio/aprend
 import { escolherProtocolo, replanejar, sinalDaIntervencao, type CandidatoAvaliado, type EntradaDeEscolha } from '../dominio/aprendizado/escolha'
 import { iniciarIntervencao, proximaProvaApos, trocarProtocolo, chaveDoAssunto } from '../dominio/aprendizado/intervencoes'
 import { estadoDoMetodo, metodoPorId, type PerfilAprendizagem } from '../dominio/aprendizado/perfil'
-import { PROTOCOLOS_BASE, custoDoProtocoloMin, sessaoDoProtocolo } from '../dominio/aprendizado/protocolos'
+import { PROTOCOLOS_BASE, custoDoProtocoloMin, execucaoDoProtocoloMin, sessaoDoProtocolo } from '../dominio/aprendizado/protocolos'
 import type { PlanoRecuperacao, PlanoDiagnostico } from '../dominio/recuperacao'
 import { useContextoDeEstudo } from './contextoDeEstudo'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
@@ -93,6 +93,7 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
   const metodoNome = (id: string) => metodoPorId(perfil, id)?.nome ?? id
   const passo = (manualCand ? sessaoDeManual(manualCand, perfil, tempo, entrada) : escolha.sessao)[0]
   const total = custoDoProtocoloMin(atual.etapas)
+  const execucao = execucaoDoProtocoloMin(atual.etapas)
   const pref = estadoDoMetodo(perfil, atual.protocolo.etapas[0].metodoId, { materiaId: alvo.materiaId, n: alvo.n }).estado
   const motivo = [
     dados.statusCausa === 'confirmada' ? 'a causa dos seus erros foi confirmada' : dados.statusCausa === 'hipotese' ? 'a causa é só uma hipótese, confirme nos erros' : 'a causa dos erros ainda é desconhecida',
@@ -120,7 +121,7 @@ export function MetodoDoDia({ plano, diagnostico, tempo, presetBase, topico }: {
         inicio: hoje,
         motivo,
         recomendacao: escolha.registro,
-        minutosPlanejados: total,
+        minutosPlanejados: execucao || total,
       })
     })
   }

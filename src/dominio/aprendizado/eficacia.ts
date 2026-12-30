@@ -19,6 +19,8 @@ export const CRITERIOS_EFICACIA = {
   minRetencao: 5,
   /** Tentativas válidas e independentes para sair de "dados insuficientes" numa comparação entre métodos. */
   minTentativas: 3,
+  /** Fração do tempo previsto de execução abaixo da qual o resultado é inconclusivo (pouca execução não prova nada sobre o método). */
+  execucaoMinima: 0.5,
   /** Dias até medir a retenção. */
   retencaoDias: 7,
   /** Peso do prior no shrinkage, em "tentativas equivalentes". */

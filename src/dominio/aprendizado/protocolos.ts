@@ -78,6 +78,9 @@ export function dimensionar(proto: Protocolo, params: Pick<Parametros, 'minPorIn
 
 export const custoDoProtocoloMin = (etapas: EtapaDimensionada[]): number => etapas.reduce((s, x) => s + x.minutos, 0)
 
+/** Minutos do que a pessoa executa (estudo e prática). A avaliação com questões inéditas é a medida do resultado, não parte da execução. */
+export const execucaoDoProtocoloMin = (etapas: EtapaDimensionada[]): number => etapas.filter((x) => x.papel !== 'avaliacao').reduce((s, x) => s + x.minutos, 0)
+
 export interface PassoDaSessao {
   metodoId: string
   papel: PapelDaEtapa
