@@ -2,6 +2,7 @@
 // Os testes rodam no Node pelo Vitest; o app no navegador não importa estes módulos.
 declare module 'node:fs' {
   export function readFileSync(caminho: string | URL, codificacao: string): string
+  export function existsSync(caminho: string | URL): boolean
   export function writeFileSync(caminho: string, conteudo: string): void
   export function readdirSync(caminho: string | URL): string[]
   export function statSync(caminho: string | URL, opcoes?: { throwIfNoEntry?: boolean }): { isDirectory(): boolean } | undefined

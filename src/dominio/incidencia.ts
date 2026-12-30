@@ -13,6 +13,7 @@
 // "provisória", se só tem relevância) e as partes dos assuntos são iguais, marcadas como provisórias.
 
 import { emprestimosValidos } from './emprestimos'
+import { aplicarFontesNosItens, usaArvores } from './fontes/incidencia'
 import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
@@ -79,7 +80,9 @@ export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnt
  * Assim, passar o tempo (a recência cai), reativar uma prova ou trocar o filtro muda todas as telas ao mesmo tempo, sem depender de alguém
  * ter pedido o recálculo. Mesma conta de `aplicarCriterioDasProvas`; a diferença é que aqui, sem prova elegível, a foto derivada some da leitura (lá, o critério que deixaria o plano sem contagem é recusado e o estado fica como estava, política explícita).
  */
-export function comIncidenciaVigente<T extends Pick<EstadoApp, 'editalItens'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas' | 'materias' | 'central' | 'incidenciaEmprestada' | 'parametros'>>>(e: T, hoje: string): T {
+export function comIncidenciaVigente<T extends Pick<EstadoApp, 'editalItens'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas' | 'materias' | 'central' | 'incidenciaEmprestada' | 'parametros' | 'fontes' | 'equivalencias'>>>(e: T, hoje: string): T {
+  // Fonte efetiva = árvores do Tec: a incidência vem só delas (condicional ao edital). Não soma com as provas (a mesma questão pode estar nas duas).
+  if (usaArvores(e)) return aplicarFontesNosItens(e as never, hoje) as T
   const provas = provasDoEstado(e)
   if (!provas.length) return e
   const criterio = criterioDoPlano(e, provasBancaDe(e as never), hoje)
