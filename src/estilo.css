@@ -3027,4 +3027,6 @@ pre.receita { max-width: 100%; box-sizing: border-box; white-space: pre-wrap; ov
 .grupo-feedback ul { padding-left: 1.1em; display: flex; flex-direction: column; gap: var(--e2); }
 .grupo-fora { border-left: 3px solid var(--perigo, currentColor); }
 .grupo-confira { border-left: 3px solid var(--alerta, currentColor); }
-.codigo-item { opacity: 0.7; font-size: var(--t-xs); }
+.codigo-item { font-size: var(--t-xs); }
+pre.receita { white-space: break-spaces; box-sizing: border-box; }
+.planejar-fontes pre.receita { white-space: break-spaces; }
