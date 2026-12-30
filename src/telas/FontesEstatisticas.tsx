@@ -9,6 +9,7 @@ import { lerArvore } from '../dominio/fontes/leitor'
 import { conferir } from '../dominio/fontes/reconciliar'
 import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './FontesExtras'
 import { FontesPareadas } from './FontesPareadas'
+import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
 import { ativar, desativar, duplicarSerie, excluirInstantaneo, filtrosVazios, fontesVazias, importar, instantaneosEfetivos, novaSerie } from '../dominio/fontes/serie'
 import type { AnuladasPolitica, EstadoFontes, Instantaneo, SerieEstatistica } from '../dominio/fontes/tipos'
@@ -96,6 +97,8 @@ export function FontesEstatisticas() {
           <h1>Fontes de estatísticas</h1>
         </div>
       </header>
+      <PlanejarFontes />
+
       <IntroTela id="fontes-estatisticas" titulo="Como usar a árvore do Tec">
         <ol>
           <li>No Tec, monte o filtro (banca, cargo, órgão, ano). Para medir a banca, não remova anuladas e não restrinja a erradas, resolvidas ou favoritas.</li>

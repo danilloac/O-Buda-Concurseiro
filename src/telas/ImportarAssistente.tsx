@@ -41,6 +41,7 @@ import {
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
 import { AjudaProvas } from '../componentes/AjudaProvas'
+import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { fontesDeProvas } from '../dominio/reaproveitarProvas'
 import { FichaDaProva } from '../componentes/FichaDaProva'
 import { dividirProvas, fichaVazia, type FichaProva, type ProvaAnterior } from '../dominio/provasAnteriores'
@@ -1014,6 +1015,10 @@ function PassoIncidencia({
       </section>
 
       <AjudaProvas provas={[...noPlano.filter((p) => !(r.provas ?? []).some((q) => q.id === p.id)), ...(r.provas ?? [])]} />
+      <details className="cartao">
+        <summary>Planejar minhas fontes: quais provas baixar e quais filtros criar</summary>
+        <PlanejarFontes />
+      </details>
 
       <div className="grade-fontes">
         <section className="cartao formulario">

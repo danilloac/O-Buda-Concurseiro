@@ -2986,3 +2986,11 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .fonte-serie .eq-topo > b { overflow-wrap: anywhere; min-width: 0; }
 .fonte-serie .eq-topo .botao { flex: 0 1 auto; }
 #importar-arvore textarea, #pendencias-fontes textarea, #pendencias-fontes select { max-width: 100%; }
+
+/* Planejar minhas fontes */
+.planejar-fontes .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--e3); }
+.planejar-fontes .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--e3); }
+.planejar-fontes .lista-coleta { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--e3); }
+.planejar-fontes .selo { display: inline-block; padding: 0 var(--e2); border: 1px solid var(--borda); border-radius: var(--r-sm); font-size: var(--t-sm); }
+.planejar-fontes textarea, .planejar-fontes .receita { width: 100%; box-sizing: border-box; }
+.planejar-fontes .receita { white-space: pre-wrap; overflow-wrap: anywhere; }
