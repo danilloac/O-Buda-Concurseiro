@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { fontesVazias } from '../dominio/fontes/serie'
+import type { PlanoDeColetaSalvo } from '../dominio/fontes/tipos'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import {
@@ -10,7 +12,7 @@ import { useCopiar } from './central/useCopiar'
 const ETAPAS: [EtapaDaColeta, string][] = [['a-baixar', 'A baixar/criar'], ['baixado', 'Baixado/criado'], ['importado', 'Importado'], ['a-verificar', 'A verificar'], ['descartado', 'Descartado']]
 const SITUACAO = { 'ja-importada': 'já importada', 'possivel-duplicidade': 'possível duplicidade', pendente: 'pendente de coleta' } as const
 
-/** Memória da sessão: o plano de coleta é só planejamento e não é guardado no backup nem na nuvem. */
+/** Rascunho da sessão; só vai para o plano de estudo (backup e nuvem) quando a pessoa confirma. */
 const memoria: { resposta: string; etapas: Record<string, EtapaDaColeta> } = { resposta: '', etapas: {} }
 
 /**
@@ -18,13 +20,18 @@ const memoria: { resposta: string; etapas: Record<string, EtapaDaColeta> } = { r
  * Gera um prompt para qualquer IA externa e valida a resposta colada. Não chama IA, não acessa o Tec e não altera nenhuma estatística.
  */
 export function PlanejarFontes() {
-  const { estado } = useEstado()
+  const { estado, atualizar } = useEstado()
   const hoje = hojeDoApp()
-  const [alvo, setAlvo] = useState<AlvoDoPlanejamento>(() => alvoSugerido(estado, hoje))
-  const [op, setOp] = useState<OpcoesDoPlanejamento>(opcoesPadrao)
-  const [resposta, setResposta] = useState(memoria.resposta)
-  const [etapas, setEtapas] = useState(memoria.etapas)
-  const [resultado, setResultado] = useState<ResultadoDaValidacao | null>(() => (memoria.resposta ? validarResposta(memoria.resposta, alvo) : null))
+  const salvo = estado.fontes?.coleta ?? null
+  const [alvo, setAlvo] = useState<AlvoDoPlanejamento>(() => salvo?.alvo ?? alvoSugerido(estado, hoje))
+  const [op, setOp] = useState<OpcoesDoPlanejamento>(() => salvo?.opcoes ?? opcoesPadrao())
+  const [resposta, setResposta] = useState(() => salvo?.resposta ?? memoria.resposta)
+  const [etapas, setEtapas] = useState<Record<string, EtapaDaColeta>>(() => salvo?.etapas ?? memoria.etapas)
+  const [resultado, setResultado] = useState<ResultadoDaValidacao | null>(() => { const r = salvo?.resposta ?? memoria.resposta; return r ? validarResposta(r, salvo?.alvo ?? alvoSugerido(estado, hoje)) : null })
+  const [confirmando, setConfirmando] = useState(false)
+  const [msg, setMsg] = useState('')
+  const gravar = (c: PlanoDeColetaSalvo | undefined) => atualizar((e) => ({ ...e, fontes: { ...(e.fontes ?? fontesVazias()), coleta: c } }))
+  const montar = (et: Record<string, EtapaDaColeta>): PlanoDeColetaSalvo => ({ versao: 'buda-plano-fontes-v1', salvoEm: hoje, alvo, opcoes: op, resposta, etapas: et })
   const { estado: copiado, copiar } = useCopiar()
   const { estado: copiadoReceita, copiar: copiarReceita } = useCopiar()
 
@@ -34,7 +41,11 @@ export function PlanejarFontes() {
   const resumo = useMemo(() => resumoPorUniverso(itens, etapas), [itens, etapas])
   const campo = (k: keyof AlvoDoPlanejamento, v: string) => setAlvo((a) => ({ ...a, [k]: k === 'banca' ? v.trim() || null : v }))
   const etapaDe = (chave: string, i: (typeof itens)[number]) => etapas[chave] ?? etapaInicial(i)
-  const mudar = (chave: string, e: EtapaDaColeta) => setEtapas((x) => (memoria.etapas = { ...x, [chave]: e }))
+  const mudar = (chave: string, e: EtapaDaColeta) => {
+    const novo = (memoria.etapas = { ...etapas, [chave]: e })
+    setEtapas(novo)
+    if (salvo) gravar(montar(novo)) // já guardado: só as etapas mudam, sem pedir de novo
+  }
 
   return (
     <section className="cartao formulario planejar-fontes" aria-labelledby="planejar-fontes-titulo">
@@ -94,8 +105,21 @@ export function PlanejarFontes() {
       {resultado && !resultado.ok && resultado.erros.map((e) => <p key={e} className="erro">{e}</p>)}
       {resultado?.plano && (
         <>
+          <div className="linha-acoes">
+            {!confirmando && <button className="botao secundario" onClick={() => setConfirmando(true)}>{salvo ? 'Atualizar o plano de coleta guardado' : 'Guardar este plano de coleta'}</button>}
+            {confirmando && (
+              <>
+                <span>Guardar junto com o plano de estudo? Vai para o backup e para a nuvem só o planejamento (concurso, opções, resposta da IA e etapas). Não vira estatística.</span>
+                <button className="botao" onClick={() => { gravar(montar(etapas)); setConfirmando(false); setMsg('Plano de coleta guardado.') }}>Sim, guardar</button>
+                <button className="botao secundario" onClick={() => setConfirmando(false)}>Cancelar</button>
+              </>
+            )}
+            {salvo && !confirmando && <button className="botao secundario" onClick={() => { gravar(undefined); setMsg('Plano de coleta removido do plano de estudo.') }}>Remover o guardado</button>}
+          </div>
+          {msg && <p className="aviso-ok" aria-live="polite">{msg}</p>}
+          {!salvo && <p className="discreto">Enquanto não for guardado, o plano fica só nesta sessão.</p>}
           <p className="aviso" role="note">
-            Esta lista é um plano de coleta, não estatística. DPQ, incidência, tendência e “Hoje” só mudam depois que você importar os dados reais e ativar pelo fluxo normal. O plano fica só nesta sessão (não vai para o backup nem para a nuvem).
+            Esta lista é um plano de coleta, não estatística. DPQ, incidência, tendência e “Hoje” só mudam depois que você importar os dados reais e ativar pelo fluxo normal. 
           </p>
           {(resultado.bloqueios.length > 0 || resultado.avisos.length > 0) && (
             <details open={resultado.bloqueios.length > 0}>

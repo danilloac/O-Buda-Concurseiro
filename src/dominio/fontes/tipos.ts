@@ -154,6 +154,16 @@ export interface PedidoAdiado {
   em: string
 }
 
+export interface PlanoDeColetaSalvo {
+  versao: 'buda-plano-fontes-v1'
+  salvoEm: string
+  alvo: { concurso: string; orgao: string; banca: string | null; cargo: string; area: string; dataCorte: string }
+  opcoes: { modo: 'provas' | 'filtros' | 'ambos'; anosHistorico: number; anosTendencia: number; limiteProvas: number | null; esforco: 'essencial' | 'ampliada' }
+  /** A resposta da IA como foi colada (é revalidada ao reabrir; nada é confiado sem conferir). */
+  resposta: string
+  etapas: Record<string, 'a-baixar' | 'baixado' | 'importado' | 'descartado' | 'a-verificar'>
+}
+
 export interface EstadoFontes {
   schemaVersion: 1
   /** Lotes pareados (duas árvores). Ausente = nenhum; importações antigas continuam válidas. */
@@ -167,6 +177,8 @@ export interface EstadoFontes {
   /** Limite opcional de filtros por período. */
   limiteDeFiltros?: number | null
   perfilAlvo?: PerfilAlvo
+  /** Plano de coleta ("Planejar minhas fontes"): só planejamento, guardado com confirmação. Nunca entra em nenhuma conta estatística. */
+  coleta?: PlanoDeColetaSalvo
 
   series: SerieEstatistica[]
   instantaneos: Instantaneo[]

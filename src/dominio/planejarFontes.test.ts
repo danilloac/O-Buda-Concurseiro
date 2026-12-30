@@ -143,3 +143,18 @@ describe('MU29: planejar não mexe em estatística', () => {
     expect(JSON.stringify(e)).toBe(antes)
   })
 })
+
+describe('MU17/MU29: plano de coleta guardado não mexe na estatística', () => {
+  it('guardar a coleta em fontes não altera a incidência vigente e sobrevive a JSON (backup)', async () => {
+    const { comIncidenciaVigente } = await import('./incidencia')
+    const { fontesVazias } = await import('./fontes/serie')
+    const e = estadoSemente()
+    const antes = JSON.stringify(comIncidenciaVigente(e, '2026-12-30').editalItens)
+    const a = alvoSugerido(e, '2026-12-30')
+    const coleta = { versao: VERSAO_PLANO_FONTES as 'buda-plano-fontes-v1', salvoEm: '2026-12-30', alvo: a, opcoes: opcoesPadrao(), resposta: resp([prova()]), etapas: {} }
+    const e2 = { ...e, fontes: { ...(e.fontes ?? fontesVazias()), coleta } }
+    expect(JSON.stringify(comIncidenciaVigente(e2, '2026-12-30').editalItens)).toBe(antes)
+    const volta = JSON.parse(JSON.stringify(e2))
+    expect(validarResposta(volta.fontes.coleta.resposta, volta.fontes.coleta.alvo).plano!.provas).toHaveLength(1)
+  })
+})
