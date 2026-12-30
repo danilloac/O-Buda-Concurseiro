@@ -64,7 +64,11 @@ export function lerProvas(texto: string): ProvasLidas {
 
 // ---------------------------------------------------------------- similaridade e composição (editável)
 
-const sigla = (cargo: string) => normChave(cargo.split(/\s+/)[0] ?? '')
+/** Siglas que o título do cargo admite: a primeira palavra ("AJ TRT12" → aj) e as iniciais antes do parêntese ("Ana Jur (TRT 21)" → aj). */
+const siglas = (cargo: string): Set<string> => {
+  const palavras = cargo.replace(/\(.*$/, '').trim().split(/\s+/).filter(Boolean)
+  return new Set([normChave(palavras[0] ?? ''), normChave(palavras.map((w) => w[0]).join(''))].filter(Boolean))
+}
 
 export const perfilVazio = (): PerfilAlvo => ({ cargos: [], orgaos: [], especialidades: [], areas: [] })
 
@@ -75,7 +79,7 @@ export function perfilDoGrupo(g: GrupoDeProva, alvo: PerfilAlvo): PerfilDoGrupo 
   if (!usa) return 'desconhecida'
   if (g.ano === null) return 'desconhecida'
   const ok = {
-    cargo: !alvo.cargos.length || alvo.cargos.some((c) => normChave(c) === sigla(g.cargo)),
+    cargo: !alvo.cargos.length || alvo.cargos.some((c) => siglas(g.cargo).has(normChave(c))),
     orgao: !alvo.orgaos.length || alvo.orgaos.some((o) => normChave(g.orgao).startsWith(normChave(o))),
     esp: !alvo.especialidades.length || alvo.especialidades.some((t) => semAcentoMin(g.especialidade).includes(semAcentoMin(t))),
     area: !alvo.areas.length || alvo.areas.some((t) => semAcentoMin(g.area).includes(semAcentoMin(t))),
@@ -89,23 +93,66 @@ export interface ComposicaoDoLote {
   total: number
   grupos: number
   porPerfil: Record<PerfilDoGrupo, { grupos: number; questoes: number; participacao: number }>
+  /** Grupos de outra especialidade que completam a MESMA prova (mesmo órgão, cargo e ano) de um grupo do alvo. Já contados em porPerfil com o perfil da âncora. */
+  complementos: { conjuntos: number; grupos: number; questoes: number; ids: string[] }
   avisos: string[]
 }
 
-export function composicaoDosGrupos(grupos: GrupoDeProva[], alvo: PerfilAlvo): ComposicaoDoLote {
+export interface OpcoesDaComposicao {
+  /** Padrão: true. Falso = cada grupo vale só pelo próprio título (comportamento antigo). */
+  completarProvas?: boolean
+}
+
+const chaveDaProva = (g: GrupoDeProva) => `${normChave(g.orgao)}|${normChave(g.cargo)}|${g.ano}`
+const MELHOR: PerfilDoGrupo[] = ['alta', 'media']
+
+/**
+ * O Tec guarda cada questão sob UM só grupo (a soma dos grupos é o total do filtro). Uma questão comum a várias especialidades
+ * aparece sob uma delas, então os grupos de outras especialidades do mesmo órgão, cargo e ano costumam ser as questões gerais
+ * da própria prova do alvo (ex.: 18 de Contabilidade + 42 de TI = 60). Heurística: o grupo "pouco parecido" vira complemento da
+ * prova quando há um grupo parecido no mesmo conjunto e a soma do conjunto é redonda (múltiplo de 10). A pessoa pode corrigir
+ * grupo a grupo (perfilManual), que sempre vence. Nada é subtraído das árvores.
+ */
+export function perfisDosGrupos(grupos: GrupoDeProva[], alvo: PerfilAlvo, opcoes: OpcoesDaComposicao = {}): { perfis: Map<string, PerfilDoGrupo>; complementos: ComposicaoDoLote['complementos'] } {
+  const perfis = new Map(grupos.map((g) => [g.id, perfilDoGrupo(g, alvo)] as const))
+  const complementos: ComposicaoDoLote['complementos'] = { conjuntos: 0, grupos: 0, questoes: 0, ids: [] }
+  if (opcoes.completarProvas === false) return { perfis, complementos }
+  const conjuntos = new Map<string, GrupoDeProva[]>()
+  for (const g of grupos) if (g.ano !== null && !g.rotuloRepetido) conjuntos.set(chaveDaProva(g), [...(conjuntos.get(chaveDaProva(g)) ?? []), g])
+  for (const gs of conjuntos.values()) {
+    const ancoras = gs.filter((g) => MELHOR.includes(perfis.get(g.id)!))
+    const soltos = gs.filter((g) => perfis.get(g.id) === 'baixa' && !g.perfilManual)
+    if (!ancoras.length || !soltos.length) continue
+    const soma = gs.reduce((s, g) => s + g.contagem, 0)
+    if (soma % 10 !== 0) continue
+    const perfil: PerfilDoGrupo = ancoras.some((g) => perfis.get(g.id) === 'alta') ? 'alta' : 'media'
+    for (const g of soltos) {
+      perfis.set(g.id, perfil)
+      complementos.grupos++
+      complementos.questoes += g.contagem
+      complementos.ids.push(g.id)
+    }
+    complementos.conjuntos++
+  }
+  return { perfis, complementos }
+}
+
+export function composicaoDosGrupos(grupos: GrupoDeProva[], alvo: PerfilAlvo, opcoes: OpcoesDaComposicao = {}): ComposicaoDoLote {
   const total = grupos.reduce((s, g) => s + g.contagem, 0)
   const r: ComposicaoDoLote['porPerfil'] = { alta: z(), media: z(), baixa: z(), desconhecida: z() }
+  const { perfis, complementos } = perfisDosGrupos(grupos, alvo, opcoes)
   for (const g of grupos) {
-    const p = r[perfilDoGrupo(g, alvo)]
+    const p = r[perfis.get(g.id)!]
     p.grupos++
     p.questoes += g.contagem
   }
   for (const p of Object.values(r)) p.participacao = total ? p.questoes / total : 0
   const avisos: string[] = []
+  if (complementos.grupos > 0) avisos.push(`${complementos.questoes} questão(ões) em ${complementos.grupos} grupo(s) de outra especialidade completam a mesma prova do seu alvo (mesmo órgão, cargo e ano; a soma de cada conjunto é redonda). O Tec guarda a questão comum a várias especialidades sob um grupo só, então elas foram tratadas como as questões gerais da própria prova e NÃO como contaminação. É uma inferência pelas somas: se algum grupo não for da sua prova, marque-o como pouco parecido.`)
   if (r.baixa.questoes > 0) avisos.push(`${r.baixa.questoes} questão(ões) em ${r.baixa.grupos} grupo(s) pouco parecido(s) com o seu alvo. As contagens por assunto continuam misturadas: o Buda NÃO subtrai essas questões dos assuntos, porque as duas árvores não dizem qual assunto está em qual grupo. Para limpar, copie outra coorte mais homogênea.`)
   if (r.desconhecida.questoes > 0) avisos.push(`${r.desconhecida.questoes} questão(ões) em grupos sem perfil conhecido (título ilegível ou critérios do alvo vazios).`)
   avisos.push('A banca não aparece no título dos grupos: use a banca confirmada no filtro da série.')
-  return { total, grupos: grupos.length, porPerfil: r, avisos }
+  return { total, grupos: grupos.length, porPerfil: r, complementos, avisos }
 }
 const z = () => ({ grupos: 0, questoes: 0, participacao: 0 })
 
