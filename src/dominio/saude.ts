@@ -93,7 +93,7 @@ const L = LIMITES_SAUDE
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const nota = (v: number) => v.toFixed(2).replace('.', ',')
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
-const ROTA = { importar: '/importar', matriz: '/matriz-assuntos', recuperacao: '/recuperacao', erros: '/erros', raioX: '/raio-x' }
+const ROTA = { importar: '/importar?ia=1', matriz: '/matriz-assuntos', recuperacao: '/recuperacao', erros: '/erros', raioX: '/raio-x' }
 
 const todosAssuntos = (e: EstadoApp, hoje: string): { assuntos: Assunto[]; semItem: number } => {
   const mapa = [...assuntosDoEstado(e, hoje).values()]
@@ -105,7 +105,7 @@ const todosAssuntos = (e: EstadoApp, hoje: string): { assuntos: Assunto[]; semIt
 function cobertura(e: EstadoApp, dias: number | null, hoje: string): Indicador {
   const nome = 'Cobertura do edital'
   if (!e.editalItens.length)
-    return { id: 'cobertura', nome, situacao: 'sem-dados', resumo: 'O plano não tem itens de edital para medir a cobertura.', detalhes: [], acao: { texto: 'Importar o edital', rota: ROTA.importar } }
+    return { id: 'cobertura', nome, situacao: 'sem-dados', resumo: 'O plano não tem itens de edital para medir a cobertura.', detalhes: [], acao: { texto: 'Montar o edital com uma IA', rota: ROTA.importar } }
   const c = contar(e.editalItens, e.edital)
   const total = e.editalItens.length
   const visto = pctVisto(c)
@@ -388,7 +388,7 @@ function dados(e: EstadoApp, assuntos: Assunto[], hoje: string): Indicador {
   const nome = 'Qualidade e suficiência dos dados'
   const falhas: { nivel: 'problema' | 'atencao'; texto: string; acao: AcaoSaude }[] = []
   const total = e.log.reduce((s, l) => s + Math.max(0, l.resolvidas), 0)
-  if (!e.editalItens.length) falhas.push({ nivel: 'problema', texto: 'Nenhum item de edital: sem ele não há domínio por assunto nem incidência.', acao: { texto: 'Importar o edital', rota: ROTA.importar } })
+  if (!e.editalItens.length) falhas.push({ nivel: 'problema', texto: 'Nenhum item de edital: sem ele não há domínio por assunto nem incidência.', acao: { texto: 'Montar o edital com uma IA', rota: ROTA.importar } })
   else {
     const semIncid = assuntos.filter((a) => a.incidencia.desconhecida).length
     if (assuntos.length && semIncid / assuntos.length >= L.semIncidenciaAtencao)

@@ -95,12 +95,17 @@ function gravarSalvo(s: Salvo | null) {
 
 const VAZIO: Rascunho = { concurso: '', banca: '', data: '', materias: [] }
 
+/** Leitura de PDF/texto direto no app: desligada (o edital vem só da IA externa). O código fica para o caso de voltar. */
+const LER_PDF_NO_APP = false as boolean
+
 /** Assistente de 5 passos: concurso, edital (PDF ou texto), quadro de provas, incidência e prévia do balanceamento. */
 export function ImportarAssistente() {
   const { estado, atualizar, cofre } = useEstado()
   const navegar = useNavigate()
-  const salvo = useMemo(lerSalvo, [])
   const [params] = useSearchParams()
+  // Plano recém-criado sem dados: ignora rascunho antigo e já traz o nome do plano no concurso.
+  const planoNovo = params.get('novo') === '1'
+  const salvo = useMemo(() => (planoNovo ? null : lerSalvo()), [planoNovo])
   const pedirIA = params.get('ia') === '1'
   // Retificação ou nova versão do MESMO edital (vem da Central): 3 passos, diferenças antes de aplicar, nada guardado no meio.
   const retif = params.get('retificacao') === '1' && estado.editalItens.length > 0
@@ -110,7 +115,7 @@ export function ImportarAssistente() {
   const passos: readonly string[] = retif ? PASSOS_RETIF : PASSOS
   const nomePasso = passos[passo]
   const [daIA, setDaIA] = useState<{ resumo: string; avisos: string[] } | null>(null)
-  const [r, setR] = useState<Rascunho>(retif ? { ...VAZIO, concurso: estado.parametros.concurso, banca: provasBancaDe(estado) } : (salvo?.r ?? { ...VAZIO, banca: estado.provas[0]?.banca ?? '' }))
+  const [r, setR] = useState<Rascunho>(retif ? { ...VAZIO, concurso: estado.parametros.concurso, banca: provasBancaDe(estado) } : (salvo?.r ?? { ...VAZIO, concurso: planoNovo ? estado.parametros.concurso : '', banca: estado.provas[0]?.banca ?? '' }))
   const [modo, setModo] = useState<OpcoesAplicar['modo']>(retif ? 'atualizar' : (salvo?.modo ?? (temEdital ? 'acrescentar' : 'substituir')))
   const [fonte, setFonte] = useState((!retif && salvo?.fonte) || '') // texto inteiro do edital (para o quadro)
   const [arvore, setArvore] = useState((!retif && salvo?.arvore) || '')
@@ -144,7 +149,7 @@ export function ImportarAssistente() {
 
   const podeAvancar =
     nomePasso === 'Concurso'
-      ? r.concurso.trim().length > 0
+      ? true // concurso, banca e data são opcionais: a resposta da IA pode trazê-los
       : nomePasso === 'Retificação'
         ? dadosRetif.rotulo.trim().length > 0
         : nomePasso === 'Edital'
@@ -208,7 +213,7 @@ export function ImportarAssistente() {
       <header className="topo">
         <div>
           <div className="sobre">{retif ? estado.parametros.concurso : 'Edital'}</div>
-          <h1>{retif ? 'Importar retificação' : 'Importar edital'}</h1>
+          <h1>{retif ? 'Importar retificação' : 'Edital por IA externa'}</h1>
         </div>
         <div className="acoes-form">
           {!retif && (r.materias.length > 0 || r.concurso) && (
@@ -485,7 +490,7 @@ function PassoConcurso(p: {
   return (
     <section className="cartao formulario">
       <h2>Para qual concurso?</h2>
-      <p className="discreto">O nome aparece nas telas e, se você somar outro concurso, marca os itens que só caem nele.</p>
+      <p className="discreto">Opcional se a IA trouxer isso na resposta. O nome aparece nas telas e, se você somar outro concurso, marca os itens que só caem nele.</p>
       <div className="grade-campos">
         <label className="campo">
           <span>Concurso (cargo)</span>
@@ -600,6 +605,16 @@ function PassoEdital(p: { r: Rascunho; arvore: string; mudarArvore: (t: string) 
       )}
 
       {!p.daIA && (
+        <section className="cartao formulario">
+          <h2>O edital</h2>
+          <p className="discreto">
+            O edital agora vem só da IA externa. Volte ao passo “Concurso”, copie o prompt, cole na sua IA com o edital e traga a resposta de volta. Se
+            preferir, monte ou corrija a árvore à mão na caixa logo abaixo.
+          </p>
+        </section>
+      )}
+
+      {!p.daIA && LER_PDF_NO_APP && (
       <section className="cartao formulario">
           <h2>O edital</h2>
           <p className="discreto">

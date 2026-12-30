@@ -132,8 +132,8 @@ export function PontosDaProva() {
               { nome: 'Licitações e contratos', detalhe: '4 de 40 questões previstas', valor: '10%', barra: 0.1 },
             ]}
           />
-          <Link className="botao" to="/importar">
-            Importar o edital
+          <Link className="botao" to="/importar?ia=1">
+            Montar o edital com uma IA
           </Link>
         </section>
       ) : (

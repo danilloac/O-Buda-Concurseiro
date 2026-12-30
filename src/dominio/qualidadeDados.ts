@@ -80,7 +80,7 @@ export function qualidadeDosDados(e: EstadoApp, hoje: string): QualidadeDados {
     nome: 'Assuntos com incidência conhecida',
     valor: assuntos.length ? comIncid / assuntos.length : null,
     texto: assuntos.length ? `${comIncid} de ${assuntos.length} assuntos têm incidência vinda de provas ou do peso do edital.` : 'O plano ainda não tem itens de edital.',
-    acao: assuntos.length ? { texto: 'Importar provas anteriores', rota: '/central' } : { texto: 'Importar o edital', rota: '/importar' },
+    acao: assuntos.length ? { texto: 'Importar provas anteriores', rota: '/central' } : { texto: 'Montar o edital com uma IA', rota: '/importar?ia=1' },
   })
   medidas.push({
     id: 'vinculo',
