@@ -1,5 +1,5 @@
-import { useMemo, useState, type ClipboardEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ClipboardEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { IntroTela } from '../componentes/Ajuda'
@@ -10,6 +10,8 @@ import { conferir } from '../dominio/fontes/reconciliar'
 import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './FontesExtras'
 import { FontesPareadas } from './FontesPareadas'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
+import { VisaoGeralFontes } from '../componentes/VisaoGeralFontes'
+import { ABAS_FONTES, abaDeParametro, type AbaFontes } from '../dominio/fontes/visaoGeral'
 import { UniversosEstatisticos } from '../componentes/UniversosEstatisticos'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
 import { ativar, desativar, duplicarSerie, excluirInstantaneo, filtrosVazios, fontesVazias, importar, instantaneosEfetivos, novaSerie } from '../dominio/fontes/serie'
@@ -30,6 +32,19 @@ export function FontesEstatisticas() {
   const hoje = hojeDoApp()
   const fontes = estado.fontes ?? fontesVazias()
   const gravar = (f: EstadoFontes) => atualizar((e) => ({ ...e, fontes: f }))
+  const [params, setParams] = useSearchParams()
+  const aba = abaDeParametro(params.get('aba'))
+  const [ancora, setAncora] = useState('')
+  const ir = (id: AbaFontes, ancoraId = '') => {
+    setAncora(ancoraId)
+    setParams(id === 'visao' ? {} : { aba: id }, { replace: false })
+  }
+  // Depois de trocar de aba por um botão da visão geral, leva até o ponto que resolve a pendência.
+  useEffect(() => {
+    if (!ancora) return
+    const t = setTimeout(() => document.getElementById(ancora)?.scrollIntoView({ block: 'start' }), 60)
+    return () => clearTimeout(t)
+  }, [aba, ancora])
 
   const [serieId, setSerieId] = useState(fontes.series[0]?.id ?? '')
   const serie = fontes.series.find((s) => s.id === serieId) ?? null
@@ -90,18 +105,61 @@ export function FontesEstatisticas() {
   const instDaSerie = (s: SerieEstatistica) => fontes.instantaneos.filter((i) => i.serieId === s.id).sort((a, b) => (a.periodoInicio < b.periodoInicio ? 1 : -1))
   const efetivos = useMemo(() => new Set(instantaneosEfetivos(fontes, hoje).usados.map((i) => i.id)), [fontes, hoje])
 
+  const cabecalho = (
+    <header className="topo">
+      <div>
+        <div className="sobre">Estratégia</div>
+        <h1>Central de Fontes</h1>
+      </div>
+    </header>
+  )
+  const destino = (
+    <section className="cartao formulario" id="serie-destino">
+      <h2>Série que vai receber a importação</h2>
+      <p className="discreto">A série é o filtro do Tec (banca, órgão, cargo). Cada ano entra separado dentro dela.</p>
+      <label className="campo">
+        Série de destino
+        <select value={serieId} onChange={(ev) => setSerieId(ev.target.value)}>
+          {fontes.series.length === 0 && <option value="">Nenhuma série ainda</option>}
+          {fontes.series.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.rotulo}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="acoes-form">
+        <label className="campo">
+          Nova série (nome do filtro, ex.: FCC · Tribunais · TI)
+          <input value={nomeNova} onChange={(ev) => setNomeNova(ev.target.value)} />
+        </label>
+        <button type="button" className="botao secundario" disabled={!nomeNova.trim()} onClick={criarSerie}>
+          Criar série
+        </button>
+      </div>
+      {!nomeNova.trim() && <p className="discreto">Digite o nome da série para habilitar “Criar série”.</p>}
+    </section>
+  )
+
   return (
     <>
-      <header className="topo">
-        <div>
-          <div className="sobre">Estratégia</div>
-          <h1>Fontes de estatísticas</h1>
-        </div>
-      </header>
-      <PlanejarFontes />
-      <UniversosEstatisticos />
+      {cabecalho}
+      <nav className="segmentado abas-central" role="tablist" aria-label="Central de Fontes">
+        {ABAS_FONTES.map((a) => (
+          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => ir(a.id)}>
+            {a.nome}
+          </button>
+        ))}
+      </nav>
 
-      <IntroTela id="fontes-estatisticas" titulo="Como usar a árvore do Tec">
+      {aba === 'visao' && <VisaoGeralFontes ir={ir} />}
+
+      {aba === 'planejar' && <PlanejarFontes />}
+
+      {/* Esta aba fica montada (só escondida) para o texto colado e os rascunhos dos lotes não se perderem ao olhar outra aba. */}
+      <div hidden={aba !== 'coletar'}>
+        {destino}
+      <IntroTela id="fontes-estatisticas" titulo="Como importar a árvore do Tec">
         <ol>
           <li>No Tec, monte o filtro (banca, cargo, órgão, ano). Para medir a banca, não remova anuladas e não restrinja a erradas, resolvidas ou favoritas.</li>
           <li>Use a visão de quantidade de questões por assunto, mostrando a quantidade absoluta, expanda os ramos que interessam e copie a árvore.</li>
@@ -109,53 +167,6 @@ export function FontesEstatisticas() {
         </ol>
         <p>Esta fonte conta incidência da banca. Não mexe no Log, nos erros, nas sessões nem na eficácia dos métodos. As provas individuais continuam disponíveis.</p>
       </IntroTela>
-
-      <section className="cartao formulario">
-        <h2>Fonte que alimenta a incidência</h2>
-        <div className="segmentado" role="radiogroup" aria-label="Fonte efetiva">
-          {MODOS.map(([v, t]) => (
-            <button key={v} role="radio" aria-checked={modo === v} className={modo === v ? 'ativo' : ''} onClick={() => escolher(v)}>
-              {t}
-            </button>
-          ))}
-        </div>
-        <p className="discreto">{MODOS.find((m) => m[0] === modo)![2]}</p>
-        {modo === 'arvores' && efetiva.semDadosElegiveis && <p className="aviso">Sem dados elegíveis: nenhuma árvore ativa tem questão ligada ao seu edital. A incidência fica desconhecida (a foto antiga das provas não volta). Ligue as matérias abaixo ou volte para as provas.</p>}
-        {modo === 'comparar' && <p className="discreto">Árvores: {efetiva.instantaneos.length} período(s) ativo(s), {efetiva.porItem.size} assunto(s) com taxa. Provas: {(estado.provasAnteriores ?? []).length} importada(s). As duas fontes não são somadas.</p>}
-      </section>
-
-      <section className="cartao formulario">
-        <h2>Séries</h2>
-        {fontes.series.length === 0 && <p className="vazio">Nenhuma série ainda. Crie uma para o filtro que você usa no Tec.</p>}
-        {fontes.series.map((s) => (
-          <div key={s.id} className="fonte-serie">
-            <div className="eq-topo">
-              <b>{s.rotulo}</b> <small className="discreto">anuladas: {ANULADAS[s.filtros.anuladas]}</small>
-              <button type="button" className="botao secundario" onClick={() => setSerieId(s.id)} aria-pressed={serieId === s.id}>
-                {serieId === s.id ? 'Selecionada' : 'Selecionar'}
-              </button>
-              <button type="button" className="botao secundario" onClick={() => gravar({ ...fontes, series: [...fontes.series, duplicarSerie(s, `${s.rotulo} (cópia)`, hoje)] })}>
-                Copiar configuração
-              </button>
-            </div>
-            <ul className="eq-lista">
-              {instDaSerie(s).map((i) => (
-                <InstantaneoLinha key={i.id} i={i} vale={efetivos.has(i.id)} estado={estado} fontes={fontes} gravar={gravar} confirmaExcluir={confirmaExcluir} setConfirmaExcluir={setConfirmaExcluir} verTexto={verTexto} setVerTexto={setVerTexto} />
-              ))}
-            </ul>
-          </div>
-        ))}
-        <div className="acoes-form">
-          <label className="campo">
-            Nova série (nome do filtro, ex.: FCC · Tribunais · TI)
-            <input value={nomeNova} onChange={(ev) => setNomeNova(ev.target.value)} />
-          </label>
-          <button type="button" className="botao secundario" disabled={!nomeNova.trim()} onClick={criarSerie}>
-            Criar série
-          </button>
-        </div>
-      </section>
-
       {serie && (
         <section className="cartao formulario" id="importar-arvore">
           <h2>Importar árvore do Tec em “{serie.rotulo}”</h2>
@@ -255,11 +266,82 @@ export function FontesEstatisticas() {
           {msg && <p className="aviso-ok">{msg}</p>}
         </section>
       )}
+        <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} parte="importar" />
+        <LoteEPlanejamento fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} />
+        <p className="discreto">
+          Para importar provas individuais, use <Link to="/importar">Importar edital e provas</Link>.
+        </p>
+      </div>
 
-      <PendenciasDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
-      <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} />
-      <LoteEPlanejamento fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} />
-      <AnaliseDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
+      {aba === 'biblioteca' && (
+        <>
+      <section className="cartao formulario">
+        <h2>Séries</h2>
+        {fontes.series.length === 0 && <p className="vazio">Nenhuma série ainda. Crie uma para o filtro que você usa no Tec.</p>}
+        {fontes.series.map((s) => (
+          <div key={s.id} className="fonte-serie">
+            <div className="eq-topo">
+              <b>{s.rotulo}</b> <small className="discreto">anuladas: {ANULADAS[s.filtros.anuladas]}</small>
+              <button type="button" className="botao secundario" onClick={() => setSerieId(s.id)} aria-pressed={serieId === s.id}>
+                {serieId === s.id ? 'Selecionada' : 'Selecionar'}
+              </button>
+              <button type="button" className="botao secundario" onClick={() => gravar({ ...fontes, series: [...fontes.series, duplicarSerie(s, `${s.rotulo} (cópia)`, hoje)] })}>
+                Copiar configuração
+              </button>
+            </div>
+            <ul className="eq-lista">
+              {instDaSerie(s).map((i) => (
+                <InstantaneoLinha key={i.id} i={i} vale={efetivos.has(i.id)} estado={estado} fontes={fontes} gravar={gravar} confirmaExcluir={confirmaExcluir} setConfirmaExcluir={setConfirmaExcluir} verTexto={verTexto} setVerTexto={setVerTexto} />
+              ))}
+            </ul>
+          </div>
+        ))}
+        <div className="acoes-form">
+          <label className="campo">
+            Nova série (nome do filtro, ex.: FCC · Tribunais · TI)
+            <input value={nomeNova} onChange={(ev) => setNomeNova(ev.target.value)} />
+          </label>
+          <button type="button" className="botao secundario" disabled={!nomeNova.trim()} onClick={criarSerie}>
+            Criar série
+          </button>
+        </div>
+      </section>
+          <section className="cartao formulario">
+            <h2>Provas individuais</h2>
+            <p className="discreto">
+              {(estado.provasAnteriores ?? []).length} prova(s) importada(s). A lista, os filtros e a edição ficam em <Link to="/central?aba=provas">Central de Inteligência, Provas</Link>; a importação, em <Link to="/importar">Importar edital e provas</Link>.
+            </p>
+          </section>
+        </>
+      )}
+
+      {aba === 'qualidade' && (
+        <>
+          <PendenciasDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
+          <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} parte="qualidade" />
+          <AnaliseDasFontes estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} />
+        </>
+      )}
+
+      {aba === 'previsao' && (
+        <>
+      <section className="cartao formulario">
+        <h2>Fonte que alimenta a incidência</h2>
+        <div className="segmentado" role="radiogroup" aria-label="Fonte efetiva">
+          {MODOS.map(([v, t]) => (
+            <button key={v} role="radio" aria-checked={modo === v} className={modo === v ? 'ativo' : ''} onClick={() => escolher(v)}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <p className="discreto">{MODOS.find((m) => m[0] === modo)![2]}</p>
+        {modo === 'arvores' && efetiva.semDadosElegiveis && <p className="aviso">Sem dados elegíveis: nenhuma árvore ativa tem questão ligada ao seu edital. A incidência fica desconhecida (a foto antiga das provas não volta). Ligue as matérias abaixo ou volte para as provas.</p>}
+        {modo === 'comparar' && <p className="discreto">Árvores: {efetiva.instantaneos.length} período(s) ativo(s), {efetiva.porItem.size} assunto(s) com taxa. Provas: {(estado.provasAnteriores ?? []).length} importada(s). As duas fontes não são somadas.</p>}
+      </section>
+          <FontesPareadas estado={estado} fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} parte="alvo" />
+          <UniversosEstatisticos />
+        </>
+      )}
     </>
   )
 }

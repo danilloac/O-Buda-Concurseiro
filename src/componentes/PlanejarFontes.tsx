@@ -170,7 +170,7 @@ export function PlanejarFontes() {
           </ul>
           {copiadoReceita === 'copiado' && <p className="aviso-ok" aria-live="polite">Receita copiada.</p>}
           <p className="discreto">
-            Depois de baixar as provas ou criar os filtros: importe as provas em “Importar provas” ou cole o par de árvores (Matéria e assunto e Concurso e provas, do mesmo filtro e ano) em “Fontes de estatísticas”. Depois, rode o planejamento de novo: o app marca o que já tem e sugere só o que falta.
+            Depois de baixar as provas ou criar os filtros: importe as provas em “Importar provas” ou cole o par de árvores (Matéria e assunto e Concurso e provas, do mesmo filtro e ano) na Central de Fontes (aba Coletar e importar). Depois, rode o planejamento de novo: o app marca o que já tem e sugere só o que falta.
           </p>
         </>
       )}

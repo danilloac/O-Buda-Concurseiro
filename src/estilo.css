@@ -2988,15 +2988,21 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 #importar-arvore textarea, #pendencias-fontes textarea, #pendencias-fontes select { max-width: 100%; }
 
 /* Planejar minhas fontes */
-.planejar-fontes .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--e3); }
-.planejar-fontes .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--e3); }
+.planejar-fontes .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: var(--e3); }
+.planejar-fontes .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--e3); }
 .planejar-fontes .lista-coleta { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--e3); }
 .planejar-fontes .selo { display: inline-block; padding: 0 var(--e2); border: 1px solid var(--borda); border-radius: var(--r-sm); font-size: var(--t-sm); }
 .planejar-fontes textarea, .planejar-fontes .receita { width: 100%; box-sizing: border-box; }
 .planejar-fontes .receita { white-space: pre-wrap; overflow-wrap: anywhere; }
-.universos .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--e3); }
-.universos .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--e3); }
+.universos .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: var(--e3); }
+.universos .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--e3); }
 .universos .linha-check { display: flex; gap: var(--e2); align-items: center; }
 .universos .tabela-rolavel { overflow-x: auto; }
 .universos table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
 .universos th, .universos td { text-align: left; padding: var(--e1) var(--e2); border-bottom: 1px solid var(--borda); }
+
+/* Central de Fontes: textos dos cartões da visão geral quebram em vez de passar do cartão (celular, fonte grande) */
+.universos-visao .cartao.interno { min-width: 0; }
+.universos-visao p, .universos-visao h3 { overflow-wrap: anywhere; }
+.universos .linha-check { align-items: flex-start; overflow-wrap: anywhere; }
+.universos .linha-check input { flex: 0 0 auto; width: auto; margin-top: 3px; }
