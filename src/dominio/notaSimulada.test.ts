@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { materiaNova } from './config'
 import { alterarRegras, blocoDaMateria, calcularNota, notasPorGiro, ondeRendeMais } from './notaSimulada'
 import type { EstadoApp, LogQuestao, Materia } from './tipos'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 
 const mat = (id: string, pesoBloco: number, questoesProva: number | null, itens = 1): Materia => ({ ...materiaNova(id, id, true, itens), pesoBloco, questoesProva })
 const log = (materiaId: string, resolvidas: number, acertos: number, data = '2026-12-01'): LogQuestao => ({ id: `${materiaId}-${data}`, data, materiaId, topico: '', resolvidas, acertos, obs: '' })

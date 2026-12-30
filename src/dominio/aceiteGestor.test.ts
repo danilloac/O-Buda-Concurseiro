@@ -1,7 +1,7 @@
 // Testes de aceite do prompt mestre (T11, T16, T18, T19, T22, T25, T28, T30, T34, T36, T43, T44, T48 e a tarefa de 15 minutos).
 // Fixtures isoladas em memória: nada aqui lê ou grava a conta ou o banco reais.
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { acoesDosAssuntos } from './matrizAcao'
 import { atualizarGabarito, ativarProva, incorporarProva } from './centralProvas'
 import { analiseDaIncidencia } from './incidencia'

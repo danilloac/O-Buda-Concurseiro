@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../../dados/inicial'
+import { estadoSemente as estadoInicial } from '../../teste/semente/inicial'
 import type { EntradaDpq } from '../dpq'
 import type { EstadoApp } from '../tipos'
 import { calcularDpqAgregado, calcularDpqComFonte, contextoDpq, estratosDoPlano } from './dpqArvores'

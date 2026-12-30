@@ -368,6 +368,7 @@ function lerTexto(texto: string, avisosIniciais: AvisoLeitura[]): ArvoreLida {
 
   const nos: NoLido[] = []
   const porId = new Map<string, NoLido>()
+  const proximoSufixo = new Map<string, number>()
   const pilha: NoLido[] = []
   let pendente: NoLido | null = null
   let larguraPendente = 0
@@ -391,9 +392,11 @@ function lerTexto(texto: string, avisosIniciais: AvisoLeitura[]): ArvoreLida {
     }
     const caminho = [...(pai?.caminho ?? []), it.nome]
     const chaveBase = caminho.map(normChave).join(' › ')
+    // Índice por caminho (A-01): o sufixo continua de onde parou, sem varrer de novo os "#2", "#3"... já usados.
     let id = chaveBase
-    let k = 2
+    let k = proximoSufixo.get(chaveBase) ?? 2
     while (porId.has(id)) id = `${chaveBase}#${k++}`
+    if (id !== chaveBase) proximoSufixo.set(chaveBase, k)
     if (id !== chaveBase) avisos.push({ codigo: 'caminho-repetido', texto: `Linha ${it.linha}: "${it.nome}" aparece duas vezes no mesmo caminho; guardei as duas (não somei nem apaguei).`, no: id })
     const no: NoLido = { id, nome: it.nome, nivel: pai ? pai.nivel + 1 : 0, caminho, paiId: pai?.id ?? null, filhos: [], contagem: it.contagem, percentual: it.percentual, linha: it.linha, semClassificacao: ehSemClassificacao(it.nome), ...(it.codigo ? { codigo: it.codigo } : {}), ...(it.recolhido ? { recolhido: true } : {}) }
     if (pai) pai.filhos.push(id)

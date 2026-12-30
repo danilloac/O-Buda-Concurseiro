@@ -1,4 +1,4 @@
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { definirQuestoesDaMateria, definirRegrasDoConcurso } from './quadroConcurso'
 import type { EstadoApp, ItemEdital, LogQuestao, Materia } from './tipos'
 

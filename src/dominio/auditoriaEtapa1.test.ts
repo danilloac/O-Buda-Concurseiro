@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { aplicarRetificacao } from './centralEdital'
 import { incorporarProva, previaDaProva, provaDaPrevia } from './centralProvas'
 import { impactoDaAtualizacao } from './central'

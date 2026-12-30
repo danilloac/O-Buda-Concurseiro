@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { Cofre } from './planos'
 import type { MateriaRascunho, Rascunho } from './importacao'
 import type { ProvaAnterior } from './provasAnteriores'

@@ -1,0 +1,1 @@
+PASS: 10 arquivos de dist/ conferidos contra 298 marcadores; nenhuma semente no bundle.

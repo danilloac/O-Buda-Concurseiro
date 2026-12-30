@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ligacoesFracasDaProva, tirarLigacoesFracas, aplicarEmprestimos, desfazerEmprestimo, sugerirEmprestimos, aproveitarProvas, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva } from './reaproveitarProvas'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { EstadoApp } from './tipos'
 import type { ProvaAnterior } from './provasAnteriores'
 import type { Cofre } from './planos'

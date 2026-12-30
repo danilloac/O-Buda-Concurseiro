@@ -15,12 +15,23 @@ import { baixarEstado, carimboDaNuvem, enviarSeNaoMudou, supabase } from './supa
 
 const CHAVE_LOCAL = 'buda:estado:v1'
 
+/** Chave onde fica a cópia bruta de uma sessão que não pôde ser lida, para nunca perdê-la ao gravar o estado vazio. */
+export const CHAVE_RECUPERACAO = 'buda:estado:v1:nao-lido'
+
 function lerLocal(): Cofre {
+  let bruto: string | null = null
   try {
-    const bruto = localStorage.getItem(CHAVE_LOCAL)
+    bruto = localStorage.getItem(CHAVE_LOCAL)
     if (bruto) return desserializar(JSON.parse(bruto), migrar)
   } catch {
-    /* navegador sem armazenamento: segue com o inicial */
+    // Sessão guardada mas ilegível (migração impossível ou JSON quebrado): guarda a cópia bruta antes que
+    // o estado vazio a sobrescreva. Instrução de recuperação: exportar o valor desta chave no console/suporte.
+    try {
+      if (bruto && !localStorage.getItem(CHAVE_RECUPERACAO)) localStorage.setItem(CHAVE_RECUPERACAO, bruto)
+      console.warn(`Não foi possível ler a sessão guardada; a cópia bruta ficou em "${CHAVE_RECUPERACAO}".`)
+    } catch {
+      /* sem armazenamento: nada a preservar */
+    }
   }
   return { atual: comId(estadoInicial()), outros: [] }
 }

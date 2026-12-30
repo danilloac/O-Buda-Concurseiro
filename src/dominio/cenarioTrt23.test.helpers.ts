@@ -1,6 +1,6 @@
 // Cenário fictício que reproduz o relato (TRT 23, FCC, Analista Judiciário TI): sem total de bloco no edital, uma prova
 // de outra área (Área Judiciária) ligada só em parte, a mesma prova guardada em dois planos.
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { Cofre } from './planos'
 import type { MateriaRascunho, Rascunho } from './importacao'
 import type { ProvaAnterior } from './provasAnteriores'

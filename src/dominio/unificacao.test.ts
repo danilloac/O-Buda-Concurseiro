@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { materiaNova } from './config'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { mapaDoEstado } from './mapaPontos'
 import { calcularNota, COBERTURA_CONCLUSIVA, estruturaDaProva } from './notaSimulada'
 import { projetarNota } from './projecaoNota'

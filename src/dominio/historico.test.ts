@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { fecharGiro, resumoDoGiro } from './giro'
 import { totais } from './log'
 import { duracaoMedia, linhasDoHistorico } from './historico'

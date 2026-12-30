@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../../dados/inicial'
+import { estadoSemente as estadoInicial } from '../../teste/semente/inicial'
 import { migrar } from '../../dados/migracao'
 import { cofreRestaurado, lerBackup, montarBackup } from '../backup'
 import { comId, desserializar, serializar, type Cofre } from '../planos'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
 import { ajustarNoGiro, apagarSemData, datarMinutosSemData, editarSemData, filaDoDia, minutosNoDia, minutosSemData, registrarSessao } from './sessoes'
 /** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */

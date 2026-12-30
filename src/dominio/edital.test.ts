@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { EDITAL } from '../dados/edital'
-import { estadoInicial } from '../dados/inicial'
+import { EDITAL } from '../teste/semente/edital'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import {
   aplicarEdital,
   comparacao,

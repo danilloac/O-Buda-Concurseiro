@@ -1,0 +1,501 @@
+{
+ "larguras": "360,390,412,768,1280",
+ "resultados": [
+  {
+   "rota": "/giro",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 128,
+   "resumo": [
+    "Varredura de layout: 5 telas e 90 aberturas em 127 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 129,
+   "resumo": [
+    "Varredura de layout: 5 telas e 90 aberturas em 129 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/revisao",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/revisao",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/erros",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/erros",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/recuperacao",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/recuperacao",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/painel",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/painel",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/saude",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 14,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 14 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/saude",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 15,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 14 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/evolucao",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/evolucao",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/raio-x",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/raio-x",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/simulados",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 5 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/simulados",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/nota-simulada",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/nota-simulada",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/historico",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/historico",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "TIMEOUT",
+   "segundos": 300,
+   "resumo": []
+  },
+  {
+   "rota": "/central",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 62,
+   "resumo": [
+    "Varredura de layout: 5 telas e 48 aberturas em 62 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/edital",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/edital",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/pontos-da-prova",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/pontos-da-prova",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 64,
+   "resumo": [
+    "Varredura de layout: 5 telas e 48 aberturas em 64 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/matriz-assuntos",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/matriz-assuntos",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/importar",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/importar",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 51,
+   "resumo": [
+    "Varredura de layout: 5 telas e 48 aberturas em 50 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "TIMEOUT",
+   "segundos": 300,
+   "resumo": []
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 51,
+   "resumo": [
+    "Varredura de layout: 5 telas e 48 aberturas em 51 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/concursos",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/concursos",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/planos",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/planos",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/equivalencias",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/equivalencias",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/tec-planilha",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/tec-planilha",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/conta",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/conta",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/materias",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/materias",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 56,
+   "resumo": [
+    "Varredura de layout: 5 telas e 53 aberturas em 55 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 55,
+   "resumo": [
+    "Varredura de layout: 5 telas e 53 aberturas em 55 s. Problemas: 0."
+   ]
+  }
+ ]
+}

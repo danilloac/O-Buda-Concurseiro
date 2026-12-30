@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { conquistas, proximasConquistas } from './conquistas'
 import { concluirDesafio, criarDesafio, desafioAtual, desafioPerdido, progressoDoDesafio, trocarDesafio, alvoDoDesafio } from './desafio'
 import type { EstadoApp, LogQuestao } from './tipos'

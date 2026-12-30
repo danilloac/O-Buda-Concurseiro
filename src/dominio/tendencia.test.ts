@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { assuntoSugerido, assuntosDoEstado } from './dominioAssunto'
 import { aplicarCriterioDasProvas } from './importacao'
 import { incidenciaDesatualizada, tendenciaDoPlano } from './tendenciaPlano'

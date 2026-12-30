@@ -9,7 +9,7 @@ import { confirmarSugestoes, sugestoesParaConfirmar } from './pendenciasTec'
 import { encerrarRecuperacao, fecharRecuperacoes, iniciarRecuperacoesPorRegistro, minutosFeitosDoPlano, planosDeRecuperacao, etapaDoPlano } from './recuperacao'
 import { intervalosAutomaticos } from './revisaoAdaptativa'
 import { diasEntre } from './datas'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
 
 const HOJE = '2026-12-28'
