@@ -177,6 +177,11 @@ export interface EstadoFontes {
   /** Limite opcional de filtros por período. */
   limiteDeFiltros?: number | null
   perfilAlvo?: PerfilAlvo
+  /**
+   * Órgão e cargo do concurso-alvo informados na Central de Fontes quando o plano ainda não tem critério de provas gravado (nesse caso
+   * `criterioProvas.alvo` não pode ser criado sem mexer em contas). Nunca entra em cálculo. Ausente = nada informado (compatível com dados antigos).
+   */
+  alvoManual?: { orgao?: string; cargo?: string }
   /** Plano de coleta ("Planejar minhas fontes"): só planejamento, guardado com confirmação. Nunca entra em nenhuma conta estatística. */
   coleta?: PlanoDeColetaSalvo
   /** Universos U2/U3 e modelo A/B/C (universos.ts). Ausente = comportamento anterior, sem nenhuma mudança. */

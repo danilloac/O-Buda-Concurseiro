@@ -465,6 +465,7 @@ function verificarNaPagina(opcoes) {
 
 // Rola até o fim e confere de novo: aí o relógio flutuante e o Registrar não podem cobrir nada.
 async function verificarPagina(page, vistos, ctx0, rotuloEtapa) {
+  if (args.a11y) await page.addStyleTag({ content: '*{transition:none!important;animation:none!important}' }).catch(() => {}) // mede a cor final, não a meio de uma animação
   const achados = []
   // Se um toque levou a outra tela, o achado vale para a tela onde a página está agora.
   const ctx = { ...ctx0, rota: new URL(page.url()).pathname }

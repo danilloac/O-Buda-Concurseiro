@@ -3012,3 +3012,4 @@ label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; 
 .planejar-fontes h4, .planejar-fontes p { overflow-wrap: anywhere; }
 .contexto-coleta p, .contexto-coleta li, .contexto-coleta h3 { overflow-wrap: anywhere; }
 pre.receita { max-width: 100%; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; }
+.preencher-alvo p, .preencher-alvo label, .preencher-alvo span { overflow-wrap: anywhere; } .preencher-alvo .campo input { max-width: 100%; }

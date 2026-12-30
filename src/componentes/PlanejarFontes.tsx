@@ -29,9 +29,12 @@ export function PlanejarFontes() {
   const { estado, atualizar } = useEstado()
   const hoje = hojeDoApp()
   const salvo = estado.fontes?.coleta ?? null
-  const [alvo, setAlvo0] = useLembrado<AlvoDoPlanejamento>(`${estado.planoId}:fontes.planejar.alvo`, salvo?.alvo ?? alvoSugerido(estado, hoje), undefined, true)
+  const [alvoRasc, setAlvo0] = useLembrado<AlvoDoPlanejamento>(`${estado.planoId}:fontes.planejar.alvo`, salvo?.alvo ?? alvoSugerido(estado, hoje), undefined, true)
   const [op, setOp0] = useLembrado<OpcoesDoPlanejamento>(`${estado.planoId}:fontes.planejar.op`, salvo?.opcoes ?? opcoesPadrao(), undefined, true)
   const [passo, setPasso] = useLembrado<number>(`${estado.planoId}:fontes.planejar.passo`, 1, undefined, true)
+  // Órgão e cargo gravados na Central valem aqui quando o rascunho ou o plano guardado ainda os tinha vazios.
+  const sugeridoAgora = alvoSugerido(estado, hoje)
+  const alvo = { ...alvoRasc, orgao: alvoRasc.orgao || sugeridoAgora.orgao, cargo: alvoRasc.cargo || sugeridoAgora.cargo }
   const setAlvo = (f: AlvoDoPlanejamento | ((a: AlvoDoPlanejamento) => AlvoDoPlanejamento)) => setAlvo0(typeof f === 'function' ? f(alvo) : f)
   const setOp = (o: OpcoesDoPlanejamento) => setOp0(o)
   const [resposta, setResposta] = useLembrado<string>(`${estado.planoId}:fontes.planejar.resposta`, salvo?.resposta ?? memoria.resposta, undefined, true)
