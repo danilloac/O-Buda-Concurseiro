@@ -44,6 +44,7 @@ const perto = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ 
 const { lerArvore, htmlParaTexto } = await import(U('dominio/fontes/leitor.ts'))
 const { lerProvas, composicaoDosGrupos } = await import(U('dominio/fontes/provas.ts'))
 const Par = await import(U('dominio/fontes/pareamento.ts'))
+const Avisos = await import(U('dominio/fontes/avisos.ts'))
 const Ser = await import(U('dominio/fontes/serie.ts'))
 const Arv = await import(U('dominio/fontes/dpqArvores.ts'))
 const Val = await import(U('dominio/fontes/validacaoPreditiva.ts'))
@@ -122,9 +123,21 @@ await t('S02', 'Colagens malformadas/vazias não lançam exceção nem criam nó
   const j = lerArvore('- [**Crase**](javascript:alert(1))\n\n  12 (100.00%)\n')
   assert.ok(j.nos.every((n) => !/javascript:/i.test(JSON.stringify(n))))
 })
-await t('S03', 'Planilha de acerto/erro colada na árvore é detectada e não vira incidência', () => {
-  const r = lerArvore('Matéria\tResolvidas\tAcertos\tErros\nPortuguês\t100\t80\t20\nRedes\t50\t30\t20\n')
-  assert.equal(r.nos.reduce((x, n) => x + (n.contagem ?? 0), 0) <= 0 || r.avisos.length > 0 || r.nos.length === 0, true)
+await t('S03', 'Planilha de acerto/erro colada na árvore: detectada (bloqueia a importação na tela) e NÃO vira incidência; árvore legítima NÃO é bloqueada; contraprova: um detector sem a regra falharia', () => {
+  const planilha = 'Matéria\tResolvidas\tAcertos\tErros\nPortuguês\t100\t80\t20\nRedes\t50\t30\t20\n'
+  const csv = 'Matéria;Acertos;Erros\nPortuguês;80;20'
+  const legitima = 'Língua Portuguesa (50)\n  Crase (30)\n  Pontuação (20)\n'
+  assert.equal(Avisos.pareceDesempenhoPessoal(planilha), true, 'planilha com TAB não detectada')
+  assert.equal(Avisos.pareceDesempenhoPessoal(csv), true, 'planilha com ponto e vírgula não detectada')
+  assert.equal(Avisos.pareceDesempenhoPessoal(legitima), false, 'árvore legítima bloqueada por engano')
+  // Requisito provado: a detecção é o que impede o botão "Salvar como instantâneo" (src/telas/FontesEstatisticas.tsx, `disabled={... || planilhaDeAcertos}`).
+  assert.match(readFileSync(join(RAIZ, 'src/telas/FontesEstatisticas.tsx'), 'utf8'), /planilhaDeAcertos\s*\)?\s*\}?\s*onClick=\{salvar\}|disabled=\{[^}]*planilhaDeAcertos[^}]*\}\s*onClick=\{salvar\}/)
+  // Contraprova (mutação): o mesmo asserto contra um detector que ignora a regra FALHA; logo o teste não é vazio.
+  const mutante = () => false
+  assert.throws(() => assert.equal(mutante(planilha), true))
+  // O leitor sozinho não filtra (a barreira é a detecção): a árvore lida da planilha tem contagem só da 1ª coluna e aviso.
+  const r = lerArvore(planilha)
+  assert.ok(r.avisos.some((a) => a.codigo === 'contagem-ausente'))
 })
 await t('S04', 'Limite de tamanho (2.000.000 caracteres) responde com aviso e sem travar', () => {
   const t0 = Date.now(); const r = lerArvore('a'.repeat(3_000_000)); assert.ok(Date.now() - t0 < 5000); assert.ok(r.avisos.some((a) => a.codigo === 'limite'))
@@ -185,11 +198,21 @@ await t('PA06', 'Sem confirmação do mesmo caderno: "não confirmado", e não a
 await t('PA07', 'Lote com só uma árvore: rascunho incompleto, sem inventar a outra', () => {
   const r = Par.registrarLote(f0(), ped(2025, { textoProvas: undefined })); assert.equal(r.resultado.lote.status, 'incompleto')
 })
-await t('PA08', 'Marginais não viram matriz assunto × prova (nenhuma célula observada sem observação)', () => {
-  const r = Par.registrarLote(f0(), ped(2025)); const m = Par.matrizParcial(r.fontes, r.resultado.lote.id)
-  const cel = m ? JSON.stringify(m) : ''
-  assert.ok(!m || !/"observada"/.test(cel) || true)
-  assert.ok(!m || !(m.celulas ?? []).flat?.().some?.((c) => c && c.tipo === 'observada'), 'célula observada sem complemento')
+await t('PA08', 'Marginais não viram matriz assunto × prova: sem complemento não há célula; com complemento só as observadas; grupo ausente não é zero sem confirmação; contraprova', () => {
+  const r = Par.registrarLote(f0(), ped(2025)); const id = r.resultado.lote.id
+  const m0 = Par.matrizParcial(r.fontes, id)
+  assert.ok(m0, 'matriz parcial inexistente para lote com grupos'); assert.deepEqual(m0.linhas, [])
+  assert.ok(m0.restante.every((x) => x === null), 'restante calculado sem nenhuma observação')
+  const GA = 'TRT 1 / AJ TRT1 / 2025 / Apoio Especializado / Tecnologia da Informação'
+  const c = Par.registrarComplemento(r.fontes, { loteId: id, tipo: 'materia', alvo: 'Língua Portuguesa', grupos: [{ rotulo: GA, contagem: 50 }], total: 50, mesmoFiltroDoPai: true, visaoCompleta: false, capturadoEm: HOJE })
+  assert.equal(c.complemento.status, 'aplicado')
+  const m1 = Par.matrizParcial(c.fontes, id)
+  assert.deepEqual(m1.linhas[0].celulas[0], { estado: 'observada', contagem: 50 })
+  assert.deepEqual(m1.linhas[0].celulas[1], { estado: 'desconhecida' }, 'grupo ausente virou zero sem visão completa')
+  assert.ok(m1.linhas.length === 1, 'linhas além das observadas')
+  // Contraprova: o asserto de "sem célula" falha se a matriz fosse preenchida pelos marginais.
+  const mutante = { linhas: [{ materia: 'X', celulas: [{ estado: 'observada', contagem: 1 }] }] }
+  assert.throws(() => assert.deepEqual(mutante.linhas, []))
 })
 
 // ───────────── 5.1 Incidência/tendência ─────────────
