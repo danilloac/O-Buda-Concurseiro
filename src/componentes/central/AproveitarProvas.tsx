@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useEstado } from '../../dados/Estado'
 import { impactoDaAtualizacao, type ImpactoDaAtualizacao } from '../../dominio/central'
 import { indiceDoEdital } from '../../dominio/centralProvas'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { rotuloDaProva, somaDaProva } from '../../dominio/provasAnteriores'
 import { aplicarEmprestimos, aproveitarProvas, contagensReligadas, desfazerEmprestimo, fontesDeProvas, lerLigacoes, promptDeLigacao, religarProva, sugerirEmprestimos, type Escolhas } from '../../dominio/reaproveitarProvas'
 import { useCopiar } from './useCopiar'
@@ -30,7 +30,7 @@ function NoMesmoPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
   const nomeDe = (n: number) => itens.find((i) => i.n === n)?.item ?? ''
   const trazer = () => {
     const antes = lerEstado()
-    const hoje = hojeISO()
+    const hoje = hojeDoApp()
     const r = aplicarEmprestimos(antes, linhas, escolhas, { hoje })
     if (!r.ligados) return
     atualizar(() => r.estado)
@@ -81,7 +81,7 @@ function NoMesmoPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
             {emprestados.map(([n, x]) => (
               <li key={n}>
                 <span>{nomeDe(Number(n))} ← {nomeDe(x.de)}</span>
-                <button className="botao secundario pequeno" onClick={() => atualizar((e) => desfazerEmprestimo(e, Number(n)))}>Desfazer</button>
+                <button className="botao secundario pequeno" onClick={() => atualizar((e) => desfazerEmprestimo(e, Number(n), hojeDoApp()))}>Desfazer</button>
               </li>
             ))}
           </ul>
@@ -104,7 +104,7 @@ function DeOutroPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
   const fonte = fontes.find((f) => f.plano.planoId === fonteId)
   const indice = useMemo(() => indiceDoEdital(destino), [destino])
 
-  const previas = useMemo(() => (fonte ? fonte.provas.map((p) => ({ p, previa: religarProva(destino, fonte.plano, p, indice) })) : []), [fonte, destino, indice])
+  const previas = useMemo(() => (fonte ? fonte.provas.map((p) => ({ p, previa: religarProva(destino, fonte.plano, p, hojeDoApp(), indice) })) : []), [fonte, destino, indice])
   const selecionadas = previas.filter(({ p, previa }) => marcadas[p.id] ?? !previa.repetida)
   const pendentes = selecionadas.flatMap(({ p, previa }) =>
     contagensReligadas(previa.linhas, escolhas[p.id] ?? {}).semLugar.map((l) => ({ ...l, prova: p.id })),
@@ -147,7 +147,7 @@ function DeOutroPlano({ aoTerminar }: { aoTerminar: (resumo: string, impacto: Im
   const trazer = () => {
     if (!fonte) return
     const antes = lerEstado()
-    const hoje = hojeISO()
+    const hoje = hojeDoApp()
     const r = aproveitarProvas(antes, fonte.plano, selecionadas.map(({ p }) => ({ id: p.id, escolhas: escolhas[p.id] })), { hoje })
     if (!r.entraram) {
       setAviso(r.ignoradas.length ? `Nada foi trazido: ${r.ignoradas.map((x) => `${x.rotulo} (${x.motivo})`).join('; ')}.` : 'Nenhuma prova selecionada.')

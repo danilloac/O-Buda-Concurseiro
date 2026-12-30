@@ -2908,3 +2908,89 @@ button.botao-link { background: none; border: 0; padding: 0; cursor: pointer; fo
 .troca-acoes { display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e3); }
 .tenho-agora .atalhos { row-gap: var(--e2); }
 .tenho-agora .atalhos + .tenho-outro, .tenho-agora .atalhos + .atalhos, .tenho-agora .tenho-outro + .atalhos { margin-top: var(--e3); }
+
+/* Listas de seleção e campos nunca passam do cartão: a largura segue o espaço que há, não a opção mais longa */
+select, .casca input:not([type='checkbox']):not([type='radio']):not([type='range']), .casca textarea { max-width: 100%; }
+.casca select { min-width: 0; text-overflow: ellipsis; }
+.eg-select { flex-wrap: wrap; align-items: flex-start; }
+.eg-select > span { flex: 1 1 12em; min-width: 0; }
+.eg-select > select { flex: 1 1 12em; min-width: 0; }
+.plano-acoes { flex-wrap: wrap; }
+label:has(> select), .plano-acoes > .eg-select { min-width: 0; max-width: 100%; }
+.plano-acoes > .eg-select { flex: 1 1 100%; }
+.pendencias-lista { grid-template-columns: minmax(0, 1fr); } .pendencia { min-width: 0; }
+
+/* Abas pequenas, campos de grade e títulos de gráfico em telas estreitas / fonte grande */
+.segmentado.mini { flex-wrap: wrap; max-width: 100%; }
+.segmentado.mini button { flex: 1 1 auto; min-width: 0; }
+.grade-campos .campo, .sim-campos .campo { min-width: 0; }
+.grade-campos input, .grade-campos select, .sim-campos input { min-width: 0; width: 100%; }
+@media (max-width: 719px) { .grade-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ind-card { min-width: 0; }
+.ind-card h2, .ind-card h3 { overflow-wrap: anywhere; min-width: 0; }
+.periodos, .edital-barra .segmentado { min-width: min(100%, 260px); }
+.ind-semanas { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ind-semanas li { min-width: 0; max-width: 100%; }
+.ind-semanas li > span { max-width: 100%; overflow-wrap: anywhere; }
+.ma-lista, .ma-linha, .ma-tendencia { min-width: 0; max-width: 100%; }
+.ma-linha { grid-template-columns: minmax(0, 1fr); }
+.ma-tendencia summary { overflow-wrap: anywhere; }
+
+/* Como foi calculado? (DPQ) */
+.como-calculado { margin: var(--e3) 0; }
+.como-calculado summary { cursor: pointer; font-weight: 600; }
+.como-calculado h4 { margin: var(--e3) 0 var(--e2); }
+.tabela-dpq { overflow-x: auto; max-width: 100%; }
+.tabela-dpq table { border-collapse: collapse; width: 100%; font-size: var(--t-xs); }
+.tabela-dpq th, .tabela-dpq td { padding: var(--e1) var(--e2); text-align: left; border-bottom: 1px solid var(--borda, rgba(128,128,128,.25)); vertical-align: top; }
+.tabela-dpq tbody th { font-weight: 600; }
+.tabela-dpq:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Validação das estimativas */
+.selo-validacao { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--borda); color: var(--texto-2); background: var(--superficie); }
+.selo-validacao.ok { color: var(--primaria); border-color: var(--primaria); }
+.tabela-validacao { border-collapse: collapse; margin: 8px 0 12px; }
+.tabela-validacao th, .tabela-validacao td { padding: 4px 12px; border-bottom: 1px solid var(--borda); text-align: left; }
+
+/* Perfil de aprendizagem (motor adaptativo, etapa 1) */
+.lista-sem-marcador { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e3); }
+.check-linha { display: flex; gap: var(--e3); align-items: flex-start; cursor: pointer; }
+.check-linha input { margin-top: 4px; flex: none; width: 18px; height: 18px; }
+.pergunta-perfil { border: 1px solid var(--borda); border-radius: var(--r-sm); padding: var(--e3) var(--e4); margin: var(--e3) 0 0; display: flex; flex-direction: column; gap: var(--e3); }
+.pergunta-perfil legend { font-weight: 600; padding: 0 var(--e2); }
+.pergunta-perfil .chip { cursor: pointer; border: 1px solid var(--borda); min-height: 32px; }
+.metodos-lista { margin-bottom: var(--e4); }
+.metodo-linha { border-bottom: 1px solid var(--borda); padding-bottom: var(--e3); }
+.metodo-linha.arquivado { opacity: 0.6; }
+.metodo-topo { display: flex; gap: var(--e3); align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.metodo-topo > span { flex: 1 1 200px; min-width: 0; }
+.metodo-estado { flex: 0 1 190px; }
+.metodo-edicao { display: flex; flex-direction: column; gap: var(--e3); margin-top: var(--e3); }
+
+/* Motor de aprendizagem: bloco "Como estudar" no Hoje */
+.metodo-dia { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--borda, rgba(128,128,128,.3)); border-radius: 10px; display: grid; gap: 6px; }
+.metodo-dia .proximo-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.metodo-troca, .metodo-detalhes { display: grid; gap: 6px; font-size: .9em; }
+.metodo-detalhes { padding-top: 6px; border-top: 1px dashed var(--borda, rgba(128,128,128,.3)); }
+@media (max-width: 480px) { .metodo-dia .proximo-acoes .botao { flex: 1 1 100%; } }
+.barra-pp { display: block; max-width: 220px; margin: 4px 0; }
+
+/* Materiais opcionais e prompts para outra IA */
+.grade-campos { display: grid; gap: 10px; margin-top: 8px; }
+.materiais-assunto { display: grid; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--borda, rgba(128,128,128,.3)); }
+.materiais-assunto h4 { margin: 0; font-size: var(--t-sm); }
+.materiais-assunto textarea, .grade-campos textarea { width: 100%; font: inherit; border: 1px solid var(--borda, rgba(128,128,128,.4)); border-radius: 8px; padding: 8px; background: transparent; color: inherit; }
+.materiais-assunto input, .grade-campos input[type="text"], .grade-campos input:not([type]) { max-width: 100%; }
+/* Fontes de estatísticas: botões da série quebram a linha dentro do cartão */
+.fonte-serie .eq-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fonte-serie .eq-topo > b { overflow-wrap: anywhere; min-width: 0; }
+.fonte-serie .eq-topo .botao { flex: 0 1 auto; }
+#importar-arvore textarea, #pendencias-fontes textarea, #pendencias-fontes select { max-width: 100%; }
+
+/* Planejar minhas fontes */
+.planejar-fontes .grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--e3); }
+.planejar-fontes .grade-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--e3); }
+.planejar-fontes .lista-coleta { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--e3); }
+.planejar-fontes .selo { display: inline-block; padding: 0 var(--e2); border: 1px solid var(--borda); border-radius: var(--r-sm); font-size: var(--t-sm); }
+.planejar-fontes textarea, .planejar-fontes .receita { width: 100%; box-sizing: border-box; }
+.planejar-fontes .receita { white-space: pre-wrap; overflow-wrap: anywhere; }

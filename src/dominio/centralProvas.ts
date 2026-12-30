@@ -2,7 +2,6 @@
 // reprocesso, comparação e sobreposição. O app NÃO lê PDF nem imagem nem chama IA: a pessoa leva o
 // arquivo a uma IA, com o prompt daqui, e cola a resposta; texto colado e planilha o app lê direto.
 
-import { hojeISO } from './datas'
 import { comEvento, hashDoTexto, impactoDaAtualizacao, type ImpactoDaAtualizacao } from './central'
 import { impressaoDasQuestoes, lerDetalhado, PROMPT_DETALHADO, VERSAO_CONTRATO_DETALHADO } from './provaDetalhada'
 import { coberturaDaProva, errosDaFicha, errosDasContagens, quantidadesInvalidas, situacaoDaClassificacao, textoDaCobertura, type CoberturaDaProva } from './validacaoProva'
@@ -25,8 +24,10 @@ import {
   somaDaProva,
   type FichaProva,
   type ProvaAnterior,
+  type RestanteNomeado,
 } from './provasAnteriores'
 import type { EstadoApp, FotoDaRetiradaDeProvas, ItemEdital } from './tipos'
+import { juntarRestantes, lerRestantes } from './naoMapeadas'
 import type { QuestaoDetalhada, VersaoAnteriorDaProva } from './provasAnteriores'
 
 // ---------------------------------------------------------------- o edital como lista de itens com código
@@ -154,6 +155,8 @@ export interface PreviaDaProva {
   impressao?: string
   /** Contrato detalhado: questões que ficaram sem assunto, por motivo. */
   semAssuntoDetalhado?: { ignoradas: number; foraEscopo: number; ambiguas: number }
+  /** Assuntos nomeados que a resposta trouxe como “SEM ITEM” (já com as escolhas lembradas do plano). */
+  restantes?: RestanteNomeado[]
   /** Quanto da prova ficou classificada nas escolhas atuais (muda quando a pessoa escolhe ou ignora linhas). */
   cobertura: CoberturaDaProva
 }
@@ -206,9 +209,12 @@ export function previaDaProva(
   errosDeEntrada: string[] = [],
 ): PreviaDaProva {
   const indice = indiceDoEdital(e)
-  const det = lerDetalhado(texto)
+  // Linhas “SEM ITEM: matéria | assunto | quantidade | motivo” saem do texto antes de ler “código: quantidade”.
+  const lr = lerRestantes(texto)
+  const textoLinhas = lr.resto
+  const det = lerDetalhado(textoLinhas)
   // No contrato detalhado cada questão vale 1 no item primário dela: viram "código: quantidade" e passam pela mesma ligação.
-  const { linhas } = ligarLinhas(indice, det.detectado ? det.texto : texto)
+  const { linhas } = ligarLinhas(indice, det.detectado ? det.texto : textoLinhas)
   if (det.detectado)
     for (const l of linhas) {
       const c = det.confiancaPorCodigo.get(l.origem.split(':')[0])
@@ -217,11 +223,20 @@ export function previaDaProva(
   const hash = hashDoTexto(texto)
   const avisos: string[] = []
   const erros: string[] = [...errosDeEntrada, ...det.erros]
-  if (!det.detectado) for (const q of quantidadesInvalidas(texto)) erros.push(`Quantidade negativa ou fracionária na linha “${q}”: use números inteiros.`)
+  if (!det.detectado) for (const q of quantidadesInvalidas(textoLinhas)) erros.push(`Quantidade negativa ou fracionária na linha “${q}”: use números inteiros.`)
   if (!indice.itens.length) avisos.push('O plano ainda não tem edital: sem itens não dá para classificar as questões.')
-  if (!linhas.length && texto.trim() && !det.detectado) avisos.push('Não encontrei nenhuma linha com assunto e quantidade (como “1.3: 4” ou “Crase (12)”).')
-  const { contagens, ignoradas } = contagensDasLinhas(linhas, escolhas)
+  if (!linhas.length && textoLinhas.trim() && !det.detectado) avisos.push('Não encontrei nenhuma linha com assunto e quantidade (como “1.3: 4” ou “Crase (12)”).')
+  const { contagens: contagensDasLinhasLidas, ignoradas } = contagensDasLinhas(linhas, escolhas)
+  const semAntes = semClassificacaoDaPrevia({ linhas, semAssuntoDetalhado: det.detectado ? det.semAssunto : undefined }, escolhas)
+  const junto = juntarRestantes(contagensDasLinhasLidas, {}, semAntes, lr.restantes, e.decisoesAssuntos, new Set(e.editalItens.map((i) => i.n)))
+  const contagens = junto.contagens
   const soma = somaDaProva({ contagens })
+  const nomeadas = junto.restantes.reduce((t, r) => t + r.questoes, 0)
+  const pendentes = junto.restantes.filter((r) => !r.estado)
+  if (lr.invalidas.length) avisos.push(`${lr.invalidas.length} linha(s) “SEM ITEM” sem assunto ou sem quantidade foram ignoradas: ${lr.invalidas.slice(0, 3).map((x) => `“${x.slice(0, 60)}”`).join(', ')}.`)
+  if (pendentes.length) avisos.push(`${pendentes.length} ${pendentes.length === 1 ? 'assunto' : 'assuntos'} sem item no edital (${pendentes.reduce((t, r) => t + r.questoes, 0)} questões): depois de salvar, aparecem em “Questões sem item” para você ligar a um item ou marcar “Não está no meu edital”.`)
+  const resolvidosAgora = junto.restantes.length - pendentes.length
+  if (resolvidosAgora) avisos.push(`${resolvidosAgora} ${resolvidosAgora === 1 ? 'assunto já foi resolvido' : 'assuntos já foram resolvidos'} por escolhas suas de antes, sem você precisar repetir.`)
   const semDoDetalhe = det.semAssunto
   const sem = ignoradas.filter((l) => l.questoes > 0)
   // Código que não existe no edital, e que a pessoa ainda não resolveu nem mandou ignorar, impede salvar.
@@ -246,13 +261,14 @@ export function previaDaProva(
     avisos.push(`A soma (${Math.round(soma)}) é igual ao total menos as anuladas (${total} − ${ficha.anuladas}). Pode ser coincidência: confira no caderno se as anuladas entraram nas contagens e diga isso no campo “As contagens incluem as anuladas?”. O app não soma nada sozinho.`)
   } else if (ficha.anuladasNasContagens === 'nao' && ficha.anuladas > 0) {
     avisos.push(`Você declarou que as ${ficha.anuladas} anulada(s) ficaram de fora das contagens. Anulada conta na incidência como as outras, então esta prova entra com classificação incompleta (${Math.round(soma)}${total !== null ? ` de ${total}` : ''} classificadas): nada é imputado às que faltam e elas não viram zero de assunto nenhum. Depois de salvar, gere o prompt de reanálise na prova para classificar as anuladas.`)
-  } else if (total !== null && soma > 0 && soma < total) {
+  } else if (total !== null && soma + junto.restantes.filter((r) => r.estado?.tipo !== 'ligada').reduce((t, r) => t + r.questoes, 0) < total && soma > 0) {
+    const faltam = Math.round(total - soma - junto.restantes.filter((r) => r.estado?.tipo !== 'ligada').reduce((t, r) => t + r.questoes, 0))
     const nota = !ficha.anuladas
       ? ''
       : ficha.anuladasNasContagens === 'sim'
         ? `; você disse que as ${ficha.anuladas} anulada(s) estão nas contagens, então a diferença não é delas`
         : `; ${ficha.anuladas} anulada(s) contam como as outras, mas não se sabe se estão nas contagens (diga no campo “As contagens incluem as anuladas?”)`
-    avisos.push(`Prova parcial: ${Math.round(soma)} de ${total} classificadas. A diferença (${Math.round(total - soma)}) pode ser questão fora do edital, ambígua, sem classificação ou omitida pela IA${nota}. Confira no caderno: nada é somado nem imputado às que faltam.`)
+    avisos.push(`Prova parcial: ${Math.round(soma)} de ${total} classificadas${nomeadas ? `, mais ${Math.round(nomeadas - junto.restantes.filter((r) => r.estado?.tipo === 'ligada').reduce((t, r) => t + r.questoes, 0))} em assuntos sem item` : ''}. ${faltam} questões não foram listadas nem como assunto sem item: a IA as omitiu (a soma precisa fechar com o total). Peça a ela as linhas “SEM ITEM” que faltam${nota}. Nada é somado nem imputado às que faltam.`)
   }
   if (linhas.some((l) => l.versaoDiferente)) avisos.push('Há assuntos com número de versão diferente do item do edital (por exemplo Java 8 e Java 17): confira antes de aceitar.')
   if (!identificada(ficha)) avisos.push('Informe pelo menos dois entre concurso, cargo, banca e data: sem isso o app não reconhece a mesma prova importada de novo.')
@@ -271,7 +287,7 @@ export function previaDaProva(
 
   const sobrepostas = sobreposicoesDe({ ...fichaVazia(), ...ficha }, existentes).map((s) => ({ id: s.id, rotulo: rotuloDaProva(s) }))
   for (const s of sobrepostas) avisos.push(`Parece o mesmo exame de “${s.rotulo}” em outro caderno: somar as duas contaria as mesmas questões duas vezes. Esta entra desativada, a menos que você marque que é outra prova.`)
-  const semClass = semClassificacaoDaPrevia({ linhas, semAssuntoDetalhado: det.detectado ? semDoDetalhe : undefined }, escolhas)
+  const semClass = junto.sem
   const cobertura = coberturaDaProva({ total, anuladas: ficha.anuladas, contagens, semClassificacao: semClass })
   if (soma > 0 && !erros.length) avisos.unshift(textoDaCobertura(cobertura))
   return {
@@ -288,6 +304,7 @@ export function previaDaProva(
     questoes: det.detectado ? det.questoes : undefined,
     impressao,
     semAssuntoDetalhado: det.detectado ? semDoDetalhe : undefined,
+    restantes: junto.restantes,
     cobertura,
   }
 }
@@ -360,9 +377,9 @@ function erroNovo(antes: ProvaAnterior, depois: ProvaAnterior): string | null {
 }
 
 /** A prova pronta para guardar, depois das escolhas da pessoa na prévia. */
-export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Record<number, number | null>, hoje = hojeISO()): ProvaAnterior | null {
-  const { contagens, confianca } = contagensDasLinhas(previa.linhas, escolhas)
-  if (!Object.keys(contagens).length) return null
+export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Record<number, number | null>, hoje: string): ProvaAnterior | null {
+  const lidas = contagensDasLinhas(previa.linhas, escolhas)
+  if (!Object.keys(lidas.contagens).length && !(previa.restantes ?? []).length) return null
   if (previa.erros.length) return null // contagem ou metadado inválido: a pessoa corrige antes (nada é reduzido ou ajustado sozinho)
   const existentes = provasDoEstado(e)
   const porCodigo = indiceDoEdital(e).porCodigo
@@ -373,7 +390,10 @@ export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Rec
   const anuladasQ = (previa.questoes ?? []).filter((q) => q.status === 'anulada')
   const declarada = ficha.anuladasNasContagens
   const nasContagens: 'sim' | 'nao' | 'nao-sei' = declarada && declarada !== 'nao-sei' ? declarada : anuladasQ.length ? (anuladasQ.some((q) => q.codigo) ? 'sim' : 'nao') : 'nao-sei'
-  const semClass = semClassificacaoDaPrevia(previa, escolhas)
+  const junto = juntarRestantes(lidas.contagens, lidas.confianca, semClassificacaoDaPrevia(previa, escolhas), (previa.restantes ?? []).map(({ estado: _x, ...r }) => r), e.decisoesAssuntos, new Set(e.editalItens.map((i) => i.n)))
+  const { contagens, confianca } = junto
+  if (!Object.keys(contagens).length) return null
+  const semClass = junto.sem
   const cob = coberturaDaProva({ total: ficha.total, anuladas: ficha.anuladas, contagens, semClassificacao: semClass })
   const anuladasPorItem: Record<number, number> = {}
   for (const q of anuladasQ) {
@@ -397,25 +417,26 @@ export function provaDaPrevia(e: EstadoApp, previa: PreviaDaProva, escolhas: Rec
     fonte: previa.fonte || ficha.fonte || 'Colada na Central',
     contrato: previa.contrato,
     semClassificacao: semClass,
+    naoMapeadas: junto.restantes.length ? junto.restantes : undefined,
     questoes: previa.questoes?.map((q) => ({ ...q, n: q.codigo ? porCodigo.get(q.codigo)?.item.n : undefined })),
     impressao: previa.impressao,
   }
 }
 
 /** Grava as provas e recalcula a incidência dos itens pelo critério do plano. Não mexe em Log, sessões, ciclo nem revisões. */
-function recalcular(e: EstadoApp, provas: ProvaAnterior[]): EstadoApp {
-  const criterio = criterioDoPlano(e, provasBancaDe(e))
+export function recalcular(e: EstadoApp, provas: ProvaAnterior[], hoje: string): EstadoApp {
+  const criterio = criterioDoPlano(e, provasBancaDe(e), hoje)
   const antes = { ...e, provasAnteriores: provas }
-  const depois = aplicarCriterioDasProvas(antes, criterio)
+  const depois = aplicarCriterioDasProvas(antes, criterio, hoje)
   // aplicarCriterioDasProvas devolve o estado de entrada quando o critério deixaria o plano sem nenhuma contagem
   // (todas as provas fora do filtro ou desativadas): aí a incidência fica sem dados em vez de zerada.
-  if (depois === antes && provas.length) return semNenhumaProvaNaConta(antes)
+  if (depois === antes && provas.length) return semNenhumaProvaNaConta(antes, hoje)
   return depois
 }
 
-function semNenhumaProvaNaConta(e: EstadoApp): EstadoApp {
-  const criterio = criterioDoPlano(e)
-  const temAlguma = (e.provasAnteriores ?? []).some((p) => !motivoDeFora(p, criterio.filtro) && Object.values(p.contagens).some((q) => q > 0))
+function semNenhumaProvaNaConta(e: EstadoApp, hoje: string): EstadoApp {
+  const criterio = criterioDoPlano(e, '', hoje)
+  const temAlguma = (e.provasAnteriores ?? []).some((p) => !motivoDeFora(p, criterio.filtro, hoje) && Object.values(p.contagens).some((q) => q > 0))
   if (temAlguma) return e
   // Nenhuma prova conta: tira a incidência derivada. Ausente (undefined) quer dizer "sem dados", nunca zero.
   return { ...e, editalItens: e.editalItens.map((i) => (i.incid === undefined ? i : { ...i, incid: undefined, pct: undefined })) }
@@ -431,8 +452,8 @@ export function provaJaCadastrada(e: EstadoApp, prova: Pick<ProvaAnterior, 'hash
   )
 }
 
-export function incorporarProva(e: EstadoApp, prova: ProvaAnterior, o: { hoje?: string; agora?: string; somarMesmoAssim?: boolean } = {}): ResultadoDaAtualizacao & { repetida?: ProvaAnterior; erro?: string } {
-  const hoje = o.hoje ?? hojeISO()
+export function incorporarProva(e: EstadoApp, prova: ProvaAnterior, o: { hoje: string; agora?: string; somarMesmoAssim?: boolean }): ResultadoDaAtualizacao & { repetida?: ProvaAnterior; erro?: string } {
+  const hoje = o.hoje
   // Última barreira: o domínio também recusa prova com contagem ou metadado inválido, venha da tela que vier.
   const erros = [...errosDaFicha(prova), ...errosDasContagens(prova.contagens, prova.total)]
   if (erros.length) return { estado: e, impacto: { linhas: [], resumo: `Prova não salva: ${erros[0]}`, semMudanca: true }, erro: erros.join(' ') }
@@ -442,9 +463,9 @@ export function incorporarProva(e: EstadoApp, prova: ProvaAnterior, o: { hoje?: 
   const parecida = o.somarMesmoAssim ? [] : sobreposicoesDe(prova, provasDoEstado(e))
   if (parecida.length) prova = { ...prova, ativa: false }
   const lista = [...provasDoEstado(e), prova]
-  const depois = recalcular(e, lista)
+  const depois = recalcular(e, lista, hoje)
   const impacto = impactoDaAtualizacao(e, depois, hoje)
-  const fora = motivoDeFora(prova, criterioDoPlano(e).filtro)
+  const fora = motivoDeFora(prova, criterioDoPlano(e, '', hoje).filtro, hoje)
   const estado = comEvento(depois, {
     em: o.agora,
     tipo: 'prova',
@@ -461,7 +482,7 @@ export function incorporarProva(e: EstadoApp, prova: ProvaAnterior, o: { hoje?: 
  * sem criar uma segunda prova. A versão antiga fica na própria prova (versoesAnteriores) e no histórico da Central.
  * Repetir a mesma substituição não muda nada.
  */
-export function substituirProva(e: EstadoApp, id: string, nova: ProvaAnterior, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function substituirProva(e: EstadoApp, id: string, nova: ProvaAnterior, hoje: string): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
   const erros = [...errosDaFicha(nova), ...errosDasContagens(nova.contagens, nova.total)]
@@ -477,7 +498,7 @@ export function substituirProva(e: EstadoApp, id: string, nova: ProvaAnterior, h
     adicionadaEm: x.adicionadaEm,
     gabaritoEm: nova.anuladas !== x.anuladas ? hoje : x.gabaritoEm,
     versoesAnteriores: [...(x.versoesAnteriores ?? []), anterior].slice(-10),
-  }))
+  }), hoje)
   return comImpacto(e, depois, { tipo: 'prova-corrigida', titulo: `Prova substituída pela versão corrigida: ${rotuloDaProva(p)}`, detalhe: `${Math.round(somaDaProva(p))} → ${Math.round(somaDaProva(nova))} questões classificadas; a versão anterior ficou guardada` }, hoje)
 }
 
@@ -496,25 +517,25 @@ ${promptDeProvas(e)}`
 
 // ---------------------------------------------------------------- gerenciar
 
-const trocarProva = (e: EstadoApp, id: string, f: (p: ProvaAnterior) => ProvaAnterior): EstadoApp => recalcular(e, provasDoEstado(e).map((p) => (p.id === id ? f(p) : p)))
+const trocarProva = (e: EstadoApp, id: string, f: (p: ProvaAnterior) => ProvaAnterior, hoje: string): EstadoApp => recalcular(e, provasDoEstado(e).map((p) => (p.id === id ? f(p) : p)), hoje)
 
 function comImpacto(antes: EstadoApp, depois: EstadoApp, ev: { tipo: Parameters<typeof comEvento>[1]['tipo']; titulo: string; detalhe?: string; fonte?: string }, hoje: string): ResultadoDaAtualizacao {
   const impacto = impactoDaAtualizacao(antes, depois, hoje)
   return { estado: comEvento(depois, { ...ev, impacto: impacto.linhas }), impacto }
 }
 
-export function ativarProva(e: EstadoApp, id: string, ativa: boolean, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function ativarProva(e: EstadoApp, id: string, ativa: boolean, hoje: string): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
-  const depois = trocarProva(e, id, (x) => ({ ...x, ativa }))
+  const depois = trocarProva(e, id, (x) => ({ ...x, ativa }), hoje)
   return comImpacto(e, depois, { tipo: 'prova-ativada', titulo: `${ativa ? 'Prova ativada' : 'Prova desativada'} neste plano: ${rotuloDaProva(p)}` }, hoje)
 }
 
 /** Tira a prova do plano. A confirmação fica a cargo da tela. */
-export function excluirProva(e: EstadoApp, id: string, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function excluirProva(e: EstadoApp, id: string, hoje: string): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
-  const depois = recalcular(e, provasDoEstado(e).filter((x) => x.id !== id))
+  const depois = recalcular(e, provasDoEstado(e).filter((x) => x.id !== id), hoje)
   return comImpacto(e, depois, { tipo: 'prova-removida', titulo: `Prova excluída: ${rotuloDaProva(p)}`, detalhe: `${Math.round(somaDaProva(p))} questões deixaram a base` }, hoje)
 }
 
@@ -529,7 +550,7 @@ export const DIAS_PARA_DESFAZER_RETIRADA = 7
 const maisDias = (iso: string, d: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + d * 86400000).toISOString().slice(0, 10)
 
 /** O Desfazer da última retirada ainda vale? (7 dias; some depois ou quando for usado.) */
-export function retiradaDesfazivel(e: EstadoApp, hoje = hojeISO()): FotoDaRetiradaDeProvas | null {
+export function retiradaDesfazivel(e: EstadoApp, hoje: string): FotoDaRetiradaDeProvas | null {
   const f = e.ultimaRetiradaDeProvas
   return f && hoje <= f.ate ? f : null
 }
@@ -540,7 +561,7 @@ export function retiradaDesfazivel(e: EstadoApp, hoje = hojeISO()): FotoDaRetira
  * Recalcula a partir do estado recebido, para a sincronia refazer a retirada sobre a nuvem sem trazer as provas de volta.
  * Guarda uma foto (ultimaRetiradaDeProvas) para o Desfazer, que vale por 7 dias.
  */
-export function retirarTodasAsProvas(e: EstadoApp, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function retirarTodasAsProvas(e: EstadoApp, hoje: string): ResultadoDaAtualizacao {
   const lista = provasDoEstado(e)
   if (!lista.length) return { estado: e, impacto: { linhas: [], resumo: 'Não há provas no plano.', semMudanca: true } }
   const n = lista.length
@@ -562,7 +583,7 @@ export function retirarTodasAsProvas(e: EstadoApp, hoje = hojeISO()): ResultadoD
  * as devolvidas entram junto (sem repetir a mesma prova; id em conflito ganha outro), e o resto do plano não é tocado.
  * Sem nada adicionado depois, a incidência volta exatamente como estava.
  */
-export function desfazerRetiradaDeProvas(e: EstadoApp, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function desfazerRetiradaDeProvas(e: EstadoApp, hoje: string): ResultadoDaAtualizacao {
   const f = retiradaDesfazivel(e, hoje)
   if (!f) return { estado: e, impacto: { linhas: [], resumo: 'Não há retirada para desfazer.', semMudanca: true } }
   const atuais = e.provasAnteriores ?? []
@@ -587,24 +608,24 @@ export function desfazerRetiradaDeProvas(e: EstadoApp, hoje = hojeISO()): Result
       ids.add(id)
       devolver.push({ ...p, id })
     }
-    depois = recalcular(base, [...devolver, ...atuais])
+    depois = recalcular(base, [...devolver, ...atuais], hoje)
   }
   return comImpacto(e, depois, { tipo: 'prova', titulo: 'Retirada das provas desfeita', detalhe: f.resumo }, hoje)
 }
 
-export function corrigirFicha(e: EstadoApp, id: string, mudar: Partial<FichaProva>, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function corrigirFicha(e: EstadoApp, id: string, mudar: Partial<FichaProva>, hoje: string): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
   if (mudar.data !== undefined && mudar.data.trim() && !normalizarData(mudar.data)) return recusar(e, `Data “${mudar.data}” inválida. Use AAAA-MM-DD, DD/MM/AAAA ou só o ano.`)
   const nova: ProvaAnterior = { ...p, ...mudar, data: mudar.data !== undefined ? normalizarData(mudar.data) : p.data, semDados: false }
   const problema = erroNovo(p, nova)
   if (problema) return recusar(e, problema)
-  const depois = trocarProva(e, id, () => nova)
+  const depois = trocarProva(e, id, () => nova, hoje)
   return comImpacto(e, depois, { tipo: 'prova-corrigida', titulo: `Ficha corrigida: ${rotuloDaProva(p)}` }, hoje)
 }
 
 /** Corrige a classificação: troca as contagens da prova (confiança 1 nos assuntos mexidos à mão). */
-export function corrigirClassificacao(e: EstadoApp, id: string, contagens: Record<number, number>, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function corrigirClassificacao(e: EstadoApp, id: string, contagens: Record<number, number>, hoje: string): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
   const limpas: Record<number, number> = {}
@@ -618,19 +639,19 @@ export function corrigirClassificacao(e: EstadoApp, id: string, contagens: Recor
   if (!Object.keys(limpas).length) return { estado: e, impacto: { linhas: [], resumo: 'A prova ficaria sem nenhuma questão: exclua a prova em vez disso.', semMudanca: true } }
   const problema = erroNovo(p, { ...p, contagens: limpas })
   if (problema) return recusar(e, problema)
-  const depois = trocarProva(e, id, (x) => ({ ...x, contagens: limpas, confianca: conf }))
+  const depois = trocarProva(e, id, (x) => ({ ...x, contagens: limpas, confianca: conf }), hoje)
   return comImpacto(e, depois, { tipo: 'prova-corrigida', titulo: `Classificação corrigida: ${rotuloDaProva(p)}` }, hoje)
 }
 
 /** Dá ou atualiza o gabarito: as questões anuladas saem da contagem e a prova vale no máximo o resto. */
-export function atualizarGabarito(e: EstadoApp, id: string, anuladas: number, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function atualizarGabarito(e: EstadoApp, id: string, anuladas: number, hoje: string): ResultadoDaAtualizacao {
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
   if (!Number.isFinite(anuladas) || anuladas < 0 || !Number.isInteger(anuladas)) return recusar(e, 'O número de anuladas precisa ser um inteiro, zero ou mais.')
   const n = anuladas
   const problema = erroNovo(p, { ...p, anuladas: n })
   if (problema) return recusar(e, problema)
-  const depois = trocarProva(e, id, (x) => ({ ...x, anuladas: n, gabaritoEm: hoje }))
+  const depois = trocarProva(e, id, (x) => ({ ...x, anuladas: n, gabaritoEm: hoje }), hoje)
   return comImpacto(e, depois, { tipo: 'gabarito', titulo: `Gabarito atualizado: ${rotuloDaProva(p)}`, detalhe: `${n} ${n === 1 ? 'questão anulada' : 'questões anuladas'}` }, hoje)
 }
 
@@ -657,13 +678,13 @@ export function previaDoReprocesso(e: EstadoApp, id: string): { previa: PreviaDa
   return { previa, mudancas }
 }
 
-export function aplicarReprocesso(e: EstadoApp, id: string, escolhas: Record<number, number | null> = {}, hoje = hojeISO()): ResultadoDaAtualizacao {
+export function aplicarReprocesso(e: EstadoApp, id: string, escolhas: Record<number, number | null> = {}, hoje: string): ResultadoDaAtualizacao {
   const r = previaDoReprocesso(e, id)
   const p = provasDoEstado(e).find((x) => x.id === id)
   if (!r || !p) return { estado: e, impacto: { linhas: [], resumo: '', semMudanca: true } }
   const { contagens, confianca } = contagensDasLinhas(r.previa.linhas, escolhas)
   if (!Object.keys(contagens).length) return { estado: e, impacto: { linhas: [], resumo: 'O reprocesso não achou nenhum assunto: a prova ficou como estava.', semMudanca: true } }
-  const depois = trocarProva(e, id, (x) => ({ ...x, contagens, confianca }))
+  const depois = trocarProva(e, id, (x) => ({ ...x, contagens, confianca }), hoje)
   return comImpacto(e, depois, { tipo: 'reprocesso', titulo: `Prova reprocessada: ${rotuloDaProva(p)}`, detalhe: `${r.mudancas.length} assuntos mudaram` }, hoje)
 }
 

@@ -321,6 +321,8 @@ export interface EstadoApp {
   criterioProvas?: CriterioProvas
   /** Item que só cai num concurso do plano e usa a incidência de um item parecido de outro (nº do item → ligação). Ver emprestimos.ts. */
   incidenciaEmprestada?: Record<number, import('./emprestimos').EmprestimoDeIncidencia>
+  /** Escolhas da pessoa para assuntos de prova sem item no edital (chave = assunto normalizado). Valem nas próximas provas do plano. */
+  decisoesAssuntos?: Record<string, import('./naoMapeadas').DecisaoDeAssunto>
   /** Tendência por padrão: o aviso de impacto da primeira vez já foi visto em (AAAA-MM-DD). */
   tendencia?: { avisoVisto?: string }
   /** Central de Inteligência: histórico de atualizações e versões do edital. Ausente = nada registrado ainda. */
@@ -388,6 +390,13 @@ export interface EstadoApp {
   solicitacoes?: Record<string, { status: 'adiada' | 'indisponivel'; ate?: string }>
   /** Resultado de cada plano de recuperação que chegou ao fim (só cresce: nada é apagado). */
   resultadosRecuperacao?: ResultadoRecuperacao[]
+  /** Motor de aprendizagem adaptativa: tentativas de intervenção do plano e as avaliações ligadas a elas. Ausentes nos backups antigos: nada é inferido. */
+  intervencoes?: import('./aprendizado/tipos').Intervencao[]
+  avaliacoes?: import('./aprendizado/tipos').Avaliacao[]
+  /** Materiais que a pessoa vinculou a métodos e assuntos (opcional; nada é lido nem inferido automaticamente). */
+  materiais?: import('./aprendizado/materiais').MaterialDeEstudo[]
+  /** Fontes de estatísticas (árvores do Tec): séries, instantâneos, decisões e fonte efetiva. Ausente = só provas individuais. */
+  fontes?: import('./fontes/tipos').EstadoFontes
 }
 
 /** Id de uma tag de causa. Padrão: teoria, esquecimento (Esqueci), interpretacao, desatencao, decoreba, e as anteriores (confusao, calculo, pratica, chute, tempo). Tags novas ganham ids próprios. */

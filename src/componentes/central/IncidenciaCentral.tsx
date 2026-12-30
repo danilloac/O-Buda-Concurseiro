@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { assuntosDoEstado } from '../../dominio/dominioAssunto'
 import { ChipTendencia } from '../Tendencia'
 import { ResumoDoBacktest } from '../Tendencia'
@@ -10,6 +10,7 @@ import type { TendenciaDoAssunto } from '../../dominio/tendencia'
 import { analiseDaIncidencia, type IncidenciaDoAssunto } from '../../dominio/incidencia'
 import { mapaDoEstado } from '../../dominio/mapaPontos'
 import { estruturaDaProva } from '../../dominio/notaSimulada'
+import { ValidacaoEstatistica } from './ValidacaoEstatistica'
 
 const q = (v: number | null) => (v === null ? '—' : (Math.round(v * 10) / 10).toString().replace('.', ','))
 const pc = (v: number) => `${Math.round(v * 100)}%`
@@ -18,11 +19,11 @@ const ROTULO = { medida: 'medida pelas provas', provisoria: 'provisória (só re
 /** Incidência de cada assunto com o rastro de onde veio. Cada medida em sua coluna: nenhuma é somada à outra. */
 export function IncidenciaCentral() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const analise = useMemo(() => analiseDaIncidencia(estado, hoje, undefined), [estado, hoje])
-  const mapa = useMemo(() => mapaDoEstado(estado), [estado])
+  const mapa = useMemo(() => mapaDoEstado(estado, hoje), [estado, hoje])
   const assuntos = useMemo(() => assuntosDoEstado(estado, hoje), [estado, hoje])
-  const estrutura = useMemo(() => estruturaDaProva(estado), [estado])
+  const estrutura = useMemo(() => estruturaDaProva(estado, hoje), [estado, hoje])
   const r = analise.rastro
   const plano = useMemo(() => tendenciaDoPlano(estado, hoje), [estado, hoje])
   const [filtro, setFiltro] = useState('')
@@ -43,8 +44,12 @@ export function IncidenciaCentral() {
         ) : (
           <dl className="rastro">
             <div>
-              <dt>Provas consideradas</dt>
+              <dt>Provas na incidência observada</dt>
               <dd>{r.provasConsideradas}{r.semDados ? ` (${r.semDados} sem dados da prova)` : ''}</dd>
+            </div>
+            <div>
+              <dt>Provas na previsão por matéria</dt>
+              <dd>{analise.escopo.provasNaPrevisao}</dd>
             </div>
             <div>
               <dt>Questões analisadas</dt>
@@ -70,6 +75,18 @@ export function IncidenciaCentral() {
         )}
         {analise.temProvas && (
           <>
+            <h3>Por que {analise.escopo.provasNaConta} provas e {analise.escopo.provasNaPrevisao} na previsão?</h3>
+            <p className="discreto" data-teste="explicacao-universos">{analise.escopo.explicacao}</p>
+            {analise.escopo.provasForaDaPrevisao.length > 0 && (
+              <ul className="impacto-lista">
+                {analise.escopo.provasForaDaPrevisao.map((f) => (
+                  <li key={f.id}>
+                    <span className="impacto-titulo">{f.rotulo}</span>
+                    <span className="discreto impacto-motivo">{f.motivo}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <h3>Pesos usados</h3>
             <p className="discreto">
               {r.criterio.recencia ? `Recência ligada (meia-vida de ${r.criterio.meiaVidaAnos} anos). ` : 'Recência desligada. '}
@@ -126,6 +143,8 @@ export function IncidenciaCentral() {
           </select>
         </label>
       </section>
+
+      <ValidacaoEstatistica />
 
       {estado.materias
         .filter((m) => estado.editalItens.some((i) => i.materiaId === m.id))

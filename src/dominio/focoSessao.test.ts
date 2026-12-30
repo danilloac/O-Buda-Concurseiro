@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { iniciar, novoRelogio, pausar } from './foco'
 import { concluirFoco, feitoNaFrente, fechamentoDoFoco, frenteDoFoco, mudouParaAsOutras, presetDoTipo, recuperarFoco, tipoDoPreset, tiposPossiveis, validarQuestoes, type Conclusao } from './focoSessao'
 import { registrarSessao } from './sessoes'

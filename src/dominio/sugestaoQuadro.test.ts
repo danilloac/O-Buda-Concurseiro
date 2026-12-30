@@ -1,77 +1,60 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { Cofre } from './planos'
 import type { MateriaRascunho, Rascunho } from './importacao'
 import type { ProvaAnterior } from './provasAnteriores'
 import type { EstadoApp, ItemEdital, Materia } from './tipos'
-import { confiancaDoBloco, dividirBloco } from './divisaoDoBloco'
-import { evidenciaDasProvas, preencherQuadro, type EvidenciaDasProvas } from './sugestaoQuadro'
+import { evidenciaDasProvas, preencherQuadro, resolverQuadro, type EvidenciaDasProvas } from './sugestaoQuadro'
 import { MATERIAS_TRT23, cofreTrt23, rascunhoTrt23 } from './cenarioTrt23.test.helpers'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
-const SEM_PROVAS: EvidenciaDasProvas = { provas: [] }
+const SEM_PROVAS: EvidenciaDasProvas = { provas: [], hoje: HOJE_TESTE }
 const mat = (nome: string, bloco: string, n: number): MateriaRascunho => ({ nome, bloco, itens: Array.from({ length: n }, (_, k) => ({ texto: `${nome} assunto ${k + 1}`, nivel: 1, relev: null, incid: 0 })), questoes: null, peso: 1 })
 const rasc = (materias: MateriaRascunho[], extra: Partial<Rascunho> = {}): Rascunho => ({ concurso: 'Concurso fictício', banca: 'FCC', data: '', materias, ...extra })
 const soma = (ms: MateriaRascunho[], bloco?: string) => ms.filter((m) => !bloco || m.bloco === bloco).reduce((s, m) => s + (m.questoes ?? 0), 0)
 const de = (ms: MateriaRascunho[], nome: string) => ms.find((m) => m.nome === nome)!
 
-describe('divisão do bloco', () => {
-  it('soma exatamente a sobra, em inteiros', () => {
-    const q = dividirBloco(30, [{ itens: 25, forca: 4 }, { itens: 25, forca: 1 }, { itens: 5, forca: 0 }, { itens: 5, forca: 0 }, { itens: 8, forca: 0 }], 0.4)
-    expect(q.reduce((a, b) => a + b, 0)).toBe(30)
-    expect(q.every(Number.isInteger)).toBe(true)
-  })
-  it('matéria sem prova não vira 0, e força minúscula não zera a matéria', () => {
-    const q = dividirBloco(20, [{ itens: 25, forca: 9.9 }, { itens: 25, forca: 0.1 }, { itens: 5, forca: 0.001 }, { itens: 5, forca: 0 }], 0.7)
-    expect(Math.min(...q)).toBeGreaterThanOrEqual(1)
-  })
-  it('uma matéria não passa de 40% do bloco com 4 ou mais matérias', () => {
-    const q = dividirBloco(40, [{ itens: 10, forca: 100 }, { itens: 10, forca: 1 }, { itens: 10, forca: 1 }, { itens: 10, forca: 1 }, { itens: 10, forca: 1 }], 0.7)
-    expect(Math.max(...q)).toBeLessThanOrEqual(16)
-    expect(q.reduce((a, b) => a + b, 0)).toBe(40)
-  })
-  it('provas que tocaram em 1 de 17 matérias não sustentam a proporção', () => {
-    const livres = Array.from({ length: 17 }, (_, k) => ({ itens: 10, forca: k === 0 ? 12 : 0 }))
-    const q = dividirBloco(40, livres, confiancaDoBloco(12, 40))
-    expect(q[0]).toBeLessThanOrEqual(4)
-  })
-  it('sem provas, divide pelos itens (raiz): edital grande não leva o bloco', () => {
-    const q = dividirBloco(30, [{ itens: 25, forca: 0 }, { itens: 25, forca: 0 }, { itens: 5, forca: 0 }, { itens: 5, forca: 0 }, { itens: 8, forca: 0 }], 0)
-    expect(q[2]).toBeGreaterThanOrEqual(3)
-    expect(q[0]).toBeLessThanOrEqual(12)
-  })
-})
-
 describe('caso TRT 23 (FCC, Analista Judiciário, TI): prova de outra área ligada em parte, mesma prova em dois planos', () => {
   const { cofre, estado } = cofreTrt23()
   const r = rascunhoTrt23()
-  const ev = evidenciaDasProvas(r, estado, cofre)
-  const out = preencherQuadro(r.materias, { fonte: '', r, provas: ev })
+  const ev = evidenciaDasProvas(r, estado, cofre, HOJE_TESTE)
+  const comTotais = rasc(r.materias, { regras: { blocos: { 'Conhecimentos Gerais': { questoes: 20, peso: 1, minimo: null }, 'Conhecimentos Específicos': { questoes: 40, peso: 2, minimo: null } } } })
 
   it('a mesma prova guardada em dois planos conta uma vez', () => {
     expect(ev.provas).toHaveLength(1)
   })
-  it('o total da prova vem da ficha (60) e nunca da fatia do que foi ligado: Gerais ≈ 1/3', () => {
-    expect(soma(out)).toBe(60)
+  it('sem o total do bloco no edital, NENHUM número é inventado (nem prova de 60, nem um terço de gerais)', () => {
+    const out = preencherQuadro(r.materias, { fonte: '', r, provas: ev })
+    expect(out.every((m) => m.questoes === null && m.origemQuestoes === 'desconhecido')).toBe(true)
+    expect(soma(out)).toBe(0)
+  })
+  it('com o total do edital e prova só em parte ligada: divisão igual provisória, sem zero e fechando no total', () => {
+    const out = preencherQuadro(r.materias, { fonte: '', r: comTotais, provas: ev })
     expect(soma(out, 'Conhecimentos Gerais')).toBe(20)
-  })
-  it('nenhuma matéria do edital fica com 0 e Português não domina o bloco', () => {
-    expect(out.every((m) => (m.questoes ?? 0) >= 1)).toBe(true)
-    expect(de(out, 'Língua Portuguesa').questoes!).toBeLessThanOrEqual(8) // era 24 no relato
-    expect(de(out, 'Matemática e Raciocínio lógico').questoes!).toBeGreaterThanOrEqual(4) // era 3
-    expect(de(out, 'Noções de Legislação').questoes!).toBeGreaterThanOrEqual(2) // era 0
-  })
-  it('uma matéria de outra área tocada por 1 link solto não ganha uma parte grande dos Específicos', () => {
-    expect(de(out, 'Direito administrativo').questoes!).toBeLessThanOrEqual(5)
-  })
-  it('com poucos dados, nada aparece como "previsto pelas provas" sólido', () => {
+    expect(soma(out, 'Conhecimentos Específicos')).toBe(40)
+    // prova incompleta não vira proporção: nada aparece como "previsto pelas provas"
     expect(out.some((m) => m.origemQuestoes === 'provas')).toBe(false)
-    expect(out.every((m) => ['fraca', 'itens', 'plausivel'].includes(m.origemQuestoes!))).toBe(true)
+    expect(out.every((m) => m.origemQuestoes === 'neutro')).toBe(true)
+    // expectativa fracionária guardada à parte do inteiro; nenhuma matéria vira zero por falta de dados
+    expect(out.every((m) => (m.esperado ?? 0) > 0)).toBe(true)
+    expect(Math.abs((out.reduce((s, m) => s + (m.esperado ?? 0), 0)) - 60)).toBeLessThan(1e-6)
   })
-  it('sem nenhuma prova: sugestão plausível, marcada, 60 questões', () => {
+  it('sem nenhuma prova e sem total: dados insuficientes, nada inventado', () => {
     const o = preencherQuadro(r.materias, { fonte: '', r, provas: SEM_PROVAS })
-    expect(soma(o)).toBe(60)
-    expect(soma(o, 'Conhecimentos Gerais')).toBe(20)
-    expect(o.every((m) => m.origemQuestoes === 'plausivel' && (m.questoes ?? 0) >= 1)).toBe(true)
+    expect(o.every((m) => m.questoes === null && m.origemQuestoes === 'desconhecido')).toBe(true)
+  })
+  it('o app oferece o tamanho do bloco da prova completa como CENÁRIO, sem aplicar sozinho', () => {
+    const ms = [mat('A', 'Específicos', 3), mat('B', 'Específicos', 3)]
+    const rr = rasc(ms)
+    const base = estadoInicial()
+    const ficha = { id: 'p1', concurso: 'X', orgao: '', cargo: '', banca: 'FCC', data: '2025-01-10' }
+    const prova = (id: string, a: number, b: number) => ({ peso: 1, total: 20, porMateria: new Map([['a', a], ['b', b]]), bruta: new Map([['a', a], ['b', b]]), ligadas: a + b, ficha: { ...ficha, id, rotulo: id, especialidade: undefined, exame: id, foraEscopo: 20 - a - b } })
+    const ev2: EvidenciaDasProvas = { provas: [prova('p1', 8, 2), prova('p2', 6, 4)], alvo: { banca: 'FCC', orgao: '', cargo: '' }, hoje: '2026-06-01' }
+    void base
+    const res = resolverQuadro(ms, { fonte: '', r: rr, provas: ev2 })
+    expect(res.materias.every((m) => m.questoes === null)).toBe(true)
+    expect(res.blocos[0].cenario).toMatchObject({ total: 10 })
   })
 })
 
@@ -90,8 +73,8 @@ describe('quadros publicados de TRT da FCC', () => {
     const r = rasc(ms, { regras: { blocos: { 'Conhecimentos Gerais': { questoes: 30, peso: 1, minimo: null } } } })
     const o = preencherQuadro(ms, { fonte: '', r, provas: SEM_PROVAS })
     expect(soma(o)).toBe(30)
-    for (const m of o) expect(Math.abs((m.questoes ?? 0) - OFICIAL_RJ[m.nome])).toBeLessThanOrEqual(5)
-    expect(o.every((m) => m.origemQuestoes === 'itens')).toBe(true) // total do edital, divisão provisória
+    for (const m of o) expect(m.questoes).toBe(6) // 30 ÷ 5 matérias: divisão igual, não pela quantidade de itens
+    expect(o.every((m) => m.origemQuestoes === 'neutro')).toBe(true) // total do edital, divisão igual provisória (itens não entram)
   })
 
   it('TRT SP: total do bloco 20 e 40 do edital vira soma 60', () => {
@@ -126,12 +109,16 @@ describe('quadros publicados de TRT da FCC', () => {
     const outro: EstadoApp = { ...base, planoId: 'rj', materias: mats, editalItens: itens, provasAnteriores: [prova], provas: [{ ...base.provas[0], banca: 'FCC' }] }
     const atual: EstadoApp = { ...base, planoId: 'novo', provasAnteriores: [] }
     const cofre: Cofre = { atual, outros: [outro] }
-    const r = rascunhoTrt23()
-    const ev = evidenciaDasProvas(r, atual, cofre)
+    const r0 = rascunhoTrt23()
+    const r = rasc(r0.materias, { regras: { blocos: { 'Conhecimentos Gerais': { questoes: 30, peso: 1, minimo: null }, 'Conhecimentos Específicos': { questoes: 30, peso: 2, minimo: null } } } })
+    const ev = evidenciaDasProvas(r, atual, cofre, HOJE_TESTE)
     const o = preencherQuadro(r.materias, { fonte: '', r, provas: ev })
     expect([soma(o, 'Conhecimentos Gerais'), soma(o, 'Conhecimentos Específicos')]).toEqual([30, 30])
-    expect(Math.abs(de(o, 'Língua Portuguesa').questoes! - 10)).toBeLessThanOrEqual(1) // oficial: 10 (a divisão ainda mistura 30% de itens)
-    expect(de(o, 'Língua Portuguesa').origemQuestoes).toBe('provas')
+    // uma única prova completa: previsão marcada com confiança baixa e suavizada com o neutro (6); fica entre o neutro e a prova (10)
+    const lp = de(o, 'Língua Portuguesa')
+    expect(lp.questoes!).toBeGreaterThan(6)
+    expect(lp.questoes!).toBeLessThanOrEqual(10)
+    expect(lp.origemQuestoes).toBe('fraca')
   })
 })
 

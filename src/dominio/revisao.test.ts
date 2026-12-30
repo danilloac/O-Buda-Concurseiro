@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import {
   adicionarNaRevisao,
   desempenhoNoLog,
@@ -9,14 +9,16 @@ import {
   removerDaRevisao,
   sugestoesDeRevisao,
 } from './revisao'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 describe('fila de revisão', () => {
   it('calcula o % acumulado do tópico a partir do Log', () => {
     const e = estadoInicial()
     const d = desempenhoNoLog(e.log, 'sistemas-op', 'Unix e Linux')
     expect(d.resolvidas).toBe(10)
-    expect(d.pct).toBeCloseTo(0.4) // a planilha mostra 40%
-    expect(d.ultimo).toBe('2026-11-16') // e último registro 16/11
+    expect(d.pct).toBeCloseTo(0.4) // semente fictícia: 40%
+    expect(d.ultimo).toBe('2026-11-20') // último registro da semente fictícia
   })
 
   it('compreendido sai da fila e guarda a data e o ciclo', () => {
@@ -31,7 +33,7 @@ describe('fila de revisão', () => {
   it('não duplica e reabre um tópico compreendido', () => {
     let e = estadoInicial()
     const n = e.revisao.length
-    e = adicionarNaRevisao(e, { materia: 'Redes', topico: 'Máscara e Endereçamento IP' })
+    e = adicionarNaRevisao(e, { materia: 'Redes', topico: 'Máscara e Endereçamento IP' }, HOJE_TESTE)
     expect(e.revisao).toHaveLength(n)
     const id = e.revisao[0].id
     e = mudarStatus(e, id, 'Compreendido', '2026-11-27')

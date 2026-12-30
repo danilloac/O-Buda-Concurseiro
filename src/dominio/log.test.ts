@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { migrar } from '../dados/migracao'
 import {
   daSemana,
@@ -90,16 +90,35 @@ describe('regras do Log', () => {
     expect(faixaAcerto(0.5, 0.8)).toBe('fraco')
   })
 
-  it('migra um estado salvo sem Log', () => {
-    const { log: _sem, ...v1 } = { ...estadoInicial(), versao: 1 }
+  it('migra um estado salvo sem Log sem injetar dados pessoais de ninguém', () => {
+    const { log: _sem, errosTec: _e, editalItens: _i, historico: _h, ...v1 } = { ...estadoInicial(), versao: 1 }
     const e = migrar(v1)
     expect(e.versao).toBe(10)
     expect(e.importacoes).toEqual([])
-    expect(e.editalItens).toHaveLength(239)
-    expect(e.historico.map((g) => g.numero)).toEqual([1, 2, 3, 4, 5, 6])
     expect(e.edital).toEqual({})
-    expect(e.materias.some((m) => m.id === 'redacao')).toBe(true)
-    expect(e.errosTec.materias).toHaveLength(9)
-    expect(e.log).toHaveLength(369)
+    // Privacidade (30/12/2026): migrar não acrescenta Log, histórico, edital nem erros da planilha do autor.
+    expect(e.log).toEqual([])
+    expect(e.historico).toEqual([])
+    expect(e.editalItens).toEqual([])
+    expect(e.errosTec).toEqual({ leitura: '', materias: [], topicos: [] })
+  })
+
+  it('migrar um estado que já tem Log conserva todos os registros', () => {
+    const base = estadoInicial()
+    const e = migrar({ ...base, versao: 1 })
+    expect(e.log).toHaveLength(base.log.length)
+    expect(e.log.length).toBeGreaterThan(0)
+  })
+
+  it('agrupa por dia, mais recente primeiro', () => {
+    const dias = porDia(estadoInicial().log)
+    expect(dias[0].data).toBe('2026-11-26')
+    expect(dias.at(-1)?.data).toBe('2026-10-21')
+  })
+
+  it('faixa de acerto em relação à meta', () => {
+    expect(faixaAcerto(0.8, 0.8)).toBe('bom')
+    expect(faixaAcerto(0.65, 0.8)).toBe('medio')
+    expect(faixaAcerto(0.5, 0.8)).toBe('fraco')
   })
 })

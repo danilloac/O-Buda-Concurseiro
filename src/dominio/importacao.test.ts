@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { metasDoGiro } from './giro'
 import {
   aplicarContagens,
@@ -24,6 +24,9 @@ import {
   type MateriaRascunho,
   vinculos,
 } from './importacao'
+
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 const CEBRASPE = `CONHECIMENTOS BÁSICOS
 LÍNGUA PORTUGUESA: 1 Compreensão e interpretação de textos de gêneros variados. 2 Reconhecimento de tipos e gêneros
@@ -166,7 +169,7 @@ describe('Gravar no app', () => {
     const e0 = estadoInicial()
     let m = aplicarQuadro(lerConteudo(CEBRASPE), sugerirQuadro('Língua Portuguesa 10 1\nNoções de Direito Administrativo 10 1\nBanco de Dados 40 2', lerConteudo(CEBRASPE)))
     m = aplicarContagens(m, lerContagens('3.2: 30\n3.1: 1\n3.3: 9'), false).materias
-    const e = aplicarRascunho(e0, { concurso: 'TRT 9', banca: 'FCC', data: '2027-03-01', materias: m }, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(e0, { concurso: 'TRT 9', banca: 'FCC', data: '2027-03-01', materias: m }, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     expect(e.editalItens).toHaveLength(12)
     expect(e.parametros.concurso).toBe('TRT 9')
     expect(e.provas.some((p) => p.nome === 'TRT 9' && p.banca === 'FCC')).toBe(true)
@@ -178,9 +181,9 @@ describe('Gravar no app', () => {
   })
 
   it('acrescentar outro concurso: item igual vira Ambos, novo fica "Só X"', () => {
-    let e = aplicarRascunho(estadoInicial(), { concurso: 'A', banca: '', data: '', materias: lerConteudo('BANCO DE DADOS: 1 Modelagem de dados. 2 SQL.') }, { modo: 'substituir', novasNoGiro: true })
+    let e = aplicarRascunho(estadoInicial(), { concurso: 'A', banca: '', data: '', materias: lerConteudo('BANCO DE DADOS: 1 Modelagem de dados. 2 SQL.') }, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     e = { ...e, editalItens: e.editalItens.map((i) => ({ ...i, edital: 'Só A' })) }
-    e = aplicarRascunho(e, { concurso: 'B', banca: '', data: '', materias: lerConteudo('BANCO DE DADOS: 1 Modelagem de dados. 2 NoSQL.') }, { modo: 'acrescentar', novasNoGiro: true })
+    e = aplicarRascunho(e, { concurso: 'B', banca: '', data: '', materias: lerConteudo('BANCO DE DADOS: 1 Modelagem de dados. 2 NoSQL.') }, { hoje: HOJE_TESTE, modo: 'acrescentar', novasNoGiro: true })
     expect(e.editalItens.map((i) => [i.item, i.edital])).toEqual([
       ['Modelagem de dados', 'Ambos'],
       ['SQL', 'Só A'],
@@ -194,7 +197,7 @@ describe('Gravar no app', () => {
     const r = rascunhoDoEstado(e)
     expect(r.materias.reduce((s, m) => s + m.itens.length, 0)).toBe(e.editalItens.length)
     r.materias[0].itens[0].relev = 5
-    const depois = aplicarRascunho(e, r, { modo: 'atualizar', novasNoGiro: true })
+    const depois = aplicarRascunho(e, r, { hoje: HOJE_TESTE, modo: 'atualizar', novasNoGiro: true })
     expect(depois.editalItens).toHaveLength(e.editalItens.length)
     expect(depois.edital).toEqual({ 1: 'Teoria' })
     const primeiro = depois.editalItens.find((i) => i.item === r.materias[0].itens[0].texto && i.materiaId === depois.materias.find((m) => m.nome === r.materias[0].nome)!.id)!
@@ -234,7 +237,7 @@ describe('Ligar matérias do edital às do app', () => {
     const port = e0.materias.find((m) => /portugu/i.test(m.nome))!
     const r = lerConteudo('LÍNGUA PORTUGUESA: 1 Crase. 2 Vírgula.')
     r[0].questoes = 10
-    const e = aplicarRascunho(e0, { concurso: 'X', banca: '', data: '', materias: r }, { modo: 'substituir', novasNoGiro: true, tirarForaDoEdital: true })
+    const e = aplicarRascunho(e0, { concurso: 'X', banca: '', data: '', materias: r }, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true, tirarForaDoEdital: true })
     expect(e.materias).toHaveLength(e0.materias.length)
     expect(e.materias.find((m) => m.id === port.id)!.questoesProva).toBe(10)
     expect(e.giro.ordem).toEqual(e0.giro.ordem.includes(port.id) ? [port.id] : [])

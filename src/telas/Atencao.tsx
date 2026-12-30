@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { linhasDoGiro } from '../dominio/giro'
 import { materiasEmAtencao, ritmoDasMaterias } from '../dominio/ritmoMaterias'
 import { AtencaoMaterias } from '../componentes/AtencaoMaterias'
@@ -8,7 +8,7 @@ import { AtencaoMaterias } from '../componentes/AtencaoMaterias'
 /** Página das matérias pedindo atenção, aberta pelo aviso da tela Hoje. */
 export function Atencao() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const linhas = linhasDoGiro(estado)
   const vazio = materiasEmAtencao(ritmoDasMaterias(estado, linhas, hoje)).length === 0
   return (

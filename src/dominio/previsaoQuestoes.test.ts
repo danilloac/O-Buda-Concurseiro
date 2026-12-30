@@ -20,11 +20,18 @@ const prova = (id: string, banca: string, contagens: Record<number, number>): Pr
   contagens,
 })
 
+// Prova COMPLETA: as questões que não casaram com o edital estão marcadas como fora do escopo, então classificadas + fora = total.
+const completa = (id: string, banca: string, contagens: Record<number, number>): ProvaAnterior => {
+  const p = prova(id, banca, contagens)
+  const classificadas = Object.values(contagens).reduce((a, b) => a + b, 0)
+  return { ...p, semClassificacao: { ignoradas: 0, foraEscopo: p.total! - classificadas, ambiguas: 0 } }
+}
+
 const BLOCOS = { 'Conhecimentos Gerais': { questoes: 20, peso: 1, minimo: null }, 'Conhecimentos Específicos': { questoes: 40, peso: 2, minimo: null } }
 const soTotais = (e: EstadoApp, c: string) => definirRegrasDoConcurso(e, c, { blocos: BLOCOS }, true, 'totais', AGORA)
 const comProvas = (e: EstadoApp): EstadoApp => ({
   ...e,
-  provasAnteriores: [prova('f', 'FCC', { 1: 5, 5: 5, 7: 10, 10: 20 }), prova('c', 'Cebraspe', { 1: 5, 5: 5, 7: 20, 10: 5 })],
+  provasAnteriores: [completa('f', 'FCC', { 1: 5, 5: 5, 7: 10, 10: 20 }), completa('c', 'Cebraspe', { 1: 5, 5: 5, 7: 20, 10: 5 })],
 })
 
 describe('questões por matéria quando o edital só traz o total do bloco', () => {
@@ -34,7 +41,7 @@ describe('questões por matéria quando o edital só traz o total do bloco', () 
     expect(repartirInteiro(10, [0, 0])).toEqual([10, 0])
   })
 
-  it('sem provas: divisão provisória pelos itens, marcada, sem conflito', () => {
+  it('sem provas: divisão provisória igual (nunca pelos itens), marcada, sem conflito', () => {
     const q = quadroResolvido(soTotais(plano(), 'TRT 4'), 'TRT 4', HOJE)
     const todas = q.blocos.flatMap((b) => b.materias)
     expect(todas.every((m) => m.origem === 'restante')).toBe(true)
@@ -63,7 +70,7 @@ describe('questões por matéria quando o edital só traz o total do bloco', () 
   it('prova nova importada atualiza a previsão sozinha', () => {
     const e = soTotais(comProvas(plano()), 'TRT 4')
     const antes = quadroResolvido(e, 'TRT 4', HOJE).blocos[1].materias.find((m) => m.materia.id === 'dir')!.questoes
-    const depois = quadroResolvido({ ...e, provasAnteriores: [...e.provasAnteriores!, prova('n', 'FCC', { 7: 40 })] }, 'TRT 4', HOJE).blocos[1].materias.find((m) => m.materia.id === 'dir')!.questoes
+    const depois = quadroResolvido({ ...e, provasAnteriores: [...e.provasAnteriores!, completa('n', 'FCC', { 7: 40 })] }, 'TRT 4', HOJE).blocos[1].materias.find((m) => m.materia.id === 'dir')!.questoes
     expect(depois).toBeGreaterThan(antes)
   })
 
@@ -119,7 +126,7 @@ describe('matéria que nenhuma prova cobriu e edital já importado', () => {
   })
 
   it('várias provas cobrindo as duas matérias sustentam a previsão', () => {
-    const ps = [prova('a', 'FCC', { 7: 10, 10: 20 }), prova('b', 'FCC', { 8: 10, 11: 20 }), prova('c', 'FCC', { 9: 10, 12: 20 })]
+    const ps = [completa('a', 'FCC', { 7: 10, 10: 20 }), completa('b', 'FCC', { 8: 10, 11: 20 }), completa('c', 'FCC', { 9: 10, 12: 20 })]
     const e = soTotais({ ...plano(), provasAnteriores: ps }, 'TRT 4')
     const esp = quadroResolvido(e, 'TRT 4', HOJE).blocos.find((b) => b.nome.includes('Específicos'))!
     expect(esp.materias.every((m) => m.origem === 'provas')).toBe(true)

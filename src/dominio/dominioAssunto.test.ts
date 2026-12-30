@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { assuntoSugerido, assuntosDoEstado, grupoDoAssunto, matrizDeAssuntos, rotuloDoAssunto } from './dominioAssunto'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { linhasDoGiro } from './giro'
@@ -14,8 +14,8 @@ function comEdital(incid: [number, number, number, number] = [6, 3, 1, 0]): { e:
   const item = (n: number, texto: string, incid: number): ItemEdital => ({ n, bloco: '', materiaId: m.id, item: texto, edital: '', nivel: 1, incid })
   const e: EstadoApp = {
     ...e0,
-    // Só a matéria do teste fica na prova: matéria sem itens mas com questões informadas também entra no total (mapaDoEstado).
-    materias: e0.materias.map((x) => (x.id === m.id ? x : { ...x, questoesProva: null })),
+    // Só a matéria do teste fica na prova (as outras valem 0 questões informadas: sem número elas receberiam parte do bloco pelo motor DPQ).
+    materias: e0.materias.map((x) => (x.id === m.id ? x : { ...x, questoesProva: 0 })),
     giro: { ...e0.giro, inicio: '2026-12-21', marcacoes: {}, errosMin: 0 },
     sessoes: [],
     agendadas: [],

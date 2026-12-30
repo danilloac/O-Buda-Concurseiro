@@ -1,0 +1,16 @@
+                       teste                       | status 
+---------------------------------------------------+--------
+ A lê só o próprio                              | PASS
+ A não altera o de B                              | PASS
+ A não cria em nome de outro usuário (política) | PASS
+ A não transfere o próprio registro para B       | PASS
+ B lê só o próprio e intacto                    | PASS
+ anônimo não lê                                 | PASS
+ ninguém apaga pela API (sem grant de delete)     | PASS
+(7 rows)
+
+      case      
+----------------
+ TODOS PASSARAM
+(1 row)
+

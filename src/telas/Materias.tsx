@@ -15,7 +15,7 @@ import { TresTempos } from '../componentes/TresTempos'
 import { fmtPct, totais } from '../dominio/log'
 import { acertoPorItem, alterarTopico, moverTopico, type AcertoTopicos, novoTopico, removerMateria, removerTopico, topicosDe, usoDaMateria } from '../dominio/materias'
 import type { EstadoApp, ItemEdital, Materia, StatusEdital } from '../dominio/tipos'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { apagarSemData, editarSemData, minutosSemData } from '../dominio/sessoes'
 import { SemData } from './HistoricoDias'
 import { useLembrado } from '../componentes/lembrarDaTela'
@@ -250,7 +250,7 @@ function DetalheMateria({ m, voltar }: { m: Materia; voltar: () => void }) {
               itens={semData.map((x) => ({ ...x, nome: m.nome }))}
               inicio={estado.giro.inicio}
               numero={estado.giro.numero}
-              hoje={hojeISO()}
+              hoje={hojeDoApp()}
               salvar={(x, mud) => atualizar((e) => editarSemData(e, x, mud))}
               apagar={(x) => atualizar((e) => apagarSemData(e, x))}
             />

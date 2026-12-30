@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import {
   alterarProgresso,
   cadernosComEtapas,
@@ -316,7 +316,7 @@ export function AvisoMarco() {
   if (!p || chave === escondido) return null
   const fechar = (resgatou: boolean) => {
     setEscondido(chave)
-    atualizar((e) => registrarMarcosVistos(e, p, resgatou, hojeISO()))
+    atualizar((e) => registrarMarcosVistos(e, p, resgatou, hojeDoApp()))
   }
   return <FolhaMarco p={p} fechar={fechar} />
 }

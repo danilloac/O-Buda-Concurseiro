@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { desfazer } from '../dados/sincronia'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { linhasDoGiro } from '../dominio/giro'
 import { concluirFoco, fechamentoDoFoco, frenteDoFoco, validarQuestoes, type QuestoesDoFoco } from '../dominio/focoSessao'
 import { fmtPct } from '../dominio/log'
@@ -38,7 +38,7 @@ const num = (v: string) => (v === '' ? undefined : Number(v))
 /** Folha de conclusão do modo foco: dois toques salvam o tempo; questões, onde parei e comentário são opcionais. */
 export function ConclusaoFoco({ dados, voltar, aindaAberta, salvo }: Props) {
   const { estado, atualizar, lerEstado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const linhas = useMemo(() => linhasDoGiro(estado), [estado])
   const ehErros = dados.alvo === 'erros'
   const materiaDoPreset = estado.materias.find((m) => m.id === dados.alvo)?.id

@@ -9,12 +9,14 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b && tsc -p tsconfig.api.json",
-    "verificar:layout": "node scripts/verificar-layout.mjs"
+    "verificar:layout": "node scripts/verificar-layout.mjs",
+    "auditoria:pacote": "node scripts/pacote-auditoria.mjs",
+    "verificar:bundle": "node scripts/verificar-bundle-limpo.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
     "fflate": "^0.8.3",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
@@ -28,5 +30,13 @@
     "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.20"
+    },
+    "glob": {
+      "minimatch": "^11.0.31"
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { acharTag, adicionarTag, editarTag, marcarCausa, resumoDasCausas, resumoDosCadernosPorTag, tagsDe, removerTag } from './causasErros'
 import { aplicarLeituraTec } from './tec'
 import { atividadesDaCausa } from './recuperacao'

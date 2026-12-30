@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { materiaNova } from './config'
 import { confiancaDaProjecao, projetarNota } from './projecaoNota'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { EstadoApp, LogQuestao, Materia } from './tipos'
 
 const mat = (id: string, pesoBloco: number, questoesProva: number): Materia => ({ ...materiaNova(id, id, true, 1), pesoBloco, questoesProva })

@@ -4,7 +4,8 @@ import { LinkCadernoErros } from '../componentes/LinksCadernos'
 import { BotaoTec } from '../componentes/BotaoTec'
 import { useEstado } from '../dados/Estado'
 import { IntroTela } from '../componentes/Ajuda'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { LIMITES_ERROS, errosPorMateria, errosPorTopico, type LeituraPeso, type Situacao } from '../dominio/erros'
 import { fmtPct } from '../dominio/log'
 import { CartaoCausas } from '../componentes/CausasErros'
@@ -29,7 +30,7 @@ const ESCALA_MAX = 2.5 // Erra × peso desenhado de 0 a 2,5
 
 export function Erros() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [filtro, setFiltro] = useState<Situacao | ''>('')
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const materias = useMemo(() => errosPorMateria(estado.errosTec), [estado.errosTec])

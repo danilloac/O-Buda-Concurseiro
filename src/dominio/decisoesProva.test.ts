@@ -1,7 +1,7 @@
 // Sinais de aprendizagem e pré-requisitos na escolha da atividade, estratégia de tempo na prova e resultado oficial importado.
 // Fixtures isoladas em memória: nada aqui lê ou grava a conta ou o banco reais.
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { analiseDaIncidencia } from './incidencia'
 import { assuntosDoEstado } from './dominioAssunto'
 import { prioridadesDasMaterias } from './dominioMateria'

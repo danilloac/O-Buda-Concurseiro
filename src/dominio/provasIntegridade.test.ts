@@ -1,6 +1,6 @@
 // Etapa 1 do prompt de correção (P0.1 e P0.2): integridade das provas na Central. Testes de aceitação 1, 2, 3, 4, 9, 18 e 19 (dados legados).
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { migrar } from '../dados/migracao'
 import { lerBackup, montarBackup } from './backup'
 import { analiseDaIncidencia, MEDIDAS } from './incidencia'

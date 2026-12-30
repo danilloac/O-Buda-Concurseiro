@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import {
   INTERVENCOES,
   adicionarTag,
@@ -55,7 +55,7 @@ export function SeletorCausa({ valor, escolher, rotulo }: { valor: CausaErro | '
 /** Marca a mesma causa em vários tópicos de uma vez: lista os erros sem causa e só mexe nos escolhidos. Opcional e sem pressa. */
 function CausaEmLote() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const livres = useMemo(() => errosSemCausaPorTopico(estado).slice(0, 12), [estado])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])
   const [escolhidos, setEscolhidos] = useState<string[]>([])
@@ -102,7 +102,7 @@ function CausaEmLote() {
 /** Padrões das causas dos erros, a intervenção de cada uma e o marcador de causa para erros que já estão no Log. */
 export function CartaoCausas() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [periodo, setPeriodo] = useState<'tudo' | '30' | '90'>('tudo')
   const [banca, setBanca] = useState('')
   const bancas = useMemo(() => [...new Set(estado.log.map((l) => (l.banca ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [estado.log])

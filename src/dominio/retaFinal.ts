@@ -109,8 +109,8 @@ export interface PesoDaMateria {
 }
 
 /** Peso de cada matéria (pelo id) no quadro de provas e no edital, o mesmo da tela Pontos da prova. */
-export function pesosDasMaterias(e: EstadoApp): Map<string, PesoDaMateria> {
-  const mapa = mapaDoEstado(e)
+export function pesosDasMaterias(e: EstadoApp, hoje: string): Map<string, PesoDaMateria> {
+  const mapa = mapaDoEstado(e, hoje)
   const out = new Map<string, PesoDaMateria>()
   for (const m of e.materias) {
     const x = mapa.materias.find((y) => y.nome === m.nome)

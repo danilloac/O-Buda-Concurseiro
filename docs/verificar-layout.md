@@ -41,6 +41,7 @@ Precisa do Chromium do Playwright (`require('playwright')`; em outro lugar, `CHR
 | `sobreposto` | dois elementos clicáveis se cruzam |
 | `coberto` | algo (relógio, Registrar, barras, folha) fica por cima de um clicável |
 | `rolagem-lateral` / `fora-da-janela` | a página rola para os lados ou um clicável sai da janela |
+| `passa-do-cartao` | um botão, campo ou lista de seleção passa da borda do cartão (ou folha) onde está, mesmo sem a página rolar |
 | `barra-translucida` | topo ou barra de baixo com fundo que deixa passar o texto de trás |
 
 Cada tela é conferida no topo e no fim da rolagem (é no fim que o relógio e o Registrar não podem cobrir nada). Conteúdo que passa por trás de uma barra no meio da rolagem é normal e não conta.
@@ -49,8 +50,8 @@ Cada tela é conferida no topo e no fim da rolagem (é no fim que o relógio e o
 
 - Larguras: 320, 360, 390, 412, 768, 1024, 1280, 1440 e celular deitado (844 × 360).
 - Fonte do sistema a 130% e 200%: o script reescreve os `font-size` em px das folhas de estilo (como o Android faz com o texto).
-- Estados (montados com o código do app, em `montarSementes`): `padrao`, `foco-rodando`, `foco-pausado`, `foco-mesma-materia`, `recuperacao`, `dois-concursos`, `plano-em-espera`, `dia-sem-tempo`, `vazio`, `cartoes-novos` e `cartoes-novos-longos` (Baixa energia hoje ligada, duração da prova preenchida e dois simulados, um com resultado oficial: o script confere que "Baixa energia hoje", "Tempo durante a prova" e "Previsto × resultado" aparecem e acusa `cartao-ausente` se não), `nomes-longos` (matéria, assunto, plano e concurso com mais de 100 caracteres).
-- Aberturas: depois de cada tela, toca em cada botão (um por vez, sem os que apagam ou zeram dados) e confere de novo com a folha, o menu ou a janela aberta.
+- Estados (montados com o código do app, em `montarSementes`): `padrao`, `foco-rodando`, `foco-pausado`, `foco-mesma-materia`, `recuperacao`, `dois-concursos`, `plano-em-espera`, `dia-sem-tempo`, `vazio`, `cartoes-novos` e `cartoes-novos-longos` (Baixa energia hoje ligada, duração da prova preenchida e dois simulados, um com resultado oficial: o script confere que "Baixa energia hoje", "Tempo durante a prova" e "Previsto × resultado" aparecem e acusa `cartao-ausente` se não), `nomes-longos` (matéria, assunto, plano e concurso com mais de 100 caracteres) e `ligacoes-longas` (Central > Aproveitar provas, com assuntos e opções de lista de seleção enormes; o script confere que o cartão aparece em `/central?aproveitar=1`).
+- Aberturas: depois de cada tela, toca em cada botão (até `--limite`, 18 por tela; 40 com `--completa`; use `--limite=60` nas telas com muitas confirmações, como Planos e Concursos) (um por vez, sem os que apagam ou zeram dados) e confere de novo com a folha, o menu ou a janela aberta.
 
 ### Exceção marcada
 

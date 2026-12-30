@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { comId } from './planos'
 import { registrarSessao } from './sessoes'
 import { contarRegistros, zerarRegistros } from './zerar'

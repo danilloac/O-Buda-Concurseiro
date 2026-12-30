@@ -6,7 +6,8 @@ import { comId, desserializar, serializar, type Cofre } from '../dominio/planos'
 import { carimbar, faltandoDaCopia, ficaALocal, idsRegistros, nuvemMudou, reaplicar, recuperarCopia, soDesteAparelho, type CopiaLocal, type Mudanca } from './sincronia'
 import { fecharRevisoesNaMeta } from '../dominio/revisao'
 import { fecharRecuperacoes, iniciarRecuperacoesPorRegistro } from '../dominio/recuperacao'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from './hoje'
+import { recalcularEvidencias } from '../dominio/aprendizado/intervencoes'
 import { idDoLinkDoCaderno, tagsDe } from '../dominio/causasErros'
 import { estadoInicial } from './inicial'
 import { migrar } from './migracao'
@@ -14,12 +15,23 @@ import { baixarEstado, carimboDaNuvem, enviarSeNaoMudou, supabase } from './supa
 
 const CHAVE_LOCAL = 'buda:estado:v1'
 
+/** Chave onde fica a cópia bruta de uma sessão que não pôde ser lida, para nunca perdê-la ao gravar o estado vazio. */
+export const CHAVE_RECUPERACAO = 'buda:estado:v1:nao-lido'
+
 function lerLocal(): Cofre {
+  let bruto: string | null = null
   try {
-    const bruto = localStorage.getItem(CHAVE_LOCAL)
+    bruto = localStorage.getItem(CHAVE_LOCAL)
     if (bruto) return desserializar(JSON.parse(bruto), migrar)
   } catch {
-    /* navegador sem armazenamento: segue com o inicial */
+    // Sessão guardada mas ilegível (migração impossível ou JSON quebrado): guarda a cópia bruta antes que
+    // o estado vazio a sobrescreva. Instrução de recuperação: exportar o valor desta chave no console/suporte.
+    try {
+      if (bruto && !localStorage.getItem(CHAVE_RECUPERACAO)) localStorage.setItem(CHAVE_RECUPERACAO, bruto)
+      console.warn(`Não foi possível ler a sessão guardada; a cópia bruta ficou em "${CHAVE_RECUPERACAO}".`)
+    } catch {
+      /* sem armazenamento: nada a preservar */
+    }
   }
   return { atual: comId(estadoInicial()), outros: [] }
 }
@@ -334,9 +346,9 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
     // Depois de cada mudança, planos de recuperação que chegaram a um resultado são fechados (grava o resultado e agenda a
     // consolidação). Devolve o mesmo estado quando não há nada a fechar, então não custa nada na maioria das vezes.
     (f: (e: EstadoApp) => EstadoApp) => atualizarCofre((c) => {
-        const hoje = hojeISO()
+        const hoje = hojeDoApp()
         const depois = f(c.atual)
-        return { ...c, atual: fecharRecuperacoes(iniciarRecuperacoesPorRegistro(c.atual, depois, hoje), hoje) }
+        return { ...c, atual: recalcularEvidencias(fecharRecuperacoes(iniciarRecuperacoesPorRegistro(c.atual, depois, hoje), hoje), hoje) }
       }),
     [atualizarCofre],
   )
@@ -390,7 +402,7 @@ export function ProvedorEstado({ children }: { children: ReactNode }) {
   // para não marcar o aparelho como mais novo antes da hora.
   useEffect(() => {
     if (sessao && !pronto.current) return
-    const hoje = hojeISO()
+    const hoje = hojeDoApp()
     if (fecharRevisoesNaMeta(estado, hoje) === estado) return
     atualizarCofre((c) => {
       const n = fecharRevisoesNaMeta(c.atual, hoje)

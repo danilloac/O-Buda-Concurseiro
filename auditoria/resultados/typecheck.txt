@@ -1,0 +1,5 @@
+
+> o-buda-concurseiro@0.1.0 typecheck
+> tsc -b && tsc -p tsconfig.api.json
+
+exit 0

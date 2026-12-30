@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { comTrt4, comTrt8, HOJE as HOJE_C, plano as planoDeConcursos } from './concursos.test.helpers'
 import { ativarProva, incorporarProva, previaDaProva, provaDaPrevia } from './centralProvas'
 import { aplicarRetificacao, compararEditais } from './centralEdital'
@@ -38,7 +38,6 @@ import { frasesDoPlano } from './tenhoMinutos'
 import { tempoAteProva } from './tempoAteProva'
 import { retornoPorHora } from './custoIntervencao'
 import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
-
 const HOJE = '2026-12-28'
 const AGORA = '2026-12-28T12:00:00.000Z'
 
@@ -138,7 +137,7 @@ function planoDeTendencia(provas: ProvaAnterior[] = PROVAS_AB()): { e: EstadoApp
     log: [log(m.id, 'Alfa', 20, 10), log(m.id, 'Beta', 20, 10), log(m.id, 'Gama', 60, 58), log(m.id, 'Delta', 60, 58)],
   }
   const e: EstadoApp = { ...base, equivalencias: Object.fromEntries(['Alfa', 'Beta', 'Gama', 'Delta'].map((t, k) => [chaveTec(m.id, t), { n: k + 1, item: t, origem: 'manual' as const }])) }
-  return { e: aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio), id: m.id }
+  return { e: aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE), id: m.id }
 }
 
 const lerAssuntos = (e: EstadoApp, id: string) => {
@@ -193,7 +192,7 @@ describe('tendência (tendencia-v1): A cai e B sobe', () => {
     const nome = m.nome
     const versao = (n: number, rotulo: string, itens: string[]) => ({ id: `v${n}`, numero: n, rotulo, tipo: n === 1 ? ('edital' as const) : ('retificacao' as const), publicadoEm: n === 1 ? '2026-01-01' : '2026-12-01', aplicadoEm: n === 1 ? '2026-01-01T00:00:00Z' : '2026-12-01T00:00:00Z', fonte: 'colado', anteriorId: n === 1 ? null : 'v1', resumo: { adicionados: n === 1 ? 0 : 1, removidos: 0, alterados: 0, materiasNovas: 0, materiasRetiradas: 0 }, itens: itens.map((texto) => ({ materia: nome, texto })) })
     const base: EstadoApp = { ...e, central: { v: 1, eventos: [], ultimoN: 4, versoes: [versao(1, 'Edital', ['Alfa', 'Beta', 'Gama']), versao(2, 'Retificação', ['Alfa', 'Beta', 'Gama', 'Delta'])] } }
-    const com = aplicarCriterioDasProvas(base, criterioEfetivo(undefined, base.provasAnteriores!, '', HOJE).criterio)
+    const com = aplicarCriterioDasProvas(base, criterioEfetivo(undefined, base.provasAnteriores!, '', HOJE).criterio, HOJE)
     const a = assuntosDoEstado(com, HOJE).get(id)!.assuntos.find((x) => x.n === 4)!
     cenario('T04', 'Ausência no edital antigo não é zero', 'Quarto assunto (Delta) criado pela retificação de dezembro, sem questão nas 4 provas anteriores', 'marcado como novo e provisório, com parte maior que zero (não herda o zero de provas que não podiam cobrá-lo)', `novo ${a.novo}; provisório ${a.provisorio}; esperado ${f(a.incidencia.esperado)} questões; ${a.fraseTendencia ?? ''}`, !!a.novo && a.provisorio && (a.incidencia.esperado ?? 0) > 0)
   })

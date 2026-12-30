@@ -5,7 +5,6 @@ import { regrasDe } from './notaSimulada'
 import { idDoNome, materiaNova, ordenarProvas } from './config'
 import { concursoDoItem, materiaPeloNome, nomeDeMateria } from './edital'
 import { montarPrompt, type ItemIA, type TipoPrompt } from './promptIA'
-import { hojeISO } from './datas'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
 import {
@@ -37,8 +36,11 @@ export interface MateriaRascunho {
   itens: ItemRascunho[]
   questoes: number | null // questões na prova (quadro de provas)
   peso: number // peso da questão (1 ou 2…)
-  /** De onde veio `questoes`: 'edital' e 'digitado' ficam como estão; 'provas', 'itens' e 'plausivel' são sugestões do app (refeitas sozinhas). */
-  origemQuestoes?: 'edital' | 'digitado' | 'provas' | 'fraca' | 'itens' | 'plausivel'
+  /** De onde veio `questoes`: 'edital' e 'digitado' ficam como estão; 'provas', 'fraca', 'neutro' e 'desconhecido' são do motor DPQ (refeitos sozinhos); 'itens' e 'plausivel' são legado. */
+  origemQuestoes?: 'edital' | 'digitado' | 'provas' | 'fraca' | 'neutro' | 'desconhecido' | 'itens' | 'plausivel'
+  /** Expectativa fracionária do motor DPQ (guardada à parte do inteiro) e participação no bloco. */
+  esperado?: number | null
+  participacao?: number | null
   /** Matéria do app que recebe esta: id, '' = criar nova, ausente = automático (nome igual ou parecido). */
   vinculo?: string
   /** Para quais cargos o edital diz que é esta parte ("Para os cargos: A01 – Analista…"); '' = todos. */
@@ -530,18 +532,18 @@ export function aplicarQuadro(materias: MateriaRascunho[], quadro: Map<string, {
 
 export { repartirInteiro } from './divisaoDoBloco'
 
-/** Peso relativo de cada matéria pela incidência (questões contadas) ou, sem ela, pelo nº de itens. */
-export function forcaDaMateria(m: MateriaRascunho): { valor: number; fonte: 'incidencia' | 'relevancia' | 'itens' } {
+/** Peso relativo de cada matéria pela incidência (questões contadas) ou pela relevância; sem nenhuma das duas, partes iguais (nunca o nº de itens do edital). */
+export function forcaDaMateria(m: MateriaRascunho): { valor: number; fonte: 'incidencia' | 'relevancia' | 'igual' } {
   const incid = m.itens.reduce((s, i) => s + i.incid, 0)
   if (incid > 0) return { valor: incid, fonte: 'incidencia' }
   const relev = m.itens.reduce((s, i) => s + (i.relev ?? 0), 0)
   if (m.itens.some((i) => i.relev !== null) && relev > 0) return { valor: relev, fonte: 'relevancia' }
-  return { valor: m.itens.length, fonte: 'itens' }
+  return { valor: 1, fonte: 'igual' }
 }
 
 /**
  * Reparte N questões de um bloco ("Conhecimentos Específicos: 40") entre as matérias
- * escolhidas, na proporção da incidência delas (ou do nº de itens, sem incidência).
+ * escolhidas, na proporção da incidência delas (ou em partes iguais, sem incidência: o nº de itens do edital não vira questão).
  * Usa o maior resto, para a soma dar exatamente N.
  */
 export function repartir(materias: MateriaRascunho[], nomes: string[], total: number, peso?: number): MateriaRascunho[] {
@@ -583,13 +585,14 @@ export function lerContagens(texto: string): { porCodigo: Map<string, number>; p
   const porTexto: Contagem[] = []
   let materia = ''
   for (const bruta of texto.replace(/\r/g, '').split('\n')) {
-    const t = bruta.trim()
+    // a IA costuma devolver listas com marcador, negrito, crases ou tabela: tudo isso sai antes de ler a linha
+    const t = bruta.replace(/\*\*|__|`/g, '').replace(/^[\s>*•\-–—]+(?=[\[\d\p{L}])/u, '').replace(/^\|\s*/, '').replace(/\s*\|\s*$/, '').trim()
     if (!t) continue
     if (t.startsWith('#')) {
       materia = t.replace(/^#+\s*/, '').trim()
       continue
     }
-    const cod = t.match(/^\[?(\d{1,3}\.\d{1,3})\]?\s*[:;=\-–>]+\s*(\d{1,5})\b/)
+    const cod = t.match(/^\[?(\d{1,3}\.\d{1,3})\]?\s*(?:[:;=\-–>→|]+|\()\s*(\d{1,5})\b/)
     if (cod) {
       porCodigo.set(cod[1], (porCodigo.get(cod[1]) ?? 0) + Number(cod[2]))
       continue
@@ -750,6 +753,8 @@ export function vinculos(materias: Pick<Materia, 'id' | 'nome'>[], rascunho: Mat
 }
 
 export interface OpcoesAplicar {
+  /** Data de referência dos cálculos desta aplicação (vem do app; o domínio não lê o relógio). */
+  hoje: string
   /** substituir: troca o edital; acrescentar: outro concurso (itens iguais viram "Ambos"); atualizar: o mesmo edital revisto (mantém o status dos itens). */
   modo: 'substituir' | 'acrescentar' | 'atualizar'
   novasNoGiro: boolean
@@ -940,7 +945,7 @@ export function aplicarRascunho(e: EstadoApp, r: Rascunho, o: OpcoesAplicar): Es
   // delas pelo critério do plano (sem filtro nem peso, dá a soma de sempre).
   // (Retificação: as provas continuam as de antes, guardadas pelo número do item; quem recalcula é o chamador.)
   const provasAnt = o.retificacao ? (e.provasAnteriores ?? []) : provasDoRascunho(r, baseProvas, ligados, numeroDaChave)
-  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, criterioEfetivo(e.criterioProvas, provasAnt, r.banca.trim() || provasBancaDe(e), hojeISO()).criterio)
+  if (!o.retificacao) aplicarIncidenciaDerivada(ligados, provasAnt, criterioEfetivo(e.criterioProvas, provasAnt, r.banca.trim() || provasBancaDe(e), o.hoje).criterio, o.hoje)
 
   // religar: o histórico trazido de outro plano encontra as matérias novas pelo nome.
   return religar({
@@ -1036,9 +1041,9 @@ function provasDoRascunho(r: Rascunho, base: ProvaAnterior[], ligados: { alvo: I
  * A incidência de cada item passa a ser a derivada das provas pelo critério do plano (com o critério
  * padrão é a soma das contagens). Se o critério deixasse todos os itens sem contagem, mantém as contagens.
  */
-function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; incid: number }[], provas: ProvaAnterior[], criterio: CriterioProvas) {
+function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; incid: number }[], provas: ProvaAnterior[], criterio: CriterioProvas, hoje: string) {
   if (!provas.length) return
-  const inc = incidenciaPrevista(provas, criterio, hojeISO())
+  const inc = incidenciaPrevista(provas, criterio, hoje)
   const valor = (l: { alvo: ItemEdital }) => inc.porItem.get(l.alvo.n) ?? 0
   const antes = ligados.reduce((t, l) => t + l.incid, 0)
   const depois = ligados.reduce((t, l) => t + valor(l), 0)
@@ -1058,11 +1063,12 @@ function aplicarIncidenciaDerivada(ligados: { alvo: ItemEdital; mi: number; inci
 /**
  * Grava no plano o critério das provas (filtros e pesos) e recalcula a incidência dos itens a partir
  * das provas guardadas. Só é chamado quando a pessoa pede; mudar o filtro na tela não passa por aqui.
- * Devolve o estado como estava se o critério deixasse o plano sem nenhuma contagem.
+ * Política explícita: se o critério deixasse o plano sem nenhuma contagem (filtro sem amostra), NÃO é salvo e o estado volta como estava, com o
+ * critério anterior valendo; nada da foto antiga é reaproveitado porque a leitura (`comIncidenciaVigente`) sempre calcula das provas na data de hoje.
  */
-export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas): EstadoApp {
+export function aplicarCriterioDasProvas(e: EstadoApp, criterio: CriterioProvas, hoje: string): EstadoApp {
   const provas = provasDoEstado(e)
-  const inc = incidenciaPrevista(provas, criterio, hojeISO(), { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
+  const inc = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
   if (!inc.porItem.size && provas.length) return e
   const soma = new Map<string, number>()
   for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + (inc.porItem.get(i.n) ?? 0))

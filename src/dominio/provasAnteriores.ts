@@ -9,8 +9,10 @@
 //  - peso do edital: questões × peso do quadro de provas;
 //  - questões que você praticou: o Log (dominioAssunto).
 
+import { recenciaDpq, similaridadeDpq } from './dpq'
+
 /** Convenção do prompt de provas: anulada conta no assunto dela, uma vez só. */
-export const VERSAO_PROMPT_PROVAS = 'prompt-provas-v2-anulada-conta'
+export const VERSAO_PROMPT_PROVAS = 'prompt-provas-v3-restantes-nomeados'
 
 export interface FichaProva {
   concurso: string
@@ -61,6 +63,10 @@ export interface ProvaAnterior extends FichaProva {
   contrato?: 'agregado' | 'detalhado-v1'
   /** Questões da prova que NÃO entraram em nenhum assunto, por motivo (só o que a importação soube dizer). */
   semClassificacao?: { ignoradas: number; foraEscopo: number; ambiguas: number }
+  /** Questões que não entraram em nenhum item, COM o nome do assunto (linhas "SEM ITEM:" da resposta ou assuntos sem lugar ao aproveitar de outro plano). */
+  naoMapeadas?: RestanteNomeado[]
+  /** A pessoa aceitou que as questões sem nome desta prova ficam como “não identificadas” (some o lembrete). */
+  semNomeAceito?: boolean
   /** Contrato detalhado: uma entrada por questão, com status, item primário, confiança, justificativa e fonte. */
   questoes?: QuestaoDetalhada[]
   /** Contrato detalhado: impressão digital do conjunto (número da questão → item). Cadernos com as mesmas questões repetem a impressão. */
@@ -71,6 +77,16 @@ export interface ProvaAnterior extends FichaProva {
   anuladasPorItem?: Record<number, number>
   /** Versões anteriores das contagens, guardadas quando a prova foi substituída por uma importação corrigida. Nunca é apagado. */
   versoesAnteriores?: VersaoAnteriorDaProva[]
+}
+
+/** Um assunto que a prova cobrou e que ainda não tem item do edital. `estado` ausente = pendente. */
+export interface RestanteNomeado {
+  materia: string
+  assunto: string
+  questoes: number
+  /** Por que ficou de fora, segundo a IA (fora do edital, ambígua, item parecido…). */
+  motivo?: string
+  estado?: { tipo: 'ligada'; n: number } | { tipo: 'fora' } | { tipo: 'ignorada' }
 }
 
 export const ESQUEMA_DA_PROVA = 'prova-esquema-v2'
@@ -275,7 +291,6 @@ export const somaDaProva = (p: { contagens: Record<string | number, number> }) =
 
 // ---------------------------------------------------------------- peso de cada prova
 
-const PONTOS_SEMELHANCA = { banca: 0.5, cargo: 0.3, orgao: 0.2 }
 
 export interface PesoDaProva {
   recencia: number
@@ -283,74 +298,48 @@ export interface PesoDaProva {
   peso: number
   /** Explica o peso em linguagem simples (aparece na tela). */
   notas: string[]
+  /** Cargo incompatível com o alvo (a semelhança está ligada): a prova não entra, como no motor por matéria. */
+  incompativel: boolean
 }
 
 export function pesoDaProva(p: ProvaAnterior, c: CriterioProvas, hoje: string): PesoDaProva {
+  // Os pesos da prova vêm das MESMAS funções do motor por matéria (recenciaDpq e similaridadeDpq): a incidência por assunto e a
+  // previsão por matéria não têm mais duas tabelas de semelhança nem duas regras para prova sem data.
   const notas: string[] = []
   let recencia = 1
   let semelhanca = 1
+  let incompativel = false
+  const fmt = (v: number) => v.toFixed(2).replace('.', ',')
+  // Prova sem ficha (contagens antigas somadas) não tem data nem banca para comparar: peso neutro, como sempre foi.
+  if (semDadosDaProva(p)) return { recencia, semelhanca, peso: 1, notas: ['sem dados da prova: peso neutro'], incompativel }
   if (c.recencia) {
-    const idade = idadeEmAnos(p.data, hoje)
-    if (idade === null) notas.push('sem data: peso de recência neutro')
-    else {
-      recencia = Math.pow(0.5, idade / Math.max(0.25, c.meiaVidaAnos))
-      notas.push(`${idade < 1 ? 'menos de 1 ano' : `${Math.round(idade)} ano(s)`} de idade: recência ${recencia.toFixed(2).replace('.', ',')}`)
-    }
+    const r = recenciaDpq(p.data, hoje, c.meiaVidaAnos)
+    recencia = r.valor
+    notas.push(`${r.nota}: recência ${fmt(recencia)}`)
   }
   if (c.semelhanca) {
-    let possivel = 0
-    let obtido = 0
-    const campos: ['banca' | 'cargo' | 'orgao', string][] = [
-      ['banca', 'banca'],
-      ['cargo', 'cargo'],
-      ['orgao', 'órgão'],
-    ]
-    const faltam: string[] = []
-    for (const [campo, nome] of campos) {
-      const alvo = norm(c.alvo[campo])
-      const dela = norm(p[campo])
-      if (!alvo) continue
-      if (!dela) {
-        faltam.push(nome)
-        continue
-      }
-      possivel += PONTOS_SEMELHANCA[campo]
-      // Cargo igual pontua inteiro; cargo só parecido (mesmo cargo, outra área ou especialidade) pontua pela metade.
-      const parte = campo === 'cargo' ? semelhancaDeCargo(alvo, norm(`${p.cargo} ${p.especialidade ?? ''}`)) : alvo === dela ? 1 : 0
-      obtido += PONTOS_SEMELHANCA[campo] * parte
-      if (parte === 0) notas.push(`${nome} diferente do alvo`)
-      else if (parte < 1) notas.push(`${nome} parecido, mas não igual (outra área ou especialidade): vale metade`)
-    }
-    if (possivel > 0) {
-      semelhanca = 0.25 + 0.75 * (obtido / possivel)
-      notas.push(`semelhança ${semelhanca.toFixed(2).replace('.', ',')}`)
-    } else notas.push(faltam.length ? `sem ${faltam.join(', ')}: semelhança neutra` : 'sem alvo definido: semelhança neutra')
+    const s = similaridadeDpq({ banca: c.alvo.banca, orgao: c.alvo.orgao, cargo: c.alvo.cargo }, p)
+    semelhanca = s.valor
+    incompativel = s.nota === 'cargo incompatível'
+    notas.push(`semelhança ${fmt(semelhanca)}: ${s.nota}`)
   }
-  return { recencia, semelhanca, peso: recencia * semelhanca, notas }
-}
-
-/**
- * Semelhança do cargo (0 a 1): igual, ou um contém o outro (ex.: "Analista" no cargo "Analista TI") = 1; só parecido
- * (dividem a maior parte das palavras, mas cada um tem as suas: outra área ou especialidade) = 0,5; senão 0.
- * A especialidade da ficha, quando existe, entra no texto do cargo da prova.
- */
-function semelhancaDeCargo(a: string, b: string): number {
-  if (!b.trim()) return 0
-  if (a === b || a.includes(b.trim()) || b.includes(a)) return 1
-  const pa = new Set(a.split(' ').filter((w) => w.length > 2))
-  const pb = new Set(b.split(' ').filter((w) => w.length > 2))
-  if (!pa.size || !pb.size) return 0
-  let comum = 0
-  for (const w of pa) if (pb.has(w)) comum++
-  return comum / Math.min(pa.size, pb.size) >= 0.6 ? 0.5 : 0
+  return { recencia, semelhanca, peso: recencia * semelhanca, notas, incompativel }
 }
 
 // ---------------------------------------------------------------- filtro
 
-export type MotivoFora = 'desativada' | 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período'
+export type MotivoFora = 'desativada' | 'sem dados' | 'banca' | 'cargo' | 'órgão' | 'período' | 'futura' | 'cargo incompatível'
 
-export function motivoDeFora(p: ProvaAnterior, f: FiltroProvas): MotivoFora | null {
+/** Prova com data depois da data de referência: ainda não aconteceu, então não é histórico (só o dia exato conta como passado). */
+export function provaNoFuturo(data: string, hoje: string): boolean {
+  const d = dias(data)
+  const h = dias(hoje)
+  return d !== null && h !== null && d > h + 0.5
+}
+
+export function motivoDeFora(p: ProvaAnterior, f: FiltroProvas, hoje: string): MotivoFora | null {
   if (p.ativa === false) return 'desativada'
+  if (!semDadosDaProva(p) && provaNoFuturo(p.data, hoje)) return 'futura'
   if (semDadosDaProva(p)) return f.semDados ? null : 'sem dados'
   const fora = (campo: 'banca' | 'cargo' | 'orgao', lista: string[]) => lista.length > 0 && !lista.map(norm).includes(norm(p[campo]))
   if (fora('banca', f.bancas)) return 'banca'
@@ -423,7 +412,7 @@ export function incidenciaDasProvas(provas: ProvaAnterior[], c: CriterioProvas, 
   const fora: IncidenciaDasProvas['fora'] = []
   const elegiveis: ProvaAnterior[] = []
   for (const p of provas) {
-    const motivo = motivoDeFora(p, c.filtro)
+    const motivo = motivoDeFora(p, c.filtro, hoje) ?? (c.semelhanca && pesoDaProva(p, c, hoje).incompativel ? 'cargo incompatível' : null)
     if (motivo) fora.push({ prova: p, motivo })
     else elegiveis.push(p)
   }

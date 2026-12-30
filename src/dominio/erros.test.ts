@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { errosPorMateria, errosPorTopico, situacaoDoTopico } from './erros'
 
 describe('caderno de erros', () => {
@@ -24,14 +24,14 @@ describe('caderno de erros', () => {
     expect(situacaoDoTopico({ recorrentes: 0, incidencia: '' }, null)).toBe('ok')
   })
 
-  it('bate com a coluna Situação para os tópicos da planilha', () => {
+  it('classifica a situação dos tópicos da semente fictícia (valores de regressão, não da planilha real)', () => {
     const t = Object.fromEntries(errosPorTopico(e.errosTec, e.log).map((x) => [x.topico, x]))
-    expect(t['PostgreSQL'].situacao).toBe('cronico')
-    expect(t['Oracle'].situacao).toBe('fraco')
+    expect(t['PostgreSQL'].situacao).toBe('fraco')
+    expect(t['Oracle'].situacao).toBe('cronico')
     expect(t['ITIL v4'].situacao).toBe('ok')
-    expect(t['Cloud Computing (Computação em Nuvem)'].situacao).toBe('ok')
-    expect(t['Diagrama de Redes, PERT, CPM e MDP'].situacao).toBe('fraco')
+    expect(t['Cloud Computing (Computação em Nuvem)'].situacao).toBe('cronico')
+    expect(t['Diagrama de Redes, PERT, CPM e MDP'].situacao).toBe('cronico')
     expect(t['Versionamento e Migração de Banco de Dados'].situacao).toBe('baixa')
-    expect(t['Padrões de Projeto (Engenharia de Software)'].acertoRefazer).toBeCloseTo(2 / 6)
+    expect(t['Padrões de Projeto (Engenharia de Software)'].acertoRefazer).toBeCloseTo(2 / 3)
   })
 })

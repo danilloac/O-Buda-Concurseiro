@@ -1,0 +1,485 @@
+{
+ "larguras": "360,390,412,768,1280",
+ "resultados": [
+  {
+   "rota": "/registrar",
+   "paleta": "floresta-dourado",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 22,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 23,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 23,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "floresta-dourado",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 22,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "ametista-jade",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 22,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "ametista-jade",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 23,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 13,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 12 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "grafite-ambar",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 22,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 21 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/registrar",
+   "paleta": "grafite-ambar",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 23,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 22 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 12,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 12 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "floresta-dourado",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 13,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 13 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "floresta-dourado",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 14,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 13 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "ametista-jade",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 13,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 13 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "ametista-jade",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 13,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 13 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "grafite-ambar",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 13,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 13 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/",
+   "paleta": "grafite-ambar",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 13,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 13 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "floresta-dourado",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "floresta-dourado",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "ametista-jade",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "ametista-jade",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 10,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "grafite-ambar",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 10,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 10 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/giro",
+   "paleta": "grafite-ambar",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 9 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "floresta-dourado",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "floresta-dourado",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "ametista-jade",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "ametista-jade",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "grafite-ambar",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/central",
+   "paleta": "grafite-ambar",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 9,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "floresta-dourado",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "floresta-dourado",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "ametista-jade",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "ametista-jade",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "grafite-ambar",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/fontes",
+   "paleta": "grafite-ambar",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "azul-terracota",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "azul-terracota",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "floresta-dourado",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 7,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "floresta-dourado",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "ametista-jade",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 7 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "ametista-jade",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 8,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 8 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "grafite-ambar",
+   "modo": "claro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  },
+  {
+   "rota": "/configuracao",
+   "paleta": "grafite-ambar",
+   "modo": "escuro",
+   "resultado": "PASS",
+   "segundos": 6,
+   "resumo": [
+    "Varredura de layout: 5 telas e 0 aberturas em 6 s. Problemas: 0."
+   ]
+  }
+ ]
+}

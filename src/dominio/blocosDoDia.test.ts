@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { blocosDaFila, intercalarRevisoes, revisoesDeHoje, textoDoCaderno } from './blocosDoDia'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
 import { filaDoDia, registrarSessao } from './sessoes'
 import type { EstadoApp } from './tipos'
-
 const HOJE = '2026-12-05'
 
 const base = (): EstadoApp => {
@@ -75,7 +74,7 @@ describe('fila do dia com erros e revisão', () => {
     const [a] = e.giro.ordem
     e.agendadas = [{ id: 'r1', materiaId: a, topico: 'Crase', estudadoEm: '2026-11-28', data: HOJE, intervalo: 7, status: 'pendente' }]
     const linhas = linhasDoGiro(e)
-    const plano = planoDoDia(e, 5, linhas)
+    const plano = planoDoDia(e, 5, linhas, undefined, undefined, HOJE)
     const fila = filaDoDia(plano, oQueFazerAgora(e, linhas), undefined, [], blocosDaFila(e, plano, HOJE))
     expect(fila[1].chave).toBe('erros')
     expect(fila[1].detalhe).toMatch(/^Todas as matérias juntas, em ordem aleatória/)
@@ -90,8 +89,8 @@ describe('fila do dia com erros e revisão', () => {
   it('inéditas já feitas hoje saem do tempo que falta distribuir', () => {
     const e = base()
     const linhas = linhasDoGiro(e)
-    const cheio = planoDoDia(e, 5, linhas)
-    const resto = planoDoDia(e, 5, linhas, 60)
+    const cheio = planoDoDia(e, 5, linhas, undefined, undefined, HOJE)
+    const resto = planoDoDia(e, 5, linhas, 60, undefined, HOJE)
     expect(resto.ineditas).toBe(cheio.ineditas - 60)
   })
 })

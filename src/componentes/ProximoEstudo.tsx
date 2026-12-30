@@ -3,7 +3,7 @@ import { emojiDoTitulo } from '../dominio/materias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { filaDeBaixaEnergia } from '../dominio/baixaEnergia'
 import { somarDias } from '../dominio/evolucao'
 import {
@@ -24,6 +24,7 @@ import { TresTempos } from './TresTempos'
 import { filaDoDia, type ItemFila } from '../dominio/sessoes'
 import { blocosDaFila, feitoHoje } from '../dominio/blocosDoDia'
 import { useRegistrarSessao, type Preset } from './RegistrarSessao'
+import { MetodoDoDia } from './MetodoDoDia'
 import { IconeAbrir, IconePlay, IconePular, IconeSomar } from './Icones'
 import { linkDoItem, rotuloDoLink } from '../dominio/cadernos'
 import { ritmoDasMaterias } from '../dominio/ritmoMaterias'
@@ -31,7 +32,7 @@ import { prioridadesDasMaterias, pontosPorHora } from '../dominio/dominioMateria
 import { assuntoSugerido, assuntosDoEstado } from '../dominio/dominioAssunto'
 import { comGanhoCompartilhado } from '../dominio/multiConcurso'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
-import { adiarRecuperacao, chavePlano, comRetornoDoPlano, topicoDoPlano, etapaDoPlano, iniciarRecuperacao, minutosFeitosDoPlano, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
+import { adiarRecuperacao, chavePlano, comRetornoDoPlano, topicoDoPlano, iniciarRecuperacao, planosDeDiagnostico, planosDeRecuperacao, planoVisivelNoHoje, recusarRecuperacao } from '../dominio/recuperacao'
 import { retaFinalDe } from '../dominio/retaFinal'
 import {
   comAlternativa,
@@ -96,7 +97,7 @@ export function presetDaFila(x: ItemFila, topico?: string): Preset {
 /** A fila do dia, na ordem do plano de hoje (as mesmas horas da tela Hoje). */
 export function useFilaDoDia() {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [pulados, setPulados] = useListaDoDia(chavePulados(hoje))
   const [adiados, setAdiados] = useListaDoDia(chaveAdiados(hoje))
   const horas = horasDoDiaReal(estado, hoje, hoje)
@@ -254,9 +255,9 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const topicoPlano = planoDoItem ? topicoDoPlano(estado, planoDoItem) : undefined
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
-  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeISO()))
+  const objetivo = objetivoDaSessao(x, estado.parametros.metaAcerto, assuntoDoItem, segundosPorQuestaoReal(estado, hojeDoApp()))
   const sugerida = fila[0]
-  const retomada = retomadaDoItem(estado, x, hojeISO())
+  const retomada = retomadaDoItem(estado, x, hojeDoApp())
   const trocada = sugerida && sugerida.chave !== x.chave ? explicarAlternativa(sugerida, x, pontosPorHora(prioridades)) : null
   return (
     <section className="proximo" aria-label="Próximo estudo">
@@ -332,29 +333,17 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         {planoDoItem && (
           <p className="proximo-assunto" title={planoDoItem.causaTexto}>
             Plano de recuperação:{' '}
-            {(() => {
-              const et = etapaDoPlano(planoDoItem, minutosDaEtapa(x), minutosFeitosDoPlano(estado, planoDoItem))
-              return et ? (
-                <>
-                  <b>{et.titulo}</b>, {et.hoje} min{et.continua ? ' (o resto fica para a próxima vez)' : ''}
-                  {et.depois ? `, depois ${et.depois.toLowerCase()}` : ''}. Registre com o tópico <b>{topicoPlano}</b>.
-                </>
-              ) : (
-                <>
-                  <b>{planoDoItem.atividades[0].titulo}</b>. Registre com o tópico <b>{topicoPlano}</b>.
-                </>
-              )
-            })()}
+            Registre com o tópico <b>{topicoPlano}</b>.
             {planoDoItem.causa === null ? <span className="provisorio"> · causa não informada</span> : planoDoItem.causaProvavel ? <span className="provisorio"> · causa provável</span> : null}{' '}
             <Link to="/recuperacao">ver plano</Link>
             {!planoDoItem.progresso && (
               <span className="proximo-plano-acoes">
                 {' '}
-                <button type="button" className="link-discreto" onClick={() => atualizar((e) => iniciarRecuperacao(e, planoDoItem, hojeISO()))}>
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => iniciarRecuperacao(e, planoDoItem, hojeDoApp()))}>
                   Seguir este plano
                 </button>
                 {' · '}
-                <button type="button" className="link-discreto" onClick={() => atualizar((e) => adiarRecuperacao(e, planoDoItem.chave, somarDias(hojeISO(), 7)))}>
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => adiarRecuperacao(e, planoDoItem.chave, somarDias(hojeDoApp(), 7)))}>
                   Adiar 7 dias
                 </button>
                 {' · '}
@@ -369,6 +358,9 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           <p className="proximo-assunto">
             Plano de diagnóstico: questões inéditas para descobrir seu nível neste assunto <Link to="/recuperacao">ver plano</Link>
           </p>
+        )}
+        {(planoDoItem || diagnosticoDoItem) && (
+          <MetodoDoDia plano={planoDoItem ?? null} diagnostico={planoDoItem ? null : (diagnosticoDoItem ?? null)} tempo={tenho ?? minutosDaEtapa(x)} presetBase={presetDaFila(x, topicoPlano)} topico={topicoPlano ?? ''} />
         )}
         {trocada && (
           <div className="proximo-troca" role="status">
@@ -474,14 +466,14 @@ const CHAVE_BAIXA = 'buda:baixa-energia'
 /** Baixa energia vale só para o dia em que foi ligada, neste aparelho (não muda rotina nem Ciclo). */
 function lerBaixaEnergia(): boolean {
   try {
-    return localStorage.getItem(CHAVE_BAIXA) === hojeISO()
+    return localStorage.getItem(CHAVE_BAIXA) === hojeDoApp()
   } catch {
     return false
   }
 }
 function gravarBaixaEnergia(ligada: boolean) {
   try {
-    if (ligada) localStorage.setItem(CHAVE_BAIXA, hojeISO())
+    if (ligada) localStorage.setItem(CHAVE_BAIXA, hojeDoApp())
     else localStorage.removeItem(CHAVE_BAIXA)
   } catch {
     /* sem armazenamento: só não lembra */

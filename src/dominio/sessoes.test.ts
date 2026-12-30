@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { linhasDoGiro, oQueFazerAgora, planoDoDia } from './giro'
 import { ajustarNoGiro, apagarSemData, datarMinutosSemData, editarSemData, filaDoDia, minutosNoDia, minutosSemData, registrarSessao } from './sessoes'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 const base = () => {
   const e = estadoInicial()
@@ -46,7 +48,7 @@ describe('fila do próximo estudo', () => {
   it('segue o plano do dia e manda os pulados para o fim', () => {
     const e = base()
     const linhas = linhasDoGiro(e)
-    const plano = planoDoDia(e, 4, linhas)
+    const plano = planoDoDia(e, 4, linhas, undefined, undefined, HOJE_TESTE)
     const fila = filaDoDia(plano, oQueFazerAgora(e, linhas), 'x')
     expect(fila[0].chave).toBe(`m:${plano.materias[0].materia.id}`)
     expect(fila.some((x) => x.chave === 'erros')).toBe(true)
@@ -57,7 +59,7 @@ describe('fila do próximo estudo', () => {
 
   it('mostra os minutos de cada parte (raiz e ramos)', () => {
     const e = base()
-    const plano = planoDoDia(e, 4, linhasDoGiro(e))
+    const plano = planoDoDia(e, 4, linhasDoGiro(e), undefined, undefined, HOJE_TESTE)
     const pm = (nucleo: number, cauda: number) => ({ ...plano, materias: [{ ...plano.materias[0], materia: { ...plano.materias[0].materia, temCauda: true }, nucleo, cauda, minutos: nucleo + cauda }] })
     expect(filaDoDia(pm(10, 5), [], 'x')[0].detalhe).toBe('10 min de questões da raiz, depois 5 min de ramos')
     expect(filaDoDia(pm(0, 5), [], 'x')[0].detalhe).toBe('5 min de questões dos ramos')
@@ -67,7 +69,7 @@ describe('fila do próximo estudo', () => {
   it('sem horas hoje, usa o que falta para o mínimo', () => {
     const e = base()
     const linhas = linhasDoGiro(e)
-    const fila = filaDoDia(planoDoDia(e, 0, linhas), oQueFazerAgora(e, linhas), undefined)
+    const fila = filaDoDia(planoDoDia(e, 0, linhas, undefined, undefined, HOJE_TESTE), oQueFazerAgora(e, linhas), undefined)
     expect(fila.length).toBeGreaterThan(0)
     expect(fila.every((x) => x.frente !== 'revisao')).toBe(true)
   })

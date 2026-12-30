@@ -5,7 +5,7 @@ import { somarDias } from '../../dominio/evolucao'
 import { adiarSolicitacao, IMPACTO_DO_NIVEL, marcarIndisponivel, reabrirSolicitacao, solicitacoesDeDados } from '../../dominio/filaDeDados'
 import { centralDe } from '../../dominio/central'
 import { versaoEmVigor, versoesDoEstado } from '../../dominio/centralEdital'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { provasDoEstado } from '../../dominio/importacao'
 import { analiseDaIncidencia } from '../../dominio/incidencia'
 import { pendenciasDoTec } from '../../dominio/pendenciasTec'
@@ -20,16 +20,16 @@ const pc = (v: number) => `${Math.round(v * 100)}%`
 export function ResumoCentral({ ir }: { ir: (aba: string) => void }) {
   const { estado, atualizar } = useEstado()
   const provas = useMemo(() => provasDoEstado(estado), [estado])
-  const analise = useMemo(() => analiseDaIncidencia(estado, hojeISO()), [estado])
-  const criterio = criterioDoPlano(estado)
-  const ativas = provas.filter((p) => !motivoDeFora(p, criterio.filtro))
+  const analise = useMemo(() => analiseDaIncidencia(estado, hojeDoApp()), [estado])
+  const criterio = criterioDoPlano(estado, '', hojeDoApp())
+  const ativas = provas.filter((p) => !motivoDeFora(p, criterio.filtro, hojeDoApp()))
   const eventos = centralDe(estado).eventos
   const vigor = versaoEmVigor(estado)
   const { registrada } = versoesDoEstado(estado)
-  const tec = useMemo(() => pendenciasDoTec(estado, hojeISO()), [estado])
+  const tec = useMemo(() => pendenciasDoTec(estado, hojeDoApp()), [estado])
   const regras = estado.notaSimulada
 
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const fila = useMemo(() => solicitacoesDeDados(estado, hoje), [estado, hoje])
   const pendentes = fila.filter((x) => x.status === 'pendente')
   const guardadas = fila.filter((x) => x.status !== 'pendente')

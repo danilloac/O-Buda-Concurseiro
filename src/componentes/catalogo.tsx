@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { TempoPeriodo } from './TempoPeriodo'
 import { CartaoRetaFinal } from './RetaFinal'
 import { Conquistas, DesafioDoCiclo } from './DesafioConquistas'
@@ -47,19 +47,19 @@ function SemanaRecolhida() {
 }
 function SequenciaRecolhida() {
   const { estado } = useEstado()
-  const s = sequencias(estado, hojeISO())
+  const s = sequencias(estado, hojeDoApp())
   return (
     <Recolhivel id="sequencia" titulo="Sequência" resumo={`${s.atual} ${s.atual === 1 ? 'dia' : 'dias'}`}>
-      <Constancia hoje={hojeISO()} compacta />
+      <Constancia hoje={hojeDoApp()} compacta />
     </Recolhivel>
   )
 }
 function EditalRecolhido() {
   const { estado } = useEstado()
-  const r = resumoTopo(estado, hojeISO())
+  const r = resumoTopo(estado, hojeDoApp())
   return (
     <Recolhivel id="edital-visto" titulo="Edital visto" resumo={r.editalTotal ? `${Math.round(r.editalPct * 100)}%` : undefined}>
-      <EditalVisto hoje={hojeISO()} />
+      <EditalVisto hoje={hojeDoApp()} />
     </Recolhivel>
   )
 }
@@ -81,11 +81,11 @@ export const CATALOGO: Record<string, Def> = {
   numeros: { titulo: 'Meta de hoje', largura: 'meia', de: 'Hoje', render: () => <BlocoNumeros /> },
   pendencias: { titulo: 'Pendências', largura: 'meia', de: 'Hoje', render: () => <Pendencias /> },
   proximo: { titulo: 'Próximo estudo', largura: 'cheia', de: 'Hoje', render: () => <ProximoEstudo depois={0} /> },
-  'aviso-edital': { titulo: 'Aviso do edital', largura: 'cheia', de: 'Hoje', render: () => <AvisoEdital hoje={hojeISO()} /> },
+  'aviso-edital': { titulo: 'Aviso do edital', largura: 'cheia', de: 'Hoje', render: () => <AvisoEdital hoje={hojeDoApp()} /> },
   trilha: { titulo: 'Trilha de hoje', largura: 'cheia', de: 'Hoje', render: () => <BlocoTrilha /> },
   semana: { titulo: 'Sua semana', largura: 'meia', de: 'Hoje', render: () => <SemanaRecolhida /> },
   sequencia: { titulo: 'Sequência', largura: 'meia', de: 'Hoje', render: () => <SequenciaRecolhida /> },
-  constancia: { titulo: 'Constância', largura: 'meia', de: 'Painel', render: () => <Constancia hoje={hojeISO()} /> },
+  constancia: { titulo: 'Constância', largura: 'meia', de: 'Painel', render: () => <Constancia hoje={hojeDoApp()} /> },
   'edital-visto': { titulo: 'Edital visto', largura: 'meia', de: 'Hoje', render: () => <EditalRecolhido /> },
   lembretes: { titulo: 'Lembretes', largura: 'meia', de: 'Hoje', render: () => <LembretesRecolhidos /> },
   tempo: { titulo: 'Tempo de estudo', largura: 'cheia', de: 'Painel', render: () => <TempoPeriodo /> },

@@ -13,10 +13,11 @@
 // "provisória", se só tem relevância) e as partes dos assuntos são iguais, marcadas como provisórias.
 
 import { emprestimosValidos } from './emprestimos'
-import { hojeISO } from './datas'
+import { aplicarFontesNosItens, usaArvores } from './fontes/incidencia'
 import { pctDosItens, provasBancaDe, provasDoEstado } from './importacao'
 import { criterioEfetivo, incidenciaPrevista } from './tendencia'
 import { itensNovos, materiaDosItens } from './itensNovos'
+import { universoDaPrevisao } from './universoPrevisao'
 import {
   filtroAtivo,
   incidenciaDasProvas,
@@ -70,7 +71,39 @@ export function partesDosItens(itens: { incid?: number | null; relev?: number | 
 }
 
 /** Critério do plano (ou o padrão, com a banca do concurso). */
-export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens'>, banca = '', hoje = hojeISO()): CriterioProvas => criterioEfetivo(e.criterioProvas, provasDoEstado(e), banca, hoje).criterio
+export const criterioDoPlano = (e: Pick<EstadoApp, 'criterioProvas' | 'provasAnteriores' | 'editalItens'>, banca: string, hoje: string): CriterioProvas => criterioEfetivo(e.criterioProvas, provasDoEstado(e), banca, hoje).criterio
+
+/**
+ * FONTE ÚNICA da incidência por assunto que os cálculos usam (mapa de pontos, matriz de assuntos, ranking). Com provas no plano, vem
+ * SEMPRE das provas pelo critério do plano e pela data de referência recebida; o número gravado em `ItemEdital.incid`/`pct` (foto do
+ * último "aplicar critério") só vale quando não há provas (incidência trazida pelo edital ou digitada) e nunca compete com a conta viva.
+ * Assim, passar o tempo (a recência cai), reativar uma prova ou trocar o filtro muda todas as telas ao mesmo tempo, sem depender de alguém
+ * ter pedido o recálculo. Mesma conta de `aplicarCriterioDasProvas`; a diferença é que aqui, sem prova elegível, a foto derivada some da leitura (lá, o critério que deixaria o plano sem contagem é recusado e o estado fica como estava, política explícita).
+ */
+export function comIncidenciaVigente<T extends Pick<EstadoApp, 'editalItens'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas' | 'materias' | 'central' | 'incidenciaEmprestada' | 'parametros' | 'fontes' | 'equivalencias'>>>(e: T, hoje: string): T {
+  // Fonte efetiva = árvores do Tec: a incidência vem só delas (condicional ao edital). Não soma com as provas (a mesma questão pode estar nas duas).
+  if (usaArvores(e)) return aplicarFontesNosItens(e as never, hoje) as T
+  const provas = provasDoEstado(e)
+  if (!provas.length) return e
+  const criterio = criterioDoPlano(e, provasBancaDe(e as never), hoje)
+  const inc = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e as never), itensDaMateria: materiaDosItens(e as never), emprestimos: emprestimosValidos(e) })
+  // Há provas no plano, mas nenhuma entra (filtro sem amostra, todas desativadas, data de corte anterior ao histórico): a foto gravada nos
+  // itens é derivada dessas provas e NÃO pode voltar como se fosse medida. Sem evidência elegível a incidência é desconhecida (provisória no
+  // mapa), as provas e o Log continuam intactos e reativar a prova ou o filtro devolve o número. A incidência trazida só pelo edital, sem
+  // nenhuma prova registrada, é o caso de cima (retorno antecipado) e continua valendo.
+  if (!inc.porItem.size) return { ...e, editalItens: e.editalItens.map((i) => (i.incid === undefined && i.pct === undefined ? i : { ...i, incid: undefined, pct: undefined })) }
+  const soma = new Map<string, number>()
+  // Assunto novo sem prova que o cobrasse tem previsão PROVISÓRIA: não é incidência medida, então não entra na foto de incidência.
+  const medido = (n: number) => (inc.provisorios.has(n) ? 0 : inc.porItem.get(n) ?? 0)
+  for (const i of e.editalItens) soma.set(i.materiaId, (soma.get(i.materiaId) ?? 0) + medido(i.n))
+  const editalItens = e.editalItens.map((i) => {
+    if (inc.provisorios.has(i.n)) return i
+    const v = medido(i.n)
+    const total = soma.get(i.materiaId) ?? 0
+    return { ...i, incid: v, pct: total > 0 ? v / total : i.pct }
+  })
+  return { ...e, editalItens }
+}
 
 export type EstadoDaIncidencia = 'medida' | 'provisoria' | 'sem-dados'
 
@@ -126,6 +159,15 @@ export interface EscopoDaIncidencia {
   /** Provas no plano (ativas ou não) e quantas entram na conta com o critério aplicado. */
   provasNoPlano: number
   provasNaConta: number
+  /**
+   * Provas que servem à PREVISÃO (por matéria e por tópico): as mesmas que o motor de questões aceita. A incidência OBSERVADA (`provasNaConta`)
+   * aproveita toda questão classificada, inclusive de prova parcial; a previsão só usa as de cobertura real suficiente. É legítimo serem menos.
+   */
+  provasNaPrevisao: number
+  /** As provas que ficaram só na observada, com o motivo. */
+  provasForaDaPrevisao: { id: string; rotulo: string; motivo: string }[]
+  /** Frase pronta para a tela explicar a diferença entre as duas contagens. */
+  explicacao: string
   /** O critério aplicado ao plano tem filtro, recência ou semelhança ligados. */
   filtroAplicado: boolean
 }
@@ -134,10 +176,12 @@ export interface EscopoDaIncidencia {
  * Lê a incidência de cada assunto do plano. Não grava nada: a incidência gravada nos itens (ItemEdital.incid)
  * é a ponderada, derivada das mesmas provas pelo mesmo critério.
  */
-export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje = hojeISO(), provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
+export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'editalItens' | 'criterioProvas' | 'provas' | 'parametros' | 'materias'>, hoje: string, provas: ProvaAnterior[] = e.provasAnteriores ?? []): AnaliseDaIncidencia {
   const criterio = criterioDoPlano(e, provasBancaDe(e), hoje)
+  const universo = universoDaPrevisao(e, hoje, provas, criterio)
   const calculada = incidenciaPrevista(provas, criterio, hoje, { novos: itensNovos(e), itensDaMateria: materiaDosItens(e), emprestimos: emprestimosValidos(e) })
   const semFiltro = incidenciaDasProvas(provas, { ...criterio, recencia: false, semelhanca: false }, hoje)
+
   const porMateria = new Map<string, ItemEdital[]>()
   for (const i of e.editalItens) porMateria.set(i.materiaId, [...(porMateria.get(i.materiaId) ?? []), i])
 
@@ -176,8 +220,22 @@ export function analiseDaIncidencia(e: Pick<EstadoApp, 'provasAnteriores' | 'edi
     rastro: rastroDe(calculada, criterio, provas),
     cobertura: e.editalItens.length ? medidos / e.editalItens.length : 0,
     temProvas: calculada.usadas.length > 0,
-    escopo: { versao: VERSAO_INCIDENCIA, dataDeCorte: hoje, provasNoPlano: provas.length, provasNaConta: calculada.usadas.length, filtroAplicado },
+    escopo: {
+      versao: VERSAO_INCIDENCIA,
+      dataDeCorte: hoje,
+      provasNoPlano: provas.length,
+      provasNaConta: calculada.usadas.length,
+      provasNaPrevisao: universo.naPrevisao.length,
+      provasForaDaPrevisao: universo.foraDaPrevisao.map((f) => ({ id: f.prova.id, rotulo: f.rotulo, motivo: f.motivo })),
+      explicacao: explicarUniversos(calculada.usadas.length, universo.naPrevisao.length, universo.foraDaPrevisao.length),
+      filtroAplicado,
+    },
   }
+}
+
+function explicarUniversos(observadas: number, naPrevisao: number, fora: number): string {
+  if (!fora) return `As ${observadas} provas servem à incidência observada e à previsão.`
+  return `A incidência observada usa ${observadas} provas: aproveita toda questão já classificada, inclusive de prova parcial, e as anuladas contam. A composição por matéria (quantas questões cada matéria tem na prova) usa só as ${naPrevisao} provas de cobertura real suficiente, porque numa prova parcial as questões sem classificação poderiam ser justamente de outra matéria. Dentro de cada matéria, a parte de cada tópico usa as ${observadas}, pois é uma proporção entre as questões classificadas da própria matéria. A expectativa do tópico é a da matéria vezes essa parte: a soma dos tópicos fecha com a matéria. ${fora === 1 ? 'A prova que ficou fora da composição volta' : `As ${fora} provas que ficaram fora da composição voltam`} quando reclassificadas.`
 }
 
 function rastroDe(r: IncidenciaDasProvas, criterio: CriterioProvas, todas: ProvaAnterior[]): RastroDaIncidencia {

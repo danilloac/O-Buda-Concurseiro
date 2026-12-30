@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { fmtNota, fmtQ, notasPorGiro, ondeRendeMais } from '../dominio/notaSimulada'
 import { NOME_PRIORIDADE } from '../dominio/pesoConcurso'
 import {
@@ -17,18 +17,20 @@ import {
   type OrigemQuestoes,
 } from '../dominio/quadroConcurso'
 import type { PrioridadeConcurso } from '../dominio/tipos'
+import { ComoFoiCalculado } from './ComoFoiCalculado'
 import { RegrasPorPrompt } from './RegrasPorPrompt'
 import { useAoAbrir } from './useAoAbrir'
 
 const ddmmaaaa = (iso: string) => (iso ? iso.split('-').reverse().join('/') : 'sem data')
 
 const ROTULO_ORIGEM: Record<OrigemQuestoes, string> = {
-  oficial: 'oficial',
-  estimado: 'estimado por você',
-  plano: 'do plano, não confirmado',
-  provas: 'previsão pelas provas anteriores',
-  restante: 'divisão provisória pelos itens do edital (nenhuma prova importada cobriu esta matéria)',
-  itens: 'provisório: sem total do bloco, vale a soma dos itens',
+  oficial: 'oficial (informado por você como do edital)',
+  estimado: 'ajuste manual seu',
+  plano: 'número antigo do plano, origem desconhecida (não confirmado)',
+  provas: 'previsto pelas provas anteriores completas',
+  restante: 'provisório: divisão igual do que sobra, nenhuma prova completa comprova (baixa confiança)',
+  desconhecido: 'sem total oficial do bloco: nenhuma quantidade é inventada',
+  itens: 'legado: pelos itens do edital (não é mais usado)',
 }
 
 const lerNumero = (v: string): number | null => {
@@ -51,7 +53,7 @@ const TEXTO_SITUACAO: Record<string, string> = {
  */
 export function PorConcurso() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const nomes = useMemo(() => concursosDoPlano(estado), [estado])
   const notas = useMemo(() => nomes.map((n) => notaDoConcurso(estado, n, hoje)), [estado, nomes, hoje])
   const [aberto, setAberto] = useState<string | null>(null)
@@ -75,7 +77,7 @@ export function PorConcurso() {
 
 function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: () => void; concluir: (v: boolean) => void }) {
   const { estado } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const { res, quadro, prova } = n
   const rende = useMemo(() => (res.nota !== null ? ondeRendeMais(res, 3) : []), [res])
   const giros = useMemo(() => notasPorGiro(estadoDoConcurso(estado, n.concurso, hoje), hoje).filter((g) => g.res.nota !== null).slice(-4), [estado, n.concurso, hoje])
@@ -98,7 +100,7 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
 
       <div className="pc-nota">
         <b>{fmtNota(res.nota)}</b>
-        <span>{n.leitura === 'parcial' ? 'nota parcial' : 'de 10'}</span>
+        <span>{n.leitura === 'parcial' ? 'nota parcial' : n.leitura === 'conflito' ? 'indisponível' : 'de 10'}</span>
       </div>
       {res.cobertas > 0 ? (
         <p className="discreto">
@@ -113,6 +115,19 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
         </p>
       ) : (
         <p className="discreto">Nenhuma matéria deste concurso tem questões feitas.</p>
+      )}
+      {n.leitura === 'conflito' && (
+        <div className="pc-parcial" role="alert">
+          <p>
+            <b>Nota indisponível:</b> o quadro de questões não fecha com o total oficial. Nada foi redistribuído sozinho.
+          </p>
+          <ul>
+            {n.motivoParcial.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          <p className="discreto">Corrija o total do bloco ou o número da matéria abaixo, ou deixe a matéria como estimada para o app recalcular. O estudo continua, mas sem promessa de nota nem de pontos por hora.</p>
+        </div>
       )}
       {n.leitura === 'conclusiva' ? (
         <p className={`pc-situacao ${res.situacao}`}>
@@ -193,7 +208,7 @@ function CartaoDoConcurso({ n, abrir, concluir }: { n: NotaDoConcurso; abrir: ()
 
 function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () => void }) {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const caixa = useRef<HTMLDivElement>(null)
   useAoAbrir(caixa, fechar)
   const [porPrompt, setPorPrompt] = useState(false)
@@ -260,7 +275,7 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
         )}
         <h3>Questões da prova</h3>
         <p className="discreto">
-          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Matéria que nenhuma prova cobriu, ou sem provas, fica com uma divisão provisória pelos itens do edital, indicada ao lado. Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
+          Você não precisa digitar as questões por matéria. Use <b>Preencher por prompt (IA)</b> em Regras de pontuação: o que o edital informar (total de cada bloco e, se houver, o número por matéria) entra como oficial. O que o edital não disser, o app prevê pelas provas anteriores já importadas (as do mesmo órgão, banca e cargo pesam mais), sempre fechando no total do bloco, e marca como previsão. Matéria que nenhuma prova cobriu, ou sem provas, fica com uma divisão provisória igual entre as matérias do bloco, indicada ao lado (os itens do edital nunca viram questões). Digitar um número só serve para corrigir: vale o seu e o resto do bloco se ajusta. Apague o número para voltar à previsão.
         </p>
         {q.blocos.map((b) => (
           <fieldset key={b.nome} className="pc-bloco">
@@ -317,7 +332,7 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                       key={`${m.materia.id}-${informado?.questoes ?? ''}-${informado?.origem ?? ''}`}
                       inputMode="numeric"
                       defaultValue={informado ? String(informado.questoes) : ''}
-                      placeholder={fmtQ(m.questoes)}
+                      placeholder={m.origem === 'desconhecido' ? '?' : fmtQ(m.questoes)}
                       onBlur={(ev) => {
                         const v = lerNumero(ev.target.value)
                         if (v === (informado?.questoes ?? null)) return
@@ -328,13 +343,19 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                       <select
                         aria-label={`Origem do número de ${m.materia.nome}`}
                         value={informado.origem}
-                        onChange={(ev) => atualizar((e) => definirQuestoesDaMateria(e, concurso, m.materia.id, informado.questoes, ev.target.value as 'oficial' | 'estimado'))}
+                        onChange={(ev) => atualizar((e) => definirQuestoesDaMateria(e, concurso, m.materia.id, informado.questoes, ev.target.value as 'oficial' | 'estimado' | 'manual'))}
                       >
                         <option value="oficial">oficial</option>
-                        <option value="estimado">estimado por mim</option>
+                        <option value="estimado">estimado por mim (o app pode recalcular)</option>
+                        <option value="manual">travado por mim (o app não muda)</option>
                       </select>
                     ) : (
-                      <span className="discreto pc-origem">{ROTULO_ORIGEM[m.origem]}</span>
+                      <span className="discreto pc-origem">
+                        {ROTULO_ORIGEM[m.origem]}
+                        {m.esperado != null && ` · expectativa ${m.esperado.toFixed(2).replace('.', ',')}`}
+                        {m.participacao != null && m.esperado == null && ` · participação ${Math.round(m.participacao * 100)}%`}
+                        {m.confianca && ` · confiança ${m.confianca === 'media' ? 'média' : m.confianca === 'provisoria' ? 'provisória' : m.confianca === 'nenhuma' ? 'sem base' : m.confianca}`}
+                      </span>
                     )}
                   </li>
                 )
@@ -349,6 +370,7 @@ function FolhaDoConcurso({ concurso, fechar }: { concurso: string; fechar: () =>
                 {b.conflito}
               </p>
             )}
+            {b.dpq && <ComoFoiCalculado dpq={b.dpq} titulo={`(${b.nome})`} />}
           </fieldset>
         ))}
 

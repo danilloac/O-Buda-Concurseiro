@@ -4,7 +4,8 @@ import { bloco } from '../componentes/catalogo'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { dataCurta, hojeISO } from '../dominio/datas'
+import { dataCurta } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import {
   concluida,
   faixaDaParte,
@@ -69,7 +70,7 @@ export function Giro() {
   const [aberta, setAberta] = useState<string | null>(null)
   const linhas = linhasDoGiro(estado)
   const resumo = resumoDoGiro(estado, linhas)
-  const ritmos = new Map(ritmoDasMaterias(estado, linhas, hojeISO()).map((r) => [r.materiaId, r]))
+  const ritmos = new Map(ritmoDasMaterias(estado, linhas, hojeDoApp()).map((r) => [r.materiaId, r]))
   const pendentes = linhas.filter((l) => !concluida(l.status)).length
   const [filtro, setFiltro] = useState<Filtro>(pendentes > 0 ? 'pendentes' : 'todas')
   const filtroEfetivo: Filtro = editando ? 'todas' : filtro
@@ -215,7 +216,7 @@ export function Giro() {
                         rotulo={`${l.materia.temCauda ? 'raiz' : 'questões'} de ${l.materia.nome}`}
                         valor={l.marcacao.nucleo}
                         max={m.nucleoMax}
-                        onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'nucleo', d, hojeISO()))}
+                        onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'nucleo', d, hojeDoApp()))}
                       />
                     </div>
                     {l.materia.temCauda && (
@@ -225,7 +226,7 @@ export function Giro() {
                           rotulo={`ramos de ${l.materia.nome}`}
                           valor={l.marcacao.cauda}
                           max={m.caudaMax}
-                          onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'cauda', d, hojeISO()))}
+                          onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'cauda', d, hojeDoApp()))}
                         />
                       </div>
                     )}
@@ -234,7 +235,7 @@ export function Giro() {
                       <Passo
                         rotulo={`aula ou áudio de ${l.materia.nome}`}
                         valor={l.marcacao.aula ?? 0}
-                        onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'aula', d, hojeISO()))}
+                        onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'aula', d, hojeDoApp()))}
                       />
                     </div>
                     {(l.naFilaDeRevisao || l.marcacao.revisao > 0) && (
@@ -243,7 +244,7 @@ export function Giro() {
                         <Passo
                           rotulo={`revisão de ${l.materia.nome}`}
                           valor={l.marcacao.revisao}
-                          onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'revisao', d, hojeISO()))}
+                          onDelta={(d) => atualizar((e) => ajustarNoGiro(e, l.materia.id, 'revisao', d, hojeDoApp()))}
                         />
                       </div>
                     )}
@@ -308,7 +309,7 @@ export function Giro() {
               onClick={() => {
                 // Calcula o que muda antes de fechar (depois o giro já recomeçou).
                 setMudancas(mudancasDoGiro(estado))
-                atualizar((e) => fecharGiro(e, hojeISO()))
+                atualizar((e) => fecharGiro(e, hojeDoApp()))
                 setConfirmar(false)
               }}
             >

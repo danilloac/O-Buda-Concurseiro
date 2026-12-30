@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { zipSync, strToU8, unzipSync, strFromU8 } from 'fflate'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { aplicarLeituraTec } from './tec'
 import {
   abasDoXlsx,
@@ -194,7 +194,7 @@ describe('Somar a planilha às estatísticas', () => {
 
 describe('planilha depois de zerar as questões', () => {
   it('com o Log zerado e o ponto de partida mantido, compara com o Log e lança tudo', async () => {
-    const { estadoInicial } = await import('../dados/inicial')
+    const { estadoSemente: estadoInicial } = await import('../teste/semente/inicial')
     const { zerarQuestoes } = await import('./zerar')
     const { previaPlanilha: previa, aplicarPlanilha: aplicar, logAtrasDaBase } = await import('./tecPlanilha')
     const e0 = estadoInicial()

@@ -1,0 +1,14 @@
+
+> o-buda-concurseiro@0.1.0 verificar:layout
+> node scripts/verificar-layout.mjs --rotas=/fontes --larguras=390,1280 --fontes=100
+
+· padrao 390x800 fonte 100%
+· padrao 1280x800 fonte 100%
+· foco-rodando 390x800 fonte 100%
+· foco-rodando 1280x800 fonte 100%
+· nomes-longos 390x800 fonte 100%
+· nomes-longos 1280x800 fonte 100%
+· vazio 390x800 fonte 100%
+· vazio 1280x800 fonte 100%
+Varredura de layout: 8 telas e 84 aberturas em 69 s. Problemas: 0.
+exit 0

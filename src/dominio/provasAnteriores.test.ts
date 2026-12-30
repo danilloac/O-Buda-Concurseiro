@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import {
   aplicarCriterioDasProvas,
   aplicarRascunho,
@@ -18,12 +18,15 @@ import {
   dividirProvas,
   escalaDaProva,
   fichaVazia,
+  pesoDaProva,
   incidenciaDasProvas,
   normalizarData,
   origemDoItem,
   provaRepetida,
   type ProvaAnterior,
 } from './provasAnteriores'
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 const prova = (id: string, o: Partial<ProvaAnterior>, contagens: Record<number, number>): ProvaAnterior => ({ ...fichaVazia(), id, contagens, ...o })
 
@@ -133,14 +136,19 @@ describe('incidência pelas provas e pelo critério', () => {
     expect(peso('legado')).toBe(1)
   })
 
-  it('a semelhança pesa banca 50%, cargo 30% e órgão 20%, só sobre o que a prova informa', () => {
+  it('a semelhança usa a mesma tabela do motor por matéria: cargo incompatível sai, outra banca pesa 0,3, sem ficha é neutro', () => {
+    // Antes (rodada 3 da auditoria) a incidência por assunto tinha a sua própria conta (banca 50%, cargo 30%, órgão 20%, piso 0,25)
+    // e a previsão por matéria outra (tabela do DPQ). Agora as duas usam similaridadeDpq: uma só explicação para o usuário.
     const c = { ...criterioPadrao('FCC'), semelhanca: true }
     c.alvo.cargo = 'Analista de TI'
     const r = incidenciaDasProvas(lista, c, hoje)
     const peso = (id: string) => r.usadas.find((u) => u.prova.id === id)!.peso.peso
     expect(peso('nova')).toBe(1)
-    expect(peso('outra')).toBeCloseTo(0.25)
     expect(peso('legado')).toBe(1)
+    expect(r.usadas.some((u) => u.prova.id === 'outra')).toBe(false)
+    expect(r.fora.find((f) => f.prova.id === 'outra')!.motivo).toBe('cargo incompatível') // Delegado × Analista de TI
+    const outraBanca = pesoDaProva(prova('ob', { banca: 'Cebraspe', cargo: 'Analista de TI', data: '2025-01-01' }, { 1: 1 }), c, hoje)
+    expect(outraBanca.semelhanca).toBeCloseTo(0.3, 9)
   })
 
   it('a prova que passa do total vale no máximo o total', () => {
@@ -169,7 +177,7 @@ describe('no plano', () => {
     r = somarProvaNoRascunho(r, ficha({ concurso: 'B', banca: 'FCC', data: '2024' }), '1.1: 1', []).rascunho
     expect(r.provas).toHaveLength(2)
     expect(r.materias[0].itens.map((i) => i.incid)).toEqual([4, 1])
-    const e = aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     expect(e.provasAnteriores).toHaveLength(2)
     expect(e.provasAnteriores![0]).toMatchObject({ concurso: 'A', banca: 'FCC', data: '2020' })
     expect(e.editalItens.map((i) => i.incid)).toEqual([4, 1])
@@ -182,7 +190,7 @@ describe('no plano', () => {
     const outra = somarProvaNoRascunho(r, f, '1.1: 3', [])
     expect(outra.repetida).toBeTruthy()
     expect(outra.rascunho.materias[0].itens[0].incid).toBe(3)
-    const e = aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     const noPlano = somarProvaNoRascunho({ ...base(), materias: rascunhoDoEstado(e).materias }, f, '1.1: 3', provasDoEstado(e))
     expect(noPlano.repetida).toBeTruthy()
     r = tirarProvaDoRascunho(r, r.provas![0].id)
@@ -193,7 +201,7 @@ describe('no plano', () => {
   it('contagem sem prova (total por item) vira "sem dados da prova" e nada se perde', () => {
     const r = base()
     r.materias[0].itens[0].incid = 7
-    const e = aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     expect(e.provasAnteriores).toHaveLength(1)
     expect(e.provasAnteriores![0].semDados).toBe(true)
     expect(e.editalItens[0].incid).toBe(7)
@@ -202,7 +210,7 @@ describe('no plano', () => {
   it('estado antigo, sem provas guardadas, tem as contagens como "sem dados da prova"', () => {
     const r = base()
     r.materias[0].itens[1].incid = 5
-    const e = { ...aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true }), provasAnteriores: undefined }
+    const e = { ...aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true }), provasAnteriores: undefined }
     const l = provasDoEstado(e)
     expect(l).toHaveLength(1)
     expect(l[0].semDados).toBe(true)
@@ -211,29 +219,29 @@ describe('no plano', () => {
 
   it('refazer pelo assistente mantém as provas e dá o mesmo resultado, sem dobrar nada', () => {
     let r = somarProvaNoRascunho(base(), ficha({ concurso: 'A', banca: 'FCC', data: '2020' }), '1.1: 3\n1.2: 1', []).rascunho
-    const e = aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     r = rascunhoDoEstado(e, { bruta: true })
     expect(r.provas).toHaveLength(1)
-    const e2 = aplicarRascunho(e, r, { modo: 'atualizar', novasNoGiro: true })
+    const e2 = aplicarRascunho(e, r, { hoje: HOJE_TESTE, modo: 'atualizar', novasNoGiro: true })
     expect(e2.provasAnteriores).toHaveLength(1)
     expect(e2.editalItens.map((i) => i.incid)).toEqual([3, 1])
     r = editarProvaDoRascunho(r, r.provas![0].id, { banca: 'Cebraspe' })
-    expect(aplicarRascunho(e2, r, { modo: 'atualizar', novasNoGiro: true }).provasAnteriores![0].banca).toBe('Cebraspe')
+    expect(aplicarRascunho(e2, r, { hoje: HOJE_TESTE, modo: 'atualizar', novasNoGiro: true }).provasAnteriores![0].banca).toBe('Cebraspe')
   })
 
   it('o critério só entra no plano quando é aplicado; a ponderação muda a incidência dos itens', () => {
     let r = somarProvaNoRascunho(base(), ficha({ concurso: 'A', banca: 'FCC', data: '2012' }), '1.1: 10', []).rascunho
     r = somarProvaNoRascunho(r, ficha({ concurso: 'B', banca: 'Cebraspe', data: '2025' }), '1.2: 10', []).rascunho
-    const e = aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     expect(e.editalItens.map((i) => i.incid)).toEqual([10, 10])
     const c = { ...criterioPadrao('FCC'), recencia: true }
-    const e2 = aplicarCriterioDasProvas(e, c)
+    const e2 = aplicarCriterioDasProvas(e, c, HOJE_TESTE)
     expect(e2.criterioProvas).toEqual(c)
     expect(e2.editalItens[1].incid!).toBeGreaterThan(e2.editalItens[0].incid!)
     expect(e2.editalItens[1].pct!).toBeGreaterThan(0.9)
     // importar outra prova depois respeita o critério salvo
     const rr = somarProvaNoRascunho(base(), ficha({ concurso: 'C', banca: 'FCC', data: '2026' }), '1.1: 1', provasDoEstado(e2)).rascunho
-    const e3 = aplicarRascunho(e2, rr, { modo: 'acrescentar', novasNoGiro: true })
+    const e3 = aplicarRascunho(e2, rr, { hoje: HOJE_TESTE, modo: 'acrescentar', novasNoGiro: true })
     expect(e3.provasAnteriores).toHaveLength(3)
     expect(e3.editalItens).toHaveLength(2)
     expect(e3.criterioProvas).toEqual(c)
@@ -241,9 +249,9 @@ describe('no plano', () => {
 
   it('critério que deixaria o plano sem nenhuma contagem não é aplicado', () => {
     const r = somarProvaNoRascunho(base(), ficha({ concurso: 'A', banca: 'FCC', data: '2020' }), '1.1: 3', []).rascunho
-    const e = aplicarRascunho(estadoInicial(), r, { modo: 'substituir', novasNoGiro: true })
+    const e = aplicarRascunho(estadoInicial(), r, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true })
     const c = criterioPadrao()
     c.filtro.bancas = ['Cebraspe']
-    expect(aplicarCriterioDasProvas(e, c)).toBe(e)
+    expect(aplicarCriterioDasProvas(e, c, HOJE_TESTE)).toBe(e)
   })
 })

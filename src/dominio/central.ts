@@ -7,9 +7,11 @@
 // Reversível: nenhum campo antigo muda de forma. Um app que não conhece `central` simplesmente a ignora, e
 // apagar o campo devolve o plano ao que era (as provas só ganham campos opcionais).
 
-import { hojeISO } from './datas'
 import { assuntosDoEstado, type Assunto } from './dominioAssunto'
-import { concursosVivos } from './quadroConcurso'
+import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
+import { estruturaDaProva } from './notaSimulada'
+import { prioridadesDasMaterias } from './dominioMateria'
+import { linhasDoGiro } from './giro'
 import { concursosDoEdital, noRecorte } from './edital'
 import type { EstadoApp } from './tipos'
 
@@ -165,7 +167,7 @@ function escopoDoConcurso(antes: EstadoApp, depois: EstadoApp, alvo?: string): s
  * linha diz isso em vez de falar em "aumento de incidência".
  * "Prioridade" aqui é a parte do ganho potencial de cada matéria.
  */
-export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje = hojeISO(), concursoAlvo?: string): ImpactoDaAtualizacao {
+export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje: string, concursoAlvo?: string): ImpactoDaAtualizacao {
   const a = achatar(antes, hoje)
   const d = achatar(depois, hoje)
   const nomeMateria = (id: string) => depois.materias.find((m) => m.id === id)?.nome ?? antes.materias.find((m) => m.id === id)?.nome ?? id
@@ -320,6 +322,28 @@ export function impactoDaAtualizacao(antes: EstadoApp, depois: EstadoApp, hoje =
   }
   const ganhoSaiu = soma(saiu)
   if (ganhoSaiu >= 0.05) linhas.push({ tipo: 'ganho', titulo: 'Ganho potencial dos assuntos retirados', antes: `${pontos(ganhoSaiu)} pts`, depois: '0 pts', motivo: 'saíram do edital: o ganho deles deixa de contar' })
+
+  // 6. previsão de questões por matéria (motor DPQ) e retorno em pontos por hora, antes e depois (mesma conta das telas)
+  const provasMudaram = JSON.stringify((antes.provasAnteriores ?? []).map((p) => [p.id, p.ativa, p.contagens, p.total])) !== JSON.stringify((depois.provasAnteriores ?? []).map((p) => [p.id, p.ativa, p.contagens, p.total]))
+  if (provasMudaram) try {
+    const vivos = concursosVivos(depois, hoje)
+    const cenarios = vivos ? vivos.filter((c) => c.peso > 0).map((c) => ({ rotulo: ` (${c.nome})`, a: estadoDoConcurso(antes, c.nome, hoje), d: estadoDoConcurso(depois, c.nome, hoje) })) : [{ rotulo: '', a: antes, d: depois }]
+    const ra = prioridadesDasMaterias(antes, linhasDoGiro(antes), hoje)
+    const rd = prioridadesDasMaterias(depois, linhasDoGiro(depois), hoje)
+    const fq = (v: number) => v.toFixed(1).replace('.', ',')
+    for (const c of cenarios) for (const [id, x] of estruturaDaProva(c.d, hoje).materias) {
+      const y = estruturaDaProva(c.a, hoje).materias.get(id)
+      if (!y || Math.abs(x.questoes - y.questoes) < 0.5) continue
+      linhas.push({ tipo: 'materia', titulo: `${nomeMateria(id)} · questões previstas na prova${c.rotulo}`, antes: fq(y.questoes), depois: fq(x.questoes), motivo: 'previsão do motor único (provas completas, semelhança e recência; divisão igual provisória sem elas)' })
+    }
+    for (const [id, x] of rd) {
+      const y = ra.get(id)
+      if (!y || x.foraDaProva || y.foraDaProva || Math.abs(x.porHora - y.porHora) < 0.01) continue
+      linhas.push({ tipo: 'ganho', titulo: `${nomeMateria(id)} · retorno em pontos por hora`, antes: `${y.porHora.toFixed(2).replace('.', ',')} pts/h`, depois: `${x.porHora.toFixed(2).replace('.', ',')} pts/h`, motivo: 'ganho esperado até a meta ÷ horas até reavaliar; estimativa, não garantia' })
+    }
+  } catch {
+    // o relatório nunca derruba a atualização
+  }
 
   const semMudanca = linhas.length === 0
   return {

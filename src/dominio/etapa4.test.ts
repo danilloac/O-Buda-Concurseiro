@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { qualidadeDosDados } from './qualidadeDados'
 import { tempoAteProva, tempoConjunto } from './tempoAteProva'
 import { PCT_ERROS_MAX_RETA, PCT_ERROS_MIN_RETA, PCT_ERROS_REVISAO_MAX_RETA, PCT_REVISAO_MAX_RETA, PCT_REVISAO_MIN_RETA, percentuaisDaReta } from './retaFinal'

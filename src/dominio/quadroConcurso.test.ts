@@ -76,14 +76,14 @@ describe('teste 11: dois concursos com os mesmos conceitos e quadros/regras dife
     // TRT 4 tem 6 itens em TI e 4 no total de Português, mas o quadro oficial não muda por isso
     expect(q.blocos[1].materias.find((m) => m.materia.id === 'ti')?.itens).toBe(6)
     expect(q.blocos[1].materias.find((m) => m.materia.id === 'ti')?.questoes).toBe(30)
-    // sem quadro nenhum, o concurso só tem estimativa pelos itens, e diz isso
+    // sem quadro nenhum nada é inventado pelos itens: a matéria fica desconhecida e diz isso
     const sem = quadroResolvido(plano(), 'TRT 4', HOJE)
-    expect(sem.blocos.flatMap((b) => b.materias).every((m) => m.origem === 'itens')).toBe(true)
+    expect(sem.blocos.flatMap((b) => b.materias).every((m) => m.origem === 'desconhecido')).toBe(true)
     expect(sem.blocos.every((b) => b.totalOrigem === 'soma' && b.total === null)).toBe(true)
     expect(sem.pendencias.map((p) => p.acao)).toEqual(expect.arrayContaining(['quadro', 'regras']))
   })
 
-  it('o total do bloco é conservado: o que sobra do oficial é repartido pelos itens da matéria não informada', () => {
+  it('o total do bloco é conservado: o que sobra do oficial vai para a matéria não informada', () => {
     // total oficial de Específicos = 40; só TI informada (30): Direito fica com os 10 que sobram
     let e = definirQuestoesDaMateria(plano(), 'TRT 4', 'ti', 30, 'oficial', AGORA)
     e = definirRegrasDoConcurso(e, 'TRT 4', { blocos: { 'Conhecimentos Específicos': { questoes: 40, peso: 2, minimo: null } } }, true, 'total', AGORA)
@@ -107,8 +107,11 @@ describe('teste 11: dois concursos com os mesmos conceitos e quadros/regras dife
     expect(q.conflitos).toHaveLength(1)
     expect(q.conflitos[0]).toContain('45')
     expect(q.conflitos[0]).toContain('40')
-    // a nota fica parcial por causa do conflito
-    expect(notaDoConcurso(e, 'TRT 4', HOJE).motivoParcial.join(' ')).toContain('conflito')
+    // auditoria de 29/12 (achado A): com conflito não há nota "parcial": a nota fica indisponível e a mensagem diz o que corrigir
+    const n = notaDoConcurso(e, 'TRT 4', HOJE)
+    expect(n.leitura).toBe('conflito')
+    expect(n.res.nota).toBeNull()
+    expect(n.motivoParcial.join(' ')).toContain('45')
   })
 
   it('os assuntos exclusivos de cada concurso ficam separados e o comum vale para os dois', () => {

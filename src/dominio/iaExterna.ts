@@ -33,7 +33,9 @@ O QUE FAZER
 
 REGRAS DO JSON
 - "bloco": o grupo da matéria no edital ("Conhecimentos Gerais", "Conhecimentos Específicos", "Discursiva"…). Se o edital não agrupa, use "".
-- "questoes": nº de questões da matéria na prova objetiva; null se o edital só dá o total do bloco.
+- Regra geral: o que o edital NÃO traz explicitamente vai como null (ou fica de fora). Ausente nunca é 0, e você nunca deve presumir um total de prova (como 60 questões) nem dividir questões por matéria pela quantidade de itens. Zero só se o edital disser que é zero.
+- "questoes": nº de questões da matéria na prova objetiva; null se o edital só dá o total do bloco ou não diz. Se der o número, ele deve constar no edital; na dúvida, use null (o app prevê pelas provas e marca como previsão).
+- "regras.blocos[].questoes": total oficial do bloco, só se constar no edital; senão null.
 - "peso": peso de cada questão da matéria (1, 2…). Sem peso no edital, use 1.
 - "dataProva": AAAA-MM-DD, ou "" se ainda não tem data.
 - "provas[].data": AAAA-MM-DD (ou só AAAA se for o que a prova diz); "totalQuestoes" e "anuladas": números, ou null/0 se não achar.

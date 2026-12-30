@@ -3,7 +3,7 @@ import { assuntosDoEstado } from './dominioAssunto'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { linhasDoGiro } from './giro'
 import { comRetornoDoPlano, iniciarRecuperacoesPorRegistro, minutosFeitosDoPlano, planosDeRecuperacao, topicoDoPlano } from './recuperacao'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
 
 const HOJE = '2026-12-28'

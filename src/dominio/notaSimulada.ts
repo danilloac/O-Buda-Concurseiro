@@ -5,6 +5,8 @@
 import type { EstadoApp, LogQuestao, Materia, RegrasNota } from './tipos'
 import { diasEntre } from './datas'
 import { logDoGiro } from './historico'
+import { calcularDpqComFonte, contextoDpq } from './fontes/dpqArvores'
+import { alvoDoPlano, parametrosDoCriterio, provasParaDpq } from './dpqProvas'
 
 export const REGRAS_PADRAO: RegrasNota = {
   formula: 'blocos',
@@ -88,7 +90,11 @@ export interface LinhaNota {
   acertos: number | null // questões estimadas de acerto (líquidas, se errada anula certa)
   /** Quanto a nota final (0–10) sobe com +10 pontos percentuais de acerto aqui. */
   valor10: number
+  /** Sem número de questões confiável para esta matéria: 'conflito' (quadro não fecha com o total) ou 'sem-total' (nada oficial nem previsto). */
+  indisponivel: IndisponivelNaProva
 }
+
+export type IndisponivelNaProva = 'conflito' | 'sem-total' | null
 
 export interface BlocoNota {
   nome: string
@@ -130,6 +136,13 @@ export interface ResultadoNota {
   corteNome: string
   situacao: 'habilitado' | 'abaixo' | 'eliminado-bloco' | 'sem-dados'
   falta: number // pontos na nota final até o corte (0 quando já passa)
+  /**
+   * O quadro de questões não fecha com o total oficial de algum bloco. Enquanto houver conflito NÃO existe nota, ganho em pontos nem
+   * ranking: o app nunca normaliza em silêncio números que se contradizem. Cada texto diz o que corrigir.
+   */
+  conflitos: string[]
+  /** Matérias sem número de questões confiável (sem total oficial nem previsão): ficam de fora da conta e a nota nunca é conclusiva. */
+  semQuestoes: Materia[]
 }
 
 /** Matérias que entram na prova objetiva (redação e discursiva ficam de fora). */
@@ -154,6 +167,8 @@ export interface MateriaNaProva {
   questoes: number
   /** Quanto 1 questão vale na nota final (0 a 10). */
   valorQuestao: number
+  /** Sem número de questões confiável: 'conflito' no bloco ou 'sem-total'. Nunca estimado pelos itens do edital. */
+  indisponivel: IndisponivelNaProva
 }
 
 export interface BlocoDaProva {
@@ -177,6 +192,8 @@ export interface EstruturaProva {
   informadas: number
   pontosMax: number
   somaPesos: number
+  /** Blocos cujo quadro não fecha com o total oficial (ver ResultadoNota.conflitos). */
+  conflitos: string[]
 }
 
 /**
@@ -185,14 +202,16 @@ export interface EstruturaProva {
  * Total do bloco = regra da Nota simulada, senão a soma das matérias (questões informadas, ou itens do edital onde faltam).
  * Cada matéria recebe a fatia do total pelo seu "base". Discursiva e redação ficam de fora.
  */
-export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'>): EstruturaProva {
+export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'notaSimulada'> & Partial<Pick<EstadoApp, 'provasAnteriores' | 'criterioProvas' | 'provas'>>, hoje: string): EstruturaProva {
   const r = regrasDe(e)
   const grupos = new Map<string, Materia[]>()
   for (const { m, bloco } of materiasDaObjetiva(e)) grupos.set(bloco, [...(grupos.get(bloco) ?? []), m])
   const ordem = (n: string) => (n === GERAIS ? 0 : n === ESPECIFICOS ? 1 : 2)
   const nomes = [...grupos.keys()].sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b))
   const pesos = nomes.map((n) => r.blocos[n]?.peso || grupos.get(n)![0]?.pesoBloco || 1)
-  const baseDe = (m: Materia) => m.questoesProva ?? m.itensEdital
+  // A quantidade de ITENS do edital mede granularidade, não incidência: nunca vira número de questões. Sem número, a matéria fica
+  // "sem-total" (fora da conta), e o tempo de estudo dela é decidido em outro lugar (giro), não em pontos por hora.
+  const baseDe = (m: Materia) => m.questoesProva ?? 0
   const totais = nomes.map((n) => {
     const regra = r.blocos[n]
     const soma = grupos.get(n)!.reduce((s, m) => s + baseDe(m), 0)
@@ -205,18 +224,48 @@ export function estruturaDaProva(e: Pick<EstadoApp, 'materias' | 'editalItens' |
     return r.formula === 'blocos' ? ((10 / totais[i].questoes) * pesos[i]) / somaPesos : pontosMax ? (10 * pesos[i]) / pontosMax : 0
   }
   const materias = new Map<string, MateriaNaProva>()
+  const conflitos: string[] = []
   const blocos: BlocoDaProva[] = nomes.map((nome, i) => {
     const ms = grupos.get(nome)!
-    const somaBase = ms.reduce((s, m) => s + baseDe(m), 0)
+    // Total oficial do bloco + matéria sem número: o motor DPQ prevê pelas provas completas (ou divide igual, provisório). Sem total
+    // oficial do bloco a matéria sem número fica desconhecida.
+    const total = r.blocos[nome]?.questoes
+    const previsao = new Map<string, number>()
+    let conflito: string | null = null
+    // Número gravado como ESTIMATIVA (origem 'estimado') também é livre quando há total oficial: o motor refaz a previsão pelas provas e pelo
+    // critério de hoje, em vez de congelar um número antigo (edital e digitado ficam; a visão por concurso já traz o número resolvido, sem a origem 'estimado').
+    const livre = (m: Materia) => m.questoesProva === null || (m.questoesOrigem === 'estimado' && !!total)
+    if (total && ms.some(livre)) {
+      const fixas = Object.fromEntries(ms.filter((m) => !livre(m)).map((m) => [m.id, { valor: m.questoesProva as number, origem: m.questoesOrigem === 'edital' ? ('oficial' as const) : m.questoesOrigem === 'digitado' ? ('manual' as const) : ('legado' as const) }]))
+      const dpq = calcularDpqComFonte({
+        alvo: alvoDoPlano(e, hoje),
+        hoje,
+        total,
+        fixas,
+        livres: ms.filter(livre).map((m) => ({ id: m.id, nome: m.nome })),
+        materias: ms.map((m) => ({ id: m.id, nome: m.nome })),
+        provas: provasParaDpq(e, 'todos', hoje),
+        parametros: parametrosDoCriterio(e),
+        ...contextoDpq(e, hoje),
+      })
+      // fixas passando do total = conflito: o motor não estima e a conta NÃO segue (nada de redistribuir em silêncio).
+      if (dpq.estado === 'conflito') conflito = dpq.conflitos.join(' ') || `O quadro do bloco ${nome} não fecha com o total oficial.`
+      else for (const l of dpq.linhas) if (l.esperado !== null) previsao.set(l.id, l.esperado)
+    } else if (total) {
+      const somaInf = ms.reduce((s, m) => s + (m.questoesProva ?? 0), 0)
+      if (Math.abs(somaInf - total) > 1e-6) conflito = `As matérias do bloco ${nome} somam ${fmtQ(somaInf)} e o total oficial é ${fmtQ(total)}: confira o quadro (o app não redistribui sozinho).`
+    }
+    if (conflito) conflitos.push(`${nome}: ${conflito}`)
     const lista = ms.map((m): MateriaNaProva => {
-      const q = somaBase ? (baseDe(m) / somaBase) * totais[i].questoes : 0
-      const x = { materia: m, bloco: nome, peso: pesos[i], base: baseDe(m), baseEhItens: m.questoesProva === null, questoes: q, valorQuestao: valorQ(i) }
+      const q = previsao.get(m.id) ?? m.questoesProva ?? 0
+      const indisponivel: IndisponivelNaProva = conflito ? 'conflito' : m.questoesProva === null && !previsao.has(m.id) ? 'sem-total' : null
+      const x = { materia: m, bloco: nome, peso: pesos[i], base: baseDe(m), baseEhItens: m.questoesProva === null, questoes: q, valorQuestao: valorQ(i), indisponivel }
       materias.set(m.id, x)
       return x
     })
     return { nome, peso: pesos[i], questoes: totais[i].questoes, questoesAuto: totais[i].auto, informadas: ms.reduce((s, m) => s + (m.questoesProva ?? 0), 0), materias: lista, valorQuestao: valorQ(i) }
   })
-  return { blocos, materias, questoes: blocos.reduce((s, b) => s + b.questoes, 0), informadas: blocos.reduce((s, b) => s + b.informadas, 0), pontosMax, somaPesos }
+  return { blocos, materias, questoes: blocos.reduce((s, b) => s + b.questoes, 0), informadas: blocos.reduce((s, b) => s + b.informadas, 0), pontosMax, somaPesos, conflitos }
 }
 
 type Base = Pick<EstadoApp, 'materias' | 'editalItens' | 'log' | 'historicoBase' | 'notaSimulada'> & { giro?: Pick<EstadoApp['giro'], 'inicio'> }
@@ -230,7 +279,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
         ? acertoPorMateria({ ...e, log: logDoGiro(e.log, e.giro?.inicio ?? '', null), historicoBase: undefined }, 0, hoje)
         : acertoPorMateria(e, 0, hoje)
   const fator = r.anulaErrada ? 2 : 1
-  const est = estruturaDaProva(e)
+  const est = estruturaDaProva(e, hoje)
   const nomes = est.blocos.map((b) => b.nome)
   const pesos = est.blocos.map((b) => b.peso)
   const somaPesos = est.somaPesos
@@ -259,6 +308,7 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
         simulado,
         acertos,
         valor10: questoes * 0.1 * fator * valorQ(i),
+        indisponivel: mp.indisponivel,
       }
     })
     linhas.sort((a, b) => b.questoes - a.questoes || a.materia.nome.localeCompare(b.materia.nome))
@@ -316,7 +366,20 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
   const questoes = blocos.reduce((s, b) => s + b.questoes, 0)
   const cobertas = blocos.reduce((s, b) => s + b.cobertas, 0)
   const cobertura = questoes ? cobertas / questoes : 0
-  const conclusiva = cobertura >= COBERTURA_CONCLUSIVA && blocos.every((b) => b.minimo === null || !b.questoes || b.cobertas / b.questoes >= COBERTURA_CONCLUSIVA)
+  const semQuestoes = blocos.flatMap((b) => b.linhas.filter((l) => l.indisponivel === 'sem-total').map((l) => l.materia))
+  const conflitos = est.conflitos
+  // Conflito do quadro = sem nota. Matéria sem número de questões = a nota nunca é conclusiva (falta parte da prova).
+  const conclusiva = !conflitos.length && !semQuestoes.length && cobertura >= COBERTURA_CONCLUSIVA && blocos.every((b) => b.minimo === null || !b.questoes || b.cobertas / b.questoes >= COBERTURA_CONCLUSIVA)
+  if (conflitos.length) {
+    nota = null
+    notaPior = null
+    notaTeto = null
+    situacao = 'sem-dados'
+    for (const b of blocos) {
+      b.nota = null
+      b.abaixoDoMinimo = false
+    }
+  }
   return {
     cobertura,
     conclusiva,
@@ -324,6 +387,8 @@ export function calcularNota(e: Base, hoje: string, eSe: Record<string, number> 
     nota,
     notaPior,
     notaTeto,
+    conflitos,
+    semQuestoes,
     pontos: nota === null ? null : (nota / 10) * pontosMax,
     pontosMax,
     questoes,

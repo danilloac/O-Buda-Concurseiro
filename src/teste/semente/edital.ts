@@ -1,4 +1,4 @@
-import type { ConcursoEdital, ItemEdital } from '../dominio/tipos'
+import type { ConcursoEdital, ItemEdital } from '../../dominio/tipos'
 import bruto from './edital-inicial.json'
 
 /** Edital verticalizado da planilha: 239 itens, TRT 8 e TRT 4 (FCC). */

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { faixaAcerto, fmtPct } from '../dominio/log'
 import { ondeGanhoMaisPontos, topicosSemLigacao, MINIMO_QUESTOES_PONTOS, type LinhaPontos } from '../dominio/pontos'
 import type { Assunto } from '../dominio/dominioAssunto'
@@ -32,12 +32,12 @@ const lerNumero = (v: string): number | null => {
 
 export function NotaSimulada() {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [eSe, setESe] = useState<Record<string, number>>({})
   const [regrasAbertas, setRegrasAbertas] = useState(false)
   const regras = regrasDe(estado)
   const res = useMemo(() => calcularNota(estado, hoje, eSe), [estado, hoje, eSe])
-  const estrutura = useMemo(() => estruturaDaProva(estado), [estado])
+  const estrutura = useMemo(() => estruturaDaProva(estado, hoje), [estado, hoje])
   const simulando = Object.keys(eSe).length > 0
   const real = useMemo(() => (simulando ? calcularNota(estado, hoje) : null), [estado, hoje, simulando])
   const meta = estado.parametros.metaAcerto
@@ -123,7 +123,7 @@ export function NotaSimulada() {
                       </>
                     )}
                     {' '}{agregado ? 'Composição estimada do plano, não é uma prova real:' : 'Total de'} {fmtQ(res.questoes)} questões: {fmtQ(estrutura.informadas)} informadas em Matérias
-                    {estrutura.questoes - estrutura.informadas > 0.05 && <> e {fmtQ(estrutura.questoes - estrutura.informadas)} estimadas pelos itens do edital ou ajustadas pelas regras do bloco</>}.
+                    {estrutura.questoes - estrutura.informadas > 0.05 && <> e {fmtQ(estrutura.questoes - estrutura.informadas)} previstas pelas provas anteriores ou ajustadas pelas regras do bloco</>}.
                   </>
                 ) : (
                   'Resolva questões no app (ou simule um % abaixo) para ver a projeção.'
@@ -176,7 +176,7 @@ export function NotaSimulada() {
             simulados={eSe}
             simular={(l) => l.pctMateriaSimulado !== null && mudaESe(l.materiaId, Math.round(l.pctMateriaSimulado * 1000) / 10)}
             naRevisao={(l) => estaNaRevisao(estado.revisao, l.materia, l.topico)}
-            mandarParaRevisao={(l) => atualizar((e) => adicionarNaRevisao(e, { materia: l.materia, topico: l.topico, acumulado: l.pct }))}
+            mandarParaRevisao={(l) => atualizar((e) => adicionarNaRevisao(e, { materia: l.materia, topico: l.topico, acumulado: l.pct }, hojeDoApp()))}
           />
 
           {res.blocos.map((b) => (
@@ -193,8 +193,8 @@ export function NotaSimulada() {
             </p>
           )}
           <p className="discreto ns-nota-rodape">
-            <b>Como é calculado.</b> As questões de cada matéria vêm de "Questões na prova" (em Matérias) ou, sem esse número, dos itens do edital, reescaladas para
-            somar o total de cada bloco nas regras do edital. É uma estimativa, não a distribuição oficial da banca.{' '}
+            <b>Como é calculado.</b> As questões de cada matéria vêm de "Questões na prova" (em Matérias) ou, sem esse número, da previsão pelas provas anteriores quando o bloco tem total oficial. Sem
+            total nem previsão a matéria fica fora da conta (os itens do edital nunca viram questões), e número que contradiz o total oficial bloqueia a nota. É uma estimativa, não a distribuição oficial da banca.{' '}
             {regras.formula === 'blocos'
               ? 'Cada bloco tem nota de 0 a 10, e a nota final é a média dos blocos pelo peso.'
               : 'A nota é a soma de acertos × peso, levada para 0 a 10.'}
@@ -403,8 +403,12 @@ function Linha({ l, meta, mudaESe, anula }: { l: LinhaNota; meta: number; mudaES
       <div className="ns-linha-nome">
         <b>{l.materia.nome}</b>
         <small>
-          {fmtQ(l.questoes)} {Math.round(l.questoes) === 1 ? 'questão' : 'questões'} na prova
-          {l.baseEhItens && ' (pelos itens do edital)'} ·{' '}
+          {l.indisponivel === 'conflito'
+            ? 'sem número confiável: o bloco contradiz o total oficial'
+            : l.indisponivel === 'sem-total'
+              ? 'sem número de questões (sem total oficial nem previsão): fora da conta'
+              : `${fmtQ(l.questoes)} ${Math.round(l.questoes) === 1 ? 'questão' : 'questões'} na prova${l.baseEhItens ? ' (prevista pelas provas anteriores)' : ''}`}{' '}
+          ·{' '}
           {l.simulado ? `real: ${l.pctMedido === null ? 'sem dados' : `${Math.round(l.pctMedido * 100)}%`}` : l.resolvidas ? `${l.resolvidas} resolvidas` : 'sem questões ainda'}
         </small>
         <span className="ns-trilho fino" aria-hidden="true">

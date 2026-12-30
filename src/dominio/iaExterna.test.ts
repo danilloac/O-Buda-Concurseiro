@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { conferirContagens, extrairJson, lerRespostaEdital, promptEditalExterno, resumoDaResposta } from './iaExterna'
 import { aplicarRascunho, arvoreParaTexto, textoParaArvore } from './importacao'
 import { calcularNota, regrasDe } from './notaSimulada'
+
+/** Data de referência fixa dos testes (a mesma que o relógio de teste já fingia). */
+const HOJE_TESTE = '2026-12-21'
 
 const RESPOSTA = `Claro! Aqui está:
 
@@ -106,7 +109,7 @@ describe('IA por fora: edital', () => {
   it('salvar leva matérias, quadro, incidência, prova e regras da nota', () => {
     const l = lerRespostaEdital(RESPOSTA)
     if (!l.ok) throw new Error('não leu')
-    const e = aplicarRascunho(estadoInicial(), { ...l.resposta.rascunho, regras: l.resposta.regras }, { modo: 'substituir', novasNoGiro: true, tirarForaDoEdital: true })
+    const e = aplicarRascunho(estadoInicial(), { ...l.resposta.rascunho, regras: l.resposta.regras }, { hoje: HOJE_TESTE, modo: 'substituir', novasNoGiro: true, tirarForaDoEdital: true })
     const bd = e.materias.find((m) => m.nome === 'Banco de Dados')!
     expect(bd.questoesProva).toBe(12)
     expect(bd.pesoBloco).toBe(3)
@@ -121,7 +124,7 @@ describe('IA por fora: edital', () => {
 
   it('ao somar outro concurso, as regras só entram se o plano não tem', () => {
     const base = { ...estadoInicial(), notaSimulada: { ...regrasDe({}), notaMinima: 5 } }
-    const e = aplicarRascunho(base, { concurso: 'X', banca: '', data: '', materias: [{ nome: 'A', bloco: '', questoes: null, peso: 1, itens: [{ texto: 'a', nivel: 1, relev: null, incid: 0 }] }], regras: { notaMinima: 7 } }, { modo: 'acrescentar', novasNoGiro: true })
+    const e = aplicarRascunho(base, { concurso: 'X', banca: '', data: '', materias: [{ nome: 'A', bloco: '', questoes: null, peso: 1, itens: [{ texto: 'a', nivel: 1, relev: null, incid: 0 }] }], regras: { notaMinima: 7 } }, { hoje: HOJE_TESTE, modo: 'acrescentar', novasNoGiro: true })
     expect(regrasDe(e).notaMinima).toBe(5)
   })
 })

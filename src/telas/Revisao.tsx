@@ -6,7 +6,7 @@ import { Agendadas } from './Agendadas'
 import { gruposAgendadas } from '../dominio/agendadas'
 import { IntroTela } from '../componentes/Ajuda'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { useRegistrarSessao } from '../componentes/RegistrarSessao'
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -33,7 +33,7 @@ const INCIDENCIAS: Incidencia[] = ['Altíssima', 'Alta', 'Moderada', 'Baixa', 'B
 function CartaoTopico({ t }: { t: TopicoRevisao }) {
   const { estado, atualizar } = useEstado()
   const { comDesfazer } = useRegistrarSessao()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const meta = REGRAS_REVISAO.metaSaida
   const d = desempenhoNoLog(estado.log, idDaMateria(estado.materias, t.materia), t.topico)
   const pct = d.resolvidas ? d.pct : t.acumulado
@@ -103,7 +103,7 @@ function CartaoTopico({ t }: { t: TopicoRevisao }) {
 
 function FilaTeoria({ abas }: { abas: ReactNode }) {
   const { estado, atualizar } = useEstado()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const meta = REGRAS_REVISAO.metaSaida
   const [mostrarFeitos, setMostrarFeitos] = useState(false)
   const [novo, setNovo] = useState({ materiaId: estado.giro.ordem[0] ?? '', topico: '', observacao: '', incidencia: '' as Incidencia })
@@ -251,7 +251,7 @@ function FilaTeoria({ abas }: { abas: ReactNode }) {
 export function Revisao() {
   const { estado } = useEstado()
   const [params, setParams] = useSearchParams()
-  const g = gruposAgendadas(estado, hojeISO())
+  const g = gruposAgendadas(estado, hojeDoApp())
   const vencidas = g.hoje.length + g.atrasadas.length
   const aba = params.get('aba') === 'agendadas' ? 'agendadas' : 'fila'
   const abas = (

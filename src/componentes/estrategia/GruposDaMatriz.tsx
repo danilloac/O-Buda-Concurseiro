@@ -32,6 +32,8 @@ export function LinhaAssunto({ a, materia, veioDe, acao }: { a: Assunto; materia
         {materia}
         {a.incidencia.esperado !== null && !a.incidencia.desconhecida ? ` · cerca de ${num(a.incidencia.esperado, 1)} questões na prova` : ''}
         {a.ganho > 0.0005 ? ` · ${num(a.porHora)} ponto/h` : ''}
+        {a.indisponivel === 'conflito' && ' · pontos indisponíveis: o quadro de questões contradiz o total oficial'}
+        {a.indisponivel === 'sem-total' && ' · pontos indisponíveis: sem total oficial nem previsão de questões'}
       </span>
       {(a.tendencia?.historica != null || a.fraseTendencia) && (
         <details className="ma-tendencia">

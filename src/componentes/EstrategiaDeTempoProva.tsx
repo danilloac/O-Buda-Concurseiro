@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { estrategiaDeProva } from '../dominio/estrategiaDeProva'
 import { alterarRegras, regrasDe, type BlocoNota } from '../dominio/notaSimulada'
 import type { Projecao } from '../dominio/projecaoNota'
@@ -18,7 +18,7 @@ export function EstrategiaDeTempoProva({ blocos, projecao }: { blocos: BlocoNota
     const simulados = estado.simulados.filter((s) => s.tempoMin > 0)
     const qSim = simulados.reduce((t, s) => t + s.linhas.reduce((a, l) => a + l.questoes, 0), 0)
     const minSim = simulados.reduce((t, s) => t + s.tempoMin, 0)
-    const segPessoal = qSim >= 20 ? (minSim * 60) / qSim : segundosPorQuestaoReal(estado, hojeISO())
+    const segPessoal = qSim >= 20 ? (minSim * 60) / qSim : segundosPorQuestaoReal(estado, hojeDoApp())
     return estrategiaDeProva({
       duracaoMin: regras.duracaoMin ?? null,
       materias: blocos.flatMap((b) => b.linhas.map((l) => ({ materia: l.materia.nome, questoes: Math.round(l.questoes), acerto: acerto.get(l.materia.id) ?? null }))),

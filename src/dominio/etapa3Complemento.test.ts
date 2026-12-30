@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { dominioDaMateria } from './dominioMateria'
 import { assuntosDoEstado } from './dominioAssunto'
 import { adicionarItemExtra, definirEquivalencia, removerItemExtra, resolvedorDeEquivalencias } from './equivalencia'

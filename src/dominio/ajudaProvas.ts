@@ -27,7 +27,7 @@ export const AJUDA_PROVAS = {
       'Mesma banca em outro cargo ou órgão (a banca pesa mais que os outros dois na semelhança).',
       'Outra banca: ainda ajuda, mas vale pouco.',
     ],
-    pesos: `A semelhança com o seu concurso soma banca 50%, cargo 30% e órgão 20%; mesmo cargo em outra área ou especialidade vale metade do cargo. Nenhuma prova pesa menos que 25% por ser diferente.`,
+    pesos: `A semelhança com o seu concurso usa uma tabela só, a mesma da previsão por matéria: mesma banca, cargo e órgão pesa 1; órgão parecido, 0,8; outra instituição ou ficha incompleta, 0,6; outra banca, 0,3. Cargo incompatível tira a prova da conta.`,
     recencia: `Prova nova pesa mais: o peso cai pela metade a cada ${P.meiaVidaAnos} anos (2 anos de idade pesam ${pct(pesoDeIdade(2))}, 4 anos ${pct(pesoDeIdade(4))}, 6 anos ${pct(pesoDeIdade(6))}).`,
     evitar: [
       'A mesma prova importada duas vezes: a repetida não soma de novo, então só ocupa espaço.',

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import { fmtMin, NOME_FRENTE, tempoNoPeriodo, type Periodo } from '../dominio/evolucao'
 import { GraficoColunas, type Ponto } from './Graficos'
 
@@ -16,7 +16,7 @@ const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 export function TempoPeriodo() {
   const { estado } = useEstado()
   const [periodo, setPeriodo] = useState<Periodo>(30)
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const t = tempoNoPeriodo(estado, hoje, periodo)
   const maxMat = Math.max(1, ...t.porMateria.map((x) => x.minutos))
   const semanas: Ponto[] = t.semanas.map((s) => ({

@@ -22,16 +22,28 @@ export interface CoberturaDaProva {
   foraEscopo: number
   ambiguas: number
   naoListadas: number | null
+  /**
+   * Das questões sem classificação, as que a pessoa já resolveu: “Não está no meu edital”, assuntos ignorados e, se ela aceitou,
+   * as sem nome. Só muda o aviso: classificadas, proporção e a confiança da incidência seguem pela cobertura real.
+   */
+  aceitas: number
+  /** Questões sem classificação que ainda pedem uma decisão (sem classificação − aceitas); null sem o total. O aviso de prova incompleta só vale se for maior que zero. */
+  pendentes: number | null
   /** classificadas ÷ total (0 a 1); null sem o total. */
   proporcao: number | null
 }
 
-export function coberturaDaProva(p: Pick<ProvaAnterior, 'total' | 'anuladas' | 'contagens' | 'semClassificacao'>): CoberturaDaProva {
+export function coberturaDaProva(p: Pick<ProvaAnterior, 'total' | 'anuladas' | 'contagens' | 'semClassificacao'> & Partial<Pick<ProvaAnterior, 'naoMapeadas' | 'semNomeAceito'>>): CoberturaDaProva {
   const classificadas = Math.round(somaDaProva(p))
   const sem = p.semClassificacao ?? { ignoradas: 0, foraEscopo: 0, ambiguas: 0 }
   const total = p.total
   const semClassificacao = total === null ? null : Math.max(0, total - classificadas)
   const conhecidas = sem.ignoradas + sem.foraEscopo + sem.ambiguas
+  const nomeadas = p.naoMapeadas ?? []
+  const nomeadasIgnoradas = nomeadas.filter((r) => r.estado?.tipo === 'ignorada').reduce((t, r) => t + r.questoes, 0)
+  const nomeadasPendentes = nomeadas.filter((r) => !r.estado).reduce((t, r) => t + r.questoes, 0)
+  const semNomeResto = semClassificacao === null ? 0 : Math.max(0, semClassificacao - sem.foraEscopo - sem.ambiguas - nomeadasIgnoradas - nomeadasPendentes)
+  const aceitas = sem.foraEscopo + nomeadasIgnoradas + (p.semNomeAceito ? semNomeResto : 0)
   return {
     total,
     anuladas: p.anuladas,
@@ -41,6 +53,8 @@ export function coberturaDaProva(p: Pick<ProvaAnterior, 'total' | 'anuladas' | '
     foraEscopo: sem.foraEscopo,
     ambiguas: sem.ambiguas,
     naoListadas: semClassificacao === null ? null : Math.max(0, semClassificacao - conhecidas),
+    aceitas: semClassificacao === null ? 0 : Math.min(semClassificacao, aceitas),
+    pendentes: semClassificacao === null ? null : Math.max(0, semClassificacao - aceitas),
     proporcao: total ? Math.min(1, classificadas / total) : null,
   }
 }
@@ -49,6 +63,8 @@ export function coberturaDaProva(p: Pick<ProvaAnterior, 'total' | 'anuladas' | '
 export function textoDaCobertura(c: CoberturaDaProva): string {
   if (c.total === null) return `${c.classificadas} questões classificadas (sem o total da prova não dá para saber quantas ficaram de fora).`
   if (c.semClassificacao === 0) return `${c.classificadas} de ${c.total} questões classificadas.`
+  if (c.pendentes === 0) return `${c.classificadas} de ${c.total} questões classificadas; ${c.aceitas} aceitas sem item. Nada pendente: elas não contam como zero em nenhum assunto.`
+  if (c.aceitas > 0) return `${c.classificadas} de ${c.total} questões classificadas; ${c.pendentes} sem classificação ainda pendentes, além de ${c.aceitas} aceitas sem item. Elas não contam como zero em nenhum assunto.`
   const partes: string[] = []
   if (c.ignoradas) partes.push(`${c.ignoradas} em linhas ignoradas`)
   if (c.foraEscopo) partes.push(`${c.foraEscopo} fora do edital`)
@@ -145,14 +161,15 @@ export interface SituacaoDaClassificacao {
  *  - legado: há anuladas e ninguém disse se estão nas contagens (prova importada antes do campo): nada é assumido;
  *  - completa: o resto.
  */
-export function situacaoDaClassificacao(p: Pick<ProvaAnterior, 'total' | 'anuladas' | 'contagens' | 'semClassificacao' | 'anuladasNasContagens' | 'semDados'>): SituacaoDaClassificacao {
+export function situacaoDaClassificacao(p: Pick<ProvaAnterior, 'total' | 'anuladas' | 'contagens' | 'semClassificacao' | 'anuladasNasContagens' | 'semDados'> & Partial<Pick<ProvaAnterior, 'naoMapeadas' | 'semNomeAceito'>>): SituacaoDaClassificacao {
   if (p.semDados) return { estado: 'legado', motivos: ['Contagens somadas antes de existir a ficha da prova: sem total, sem anuladas, sem convenção.'], reanalisar: false }
   const c = coberturaDaProva(p)
   const motivos: string[] = []
   let estado: EstadoDaClassificacao = 'completa'
-  if (c.semClassificacao && c.semClassificacao > 0) {
+  // Só o que ainda pede decisão deixa a prova incompleta: o que a pessoa aceitou sem item não conta como pendência.
+  if (c.pendentes && c.pendentes > 0) {
     estado = 'incompleta'
-    motivos.push(`${c.semClassificacao} de ${c.total} questões sem classificação (${c.classificadas} classificadas).`)
+    motivos.push(`${c.pendentes} de ${c.total} questões sem classificação (${c.classificadas} classificadas${c.aceitas ? `; mais ${c.aceitas} aceitas sem item` : ''}).`)
   }
   if (p.anuladas > 0 && p.anuladasNasContagens === 'nao') {
     estado = 'incompleta'

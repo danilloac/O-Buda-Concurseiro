@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
 import { useVisaoConcursos } from '../../dados/visaoConcursos'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { assuntosDoEstado, evolucaoDaMatriz, grupoDoAssunto, matrizDeAssuntos, type Assunto } from '../../dominio/dominioAssunto'
 import { mapaDePrioridades, QUADRANTES } from '../../dominio/mapaPrioridades'
 import { acoesDosAssuntos, chaveDoAssunto } from '../../dominio/matrizAcao'
@@ -20,7 +20,7 @@ const TOPO = 5
 export function PrioridadesCentral() {
   const { estado } = useEstado()
   const { estado: lido } = useVisaoConcursos()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const [materiaId, setMateriaId] = useState('')
   const [tendencia, setTendencia] = useState('')
   const [dias, setDias] = useState(30)
@@ -174,6 +174,7 @@ export function PrioridadesCentral() {
                       <span className="discreto">
                         {ac?.minutos != null ? `cerca de ${ac.minutos} min` : 'sem estimativa de tempo'}
                         {a.ganho > 0.0005 ? ` · ${num(a.porHora, 2)} ponto/h` : ''}
+                        {a.indisponivel ? ` · pontos indisponíveis (${a.indisponivel === 'conflito' ? 'quadro em conflito' : 'sem total de questões'})` : ''}
                         {a.provisorio ? ' · provisório' : ''}
                       </span>
                     </button>

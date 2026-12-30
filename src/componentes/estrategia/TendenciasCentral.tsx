@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../../dados/Estado'
 import { useVisaoConcursos } from '../../dados/visaoConcursos'
-import { hojeISO } from '../../dominio/datas'
+import { hojeDoApp } from '../../dados/hoje'
 import { assuntosDoEstado, type Assunto } from '../../dominio/dominioAssunto'
 import { tendenciaDoPlano } from '../../dominio/tendenciaPlano'
 import { EstadoDominio } from '../EstadoDominio'
@@ -19,7 +19,7 @@ const MOSTRAR = 12
 export function TendenciasCentral() {
   const { estado } = useEstado()
   const { estado: lido } = useVisaoConcursos()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const plano = useMemo(() => tendenciaDoPlano(estado, hoje), [estado, hoje])
   const porMateria = useMemo(() => assuntosDoEstado(lido, hoje), [lido, hoje])
   const nomes = useMemo(() => new Map(estado.materias.map((m) => [m.id, m.nome])), [estado.materias])

@@ -1,4 +1,5 @@
 import { diasEntre } from './datas'
+import { comIncidenciaVigente } from './incidencia'
 import { juntarSinais, mediaSegPorQuestao, minutosDeQuestoesPorDia, retencaoDeLinhas, velocidadeDe } from './sinaisDominio'
 import {
   dominioDeContagens,
@@ -84,6 +85,8 @@ export interface Assunto {
   zona: boolean
   /** Recomendação provisória: poucas questões ou incidência desconhecida. */
   provisorio: boolean
+  /** Sem número confiável de questões da matéria na prova: 'conflito' (quadro contradiz o total oficial) ou 'sem-total'. Ganho e retorno por hora ficam indisponíveis. */
+  indisponivel?: 'conflito' | 'sem-total'
   /** Tópicos do Tec ligados a este item e usados na conta. */
   topicosTec: string[]
   /** Outros concursos em foco em que este assunto também cai (ver multiConcurso). Ausente = só neste plano. */
@@ -155,12 +158,14 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   return out
 }
 
-export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
+export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
+  // A incidência por assunto vem da fonte única (as provas, pelo critério e pela data de hoje), não da foto gravada nos itens.
+  const e = comIncidenciaVigente(estadoBruto, hoje)
   const resolver = resolvedorDeEquivalencias(e)
   const meta = e.parametros.metaAcerto
   const naProva = pesosNaProva(e, hoje)
   const linhas = linhasDoGiro(e)
-  const mapa = mapaDoEstado(e)
+  const mapa = mapaDoEstado(e, hoje)
   const tend = tendenciaDoPlano(e, hoje)
   const zona = new Map<string, boolean>()
   for (const m of mapa.materias) for (const t of m.topicos) zona.set(chave(m.nome, t.texto), t.dinheiro)
@@ -258,7 +263,9 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
       const parte = partes[k]
       // Assunto novo do edital (retificação) sem nenhuma prova que o cobrasse: previsão provisória, não "sem incidência".
       const semContagemNova = tend.novos.has(i.n) && !(tend.porItem.get(i.n)?.historica ?? 0)
-      const esperado = peso ? parte * peso.questoes : null
+      // Sem número confiável de questões na matéria (conflito do quadro ou sem total): esperado desconhecido (null), nunca a conta com o número em conflito.
+      const indisponivel = peso?.indisponivel ?? null
+      const esperado = peso && !indisponivel ? parte * peso.questoes : null
       const ganhoCom = (est: number) => (peso && esperado !== null ? esperado * Math.max(0, meta - Math.min(1, Math.max(0, est))) * peso.valorQ : 0)
       const ganho = ganhoCom(dominio.estimado)
       // Custo de reavaliação = as 10 questões inéditas do plano de recuperação (15 se crítico), as mesmas de recuperacao.ts.
@@ -295,6 +302,7 @@ export function assuntosDoPlano(e: EstadoApp, hoje: string): Map<string, Assunto
         fator: criterios?.fator ?? 1,
         criterios,
         zona: zonaDoItem,
+        ...(indisponivel ? { indisponivel } : {}),
         ligacao: { total: base.resolvidas, sugeridas: x?.sugeridas ?? 0, baixa: x?.baixa ?? 0 },
         provisorio: dominio.provisorio || fonte === 'igual' || semContagemNova || ligacaoBaixaPredomina({ ligacao: { total: base.resolvidas, baixa: x?.baixa ?? 0 } }),
         topicosTec: x ? [...x.topicos] : [],

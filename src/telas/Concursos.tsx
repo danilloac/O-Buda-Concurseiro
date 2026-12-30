@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { useVisaoConcursos } from '../dados/visaoConcursos'
 import { IntroTela } from '../componentes/Ajuda'
-import { hojeISO } from '../dominio/datas'
+import { hojeDoApp } from '../dados/hoje'
 import {
   FATOR_PRIORIDADE,
   NOME_PRIORIDADE,
@@ -30,7 +30,7 @@ const MOSTRAR = 10
 export function Concursos() {
   const { cofre, atualizarCofre } = useEstado()
   const visao = useVisaoConcursos()
-  const hoje = hojeISO()
+  const hoje = hojeDoApp()
   const ir = useNavigate()
   const k = cofre.concursos
   const planos = planosSemEspera(cofre)

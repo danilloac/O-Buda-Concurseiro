@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { agendarAutomatico } from './agendadas'
 import { HOJE, comTrt4, comTrt8, plano as planoDeConcursos } from './concursos.test.helpers'
 import { assuntosDoEstado, ehAprendido, rotuloDoAssunto } from './dominioAssunto'
@@ -7,7 +7,6 @@ import { resolvedorDeEquivalencias } from './equivalencia'
 import { pontosPorHora, prioridadesDasMaterias, rotuloDeGanho } from './dominioMateria'
 import { CAPTURA_PROVISORIA, capturaDaIntervencao, capturasObservadas, fraseDoGanhoProvavel, ganhoProvavel, MIN_RESULTADOS } from './ganhoProvavel'
 import { linhasDoGiro } from './giro'
-import { calcularNota } from './notaSimulada'
 import { chaveTec } from './tecPlanilha'
 import { notaDoConcurso } from './quadroConcurso'
 import { fecharRecuperacoes, iniciarRecuperacoesPorRegistro, planosDeRecuperacao } from './recuperacao'
@@ -206,7 +205,7 @@ describe('prova completa em cenários, não em intervalo', () => {
     const e = comTrt4(comTrt8(planoDeConcursos()))
     const todas = ['port', 'mat', 'dir', 'ti']
     const x = { ...e, log: todas.map((m, k) => ({ id: `l${k}`, data: '2026-12-20', materiaId: m, topico: '', resolvidas: 40, acertos: 30, obs: '' })) }
-    const r = calcularNota(x, HOJE)
+    const r = notaDoConcurso(x, 'TRT 4', HOJE).res // (29/12) o total vem do quadro do concurso; o plano sem totais não inventa questões pelos itens
     expect(r.cobertura).toBeGreaterThan(0.99)
     expect(r.notaTeto!).toBeCloseTo(r.nota!, 6)
     expect(r.notaPior!).toBeCloseTo(r.nota!, 6)

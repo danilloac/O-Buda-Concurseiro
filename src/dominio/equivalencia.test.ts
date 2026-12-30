@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { aplicarRespostaIA, definirEquivalencia, promptEquivalencias, resolvedorDeEquivalencias, topicosDoTec } from './equivalencia'
 import type { EstadoApp, ItemEdital } from './tipos'
 

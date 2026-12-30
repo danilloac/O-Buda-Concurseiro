@@ -1,6 +1,6 @@
 // Fixtures compartilhadas dos testes de aceite do gestor autônomo (copiadas de auditoriaRegressao2.test.ts, que continua com as suas).
 import { expect } from 'vitest'
-import { estadoInicial } from '../dados/inicial'
+import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import {
   incorporarProva,
   previaDaProva,
@@ -18,7 +18,6 @@ import { ritmoDasMaterias } from './ritmoMaterias'
 import { mapaDoEstado } from './mapaPontos'
 import { criterioEfetivo } from './tendencia'
 import type { EstadoApp, ItemEdital } from './tipos'
-
 export const HOJE = '2026-12-28'
 
 export function planoSimples(nItens = 70): EstadoApp {
@@ -72,7 +71,7 @@ export function planoDeTendencia(): { e: EstadoApp; id: string; nome: string } {
     log: [log(m.id, 'Alfa', 20, 10), log(m.id, 'Beta', 20, 10), log(m.id, 'Gama', 60, 58), log(m.id, 'Delta', 60, 58)],
   }
   const e: EstadoApp = { ...base, equivalencias: Object.fromEntries(['alfa', 'beta', 'gama', 'delta'].map((t, k) => [`${m.id}|${t}`, { n: k + 1, item: t, origem: 'manual' as const }])) }
-  return { e: aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio), id: m.id, nome: m.nome }
+  return { e: aplicarCriterioDasProvas(e, criterioEfetivo(undefined, e.provasAnteriores!, '', HOJE).criterio, HOJE), id: m.id, nome: m.nome }
 }
 
 /** A mesma cadeia que a tela Hoje percorre: prioridades → plano do dia → fila → motivos do item → assunto sugerido. */
@@ -88,7 +87,7 @@ export function hoje(e: EstadoApp, id: string) {
   const d = assuntos.get(id)!
   const parte = linhas.find((l) => l.materia.id === id)!.materia.temCauda ? 'nucleo' : undefined
   const por = (n: number) => d.assuntos.find((a) => a.n === n)!
-  const mapa = (texto: string) => mapaDoEstado(e).materias.flatMap((m) => m.topicos).find((t) => t.texto === texto)?.esperado ?? 0
+  const mapa = (texto: string) => mapaDoEstado(e, HOJE).materias.flatMap((m) => m.topicos).find((t) => t.texto === texto)?.esperado ?? 0
   const esperado = (n: number) => por(n).incidencia.esperado ?? 0
   expect(item).toBeTruthy() // a matéria está mesmo na fila de hoje: o teste não é vazio
   return { item, motivos, sugerido: assuntoSugerido(d, parte)?.n, alfa: por(1), beta: por(2), esperadoA: esperado(1), esperadoB: esperado(2), mapaA: mapa('Alfa'), mapaB: mapa('Beta') }

@@ -1,4 +1,3 @@
-import { hojeISO } from './datas'
 import { pesosDasMaterias, retaFinalDe } from './retaFinal'
 import type { BaseHistorica, EstadoApp, FaixaMeta, GiroAtual, GiroFechado, MarcacaoMateria, Materia, NivelMateria, Parametros, TopicoRevisao } from './tipos'
 
@@ -490,7 +489,7 @@ export function planoDoDia(
   linhas = linhasDoGiro(estado),
   ineditasFeitasHoje = 0,
   feitoHoje: { erros: number; revisao: number; porMateria?: Record<string, number> } = { erros: 0, revisao: 0 },
-  hojeDia = hojeISO(),
+  hojeDia: string,
   /** Pontos de nota por hora de cada matéria (ver dominioMateria.ts). Com isto, ela decide quem entra e a ordem do dia. */
   pontosPorHora?: Map<string, number>,
 ): PlanoDoDia {
@@ -542,7 +541,7 @@ export function planoDoDia(
   // Quem já teve registro hoje segue na lista só até fechar a passada de hoje (a meta da fase);
   // as vagas que sobram vão para as matérias mais longe da meta.
   const continuam = abertas.filter((l) => jaHoje.has(l.materia.id) && (l.metas[meta0] > l.minutos || faltaRamos(l) > 0) && hoje[l.materia.id] < MAX_PASSADA_MIN)
-  const pesos = reta ? pesosDasMaterias(estado) : null
+  const pesos = reta ? pesosDasMaterias(estado, hojeDia) : null
   const novas = abertas
     .filter((l) => !jaHoje.has(l.materia.id))
     .map((l, i) => ({ l, i, longe: Math.max(0, l.metas[meta0] - l.minutos), peso: pesos?.get(l.materia.id) }))
