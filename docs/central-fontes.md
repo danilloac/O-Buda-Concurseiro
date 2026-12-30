@@ -24,5 +24,12 @@ A aba `coletar` fica montada (escondida) para o texto colado não se perder ao o
 - Progresso do roteiro é operacional (tarefas resolvidas), rotulado como tal. Não há percentual de qualidade.
 - Sem ação: mostra o motivo, sem dizer "tudo certo".
 
+## Etapa 2: tarefas de coleta (PR seguinte)
+- Nova aba `tarefas`: o roteiro guardado em Planejar coleta vira lista de trabalho (`dominio/fontes/tarefas.ts`), derivada do plano e do inventário real; nada é gravado além das etapas que já existiam em `fontes.coleta.etapas` (sem campo novo, sem migração).
+- Andamento: A verificar, A coletar, Em andamento, Importado, Dispensado. Fonte já presente na biblioteca aparece como Importado e não pode ser desfeita à mão. Marcar "importado" sem a fonte na biblioteca gera aviso.
+- Cada tarefa mostra por quê, próximo passo e atalhos (abrir fonte, importar prova, colar árvores, copiar receita). Concluir tarefa não torna a fonte elegível nem ativa.
+- A aba antes chamada "Coletar e importar" passou a se chamar "Importar".
+- Planejar coleta mostra a origem de cada campo do alvo (do cadastro, informado por você, desconhecido).
+
 ## Próximas etapas (não feitas ainda)
-Planejamento em passos com pré-preenchimento e origem de cada campo; tarefas de coleta com estados; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.
+Planejamento em quatro passos; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.

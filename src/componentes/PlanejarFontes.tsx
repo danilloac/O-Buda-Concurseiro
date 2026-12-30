@@ -32,6 +32,7 @@ export function PlanejarFontes() {
   const [msg, setMsg] = useState('')
   const gravar = (c: PlanoDeColetaSalvo | undefined) => atualizar((e) => ({ ...e, fontes: { ...(e.fontes ?? fontesVazias()), coleta: c } }))
   const montar = (et: Record<string, EtapaDaColeta>): PlanoDeColetaSalvo => ({ versao: 'buda-plano-fontes-v1', salvoEm: hoje, alvo, opcoes: op, resposta, etapas: et })
+  const sugerido = useMemo(() => alvoSugerido(estado, hoje), [estado, hoje])
   const { estado: copiado, copiar } = useCopiar()
   const { estado: copiadoReceita, copiar: copiarReceita } = useCopiar()
 
@@ -62,6 +63,15 @@ export function PlanejarFontes() {
         <label>Cargo<input value={alvo.cargo} onChange={(e) => campo('cargo', e.target.value)} /></label>
         <label>Área/especialidade de interesse<input value={alvo.area} onChange={(e) => campo('area', e.target.value)} /></label>
       </div>
+      <p className="discreto" aria-label="Origem dos campos do alvo">
+        {(['concurso', 'orgao', 'banca', 'cargo', 'area'] as const).map((k) => {
+          const v = String(alvo[k] ?? '').trim()
+          const sug = String(sugerido[k] ?? '').trim()
+          const rot = { concurso: 'Concurso', orgao: 'Órgão', banca: 'Banca', cargo: 'Cargo', area: 'Área' }[k]
+          return `${rot}: ${!v ? 'desconhecido' : v === sug ? 'do cadastro' : 'informado por você'}`
+        }).join(' · ')}
+        . Nada é inventado: o que está desconhecido continua assim até você informar.
+      </p>
       {!alvo.banca && <p className="aviso">Sem a banca, a tendência da banca (U3) não pode ser concluída. Confira no edital.</p>}
 
       <div className="grade-campos">
@@ -143,6 +153,7 @@ export function PlanejarFontes() {
           {resultado.plano.observacoes.map((o) => <p key={o} className="discreto">{o}</p>)}
 
           <h4>Lista de coleta</h4>
+          <p className="discreto">Depois de guardar o plano, acompanhe e retome estas tarefas na aba Tarefas de coleta.</p>
           {itens.length === 0 && <p className="discreto">A IA não trouxe itens aproveitáveis.</p>}
           <ul className="lista-coleta">
             {itens.map((i) => {
@@ -170,7 +181,7 @@ export function PlanejarFontes() {
           </ul>
           {copiadoReceita === 'copiado' && <p className="aviso-ok" aria-live="polite">Receita copiada.</p>}
           <p className="discreto">
-            Depois de baixar as provas ou criar os filtros: importe as provas em “Importar provas” ou cole o par de árvores (Matéria e assunto e Concurso e provas, do mesmo filtro e ano) na Central de Fontes (aba Coletar e importar). Depois, rode o planejamento de novo: o app marca o que já tem e sugere só o que falta.
+            Depois de baixar as provas ou criar os filtros: importe as provas em “Importar provas” ou cole o par de árvores (Matéria e assunto e Concurso e provas, do mesmo filtro e ano) na Central de Fontes (aba Importar). Depois, rode o planejamento de novo: o app marca o que já tem e sugere só o que falta.
           </p>
         </>
       )}

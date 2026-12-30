@@ -11,6 +11,7 @@ import { PendenciasDasFontes, LoteEPlanejamento, AnaliseDasFontes } from './Font
 import { FontesPareadas } from './FontesPareadas'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { VisaoGeralFontes } from '../componentes/VisaoGeralFontes'
+import { TarefasDeColeta } from '../componentes/TarefasDeColeta'
 import { ABAS_FONTES, abaDeParametro, type AbaFontes } from '../dominio/fontes/visaoGeral'
 import { UniversosEstatisticos } from '../componentes/UniversosEstatisticos'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
@@ -155,6 +156,8 @@ export function FontesEstatisticas() {
       {aba === 'visao' && <VisaoGeralFontes ir={ir} />}
 
       {aba === 'planejar' && <PlanejarFontes />}
+
+      {aba === 'tarefas' && <TarefasDeColeta ir={ir} />}
 
       {/* Esta aba fica montada (só escondida) para o texto colado e os rascunhos dos lotes não se perderem ao olhar outra aba. */}
       <div hidden={aba !== 'coletar'}>

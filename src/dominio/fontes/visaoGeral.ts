@@ -1,7 +1,8 @@
 // Visão geral da Central de Fontes: só LÊ o estado e resume o que existe, o que falta e o próximo passo.
 // Não calcula incidência nem composição (isso é dos motores existentes) e não grava nada. Nenhum percentual global de qualidade.
 import { provasParaDpq } from '../dpqProvas'
-import { alvoSugerido, consolidarColeta, etapaInicial, inventarioDoEstado, opcoesPadrao, resumoPorUniverso, validarResposta, type Universo } from '../planejarFontes'
+import { alvoSugerido, type Universo } from '../planejarFontes'
+import { tarefasDeColeta } from './tarefas'
 import type { EstadoApp } from '../tipos'
 import { pendenciasDasFontes } from './pendencias'
 import { lotesAtivos } from './pareamento'
@@ -9,11 +10,12 @@ import { instantaneosEfetivos } from './serie'
 import { configPadrao, elegibilidadeDosUniversos } from './universos'
 import type { EstadoFontes } from './tipos'
 
-export type AbaFontes = 'visao' | 'planejar' | 'coletar' | 'biblioteca' | 'qualidade' | 'previsao'
+export type AbaFontes = 'visao' | 'planejar' | 'tarefas' | 'coletar' | 'biblioteca' | 'qualidade' | 'previsao'
 export const ABAS_FONTES: { id: AbaFontes; nome: string }[] = [
   { id: 'visao', nome: 'Visão geral' },
   { id: 'planejar', nome: 'Planejar coleta' },
-  { id: 'coletar', nome: 'Coletar e importar' },
+  { id: 'tarefas', nome: 'Tarefas de coleta' },
+  { id: 'coletar', nome: 'Importar' },
   { id: 'biblioteca', nome: 'Biblioteca' },
   { id: 'qualidade', nome: 'Qualidade' },
   { id: 'previsao', nome: 'Previsão e ativação' },
@@ -73,20 +75,12 @@ export function visaoGeralFontes(e: EstadoApp, hoje: string, variosConcursos = f
   const ele = elegibilidadeDosUniversos(e, f, cfg ?? configPadrao(hoje), hoje)
   const semBanca = !alvo0.banca
 
-  // Plano de coleta salvo: quantas tarefas ainda faltam (derivado do inventário real; nada é guardado aqui).
+  // Plano de coleta salvo: tarefas que ainda faltam (derivado do inventário real; nada é guardado aqui).
   let coleta: VisaoGeral['coleta'] = null
-  if (f.coleta?.resposta) {
-    try {
-      const r = validarResposta(f.coleta.resposta, f.coleta.alvo)
-      if (r.plano) {
-        const itens = consolidarColeta(r.plano, inventarioDoEstado(e, f.coleta.alvo, f.coleta.opcoes ?? opcoesPadrao()))
-        const res = resumoPorUniverso(itens, f.coleta.etapas ?? {})
-        const faltam = itens.filter((i) => { const et = (f.coleta!.etapas ?? {})[i.chave] ?? etapaInicial(i); return et !== 'importado' && et !== 'descartado' }).length
-        void res
-        coleta = { itens: itens.length, faltam }
-      }
-    } catch { coleta = null }
-  }
+  try {
+    const t = tarefasDeColeta(e, hoje)
+    if (t && !t.erro) coleta = { itens: t.tarefas.length, faltam: t.faltam }
+  } catch { coleta = null }
 
   const u1Fonte = composicao === 'provas' ? plural(provas, 'prova importada', 'provas importadas') : composicao === 'arvores' ? `árvores do Tec (${plural(lotes.length, 'lote', 'lotes')})` : composicao === 'automatico' ? `automático: ${plural(provas, 'prova', 'provas')} e ${plural(lotes.length, 'lote', 'lotes')}` : 'comparando provas e árvores (as contas seguem pelas provas)'
   const quantidadeOficial = e.materias.some((m) => m.questoesOrigem === 'edital')
@@ -117,7 +111,7 @@ export function visaoGeralFontes(e: EstadoApp, hoje: string, variosConcursos = f
 
   const acoes: AcaoFontes[] = []
   if (semBanca) acoes.push({ texto: 'Informar a banca do seu concurso (sem ela a tendência da banca não pode ser concluída)', aba: 'planejar' })
-  if (coleta && coleta.faltam > 0) acoes.push({ texto: `Continuar a coleta: ${plural(coleta.faltam, 'tarefa falta', 'tarefas faltam')} de ${coleta.itens}`, aba: 'planejar' })
+  if (coleta && coleta.faltam > 0) acoes.push({ texto: `Continuar a coleta: ${plural(coleta.faltam, 'tarefa falta', 'tarefas faltam')} de ${coleta.itens}`, aba: 'tarefas' })
   else if (!coleta && provas === 0 && f.series.length === 0) acoes.push({ texto: 'Planejar a coleta: descobrir quais provas e filtros do Tec valem a pena', aba: 'planejar' })
   if (lotesIncompletos > 0) acoes.push({ texto: `Completar ${plural(lotesIncompletos, 'lote do Tec', 'lotes do Tec')} (falta a outra árvore ou a confirmação)`, aba: 'coletar', ancora: 'lote-pareado' })
   if (pend.lista.length > 0) acoes.push({ texto: `Ligar ${plural(pend.lista.length, 'assunto', 'assuntos')} ao edital`, aba: 'qualidade', ancora: 'pendencias-fontes' })
