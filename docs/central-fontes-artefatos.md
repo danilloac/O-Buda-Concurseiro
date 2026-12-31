@@ -30,7 +30,7 @@ Rota única `/fontes` (preservada). Abas por `?aba=`; o botão voltar do navegad
 | Eixos de qualidade e próximo pedido | Qualidade | `suficiencia.ts` (limiares intocados; só rótulos) |
 | Universos U2/U3, modelos, backtest, ligar/desligar/desfazer | Previsão | `universos.ts`, `backtestUniversos.ts` intocados |
 
-Nenhuma fórmula, limiar, parser ou ordenação foi alterado: o diff do redesign não toca `src/dominio/*.ts` de cálculo, só adiciona módulos que leem o estado.
+Nenhuma fórmula nem limiar de cálculo estatístico foi alterado (confirmado pelos hashes do backup real, 596bf8e × bbc0517, com os universos desligados). Correção deste texto (auditoria F18): o diff do redesign TOCA arquivos de `src/dominio/` fora de `fontes/`: `planejarFontes.ts`, `iaExterna.ts`, `filaDeDados.ts`, `qualidadeDados.ts`, `saude.ts`, `planos.ts`, `central.ts`, `tipos.ts` (planejamento, leitura da resposta da IA, textos e filas; nenhum deles é fórmula de incidência/DPQ/nota). A correção pós-auditoria também toca `src/dados/migracao.ts` (saneamento de referências e descarte de fotos vencidas) e `serie.ts`/`importacaoUnica.ts` (duplicidade e separação das árvores, que mudam QUAIS fontes entram, não como se calcula).
 
 ## 3. Contratos de dados e adaptadores
 Módulos novos, todos puros (sem React) em `src/dominio/fontes/`:

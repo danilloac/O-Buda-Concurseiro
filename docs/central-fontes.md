@@ -49,3 +49,14 @@ A aba `coletar` fica montada (escondida) para o texto colado não se perder ao o
 
 ## Próximas etapas (não feitas ainda)
 Planejamento em quatro passos; importação única com recibo; biblioteca unificada com filtros; qualidade com ação direta por pendência; prévia do candidato antes de ativar.
+
+## Correções pós-auditoria (30/12/2026)
+
+- **Duplicidade (F1):** a mesma evidência conta uma vez. `instantaneosEfetivos` descarta como *duplicata comprovada* o mesmo período com o mesmo conteúdo nó a nó (em qualquer série) e como *possível sobreposição* o mesmo filtro com períodos que se cruzam. O registro descartado fica guardado; o motivo aparece na Biblioteca, na Previsão e na prévia da importação.
+- **Separação das árvores (F2):** `separar.ts` decide pelo conteúdo, não pelo rótulo. Se o rótulo contradiz o conteúdo, o bloco não é gravado e pede confirmação (N nunca vira 2N).
+- **Refazer (F8):** consequências antes, vínculos preservados (opcional), referências a séries inexistentes saneadas, fotos de desfazer vencidas descartadas na migração.
+- **Anos repetidos (F14):** idêntico = duplicata; divergente exige escolha (descartar este, trocar o outro, série distinta).
+- **Alvo único (F7):** `alvoUnico.ts` (`resolverAlvo`) é o único lugar que decide órgão, cargo, área e banca. Precedência: confirmado por concurso, critério de provas, informado na Central, derivado do cadastro/provas; sugestão nunca vira valor sozinha.
+- **Contexto (F9):** `fontes.contextoColeta` e `fontes.alvoPorConcurso`. Só orienta coleta, importação e telas; **a previsão continua calculada por plano** (limitação documentada).
+- **UX (F3, F4, F5, F6):** importar direto da colagem com destino sugerido; Qualidade por matéria com paginação e lote das sugestões do app; Biblioteca com ações por registro; parâmetros avançados recolhidos.
+- **Desempenho (F17):** a rota `/fontes` é carregada sob demanda (bundle principal 1.695,67 → 1.615,20 kB; 511,39 → 488,29 kB gzip).

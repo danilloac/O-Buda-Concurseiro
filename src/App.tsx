@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { gravarRolagem, lerRolagem } from './componentes/lembrarDaTela'
 import { acompanharReservaFlutuante } from './componentes/reservaFlutuante'
@@ -27,7 +27,7 @@ import { Materias } from './telas/Materias'
 import { Planos } from './telas/Planos'
 import { Concursos } from './telas/Concursos'
 import { TecPlanilha } from './telas/TecPlanilha'
-import { FontesEstatisticas } from './telas/FontesEstatisticas'
+const FontesEstatisticas = lazy(() => import('./telas/FontesEstatisticas').then((m) => ({ default: m.FontesEstatisticas })))
 import { Equivalencias } from './telas/Equivalencias'
 import { PerfilAprendizagem } from './telas/PerfilAprendizagem'
 import { EficaciaDosMetodos } from './telas/EficaciaDosMetodos'
@@ -336,7 +336,7 @@ function Casca() {
         <AvisoCopia />
         <Routes>
           {ROTAS.map((r) => (
-            <Route key={r} path={r} element={ELEMENTOS[r]} />
+            <Route key={r} path={r} element={<Suspense fallback={<p className="discreto" role="status">Carregando…</p>}>{ELEMENTOS[r]}</Suspense>} />
           ))}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

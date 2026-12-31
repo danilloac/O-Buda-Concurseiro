@@ -1,16 +1,20 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { FILTROS_BIBLIOTECA, bibliotecaDeFontes, filtrarBiblioteca, type FiltroBiblioteca } from '../dominio/fontes/biblioteca'
+import { ativar, desativar, excluirInstantaneo } from '../dominio/fontes/serie'
 import { useLembrado } from './lembrarDaTela'
 
 const ROTULO_TIPO = { prova: 'Prova', arvore: 'Árvore', lote: 'Lote' } as const
 const validoFiltro = (v: unknown): v is FiltroBiblioteca => FILTROS_BIBLIOTECA.some((f) => f.id === v)
 
-/** Inventário único das fontes já guardadas. Só leitura: editar, ativar e excluir continuam nas seções abaixo e na Central de Inteligência. */
+/** Lista única das fontes guardadas. Cada registro tem as suas ações (usar, desativar, ver origem, excluir), situação, alertas e vínculos. */
 export function BibliotecaDeFontes() {
-  const { estado } = useEstado()
+  const { estado, atualizar } = useEstado()
+  const [excluindo, setExcluindo] = useState('')
+  const [texto, setTexto] = useState('')
+  const fontes = (f: (x: NonNullable<typeof estado.fontes>) => NonNullable<typeof estado.fontes>) => atualizar((e) => (e.fontes ? { ...e, fontes: f(e.fontes) } : e))
   const hoje = hojeDoApp()
   const [filtro, setFiltro] = useLembrado<FiltroBiblioteca>('fontes:biblioteca:filtro', 'todas', validoFiltro)
   const [busca, setBusca] = useLembrado<string>('fontes:biblioteca:busca', '')
@@ -45,7 +49,24 @@ export function BibliotecaDeFontes() {
               {l.situacao}
               {l.incompleta && l.tipo !== 'prova' ? ' · incompleta' : ''}
             </p>
-            {l.tipo === 'prova' && <Link className="botao secundario pequeno" to="/central?aba=provas">Ver e editar a prova</Link>}
+            {l.alertas.map((a, k) => <small key={k} className="aviso">{a}</small>)}
+            <div className="acoes-form">
+              {l.tipo === 'prova' && <Link className="botao secundario pequeno" to="/central?aba=provas">Ver e editar a prova</Link>}
+              {l.tipo === 'arvore' && (() => {
+                const inst = estado.fontes?.instantaneos.find((i) => i.id === l.origemId)
+                if (!inst) return null
+                return (<>
+                  {(!inst.ativo || l.conflito) && <button type="button" className="botao secundario pequeno" onClick={() => fontes((f) => ativar(f, inst.id))}>Usar este</button>}
+                  {inst.ativo && <button type="button" className="botao secundario pequeno" onClick={() => fontes((f) => desativar(f, inst.id))}>Desativar</button>}
+                  <button type="button" className="botao secundario pequeno" onClick={() => setTexto(texto === inst.id ? '' : inst.id)}>{texto === inst.id ? 'Esconder origem' : 'Ver texto de origem'}</button>
+                  {excluindo === inst.id ? (<>
+                    <button type="button" className="botao perigo pequeno" onClick={() => { fontes((f) => excluirInstantaneo(f, inst.id)); setExcluindo('') }}>Confirmar exclusão</button>
+                    <button type="button" className="botao secundario pequeno" onClick={() => setExcluindo('')}>Cancelar</button>
+                  </>) : <button type="button" className="botao secundario pequeno" onClick={() => setExcluindo(inst.id)}>Excluir</button>}
+                  {texto === inst.id && <pre className="discreto" style={{ maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap', width: '100%' }}>{inst.textoOrigem}</pre>}
+                </>)
+              })()}
+            </div>
           </li>
         ))}
       </ul>

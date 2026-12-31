@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ClipboardEvent } from 'react'
+import { ROTULO_ANULADAS } from '../dominio/fontes/biblioteca'
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { resolverAlvo } from '../dominio/fontes/alvoUnico'
 import { IntroTela } from '../componentes/Ajuda'
-import { classificar, classificarInstantaneo, marcarMateriasSemCorrespondenciaComoFora } from '../dominio/fontes/escopo'
+import { classificar, marcarMateriasSemCorrespondenciaComoFora } from '../dominio/fontes/escopo'
 import { incidenciaDasFontes } from '../dominio/fontes/incidencia'
 import { lerArvore } from '../dominio/fontes/leitor'
 import { conferir } from '../dominio/fontes/reconciliar'
@@ -19,8 +20,8 @@ import { ImportarFonteUnica } from '../componentes/ImportarFonteUnica'
 import { ABAS_FONTES, abaDeParametro, type AbaFontes } from '../dominio/fontes/visaoGeral'
 import { UniversosEstatisticos } from '../componentes/UniversosEstatisticos'
 import { pareceDesempenhoPessoal } from '../dominio/fontes/avisos'
-import { ativar, desativar, duplicarSerie, excluirInstantaneo, filtrosVazios, fontesVazias, importar, instantaneosEfetivos, novaSerie } from '../dominio/fontes/serie'
-import type { AnuladasPolitica, EstadoFontes, Instantaneo, SerieEstatistica } from '../dominio/fontes/tipos'
+import { duplicarSerie, filtrosVazios, fontesVazias, importar, novaSerie } from '../dominio/fontes/serie'
+import type { AnuladasPolitica, EstadoFontes, SerieEstatistica } from '../dominio/fontes/tipos'
 
 const MODOS = [
   ['provas', 'Provas individuais', 'Usa as provas importadas, como sempre foi.'],
@@ -40,6 +41,8 @@ export function FontesEstatisticas() {
   const gravar = (f: EstadoFontes) => atualizar((e) => ({ ...e, fontes: f }))
   const [params, setParams] = useSearchParams()
   const aba = abaDeParametro(params.get('aba'))
+  const jaViuColetar = useRef(false)
+  if (aba === 'coletar') jaViuColetar.current = true
   const [ancora, setAncora] = useState('')
   const ir = (id: AbaFontes, ancoraId = '') => {
     setAncora(ancoraId)
@@ -63,8 +66,6 @@ export function FontesEstatisticas() {
   const [total, setTotal] = useState('')
   const [anuladas, setAnuladas] = useState<AnuladasPolitica>('incluidas')
   const [msg, setMsg] = useState('')
-  const [confirmaExcluir, setConfirmaExcluir] = useState('')
-  const [verTexto, setVerTexto] = useState('')
 
   const arvore = useMemo(() => (texto.trim() || html ? lerArvore(texto, { html }) : null), [texto, html])
   const conf = useMemo(() => (arvore ? conferir(arvore) : null), [arvore])
@@ -109,7 +110,6 @@ export function FontesEstatisticas() {
   }
   const modo = fontes.efetiva?.modo ?? 'provas'
   const instDaSerie = (s: SerieEstatistica) => fontes.instantaneos.filter((i) => i.serieId === s.id).sort((a, b) => (a.periodoInicio < b.periodoInicio ? 1 : -1))
-  const efetivos = useMemo(() => new Set(instantaneosEfetivos(fontes, hoje).usados.map((i) => i.id)), [fontes, hoje])
 
   const cabecalho = (
     <header className="topo">
@@ -165,8 +165,8 @@ export function FontesEstatisticas() {
 
       {aba === 'tarefas' && <TarefasDeColeta ir={ir} />}
 
-      {/* Esta aba fica montada (só escondida) para o texto colado e os rascunhos dos lotes não se perderem ao olhar outra aba. */}
-      <div hidden={aba !== 'coletar'}>
+      {/* Monta só na primeira visita; depois fica escondida para o texto colado e os rascunhos não se perderem ao olhar outra aba. */}
+      {(aba === 'coletar' || jaViuColetar.current) && <div hidden={aba !== 'coletar'}>
         <ImportarFonteUnica fontes={fontes} gravar={gravar} hoje={hoje} serie={null} alvo={alvoImportacao} ir={ir} />
         <h2 className="sobre">Importações avançadas</h2>
         {destino}
@@ -282,18 +282,18 @@ export function FontesEstatisticas() {
         <p className="discreto">
           Para importar provas individuais, use <Link to="/importar">Importar edital e provas</Link>.
         </p>
-      </div>
+      </div>}
 
       {aba === 'biblioteca' && (
         <>
           <BibliotecaDeFontes />
       <section className="cartao formulario">
-        <h2>Séries</h2>
+        <h2>Séries (filtros do Tec)</h2>
         {fontes.series.length === 0 && <p className="vazio">Nenhuma série ainda. Crie uma para o filtro que você usa no Tec.</p>}
         {fontes.series.map((s) => (
           <div key={s.id} className="fonte-serie">
             <div className="eq-topo">
-              <b>{s.rotulo}</b> <small className="discreto">anuladas: {ANULADAS[s.filtros.anuladas]}</small>
+              <b>{s.rotulo}</b> <small className="discreto">{ROTULO_ANULADAS[s.filtros.anuladas]}</small>
               <button type="button" className="botao secundario" onClick={() => setSerieId(s.id)} aria-pressed={serieId === s.id}>
                 {serieId === s.id ? 'Selecionada' : 'Selecionar'}
               </button>
@@ -301,11 +301,7 @@ export function FontesEstatisticas() {
                 Copiar configuração
               </button>
             </div>
-            <ul className="eq-lista">
-              {instDaSerie(s).map((i) => (
-                <InstantaneoLinha key={i.id} i={i} vale={efetivos.has(i.id)} estado={estado} fontes={fontes} gravar={gravar} confirmaExcluir={confirmaExcluir} setConfirmaExcluir={setConfirmaExcluir} verTexto={verTexto} setVerTexto={setVerTexto} />
-              ))}
-            </ul>
+            <p className="discreto">{instDaSerie(s).length} período(s) guardado(s). As ações de cada um (usar, desativar, ver origem, excluir) estão na lista acima, com a situação e os alertas.</p>
           </div>
         ))}
         <div className="acoes-form">
@@ -355,62 +351,5 @@ export function FontesEstatisticas() {
         </>
       )}
     </>
-  )
-}
-
-function InstantaneoLinha({ i, vale, estado, fontes, gravar, confirmaExcluir, setConfirmaExcluir, verTexto, setVerTexto }: { i: Instantaneo; vale: boolean; estado: ReturnType<typeof useEstado>['estado']; fontes: EstadoFontes; gravar: (f: EstadoFontes) => void; confirmaExcluir: string; setConfirmaExcluir: (s: string) => void; verTexto: string; setVerTexto: (s: string) => void }) {
-  const c = useMemo(() => classificarInstantaneo(estado, fontes, i), [estado, fontes, i])
-  return (
-    <li>
-      <div className="eq-topo">
-        <span>
-          <b>
-            {i.periodoInicio} a {i.periodoFim}
-          </b>{' '}
-          <small className="discreto">
-            {i.totalReconstruido} questões (soma das matérias{i.totalDeclarado !== null ? `; declarado ${i.totalDeclarado}` : ', inferida'}) · capturada em {i.capturadoEm}
-            {i.parcial ? ' · período parcial' : ''} · {i.substituidoPor ? 'substituída por versão mais nova' : vale ? 'vale nas contas' : i.ativo ? 'ativa, fora das contas' : 'desativada'}
-          </small>
-        </span>
-      </div>
-      <small className="discreto">
-        Ligadas {c.totais.mapeado} · fora {c.totais.fora} · pendentes {c.totais.pendente} · sem classificação {c.totais.semClassificacao} · agrupadas {c.totais.agrupado}
-      </small>
-      {i.avisos.slice(0, 3).map((a, k) => (
-        <small key={k} className="aviso">
-          {a}
-        </small>
-      ))}
-      <div className="acoes-form">
-        {(!i.ativo || i.substituidoPor) && (
-          <button type="button" className="botao secundario" onClick={() => gravar(ativar(fontes, i.id))}>
-            Usar este
-          </button>
-        )}
-        {i.ativo && !i.substituidoPor && (
-          <button type="button" className="botao secundario" onClick={() => gravar(desativar(fontes, i.id))}>
-            Desativar
-          </button>
-        )}
-        <button type="button" className="botao secundario" onClick={() => setVerTexto(verTexto === i.id ? '' : i.id)}>
-          {verTexto === i.id ? 'Esconder texto de origem' : 'Ver texto de origem'}
-        </button>
-        {confirmaExcluir === i.id ? (
-          <>
-            <button type="button" className="botao perigo" onClick={() => (gravar(excluirInstantaneo(fontes, i.id)), setConfirmaExcluir(''))}>
-              Confirmar exclusão
-            </button>
-            <button type="button" className="botao secundario" onClick={() => setConfirmaExcluir('')}>
-              Cancelar
-            </button>
-          </>
-        ) : (
-          <button type="button" className="botao secundario" onClick={() => setConfirmaExcluir(i.id)}>
-            Excluir
-          </button>
-        )}
-      </div>
-      {verTexto === i.id && <pre className="discreto" style={{ maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{i.textoOrigem}</pre>}
-    </li>
   )
 }

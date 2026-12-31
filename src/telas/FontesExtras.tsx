@@ -1,3 +1,4 @@
+import { ListaDePendencias } from '../componentes/ListaDePendencias'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { compararFontes, composicaoDasArvores, validarArvores } from '../dominio/fontes/comparar'
@@ -41,40 +42,7 @@ export function PendenciasDasFontes({ estado, fontes, gravar, hoje }: Base) {
       <p className="discreto">
         {lista.length} assunto(s), {questoes} questões. Pendente não é “fora do edital”: continua guardado e fora da estratégia até você decidir.
       </p>
-      <ul className="eq-lista">
-        {lista.slice(0, 40).map((p) => (
-          <li key={p.noId}>
-            <b>{p.nome}</b> <small className="discreto">{p.caminho.slice(0, -1).join(' › ')} · {p.contagem} q</small>
-            <div className="acoes-form">
-              {p.sugestao && (
-                <button type="button" className="botao secundario" onClick={() => aplicar(decidirNos(fontes, [p.noId], { destino: 'item', n: p.sugestao!.n, item: p.sugestao!.item }))}>
-                  Ligar a “{p.sugestao.item.slice(0, 50)}”
-                </button>
-              )}
-              <select
-                aria-label={`Ligar ${p.nome} a um item`}
-                value=""
-                onChange={(ev) => {
-                  const it = estado.editalItens.find((i) => String(i.n) === ev.target.value)
-                  if (it) aplicar(decidirNos(fontes, [p.noId], { destino: 'item', n: it.n, item: it.item }))
-                }}
-              >
-                <option value="">Ligar a um item…</option>
-                {estado.editalItens
-                  .filter((i) => !p.materiaPlanoId || i.materiaId === p.materiaPlanoId)
-                  .map((i) => (
-                    <option key={i.n} value={i.n}>
-                      {i.item.slice(0, 70)}
-                    </option>
-                  ))}
-              </select>
-              <button type="button" className="botao secundario" onClick={() => aplicar(decidirNos(fontes, [p.noId], { destino: 'fora' }))}>
-                Fora do edital
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <ListaDePendencias estado={estado} fontes={fontes} lista={lista} aplicar={aplicar} />
       {antes && (
         <button type="button" className="botao secundario" onClick={() => (gravar(antes), setAntes(null))}>
           Desfazer a última decisão

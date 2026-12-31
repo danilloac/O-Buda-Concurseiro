@@ -24,7 +24,14 @@ export interface LinhaDaBiblioteca {
   ativa: boolean
   incompleta: boolean
   conflito: boolean
+  /** Id do registro real (instantâneo, lote ou prova) para as ações da própria linha. */
+  origemId: string
+  /** Alertas de importação e descarte, em palavras. */
+  alertas: string[]
+  /** Série a que pertence (só árvores e lotes). */
+  serieId?: string
 }
+export const ROTULO_ANULADAS: Record<string, string> = { incluidas: 'anuladas incluídas', excluidas: 'anuladas removidas', desconhecido: 'anuladas: não sei' }
 
 const ano = (d: string) => (d ? d.slice(0, 4) : '')
 const q = (n: number) => `${n} questão(ões)`
@@ -37,7 +44,7 @@ export function bibliotecaDeFontes(e: Pick<EstadoApp, 'provasAnteriores' | 'font
     linhas.push({
       id: `prova:${p.id}`, tipo: 'prova', titulo: p.concurso || 'Prova sem nome', detalhe: [p.orgao, p.banca, p.cargo].filter(Boolean).join(' · '),
       periodo: p.data ? `aplicada em ${p.data}` : 'data desconhecida', quantidade: p.total === null ? null : q(p.total),
-      situacao: !ativa ? 'Guardada, fora da incidência' : incompleta ? 'Importada, sem total de questões' : 'Importada e em uso', ativa, incompleta, conflito: false,
+      situacao: !ativa ? 'Guardada, fora da incidência' : incompleta ? 'Importada, sem total de questões' : 'Importada e em uso', ativa, incompleta, conflito: false, origemId: p.id, alertas: [],
     })
   }
   const f = e.fontes
@@ -51,10 +58,10 @@ export function bibliotecaDeFontes(e: Pick<EstadoApp, 'provasAnteriores' | 'font
     const vale = usadosIds.has(i.id)
     const conflito = i.ativo && !vale
     linhas.push({
-      id: `arvore:${i.id}`, tipo: 'arvore', titulo: `${s?.rotulo ?? 'Série removida'} · ${ano(i.periodoInicio)}`, detalhe: `Árvore de assuntos; anuladas: ${i.anuladas}`,
+      id: `arvore:${i.id}`, tipo: 'arvore', titulo: `${s?.rotulo ?? 'Série removida'} · ${ano(i.periodoInicio)}`, detalhe: `Árvore de assuntos; ${ROTULO_ANULADAS[i.anuladas] ?? i.anuladas}`,
       periodo: `${i.periodoInicio} a ${i.periodoFim}${i.parcial ? ' (parcial)' : ''}`, quantidade: q(i.totalDeclarado ?? i.totalReconstruido),
       situacao: vale ? 'Vale nas contas' : conflito ? `Ativa, mas fora das contas: ${motivo.get(i.id) ?? 'sobreposição'}` : 'Desativada', ativa: vale,
-      incompleta: i.parcial || i.arvoreCompleta !== true, conflito,
+      incompleta: i.parcial || i.arvoreCompleta !== true, conflito, origemId: i.id, serieId: i.serieId, alertas: i.avisos.slice(0, 4),
     })
   }
   for (const l of lotesAtivos(f)) {
@@ -63,7 +70,7 @@ export function bibliotecaDeFontes(e: Pick<EstadoApp, 'provasAnteriores' | 'font
       id: `lote:${l.id}`, tipo: 'lote', titulo: `${s?.rotulo ?? 'Série removida'} · ${ano(l.periodoInicio)} (par de árvores)`, detalhe: l.rotuloCaderno ? `Caderno: ${l.rotuloCaderno}` : 'Duas árvores do mesmo filtro',
       periodo: `${l.periodoInicio} a ${l.periodoFim}`, quantidade: l.totalAssuntos != null || l.totalProvas != null ? q(l.totalAssuntos ?? l.totalProvas ?? 0) + ' (a mesma amostra, não somada duas vezes)' : null,
       situacao: { pareado: 'Par confirmado', incompleto: 'Incompleto: falta uma das árvores', incompativel: 'Incompatível: as duas não descrevem a mesma amostra', 'nao-confirmado': 'Aguardando a sua confirmação de mesmo caderno' }[l.status],
-      ativa: l.status === 'pareado', incompleta: l.status === 'incompleto' || l.status === 'nao-confirmado', conflito: l.status === 'incompativel',
+      ativa: l.status === 'pareado', incompleta: l.status === 'incompleto' || l.status === 'nao-confirmado', conflito: l.status === 'incompativel', origemId: l.id, serieId: l.serieId, alertas: [],
     })
   }
   return linhas

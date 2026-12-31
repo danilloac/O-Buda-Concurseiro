@@ -48,6 +48,14 @@ export const semelhancaLigada = (e: Pick<EstadoApp, 'criterioProvas'>) => !!e.cr
  * em alguns planos): o valor vai para `fontes.alvoManual`, que só aparece nas telas.
  */
 export function gravarAlvoDaColeta(e: EstadoApp, campos: { orgao?: string; cargo?: string; area?: string }, hoje: string): EstadoApp {
+  // Concurso individual escolhido: o valor é só dele (nunca mistura com os outros concursos do plano) e não entra em nenhuma conta.
+  const ctx = e.fontes?.contextoColeta
+  if (ctx?.tipo === 'concurso' && ctx.provaId && (e.provas ?? []).some((p) => p.id === ctx.provaId)) {
+    const antes = e.fontes?.alvoPorConcurso?.[ctx.provaId] ?? {}
+    const novoC = { ...antes, ...(campos.orgao !== undefined ? { orgao: campos.orgao.trim() } : {}), ...(campos.cargo !== undefined ? { cargo: campos.cargo.trim() } : {}), ...(campos.area !== undefined ? { area: campos.area.trim() } : {}) }
+    const f = e.fontes ?? fontesVazias()
+    return { ...e, fontes: { ...f, alvoPorConcurso: { ...(f.alvoPorConcurso ?? {}), [ctx.provaId]: novoC } } }
+  }
   const area = campos.area !== undefined ? { area: campos.area.trim() } : {}
   const novo = (a: { orgao?: string; cargo?: string }) => ({ ...a, ...(campos.orgao !== undefined ? { orgao: campos.orgao.trim() } : {}), ...(campos.cargo !== undefined ? { cargo: campos.cargo.trim() } : {}) })
   const c = e.criterioProvas
@@ -69,4 +77,10 @@ export function preencherAlvoSeVazio(e: EstadoApp, achados: { orgao?: string; ca
   const campos: { orgao?: string; cargo?: string; area?: string } = {}
   for (const k of ['orgao', 'cargo', 'area'] as const) if (!atual[k] && achados[k]?.trim()) campos[k] = achados[k]
   return Object.keys(campos).length ? gravarAlvoDaColeta(e, campos, hoje) : e
+}
+
+/** Escolhe para qual contexto a coleta vale: o plano agregado ou um concurso individual. Só orienta planejamento, importação e telas; nenhuma conta muda. */
+export function gravarContextoDaColeta(e: EstadoApp, ctx: { tipo: 'plano' } | { tipo: 'concurso'; provaId: string }): EstadoApp {
+  const f = e.fontes ?? fontesVazias()
+  return { ...e, fontes: { ...f, contextoColeta: ctx.tipo === 'plano' ? { tipo: 'plano' } : { tipo: 'concurso', provaId: ctx.provaId } } }
 }

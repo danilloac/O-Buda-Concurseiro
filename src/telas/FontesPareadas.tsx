@@ -218,23 +218,8 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte, ir 
 
       {parte === 'alvo' && (
       <section className="cartao formulario" id="alvo-e-fonte">
-        <h2>Alvo, fonte das questões por matéria e esforço</h2>
-        <p className="discreto">Tudo editável: o alvo define quais grupos de provas se parecem com o seu concurso. Vazio = nenhuma similaridade é inventada.</p>
-        <div className="grade-campos">
-          {(
-            [
-              ['orgaos', 'Órgãos (prefixos, ex.: TRT)'],
-              ['cargos', 'Siglas de cargo (ex.: AJ)'],
-              ['especialidades', 'Trechos da especialidade'],
-              ['areas', 'Trechos da área'],
-            ] as [keyof PerfilAlvo, string][]
-          ).map(([k, t]) => (
-            <label className="campo" key={k}>
-              {t}
-              <input defaultValue={perfil[k].join(', ')} onBlur={(ev) => gravar({ ...fontes, perfilAlvo: { ...perfil, [k]: lista(ev.target.value) } })} />
-            </label>
-          ))}
-        </div>
+        <h2>De onde vêm as questões e quanto esforço</h2>
+        <p className="discreto">O alvo (órgão, banca, cargo) já está na Visão geral e vale aqui; não é preciso preencher de novo. Abaixo ficam só as escolhas que mudam o que a coleta pede. Os ajustes finos de semelhança estão em “Avançado”.</p>
         <fieldset className="grupo-opcoes">
           <legend>De onde vêm as questões por matéria</legend>
           {FONTES.map(([v, t, d]) => (
@@ -251,10 +236,29 @@ export function FontesPareadas({ estado, fontes, gravar, hoje, serie, parte, ir 
             <option value="aprofundado">Aprofundado: também recortes por prova</option>
           </select>
         </label>
+        <details className="avancado">
+          <summary>Avançado: semelhança com provas parecidas e limite de filtros</summary>
+          <p className="discreto">Só mexa se souber o efeito: estes campos definem quais grupos de provas se parecem com o seu concurso. Vazio = nenhuma semelhança é inventada. Seus valores personalizados são preservados.</p>
+          <div className="grade-campos">
+            {(
+              [
+                ['orgaos', 'Órgãos (prefixos, ex.: TRT)'],
+                ['cargos', 'Siglas de cargo (ex.: AJ)'],
+                ['especialidades', 'Trechos da especialidade'],
+                ['areas', 'Trechos da área'],
+              ] as [keyof PerfilAlvo, string][]
+            ).map(([k, t]) => (
+              <label className="campo" key={k}>
+                {t}
+                <input defaultValue={perfil[k].join(', ')} onBlur={(ev) => gravar({ ...fontes, perfilAlvo: { ...perfil, [k]: lista(ev.target.value) } })} />
+              </label>
+            ))}
+          </div>
         <label className="campo">
-          Limite de filtros complementares (opcional)
+            Limite de filtros complementares (opcional)
           <input inputMode="numeric" defaultValue={fontes.limiteDeFiltros ?? ''} onBlur={(ev) => gravar({ ...fontes, limiteDeFiltros: ev.target.value.trim() ? Number(ev.target.value.replace(/\D/g, '')) : null })} />
         </label>
+        </details>
       </section>
       )}
 

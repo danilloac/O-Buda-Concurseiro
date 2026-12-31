@@ -176,7 +176,7 @@ export function simularImportacao(f0: EstadoFontes, reconhecidos: AnoReconhecido
       ...(rep ? { repetidoCom: rep.com.rotulo } : {}),
       estado: tipo === 'novo' ? 'novo' : tipo === 'atualizado' ? 'atualizado' : 'identico',
       status: l.status,
-      efeito: (tipo === 'identico' ? 'Já estava salvo com o mesmo conteúdo e a mesma confirmação. Nada muda.' : `${tipo === 'novo' ? 'Entra' : 'Substitui a versão anterior (ela fica no histórico)'}${tipo === 'novo' ? ' como novo' : ''}: ${NOME_STATUS[l.status]}. ${l.motivo}`) + (destino !== serie ? ` Vai para a série à parte “${destino.rotulo}”.` : '') + (extra ? ` ${extra}` : ''),
+      efeito: (tipo === 'identico' ? 'Já estava salvo com o mesmo conteúdo e a mesma confirmação. Nada muda.' : `${tipo === 'novo' ? '' : 'A versão anterior fica no histórico. '}${NOME_STATUS[l.status]}. ${l.motivo}`) + (destino !== serie ? ` Vai para a série à parte “${destino.rotulo}”.` : '') + (extra ? ` ${extra}` : ''),
       salvavel: tipo !== 'identico',
     }
   })
