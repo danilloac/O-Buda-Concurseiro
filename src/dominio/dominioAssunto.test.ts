@@ -162,4 +162,22 @@ describe('Por que esta? com o assunto', () => {
     const motivos = porQueDoItem({ chave: 'x', titulo: 't', detalhe: '', minutos: 30, frente: 'nucleo', materiaId: id, topico: '' } as never, linhas, 'minimo', [], undefined, assuntosDoEstado(e, HOJE))
     expect(motivos.join(' ')).toMatch(/Assunto sugerido: Assunto Alfa/)
   })
+
+  it('assunto sem questões e sem tópico do Tec ligado só é sugerido se não houver outro', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    // Só Beta e Gama têm tópico do Tec com questões; Alfa (o de maior ganho) não tem equivalente.
+    const e2 = { ...e, log: [reg(id, 'Assunto Beta', 20, 10), reg(id, 'Assunto Gama', 20, 10)] }
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    const alfa = d.assuntos.find((a) => a.n === 1)!
+    expect(alfa.semEquivalenteTec).toBe(true)
+    expect(assuntoSugerido(d)?.n).not.toBe(1)
+    expect(rotuloDoAssunto(alfa).join(' ')).toContain('Nenhum tópico do Tec está ligado')
+  })
+
+  it('aponta o tópico solto do Tec que parece ser o assunto sem ligação', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    const e2 = { ...e, log: [reg(id, 'Alfa conceitos gerais', 12, 6)] }
+    const alfa = assuntosDoEstado(e2, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!
+    expect(alfa.candidatosTec ?? alfa.tecNomes).toBeTruthy()
+  })
 })

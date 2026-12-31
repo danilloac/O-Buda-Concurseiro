@@ -10,7 +10,7 @@ import {
   type ContagemQuestoes,
   type Dominio,
 } from './dominioMateria'
-import { resolvedorDeEquivalencias } from './equivalencia'
+import { candidatosDoTopico, resolvedorDeEquivalencias, topicosDoTec } from './equivalencia'
 import { linhasDoGiro } from './giro'
 import { faixaDoItem, type Faixa } from './importacao'
 import { partesDosItens } from './incidencia'
@@ -95,6 +95,12 @@ export interface Assunto {
   tendencia?: TendenciaDoAssunto
   /** Frase pronta do "Por que esta?" sobre a tendência (ou o assunto novo). */
   fraseTendencia?: string
+  /** Nomes do Tec ligados a este item (com ou sem questões feitas). Vazio = nenhum tópico do Tec foi ligado a ele. */
+  tecNomes?: string[]
+  /** Sem questões e sem nenhum tópico do Tec ligado: com esse nome do edital ele não recebe dados do Tec até alguém ligar. */
+  semEquivalenteTec?: boolean
+  /** Tópicos do Tec sem ligação, com questões feitas, que parecem ser este item (a ligação é que falta, não o estudo). */
+  candidatosTec?: string[]
   /** Entrou no edital por retificação e nenhuma prova o cobrou: previsão provisória e diagnóstico reservado. */
   novo?: boolean
 }
@@ -238,6 +244,18 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
       })
     }
 
+    // Nomes do Tec ligados a cada item e tópicos soltos (com questões) que parecem ser de um item sem ligação.
+    const tecPorItem = new Map<number, string[]>()
+    const soltosParecidos = new Map<number, string[]>()
+    for (const t of topicosDoTec(e)) {
+      if (t.materiaId !== m.id) continue
+      const eq = resolver(m.id, t.topico)
+      for (const i of [eq.item, ...(eq.extras ?? [])]) if (i) tecPorItem.set(i.n, [...(tecPorItem.get(i.n) ?? []), t.topico])
+      if (!eq.item && !eq.foraDoEscopo && t.resolvidas > 0) {
+        const c = candidatosDoTopico(itens, t.topico, m.nome)[0]
+        if (c && !c.versaoDiferente) soltosParecidos.set(c.item.n, [...(soltosParecidos.get(c.item.n) ?? []), t.topico])
+      }
+    }
     const comParte = partes.filter((p) => p > 0).length || itens.length
     const l = linhas.find((y) => y.materia.id === m.id)
     const horas = Math.max(ESFORCO_MINIMO_MIN, (l?.metas.ideal ?? 0) / comParte) / 60
@@ -309,6 +327,9 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
         tendencia: tend.porItem.get(i.n),
         fraseTendencia: fraseDaTendencia(tend.porItem.get(i.n), tend, semContagemNova) ?? undefined,
         novo: semContagemNova || undefined,
+        tecNomes: tecPorItem.get(i.n) ?? [],
+        semEquivalenteTec: !(tecPorItem.get(i.n)?.length) && dominio.resolvidas === 0,
+        candidatosTec: soltosParecidos.get(i.n),
       }
     })
     out.set(m.id, { materiaId: m.id, assuntos, semItem, topicosSemItem: [...soltos] })
@@ -353,7 +374,8 @@ export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucle
     lista
       .filter((a) => a.novo && a.dominio.resolvidas === 0 && a.ganho > 0 && a.faixa !== 'fora')
       .sort((a, b) => (b.incidencia.esperado ?? 0) - (a.incidencia.esperado ?? 0) || a.n - b.n)[0]
-  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
+  // Assunto sem questões e sem tópico equivalente no Tec nunca vai ter dados com esse nome: só entra se não houver outro.
+  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => Number(!!a.semEquivalenteTec) - Number(!!b.semEquivalenteTec) || pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
   const daParte = parte ? d.assuntos.filter((a) => (parte === 'nucleo' ? a.faixa !== 'cauda' : a.faixa === 'cauda')) : d.assuntos
   return diagnostico(daParte) ?? candidatos(daParte)[0] ?? diagnostico(d.assuntos) ?? candidatos(d.assuntos)[0] ?? null
 }
@@ -372,7 +394,13 @@ export function frasesDeCompartilhado(concursos: string[] | undefined): string[]
 export function rotuloDoAssunto(a: Assunto): string[] {
   const d = a.dominio
   const out: string[] = []
-  if (d.resolvidas === 0) out.push(`Assunto sugerido: ${a.item}. Ainda sem questões nele, então vale um diagnóstico.`)
+  if (d.resolvidas === 0 && a.semEquivalenteTec)
+    out.push(
+      a.candidatosTec?.length
+        ? `Assunto sugerido: ${a.item}. Sem questões ligadas a ele, mas há questões suas em "${a.candidatosTec.slice(0, 2).join('" e "')}" no Tec, que parecem ser deste assunto: ligue em Equivalências para o app usar esses dados.`
+        : `Assunto sugerido: ${a.item}. Nenhum tópico do Tec está ligado a ele, então o Tec não tem dados com esse nome. Ligue ao tópico certo em Equivalências ou marque como fora do escopo; até lá, ele só entra se não houver outro assunto.`,
+    )
+  else if (d.resolvidas === 0) out.push(`Assunto sugerido: ${a.item}. Ainda sem questões nele, então vale um diagnóstico.`)
   else
     out.push(
       `Assunto sugerido: ${a.item}. Domínio ${d.estado.toLowerCase()}: ${pct(d.observado ?? 0)} de acerto em ${d.resolvidas} questões (estimado ${pct(d.estimado)}, confiança ${d.confianca}).`,

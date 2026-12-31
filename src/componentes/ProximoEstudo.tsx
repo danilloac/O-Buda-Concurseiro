@@ -288,7 +288,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
           <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que estudar isso agora?">
             Assunto: <b>{rotuloAssunto.principal}</b>
             {rotuloAssunto.entreParenteses && <> ({rotuloAssunto.entreParenteses})</>}
-            {rotuloAssunto.semTec && <span className="provisorio"> · nome do edital, ainda sem tópico equivalente no Tec</span>}
+            {rotuloAssunto.semTec && <span className="provisorio"> · nome do edital, sem tópico equivalente no Tec{assuntoDoItem.candidatosTec?.length ? ` (talvez "${assuntoDoItem.candidatosTec[0]}": confirme em Equivalências)` : ': ligue em Equivalências'}</span>}
             {assuntoDoItem.provisorio && <span className="provisorio"> · provisório</span>}
             {assuntoDoItem.serve && <span className="provisorio"> · serve também a {assuntoDoItem.serve.join(', ')}</span>}
           </p>
