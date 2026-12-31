@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { assuntoSugerido, assuntosDoEstado, grupoDoAssunto, matrizDeAssuntos, rotuloDoAssunto } from './dominioAssunto'
+import { definirEquivalencia } from './equivalencia'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { linhasDoGiro } from './giro'
 import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
@@ -219,5 +220,20 @@ describe('Por que esta? com o assunto', () => {
     expect(rotuloDoAssunto(alfa).join(' ')).toContain('estudou por fora')
     const velho = assuntosDoEstado({ ...base, sessoes: [sessao('2026-12-01')] }, HOJE).get(id)!
     expect(assuntoSugerido(velho)?.n).toBe(1)
+  })
+
+  it('estudo por fora: a revisão agendada vira lembrete; ligar a um tópico do Tec passa a medir pelas questões já feitas', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    const sessao = { id: 's1', data: '2026-12-27', materiaId: id, frente: 'aula' as const, minutos: 30, topico: 'Assunto Alfa', obs: '', origem: 'foco' as const, giro: 1 }
+    const agendada = { id: 'r1', materiaId: id, topico: 'Assunto Alfa', estudadoEm: '2026-12-27', data: '2027-01-03', intervalo: 7, status: 'pendente' as const }
+    const base = { ...e, sessoes: [sessao], agendadas: [agendada], log: [reg(id, 'Nome no Tec', 20, 14)] }
+    const antes = assuntosDoEstado(base, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!
+    expect(antes.estudadoFora?.proximaRevisao).toBe('2027-01-03')
+    expect(rotuloDoAssunto(antes).join(' ')).toContain('próxima revisão dele é em 03/01/2027')
+    const ligado = definirEquivalencia(base, id, 'Nome no Tec', e.editalItens[0])
+    const depois = assuntosDoEstado(ligado, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!
+    expect(depois.dominio.resolvidas).toBe(20)
+    expect(depois.situacaoTec).toBe('ligado')
+    expect(rotuloDoAssunto(depois).join(' ')).not.toContain('estudou por fora')
   })
 })

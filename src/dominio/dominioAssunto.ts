@@ -105,7 +105,7 @@ export interface Assunto {
   /** Só 'ausente' e sem questões: com esse nome do edital o Tec não tem o que dar até alguém ligar. Só 'ausente' é rebaixado na sugestão. */
   semEquivalenteTec?: boolean
   /** Estudado por fora do Tec (videoaula, PDF): sessões de aula/áudio registradas com o nome deste assunto. */
-  estudadoFora?: { minutos: number; ultimo: string; recente: boolean }
+  estudadoFora?: { minutos: number; ultimo: string; recente: boolean; /** Data da próxima revisão agendada deste assunto (lembrete de estudo por fora). Ausente = nenhum lembrete. */ proximaRevisao?: string }
   /** Tópicos do Tec (soltos com questões, ou nós da árvore importada) que parecem ser este item e ainda não estão ligados a ele. */
   candidatosTec?: string[]
   /** Entrou no edital por retificação e nenhuma prova o cobrou: previsão provisória e diagnóstico reservado. */
@@ -185,7 +185,7 @@ export const arvoreTecCompleta = (e: Pick<EstadoApp, 'fontes'>): boolean => (e.f
 export const DIAS_ESTUDO_FORA = 14
 
 /** Estudo por fora do Tec do assunto: sessões de aula/áudio da matéria cujo tópico é o nome do item no edital. */
-export function estudoForaDoItem(e: Pick<EstadoApp, 'sessoes'>, materiaId: string, item: string, hoje: string): Assunto['estudadoFora'] {
+export function estudoForaDoItem(e: Pick<EstadoApp, 'sessoes' | 'agendadas'>, materiaId: string, item: string, hoje: string): Assunto['estudadoFora'] {
   const alvo = normalizarTexto(item)
   let minutos = 0
   let ultimo = ''
@@ -194,7 +194,10 @@ export function estudoForaDoItem(e: Pick<EstadoApp, 'sessoes'>, materiaId: strin
     minutos += s.minutos
     if (s.data > ultimo) ultimo = s.data
   }
-  return minutos > 0 && ultimo ? { minutos, ultimo, recente: diasEntre(ultimo, hoje) < DIAS_ESTUDO_FORA } : undefined
+  if (!(minutos > 0 && ultimo)) return undefined
+  // O lembrete é a revisão agendada do app (1, 7, 30, 60 dias, ajustada ao desempenho) com o nome do assunto como tópico.
+  const proximas = (e.agendadas ?? []).filter((r) => r.status === 'pendente' && r.materiaId === materiaId && normalizarTexto(r.topico) === alvo).map((r) => r.data).sort()
+  return { minutos, ultimo, recente: diasEntre(ultimo, hoje) < DIAS_ESTUDO_FORA, ...(proximas.length ? { proximaRevisao: proximas[0] } : {}) }
 }
 
 /** Situação do item em relação ao Tec. Só rebaixa ('ausente') quando o app conhece a árvore completa e nada nela se parece com o item. */
@@ -452,7 +455,7 @@ export function rotuloDoAssunto(a: Assunto): string[] {
   const d = a.dominio
   const out: string[] = []
   if (d.resolvidas === 0 && a.estudadoFora)
-    out.push(`Assunto sugerido: ${a.item}. Você já estudou por fora do Tec (${a.estudadoFora.minutos} min, último em ${a.estudadoFora.ultimo.split('-').reverse().join('/')}), mas ainda não há questões dele no app. Ligue a um tópico do Tec em Equivalências, ou registre questões com o nome do assunto, para medir o domínio.`)
+    out.push(`Assunto sugerido: ${a.item}. Você já estudou por fora do Tec (${a.estudadoFora.minutos} min, último em ${a.estudadoFora.ultimo.split('-').reverse().join('/')}), mas ainda não há questões dele no app${a.estudadoFora.proximaRevisao ? `; a próxima revisão dele é em ${a.estudadoFora.proximaRevisao.split('-').reverse().join('/')}` : ''}. Ligue a um tópico do Tec em Equivalências, ou registre questões com o nome do assunto, para medir o domínio.`)
   else if (d.resolvidas === 0 && a.situacaoTec === 'provavel')
     out.push(`Assunto sugerido: ${a.item}. Nenhum tópico do Tec está ligado a ele, mas "${(a.candidatosTec ?? []).join('" e "')}" no Tec parece ser este assunto: ligue em Equivalências para o app usar os dados do Tec. Sem questões nele, vale um diagnóstico.`)
   else if (d.resolvidas === 0 && a.situacaoTec === 'ausente')
