@@ -38,7 +38,7 @@ export interface NoLido {
 }
 
 export interface AvisoLeitura {
-  codigo: 'sem-hierarquia' | 'salto-de-nivel' | 'contagem-ausente' | 'contagem-orfa' | 'ramo-recolhido' | 'indentacao-irregular' | 'caminho-repetido' | 'limite' | 'html-ativo' | 'total-reconstruido'
+  codigo: 'sem-hierarquia' | 'salto-de-nivel' | 'contagem-ausente' | 'contagem-orfa' | 'ramo-recolhido' | 'indentacao-irregular' | 'caminho-repetido' | 'limite' | 'html-ativo' | 'total-reconstruido' | 'niveis-pelas-quantidades'
   texto: string
   no?: string
 }
@@ -288,6 +288,112 @@ function lerLinha(bruta: string, linha: number): LinhaLida {
   return { tipo: 'no', linha, largura: w, titulo, nome, codigo, contagem, percentual: pct, recolhido, comLink }
 }
 
+// ---------------------------------------------------------------- níveis pelas quantidades (colagem sem recuo)
+
+/**
+ * Árvore do Tec colada sem recuo: cada assunto vem seguido da sua linha "N (P%)", e a matéria (raiz) mostra 100%. Os filhos de um assunto vêm
+ * logo depois dele e, no Tec, somam o total dele; a ordem das linhas é a da árvore aberta. Procura a divisão em que cada ramo fecha exatamente
+ * (preferindo dar filhos a um assunto quando as linhas seguintes fecham o total dele). Se nenhuma fecha, cada assunto entra no ramo aberto mais
+ * fundo que ainda tem espaço para ele. Só vale quando toda linha tem quantidade e a primeira é uma raiz de 100%: uma lista solta
+ * ("Crase (35)", "Pontuação (28)") continua lista.
+ */
+function niveisPelasQuantidades(itens: (LinhaNo | LinhaContagem)[]): { niveis: Map<LinhaNo, number>; exato: boolean } | null {
+  const nos: { no: LinhaNo; c: number; pct: number | null }[] = []
+  for (let k = 0; k < itens.length; k++) {
+    const it = itens[k]
+    if (it.tipo !== 'no') continue
+    let c = it.contagem
+    let pct = it.percentual
+    const prox = itens[k + 1]
+    if (c === null && prox?.tipo === 'contagem' && !prox.soNumero) {
+      c = prox.contagem
+      pct = prox.percentual
+    }
+    if (c === null) return null
+    nos.push({ no: it, c, pct })
+  }
+  const raiz = (i: number) => nos[i].pct !== null && Math.abs(nos[i].pct! - 100) < 0.005
+  if (nos.length < 3 || !raiz(0)) return null
+
+  // Uma matéria por bloco: cada linha de 100% abre uma raiz nova.
+  const inicios = nos.map((_, i) => i).filter(raiz)
+  const niveis = new Map<LinhaNo, number>()
+  let exato = true
+  for (const [b, ini] of inicios.entries()) {
+    const fim = inicios[b + 1] ?? nos.length
+    const c = nos.slice(ini, fim).map((x) => x.c)
+    const prof = profundidadesExatas(c) ?? (exato = false, profundidadesPorEspaco(c))
+    prof.forEach((p, k) => niveis.set(nos[ini + k].no, p))
+  }
+  return { niveis, exato }
+}
+
+/**
+ * Profundidade de cada linha (0 = raiz) numa divisão em que os filhos de cada ramo somam exatamente o ramo; null se não houver.
+ * Pode haver mais de uma divisão que fecha (ex.: "Storages 12" seguido de "Sistema Operacional de Rede 12"): fica a mais rasa, porque o Tec
+ * abre um ramo novo no nível de cima mais vezes do que encadeia um ramo dentro de uma folha de mesmo total.
+ */
+function profundidadesExatas(c: number[]): number[] | null {
+  const n = c.length
+  if (n > 1500) return null
+  // fins(i, alvo): onde pode terminar uma sequência de irmãos que começa na linha i e soma exatamente `alvo`, com o menor custo
+  // (soma das profundidades relativas) e a escolha que o dá (fim dos filhos da linha i, ou null se ela é folha).
+  type Escolha = { custo: number; filhos: number | null }
+  const memo = new Map<string, Map<number, Escolha>>()
+  const fins = (i: number, alvo: number): Map<number, Escolha> => {
+    if (alvo === 0) return new Map([[i, { custo: 0, filhos: null }]])
+    if (i >= n || c[i] > alvo) return new Map()
+    const chave = `${i}|${alvo}`
+    const pronto = memo.get(chave)
+    if (pronto) return pronto
+    const res = new Map<number, Escolha>()
+    const pegar = (e: number, custo: number, filhos: number | null) => {
+      const atual = res.get(e)
+      if (!atual || custo < atual.custo) res.set(e, { custo, filhos })
+    }
+    for (const [e, x] of fins(i + 1, alvo - c[i])) pegar(e, x.custo, null) // a linha i como folha
+    if (c[i] > 0)
+      for (const [ff, f] of fins(i + 1, c[i])) {
+        const custoFilhos = f.custo + (ff - i - 1) // cada linha dentro do ramo desce um nível
+        for (const [e, x] of fins(ff, alvo - c[i])) pegar(e, custoFilhos + x.custo, ff)
+      }
+    memo.set(chave, res)
+    return res
+  }
+  if (!fins(1, c[0]).has(n)) return null
+  const prof = new Array<number>(n).fill(0)
+  const montar = (i: number, alvo: number, d: number, fim: number) => {
+    while (alvo > 0) {
+      prof[i] = d
+      const ff = fins(i, alvo).get(fim)!.filhos
+      if (ff !== null) {
+        montar(i + 1, c[i], d + 1, ff)
+        alvo -= c[i]
+        i = ff
+      } else {
+        alvo -= c[i]
+        i += 1
+      }
+    }
+  }
+  montar(1, c[0], 1, n)
+  return prof
+}
+
+/** Sem divisão exata: cada linha entra no ramo aberto mais fundo que ainda tem espaço para ela; o que não cabe sobe até a raiz. */
+function profundidadesPorEspaco(c: number[]): number[] {
+  const pilha: { d: number; resto: number }[] = [{ d: 0, resto: c[0] }]
+  const prof = [0]
+  for (let k = 1; k < c.length; k++) {
+    while (pilha.length > 1 && c[k] > pilha[pilha.length - 1].resto) pilha.pop()
+    const pai = pilha[pilha.length - 1]
+    pai.resto -= c[k]
+    prof.push(pai.d + 1)
+    pilha.push({ d: pai.d + 1, resto: c[k] })
+  }
+  return prof
+}
+
 // ---------------------------------------------------------------- construção da árvore
 
 export interface OpcoesLeitura {
@@ -344,9 +450,15 @@ function lerTexto(texto: string, avisosIniciais: AvisoLeitura[]): ArvoreLida {
 
   // nível de cada linha de nome
   const nivelDe = new Map<LinhaNo, number>()
+  // Cópia do Tec sem recuo nem marcadores (comum no celular): nome e "N (P%)" alternados. Os níveis saem das quantidades.
+  const pelasQuantidades = !temTitulo && !modoCodigo && larguras.size <= 1 ? niveisPelasQuantidades(itens) : null
+  if (pelasQuantidades) {
+    for (const [n, nv] of pelasQuantidades.niveis) nivelDe.set(n, nv)
+    avisos.push({ codigo: 'niveis-pelas-quantidades', texto: pelasQuantidades.exato ? 'A colagem veio sem recuo: deduzi os níveis pelas quantidades (os filhos de cada assunto somam o total dele).' : 'A colagem veio sem recuo e as quantidades não fecham em todos os ramos: deduzi os níveis pelas quantidades, mas confira a árvore.' })
+  }
   let base = 0
   let pilhaLargura: number[] = []
-  for (const n of nosLinha) {
+  for (const n of pelasQuantidades ? [] : nosLinha) {
     if (n.titulo !== null) {
       nivelDe.set(n, n.titulo - 1)
       base = n.titulo
