@@ -18,7 +18,11 @@ const SIGLA_COM_NUMERO = /^[A-Za-zÀ-ú]{2,}[\s-]*\d{1,3}(?:ª|º|a)?$/
 const parteInicial = (n: string) => n.split(/\s+[–—-]\s+|\s*\/\s*/)[0].trim()
 
 /** Sugestões que dá para tirar do cadastro; nunca grava. Nome tipo "TRT 8" sugere o órgão; cargos vêm das provas já importadas do mesmo órgão. */
-export function sugestoesDoAlvo(e: Pick<EstadoApp, 'parametros' | 'provas' | 'provasAnteriores' | 'criterioProvas' | 'editalItens'>, orgaoAtual = ''): SugestoesDoAlvo {
+export function sugestoesDoAlvo(e0: Pick<EstadoApp, 'parametros' | 'provas' | 'provasAnteriores' | 'criterioProvas' | 'editalItens'> & { fontes?: EstadoApp['fontes'] }, orgaoAtual = ''): SugestoesDoAlvo {
+  // Com um concurso escolhido, só as sugestões dele (nunca as do nome do plano nem dos outros concursos).
+  const ctx = e0.fontes?.contextoColeta
+  const sel = ctx?.tipo === 'concurso' ? (e0.provas ?? []).find((p) => p.id === ctx.provaId) : undefined
+  const e = sel ? { ...e0, parametros: { ...e0.parametros, concurso: '' }, provas: [sel] } : e0
   const orgao: SugestaoDoCampo[] = []
   const nomes = [e.parametros?.concurso, ...(e.provas ?? []).map((p) => p.nome)].map((s) => (s ?? '').trim()).filter(Boolean)
   for (const n of nomes) {

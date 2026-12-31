@@ -63,3 +63,12 @@ describe('contexto da coleta (F9)', () => {
     expect(resolverAlvo(e, HOJE).orgao.sugestoes.map((x) => x.valor)).toEqual(['TJPB'])
   })
 })
+
+describe('N3 nas telas: sugestoesDoAlvo respeita o concurso escolhido', () => {
+  it('PreencherAlvo e Planejar coleta usam esta função', async () => {
+    const { sugestoesDoAlvo } = await import('./alvoDaColeta')
+    const e = gravarContextoDaColeta(base({ provas: [prova('p1', 'TRT 8', 'FCC'), prova('p2', 'TJPB', 'FGV')] }), { tipo: 'concurso', provaId: 'p2' })
+    expect(sugestoesDoAlvo(e, '').orgao.map((x) => x.valor)).toEqual(['TJPB'])
+    expect(sugestoesDoAlvo(gravarContextoDaColeta(e, { tipo: 'plano' }), '').orgao.map((x) => x.valor)).toContain('TRT 8')
+  })
+})
