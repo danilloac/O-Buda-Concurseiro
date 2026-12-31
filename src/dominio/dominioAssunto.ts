@@ -10,7 +10,7 @@ import {
   type ContagemQuestoes,
   type Dominio,
 } from './dominioMateria'
-import { candidatosDoTopico, resolvedorDeEquivalencias, topicosDoTec } from './equivalencia'
+import { candidatosDoTopico, normalizarTexto, resolvedorDeEquivalencias, topicosDoTec } from './equivalencia'
 import { linhasDoGiro } from './giro'
 import { faixaDoItem, type Faixa } from './importacao'
 import { partesDosItens } from './incidencia'
@@ -20,7 +20,7 @@ import { mapaDoEstado, type FonteTopicos } from './mapaPontos'
 import { concursosVivos, estadoDoConcurso } from './quadroConcurso'
 import { custoDoAssunto, retornoPorHora } from './custoIntervencao'
 import { capturaDaIntervencao, fraseDoGanhoProvavel, type CapturaDaIntervencao } from './ganhoProvavel'
-import type { EstadoApp } from './tipos'
+import type { EstadoApp, ItemEdital } from './tipos'
 import { fraseDaTendencia, tendenciaDoPlano } from './tendenciaPlano'
 import type { TendenciaDoAssunto } from './tendencia'
 
@@ -97,9 +97,14 @@ export interface Assunto {
   fraseTendencia?: string
   /** Nomes do Tec ligados a este item (com ou sem questões feitas). Vazio = nenhum tópico do Tec foi ligado a ele. */
   tecNomes?: string[]
-  /** Sem questões e sem nenhum tópico do Tec ligado: com esse nome do edital ele não recebe dados do Tec até alguém ligar. */
+  /**
+   * Onde o item está em relação ao Tec: 'ligado' (há tópico do Tec ligado), 'provavel' (nenhum ligado, mas há tópico do Tec que parece ser ele),
+   * 'ausente' (árvore do Tec importada e completa, sem nenhum nó parecido) ou 'desconhecido' (nenhum ligado e o app não conhece a árvore: pode existir no Tec e nunca ter sido feito).
+   */
+  situacaoTec?: 'ligado' | 'provavel' | 'ausente' | 'desconhecido'
+  /** Só 'ausente' e sem questões: com esse nome do edital o Tec não tem o que dar até alguém ligar. Só 'ausente' é rebaixado na sugestão. */
   semEquivalenteTec?: boolean
-  /** Tópicos do Tec sem ligação, com questões feitas, que parecem ser este item (a ligação é que falta, não o estudo). */
+  /** Tópicos do Tec (soltos com questões, ou nós da árvore importada) que parecem ser este item e ainda não estão ligados a ele. */
   candidatosTec?: string[]
   /** Entrou no edital por retificação e nenhuma prova o cobrou: previsão provisória e diagnóstico reservado. */
   novo?: boolean
@@ -164,6 +169,24 @@ export function assuntosDoEstado(e: EstadoApp, hoje: string): Map<string, Assunt
   return out
 }
 
+/** Nomes dos nós das árvores do Tec importadas e ativas (Central de Fontes). Vazio = o app não conhece a árvore. */
+export function nomesDaArvoreTec(e: Pick<EstadoApp, 'fontes'>): string[] {
+  const nomes = new Set<string>()
+  for (const i of e.fontes?.instantaneos ?? []) if (i.ativo) for (const n of i.nos) if (n.nivel > 0 && !n.semClassificacao) nomes.add(n.nome)
+  return [...nomes]
+}
+
+/** A árvore importada cobre o conteúdo todo (marcada como completa): só então a ausência de um nó vale como "não existe no Tec". */
+export const arvoreTecCompleta = (e: Pick<EstadoApp, 'fontes'>): boolean => (e.fontes?.instantaneos ?? []).some((i) => i.ativo && i.arvoreCompleta === true)
+
+/** Situação do item em relação ao Tec. Só rebaixa ('ausente') quando o app conhece a árvore completa e nada nela se parece com o item. */
+function situacaoDoItem(ligados: number, resolvidas: number, candidatos: () => string[], temArvore: boolean): Pick<Assunto, 'situacaoTec' | 'semEquivalenteTec' | 'candidatosTec'> {
+  if (ligados > 0 || resolvidas > 0) return { situacaoTec: 'ligado' }
+  const c = candidatos()
+  if (c.length) return { situacaoTec: 'provavel', candidatosTec: c }
+  return temArvore ? { situacaoTec: 'ausente', semEquivalenteTec: true } : { situacaoTec: 'desconhecido' }
+}
+
 export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<string, AssuntosDaMateria> {
   // A incidência por assunto vem da fonte única (as provas, pelo critério e pela data de hoje), não da foto gravada nos itens.
   const e = comIncidenciaVigente(estadoBruto, hoje)
@@ -189,6 +212,8 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
   const minutosPorDia = minutosDeQuestoesPorDia(e)
   const mediaSeg = mediaSegPorQuestao(e)
   const captura = capturaDaIntervencao(e)
+  const nosDaArvore = nomesDaArvoreTec(e)
+  const arvoreCompleta = arvoreTecCompleta(e)
   const out = new Map<string, AssuntosDaMateria>()
   for (const m of e.materias) {
     const itens = e.editalItens.filter((i) => i.materiaId === m.id)
@@ -244,17 +269,28 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
       })
     }
 
-    // Nomes do Tec ligados a cada item e tópicos soltos (com questões) que parecem ser de um item sem ligação.
+    // Nomes do Tec ligados a cada item e, para os sem ligação, tópicos do Tec (soltos ou da árvore importada) que parecem ser o item.
     const tecPorItem = new Map<number, string[]>()
-    const soltosParecidos = new Map<number, string[]>()
+    const nomesLivres = new Map<string, string>() // normalizado → nome, só os que não estão ligados a nenhum item
+    const ligadosNorm = new Set<string>()
     for (const t of topicosDoTec(e)) {
       if (t.materiaId !== m.id) continue
       const eq = resolver(m.id, t.topico)
       for (const i of [eq.item, ...(eq.extras ?? [])]) if (i) tecPorItem.set(i.n, [...(tecPorItem.get(i.n) ?? []), t.topico])
-      if (!eq.item && !eq.foraDoEscopo && t.resolvidas > 0) {
-        const c = candidatosDoTopico(itens, t.topico, m.nome)[0]
-        if (c && !c.versaoDiferente) soltosParecidos.set(c.item.n, [...(soltosParecidos.get(c.item.n) ?? []), t.topico])
+      ligadosNorm.add(normalizarTexto(t.topico))
+      if (!eq.item && !eq.foraDoEscopo) nomesLivres.set(normalizarTexto(t.topico), t.topico)
+    }
+    for (const nome of nosDaArvore) {
+      const k = normalizarTexto(nome)
+      if (!ligadosNorm.has(k) && !nomesLivres.has(k)) nomesLivres.set(k, nome)
+    }
+    const candidatosDe = (i: ItemEdital): string[] => {
+      const achados: { nome: string; nota: number }[] = []
+      for (const nome of nomesLivres.values()) {
+        const c = candidatosDoTopico([i], nome, m.nome, 0.3, 1)[0]
+        if (c && !c.versaoDiferente) achados.push({ nome, nota: c.nota })
       }
+      return achados.sort((x, y) => y.nota - x.nota).slice(0, 2).map((x) => x.nome)
     }
     const comParte = partes.filter((p) => p > 0).length || itens.length
     const l = linhas.find((y) => y.materia.id === m.id)
@@ -328,8 +364,7 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
         fraseTendencia: fraseDaTendencia(tend.porItem.get(i.n), tend, semContagemNova) ?? undefined,
         novo: semContagemNova || undefined,
         tecNomes: tecPorItem.get(i.n) ?? [],
-        semEquivalenteTec: !(tecPorItem.get(i.n)?.length) && dominio.resolvidas === 0,
-        candidatosTec: soltosParecidos.get(i.n),
+        ...situacaoDoItem(tecPorItem.get(i.n)?.length ?? 0, dominio.resolvidas, () => candidatosDe(i), arvoreCompleta),
       }
     })
     out.set(m.id, { materiaId: m.id, assuntos, semItem, topicosSemItem: [...soltos] })
@@ -394,12 +429,10 @@ export function frasesDeCompartilhado(concursos: string[] | undefined): string[]
 export function rotuloDoAssunto(a: Assunto): string[] {
   const d = a.dominio
   const out: string[] = []
-  if (d.resolvidas === 0 && a.semEquivalenteTec)
-    out.push(
-      a.candidatosTec?.length
-        ? `Assunto sugerido: ${a.item}. Sem questões ligadas a ele, mas há questões suas em "${a.candidatosTec.slice(0, 2).join('" e "')}" no Tec, que parecem ser deste assunto: ligue em Equivalências para o app usar esses dados.`
-        : `Assunto sugerido: ${a.item}. Nenhum tópico do Tec está ligado a ele, então o Tec não tem dados com esse nome. Ligue ao tópico certo em Equivalências ou marque como fora do escopo; até lá, ele só entra se não houver outro assunto.`,
-    )
+  if (d.resolvidas === 0 && a.situacaoTec === 'provavel')
+    out.push(`Assunto sugerido: ${a.item}. Nenhum tópico do Tec está ligado a ele, mas "${(a.candidatosTec ?? []).join('" e "')}" no Tec parece ser este assunto: ligue em Equivalências para o app usar os dados do Tec. Sem questões nele, vale um diagnóstico.`)
+  else if (d.resolvidas === 0 && a.situacaoTec === 'ausente')
+    out.push(`Assunto sugerido: ${a.item}. A árvore do Tec importada não tem nenhum tópico parecido, então o Tec não deve ter dados com esse nome. Ligue ao tópico certo em Equivalências ou marque como fora do escopo; até lá, ele só entra se não houver outro assunto.`)
   else if (d.resolvidas === 0) out.push(`Assunto sugerido: ${a.item}. Ainda sem questões nele, então vale um diagnóstico.`)
   else
     out.push(
