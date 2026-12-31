@@ -205,4 +205,19 @@ describe('Por que esta? com o assunto', () => {
     expect(alfa.semEquivalenteTec).toBeFalsy()
     expect(assuntoSugerido(d)?.n).toBe(1)
   })
+
+  it('assunto estudado por fora (aula/PDF) sem questões não volta como primeira sugestão por 14 dias', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    const sessao = (data: string) => ({ id: 's' + data, data, materiaId: id, frente: 'aula' as const, minutos: 30, topico: 'Assunto Alfa', obs: '', origem: 'foco' as const, giro: 1 })
+    const base = { ...e, log: [reg(id, 'Assunto Beta', 20, 10)] }
+    const antes = assuntosDoEstado(base, HOJE).get(id)!
+    expect(assuntoSugerido(antes)?.n).toBe(1)
+    const depois = assuntosDoEstado({ ...base, sessoes: [sessao('2026-12-27')] }, HOJE).get(id)!
+    const alfa = depois.assuntos.find((a) => a.n === 1)!
+    expect(alfa.estudadoFora).toMatchObject({ minutos: 30, ultimo: '2026-12-27', recente: true })
+    expect(assuntoSugerido(depois)?.n).not.toBe(1)
+    expect(rotuloDoAssunto(alfa).join(' ')).toContain('estudou por fora')
+    const velho = assuntosDoEstado({ ...base, sessoes: [sessao('2026-12-01')] }, HOJE).get(id)!
+    expect(assuntoSugerido(velho)?.n).toBe(1)
+  })
 })
