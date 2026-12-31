@@ -18,7 +18,8 @@ export interface ContextoDaColeta {
 export function contextoDaColeta(c: Pick<Cofre, 'atual' | 'outros' | 'concursos'>, hoje: string): ContextoDaColeta {
   const foco = new Set(c.concursos?.emFoco ?? [])
   const de = (e: EstadoApp, ativo: boolean): PlanoDoContexto => {
-    const a = alvoSugerido(e, hoje)
+    // descreve o PLANO inteiro, sem o recorte escolhido (o recorte aparece separado no seletor)
+    const a = alvoSugerido({ ...e, fontes: e.fontes ? { ...e.fontes, contextoColeta: undefined } : e.fontes }, hoje)
     return { id: e.planoId ?? '', nome: e.parametros?.concurso?.trim() || 'Plano sem nome', banca: a.banca, orgao: a.orgao, cargo: a.cargo, ativo, emFoco: foco.has(e.planoId ?? ''), emEspera: !!e.emEspera }
   }
   const planos = todosOsPlanos(c as Cofre).map((e) => de(e, e.planoId === c.atual.planoId))

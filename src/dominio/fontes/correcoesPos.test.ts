@@ -48,6 +48,7 @@ import { instantaneosEfetivos, duplicidadesDaImportacao } from './serie'
 import { reconhecerColagem, simularImportacao, aplicarImportacao, sugerirDestino, filtrosConfirmados, SERIE_NOVA, tipoDoAno, type EntradaImportacao } from './importacaoUnica'
 import { dividirParesEmBlocos } from './lote'
 import { separarArvores } from './separar'
+import { preferirEste } from './serie'
 
 const amostra = (e: EstadoApp, ids: string[]) => { const p = previsaoDosUniversos({ ...e, fontes: { ...e.fontes!, universos: { ...e.fontes!.universos!, u2SerieIds: ids } } } as EstadoApp, HOJE)!; return [...p.u2.porItem.values()].map((i) => i.pontos.reduce((s, x) => s + x.Q, 0)) }
 
@@ -307,5 +308,44 @@ describe('Qualidade (F4) e textos (F11-F13)', () => {
   it('F12/F13: sem mensagem repetida e cruzamentos não alarmam', async () => {
     const { ROTULO_ANULADAS } = await import('./biblioteca')
     expect(ROTULO_ANULADAS.excluidas).not.toMatch(/excluidas/)
+  })
+})
+
+describe('Fase 5: N1 a N5', () => {
+  it('N1: ids iguais em séries diferentes e mesmo conteúdo: um usado, um descartado, Q 200', () => {
+    const e1 = montar()
+    let f = e1.fontes!
+    const copia = f.instantaneos.filter((i) => i.serieId === 's2').map((i) => ({ ...i, serieId: 's3' }))
+    f = { ...f, instantaneos: [...f.instantaneos.filter((i) => i.serieId !== 's3'), ...copia] }
+    const ef = instantaneosEfetivos(f, HOJE, ['s2', 's3'])
+    expect(ef.usados).toHaveLength(4)
+    expect(ef.descartados).toHaveLength(4)
+    expect(ef.descartados[0].motivo).toMatch(/Duplicata comprovada/)
+  })
+  it('N2: a mesma árvore colada duas vezes é incerteza, não 2N', () => {
+    const um = separarArvores(`${MA}\n${ass(30)}`)
+    expect(um.incerteza).toBeNull()
+    const dobro = separarArvores(`${MA}\n${ass(30)}\n${ass(30)}`)
+    expect(dobro.incerteza).toMatch(/duas vezes/)
+    const r = reconhecerColagem(`=== 2024 ===\n${MA}\n${ass(30)}\n${ass(30)}`)
+    expect(simularImportacao(fontesVazias(), r, ent())[0].salvavel).toBe(false)
+  })
+  it('N4: mesmo conteúdo sob anos diferentes na mesma colagem gera aviso', () => {
+    const r = reconhecerColagem(`=== 2022 ===\n${ass(30)}\n=== 2023 ===\n${ass(30)}`)
+    const l = simularImportacao(f1(), r, ent())
+    expect(l[0].alertas.some((a) => /idêntico/.test(a.texto))).toBe(true)
+    expect(l[1].alertas.some((a) => /idêntico/.test(a.texto))).toBe(true)
+  })
+  it('N5: "Usar este" numa cópia escolhe esta e desativa a outra', () => {
+    const e1 = montar()
+    let f = e1.fontes!
+    f = { ...f, series: [...f.series, { ...f.series.find((s) => s.id === 's2')!, id: 's2b', rotulo: 'cópia' }] }
+    f = importa(f, 's2b', u2)
+    const copia = f.instantaneos.find((i) => i.serieId === 's2b')!
+    const r = preferirEste(f, copia)
+    expect(r.desativados.length).toBeGreaterThan(0)
+    const ef = instantaneosEfetivos(r.fontes, HOJE, ['s2', 's2b'])
+    expect(ef.usados.some((i) => i.serieId === 's2b' && i.periodoInicio === copia.periodoInicio)).toBe(true)
+    expect(r.fontes.instantaneos).toHaveLength(f.instantaneos.length)
   })
 })

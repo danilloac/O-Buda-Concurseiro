@@ -5,7 +5,7 @@ import { separarArvores } from './separar'
 import { registrarLote } from './pareamento'
 import { lerProvas } from './provas'
 import { conferir } from './reconciliar'
-import { duplicidadesDaImportacao, filtrosVazios, hash, novaSerie, type AlertaDeDuplicidade } from './serie'
+import { corpoDoInstantaneo, duplicidadesDaImportacao, filtrosVazios, hash, novaSerie, type AlertaDeDuplicidade } from './serie'
 import type { EstadoFontes, FiltrosDaSerie, SerieEstatistica, StatusDoLote } from './tipos'
 
 const ANO = /^(19|20)\d\d$/
@@ -164,7 +164,8 @@ export function simularImportacao(f0: EstadoFontes, reconhecidos: AnoReconhecido
       if (rep.decisao === 'descartar') return { ...base, estado: 'identico', status: null, efeito: `Descartado por sua escolha. Continua na colagem; não vira evidência.`, salvavel: false, repetidoCom: rep.com.rotulo }
       if (rep.decisao === 'serie-distinta') { const d = destinoDistinto(f, serie, e.hoje); destino = d.serie; fDest = d.f }
     }
-    const alertas = r.assuntos ? duplicidadesDaImportacao(fDest, destino.id, `${ano}-01-01`, `${ano}-12-31`, nosDoBloco(r)) : []
+    const entreBlocos: AlertaDeDuplicidade[] = r.assuntos ? reconhecidos.filter((o) => o !== r && o.assuntos && corpoDoInstantaneo(nosDoBloco(o)) === corpoDoInstantaneo(nosDoBloco(r)) && (e.anos[o.chave] ?? String(o.anoDetectado ?? '')) !== ano).map((o) => ({ nivel: 'possivel' as const, texto: `O conteúdo é idêntico ao do bloco “${o.rotulo}” (${e.anos[o.chave] ?? o.anoDetectado ?? 'ano não informado'}). Anos diferentes quase nunca têm as mesmas contagens: confira se o ano está certo.`, serieId: '', instantaneoId: '' })) : []
+    const alertas = [...(r.assuntos ? duplicidadesDaImportacao(fDest, destino.id, `${ano}-01-01`, `${ano}-12-31`, nosDoBloco(r)) : []), ...entreBlocos]
     const res = registrarLote(fDest, { serieId: destino.id, periodoInicio: `${ano}-01-01`, periodoFim: `${ano}-12-31`, hoje: e.hoje, capturadoEm: e.hoje, textoAssuntos: r.assuntos?.texto, textoProvas: r.provas?.texto, confirmouMesmoCaderno: e.mesmoCaderno.has(r.chave), arvoreCompleta: e.completa.has(r.chave) ? true : null })
     if (res.resultado.tipo === 'erro') return { ...base, alertas, estado: 'erro', status: null, efeito: res.resultado.texto, salvavel: false }
     const l = res.resultado.lote

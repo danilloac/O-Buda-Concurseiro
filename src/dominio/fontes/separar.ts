@@ -70,6 +70,12 @@ export function separarArvores(texto: string): Separacao {
       else incertezas.push('Há um trecho que não consegui reconhecer como assuntos nem como provas.')
     }
   }
+  // Mesma raiz duas vezes no mesmo lado: o texto foi colado em dobro. Não se interpreta (somaria 2N).
+  for (const lado of ['assuntos', 'provas'] as const) {
+    const nomes = lados[lado].flatMap((b) => lerArvore(b).nos.filter((n) => n.nivel === 0).map((n) => n.nome.trim().toLowerCase()))
+    const rep = nomes.find((n, k) => nomes.indexOf(n) !== k)
+    if (rep) incertezas.push(`Parece que a árvore de ${lado === 'assuntos' ? 'assuntos' : 'provas'} foi colada duas vezes (a raiz “${rep}” aparece mais de uma vez). Cole uma vez só.`)
+  }
   // Mais de uma árvore do mesmo tipo sem marcas pode ser duas colagens juntas; com marcas explícitas e blocos de raiz isso é normal.
   return { assuntos: lados.assuntos.join('\n').trim(), provas: lados.provas.join('\n').trim(), incerteza: incertezas.length ? [...new Set(incertezas)].join(' ') : null, marcas }
 }

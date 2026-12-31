@@ -58,4 +58,8 @@ describe('contexto da coleta (F9)', () => {
     const e = gravarContextoDaColeta(dois(), { tipo: 'concurso', provaId: 'xx' })
     expect(resolverAlvo(e, HOJE).contexto.efetivo.tipo).toBe('plano')
   })
+  it('N3: com um concurso escolhido, as sugestões são só dele', () => {
+    const e = gravarContextoDaColeta(base({ provas: [prova('p1', 'TRT 8', 'FCC'), prova('p2', 'TJPB', 'FGV')] }), { tipo: 'concurso', provaId: 'p2' })
+    expect(resolverAlvo(e, HOJE).orgao.sugestoes.map((x) => x.valor)).toEqual(['TJPB'])
+  })
 })

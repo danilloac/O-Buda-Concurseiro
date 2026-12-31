@@ -16,7 +16,7 @@ export function SeletorDeContexto() {
   const trocar = (v: string) => atualizar((e) => gravarContextoDaColeta(e, v === '__plano__' ? { tipo: 'plano' } : { tipo: 'concurso', provaId: v }))
   return (
     <fieldset className="seletor-contexto">
-      <legend>Para qual concurso você está coletando</legend>
+      <legend>Recorte da coleta</legend>
       <label>Recorte
         <select value={valor} onChange={(ev) => trocar(ev.target.value)} aria-describedby="ctx-ajuda">
           <option value="__plano__">Plano inteiro (agregado){c.bancasDiferentes ? ' – bancas diferentes' : ''}</option>

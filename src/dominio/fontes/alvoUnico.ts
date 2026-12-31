@@ -87,7 +87,7 @@ export function resolverAlvo(e: Partial<EstadoApp>, hoje: string): AlvoResolvido
   const man = e.fontes?.alvoManual
   const doConcurso = ctx.efetivo.tipo === 'concurso' ? e.fontes?.alvoPorConcurso?.[ctx.efetivo.provaId] : undefined
   const sel = ctx.efetivo.tipo === 'concurso' ? ctx.concursos.find((c) => c.id === (ctx.efetivo as { provaId: string }).provaId) : undefined
-  const sug = sugestoesDoAlvo({ parametros: e.parametros as never, provas: (sel ? e.provas?.filter((p) => p.id === sel.id) : e.provas) ?? [], provasAnteriores: e.provasAnteriores, criterioProvas: e.criterioProvas, editalItens: e.editalItens ?? [] }, '')
+  const sug = sugestoesDoAlvo({ parametros: (sel ? { ...e.parametros, concurso: '' } : e.parametros) as never, provas: (sel ? e.provas?.filter((p) => p.id === sel.id) : e.provas) ?? [], provasAnteriores: e.provasAnteriores, criterioProvas: e.criterioProvas, editalItens: e.editalItens ?? [] }, '')
   // Plano agregado com várias bancas e sem escolha: o derivado do critério/provas pertence a "um" concurso; não vale para o agregado.
   const derivadoValeParaTodos = !!sel || !ctx.varios || !ctx.bancasDiferentes
   const orgao = escolher([

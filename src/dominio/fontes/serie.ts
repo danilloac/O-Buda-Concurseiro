@@ -130,7 +130,7 @@ export const excluirInstantaneo = (f: EstadoFontes, id: string): EstadoFontes =>
 
 /**
  * Instantâneos que valem nas contas na data `hoje`: ativos, não substituídos, de períodos que já começaram (nenhuma evidência
- * do futuro) e sem sobreposição dentro da mesma série (se houver, fica o de período mais curto e o outro é dito em `descartados`).
+ * do futuro) e sem sobreposição dentro da mesma série (se houver, fica o de `periodoFim` mais recente e o outro é dito em `descartados`).
  */
 export function instantaneosEfetivos(f: EstadoFontes, hoje: string, serieIds?: string[]): { usados: Instantaneo[]; descartados: { instantaneo: Instantaneo; motivo: string }[] } {
   const descartados: { instantaneo: Instantaneo; motivo: string }[] = []
@@ -147,18 +147,18 @@ export function instantaneosEfetivos(f: EstadoFontes, hoje: string, serieIds?: s
   // 1) Duplicata COMPROVADA: mesmo período e mesmo conteúdo, nó a nó (qualquer série). A primeira guardada vale; a repetida não conta.
   const ordemDeGuarda = [...validos].sort((a, b) => (a.capturadoEm === b.capturadoEm ? 0 : a.capturadoEm < b.capturadoEm ? -1 : 1))
   const vistos = new Map<string, Instantaneo>()
-  const repetidos = new Set<string>()
+  const repetidos = new Set<Instantaneo>()
   for (const i of ordemDeGuarda) {
     const k = conteudoDoInstantaneo(i)
     const antes = vistos.get(k)
     if (antes && antes !== i) {
-      repetidos.add(i.id)
+      repetidos.add(i)
       descartados.push({ instantaneo: i, motivo: `Duplicata comprovada: mesmo período e mesmo conteúdo, nó a nó, de “${rotuloDe(antes)}”. A mesma evidência conta uma vez só (o registro fica guardado).` })
     } else vistos.set(k, i)
   }
-  const unicos = validos.filter((i) => !repetidos.has(i.id))
+  const unicos = validos.filter((i) => !repetidos.has(i))
   // 2) Possível sobreposição: períodos que se cruzam na mesma série, ou em séries de filtros iguais (mesma população). Não há prova de que sejam
-  //    independentes; por isso não se somam. Fica o de período mais curto; o outro é dito, com o motivo, e continua guardado.
+  //    independentes; por isso não se somam. Fica o de `periodoFim` mais recente; o outro é dito, com o motivo, e continua guardado.
   const usados: Instantaneo[] = []
   for (const i of [...unicos].sort((a, b) => (a.periodoFim === b.periodoFim ? (a.periodoInicio < b.periodoInicio ? 1 : -1) : a.periodoFim > b.periodoFim ? 1 : -1))) {
     const mesma = usados.find((u) => u.serieId === i.serieId && dentro(u, i))
@@ -233,4 +233,14 @@ export function sanearReferencias(f: EstadoFontes): { fontes: EstadoFontes; ajus
     }
   }
   return { fontes: r, ajustes }
+}
+
+/**
+ * "Usar este" numa cópia: escolhe ESTE registro e desativa os ativos que o repetem ou se sobrepõem a ele (mesmo conteúdo e período, ou períodos que
+ * se cruzam na mesma série ou em séries de filtros iguais). Nada é apagado. Devolve também o que foi desativado, para a tela dizer.
+ */
+export function preferirEste(f: EstadoFontes, alvo: Instantaneo): { fontes: EstadoFontes; desativados: Instantaneo[] } {
+  const chave = (i: Instantaneo) => { const s = f.series.find((x) => x.id === i.serieId); return s ? chaveDosFiltros(s.filtros) : `?${i.serieId}` }
+  const desativados = f.instantaneos.filter((o) => o !== alvo && o.ativo && !o.substituidoPor && (conteudoDoInstantaneo(o) === conteudoDoInstantaneo(alvo) || ((o.serieId === alvo.serieId || chave(o) === chave(alvo)) && dentro(o, alvo))))
+  return { fontes: { ...f, instantaneos: f.instantaneos.map((o) => (o === alvo ? { ...o, ativo: true } : desativados.includes(o) ? { ...o, ativo: false } : o)) }, desativados }
 }
