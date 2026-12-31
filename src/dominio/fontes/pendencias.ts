@@ -106,3 +106,27 @@ export function lerRespostaPendencias(resposta: string, ids: Map<string, string>
     return { ...base, destino: { destino: 'item', n, item: item.item } as DestinoDoNo }
   })
 }
+
+export interface GrupoDePendencias { materia: string; itens: PendenciaDoNo[]; questoes: number; comSugestao: number }
+export type FiltroDePendencias = 'todas' | 'com-sugestao' | 'sem-sugestao'
+
+/** Agrupa por matéria (maior volume primeiro, bloqueios sem matéria no topo) para a tela não despejar centenas de linhas de uma vez. */
+export function agruparPendencias(lista: PendenciaDoNo[], filtro: FiltroDePendencias = 'todas'): GrupoDePendencias[] {
+  const ok = (p: PendenciaDoNo) => (filtro === 'todas' ? true : filtro === 'com-sugestao' ? !!p.sugestao : !p.sugestao)
+  const m = new Map<string, PendenciaDoNo[]>()
+  for (const p of lista.filter(ok)) {
+    const k = p.materia || 'Sem matéria identificada'
+    m.set(k, [...(m.get(k) ?? []), p])
+  }
+  const grupos = [...m.entries()].map(([materia, itens]) => ({ materia, itens: itens.sort((a, b) => b.contagem - a.contagem), questoes: itens.reduce((s, p) => s + p.contagem, 0), comSugestao: itens.filter((p) => p.sugestao).length }))
+  const semMateria = (g: GrupoDePendencias) => (g.itens.every((p) => !p.materiaPlanoId) ? 0 : 1)
+  return grupos.sort((a, b) => semMateria(a) - semMateria(b) || b.questoes - a.questoes)
+}
+
+/** Só as que têm sugestão do próprio app (revisáveis: a decisão pode ser desfeita). Nenhuma sem sugestão entra no lote. */
+export const pendenciasComSugestaoSegura = (lista: PendenciaDoNo[]) => lista.filter((p) => !!p.sugestao)
+
+/** Confirma várias sugestões de uma vez. */
+export function confirmarSugestoes(f: EstadoFontes, lista: PendenciaDoNo[]): EstadoFontes {
+  return lista.reduce((g, p) => (p.sugestao ? decidirNos(g, [p.noId], { destino: 'item', n: p.sugestao.n, item: p.sugestao.item }) : g), f)
+}

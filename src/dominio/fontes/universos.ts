@@ -7,6 +7,7 @@ import { alvoDoPlano } from '../dpqProvas'
 import { idadeEmAnos, norm } from '../provasAnteriores'
 import type { EstadoApp } from '../tipos'
 import { incidenciaDasFontes, PARAMETROS_FONTES, type IncidenciaDoItem, type ResultadoDasFontes } from './incidencia'
+import { instantaneosEfetivos } from './serie'
 import type { EstadoFontes, SerieEstatistica } from './tipos'
 
 export const VERSAO_UNIVERSOS = 'universos-v1'
@@ -276,6 +277,8 @@ export function previsaoDosUniversos(e: Pick<EstadoApp, 'materias' | 'editalIten
   const compart = cfg.u2SerieIds.filter((s) => cfg.u3SerieIds.includes(s))
   const pendencias: string[] = []
   for (const m of [...ele.u2.motivos, ...ele.u3.motivos]) pendencias.push(m.motivo)
+  // F1: fonte descartada por duplicidade ou possível sobreposição aparece aqui, dita em palavras (o registro continua guardado)
+  for (const d of instantaneosEfetivos(f, hoje, []).descartados) if (/^(Duplicata comprovada|Possível sobreposição)/.test(d.motivo)) pendencias.push(`Fonte descartada: ${d.instantaneo.periodoInicio}–${d.instantaneo.periodoFim}. ${d.motivo}`)
   if (ele.u3.series.length && ![...porMateria.values()].some((m) => m.alfa > 0)) pendencias.push('Nenhuma matéria tem amostra recente e histórica suficiente da banca: a tendência não ajusta nada.')
   if (compart.length) pendencias.push('Há série usada nos dois universos: ela serve às duas finalidades, mas a comparação entre janelas dela mesma não prova tendência da banca.')
   return { versao: VERSAO_UNIVERSOS, modelo: cfg.modelo, porItem, porMateria, elegibilidade: ele, u2, u3, seriesCompartilhadas: compart, pendencias }

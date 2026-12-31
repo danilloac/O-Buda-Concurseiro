@@ -18,7 +18,11 @@ const SIGLA_COM_NUMERO = /^[A-Za-zÀ-ú]{2,}[\s-]*\d{1,3}(?:ª|º|a)?$/
 const parteInicial = (n: string) => n.split(/\s+[–—-]\s+|\s*\/\s*/)[0].trim()
 
 /** Sugestões que dá para tirar do cadastro; nunca grava. Nome tipo "TRT 8" sugere o órgão; cargos vêm das provas já importadas do mesmo órgão. */
-export function sugestoesDoAlvo(e: Pick<EstadoApp, 'parametros' | 'provas' | 'provasAnteriores' | 'criterioProvas' | 'editalItens'>, orgaoAtual = ''): SugestoesDoAlvo {
+export function sugestoesDoAlvo(e0: Pick<EstadoApp, 'parametros' | 'provas' | 'provasAnteriores' | 'criterioProvas' | 'editalItens'> & { fontes?: EstadoApp['fontes'] }, orgaoAtual = ''): SugestoesDoAlvo {
+  // Com um concurso escolhido, só as sugestões dele (nunca as do nome do plano nem dos outros concursos).
+  const ctx = e0.fontes?.contextoColeta
+  const sel = ctx?.tipo === 'concurso' ? (e0.provas ?? []).find((p) => p.id === ctx.provaId) : undefined
+  const e = sel ? { ...e0, parametros: { ...e0.parametros, concurso: '' }, provas: [sel] } : e0
   const orgao: SugestaoDoCampo[] = []
   const nomes = [e.parametros?.concurso, ...(e.provas ?? []).map((p) => p.nome)].map((s) => (s ?? '').trim()).filter(Boolean)
   for (const n of nomes) {
@@ -48,6 +52,14 @@ export const semelhancaLigada = (e: Pick<EstadoApp, 'criterioProvas'>) => !!e.cr
  * em alguns planos): o valor vai para `fontes.alvoManual`, que só aparece nas telas.
  */
 export function gravarAlvoDaColeta(e: EstadoApp, campos: { orgao?: string; cargo?: string; area?: string }, hoje: string): EstadoApp {
+  // Concurso individual escolhido: o valor é só dele (nunca mistura com os outros concursos do plano) e não entra em nenhuma conta.
+  const ctx = e.fontes?.contextoColeta
+  if (ctx?.tipo === 'concurso' && ctx.provaId && (e.provas ?? []).some((p) => p.id === ctx.provaId)) {
+    const antes = e.fontes?.alvoPorConcurso?.[ctx.provaId] ?? {}
+    const novoC = { ...antes, ...(campos.orgao !== undefined ? { orgao: campos.orgao.trim() } : {}), ...(campos.cargo !== undefined ? { cargo: campos.cargo.trim() } : {}), ...(campos.area !== undefined ? { area: campos.area.trim() } : {}) }
+    const f = e.fontes ?? fontesVazias()
+    return { ...e, fontes: { ...f, alvoPorConcurso: { ...(f.alvoPorConcurso ?? {}), [ctx.provaId]: novoC } } }
+  }
   const area = campos.area !== undefined ? { area: campos.area.trim() } : {}
   const novo = (a: { orgao?: string; cargo?: string }) => ({ ...a, ...(campos.orgao !== undefined ? { orgao: campos.orgao.trim() } : {}), ...(campos.cargo !== undefined ? { cargo: campos.cargo.trim() } : {}) })
   const c = e.criterioProvas
@@ -69,4 +81,10 @@ export function preencherAlvoSeVazio(e: EstadoApp, achados: { orgao?: string; ca
   const campos: { orgao?: string; cargo?: string; area?: string } = {}
   for (const k of ['orgao', 'cargo', 'area'] as const) if (!atual[k] && achados[k]?.trim()) campos[k] = achados[k]
   return Object.keys(campos).length ? gravarAlvoDaColeta(e, campos, hoje) : e
+}
+
+/** Escolhe para qual contexto a coleta vale: o plano agregado ou um concurso individual. Só orienta planejamento, importação e telas; nenhuma conta muda. */
+export function gravarContextoDaColeta(e: EstadoApp, ctx: { tipo: 'plano' } | { tipo: 'concurso'; provaId: string }): EstadoApp {
+  const f = e.fontes ?? fontesVazias()
+  return { ...e, fontes: { ...f, contextoColeta: ctx.tipo === 'plano' ? { tipo: 'plano' } : { tipo: 'concurso', provaId: ctx.provaId } } }
 }

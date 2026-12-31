@@ -290,6 +290,7 @@ export function registrarVariosAnos(f: EstadoFontes, p: { serieId: string; texto
   const anos = dividirParesEmBlocos(p.texto)
   if (!anos.length) return { fontes, linhas: [{ rotulo: '—', resultado: 'Não achei nenhum ano. Separe com "=== 2023 ===" e use as marcas "Matéria e Assunto" e "Concursos e Provas".' }] }
   for (const a of anos) {
+    if (a.incerteza) { linhas.push({ rotulo: a.rotulo, resultado: `Não gravado: ${a.avisos.join(' ')} Cole cada árvore sob a sua marca (“Matéria e Assunto”, “Concursos e Provas”).` }); continue }
     const r = registrarLote(fontes, { serieId: p.serieId, periodoInicio: a.inicio, periodoFim: a.fim, hoje: p.hoje, capturadoEm: p.capturadoEm, textoAssuntos: a.assuntos, textoProvas: a.provas || undefined, confirmouMesmoCaderno: p.confirmouMesmoCaderno, arvoreCompleta: p.arvoreCompleta })
     fontes = r.fontes
     linhas.push(r.resultado.tipo === 'erro' ? { rotulo: a.rotulo, resultado: r.resultado.texto } : { rotulo: a.rotulo, status: r.resultado.lote.status, resultado: `${r.resultado.tipo}: ${r.resultado.lote.motivo} ${a.avisos.join(' ')}`.trim() })

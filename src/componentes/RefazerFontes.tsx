@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
 import { dataCurta } from '../dominio/datas'
-import { desfazerRefacaoDeFontes, refacaoDesfazivel, refazerFontes, resumoDeRefazerFontes } from '../dominio/fontes/refazer'
+import { consequenciasDeRefazer, desfazerRefacaoDeFontes, refacaoDesfazivel, refazerFontes, resumoDeRefazerFontes } from '../dominio/fontes/refazer'
 import type { ImpactoDaAtualizacao } from '../dominio/central'
 import { ImpactoLista } from './central/ImpactoLista'
 import { limparLembrados } from './lembrarDaTela'
@@ -19,6 +19,7 @@ export function RefazerFontes() {
   const hoje = hojeDoApp()
   const [aberto, setAberto] = useState(false)
   const [comProvas, setComProvas] = useState(false)
+  const [guardarVinculos, setGuardarVinculos] = useState(true)
   const [feito, setFeito] = useState<{ titulo: string; impacto: ImpactoDaAtualizacao } | null>(null)
   const r = resumoDeRefazerFontes(estado)
   const foto = refacaoDesfazivel(estado, hoje)
@@ -28,13 +29,13 @@ export function RefazerFontes() {
     r.instantaneos ? plural(r.instantaneos, 'árvore importada', 'árvores importadas') : '',
     r.lotes ? plural(r.lotes, 'par de árvores', 'pares de árvores') : '',
     r.complementos ? plural(r.complementos, 'recorte', 'recortes') : '',
-    r.decisoes ? plural(r.decisoes, 'decisão de assunto', 'decisões de assunto') : '',
+    r.decisoes && !guardarVinculos ? plural(r.decisoes, 'decisão de assunto', 'decisões de assunto') : '',
     r.roteiro ? 'o roteiro e as tarefas de coleta' : '',
     'os rascunhos de colagem e do planejamento',
   ].filter(Boolean)
   const confirmar = () => {
-    const depois = refazerFontes(lerEstado(), { retirarProvas: comProvas }, hoje)
-    atualizar((e) => refazerFontes(e, { retirarProvas: comProvas }, hoje).estado)
+    const depois = refazerFontes(lerEstado(), { retirarProvas: comProvas, guardarVinculos }, hoje)
+    atualizar((e) => refazerFontes(e, { retirarProvas: comProvas, guardarVinculos }, hoje).estado)
     limparLembrados(`${estado.planoId}:fontes`)
     limparMemoriaDoPlanejamento()
     setFeito({ titulo: 'Fontes refeitas', impacto: depois.impacto })
@@ -71,8 +72,13 @@ export function RefazerFontes() {
           {r.provas > 0 && (
             <label className="check-simples"><input type="checkbox" checked={comProvas} onChange={(ev) => setComProvas(ev.target.checked)} /> Tirar também as {plural(r.provas, 'prova importada', 'provas importadas')} ({r.questoesDasProvas} questões)</label>
           )}
-          {comProvas && <p className="aviso">Sem provas, a incidência, a tendência e as questões previstas por matéria voltam a ficar sem previsão (divisão neutra provisória) até você importar provas de novo.</p>}
-          {r.emUsoNoCalculo && <p className="aviso">Hoje o cálculo usa as árvores do Tec. Ao refazer, a incidência e a composição voltam a vir das provas e a previsão pode mudar. Depois você vê a diferença aqui.</p>}
+          {r.vinculos > 0 && (
+            <label className="check-simples"><input type="checkbox" checked={guardarVinculos} onChange={(ev) => setGuardarVinculos(ev.target.checked)} /> Guardar os {plural(r.vinculos, 'vínculo de assunto', 'vínculos de assunto')} que você já decidiu (valem de novo se colar as mesmas árvores)</label>
+          )}
+          <div className="aviso" role="note">
+            <b>O que muda nas contas:</b>
+            <ul className="lista-simples">{consequenciasDeRefazer(estado, { retirarProvas: comProvas, guardarVinculos }).map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
           {r.vazio && !comProvas && <p className="discreto">Não há fontes, roteiro nem escolhas guardadas neste plano: não há o que refazer.</p>}
           <p className="discreto">Vale em todos os seus aparelhos. Dá para desfazer por 7 dias.</p>
           <div className="linha-acoes">

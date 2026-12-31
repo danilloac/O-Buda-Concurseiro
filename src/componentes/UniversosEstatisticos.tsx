@@ -80,6 +80,8 @@ export function UniversosEstatisticos() {
         </article>
       </div>
 
+      <details className="avancado">
+        <summary>Avançado: semelhança, força e amostra mínima (valores padrão já aplicados)</summary>
       <div className="grade-campos">
         <label>Semelhança das fontes de tendência com o seu concurso
           <select value={cfg.similaridade} onChange={(e) => setCfg({ ...cfg, similaridade: e.target.value as CategoriaSimilaridade })}>
@@ -90,6 +92,8 @@ export function UniversosEstatisticos() {
         <label>Questões mínimas por matéria e janela<input type="number" min={5} value={cfg.amostraMinima} onChange={(e) => setCfg({ ...cfg, amostraMinima: Math.max(5, Number(e.target.value) || 30) })} /></label>
       </div>
       <p className="discreto">Pesos e limites iniciais não foram validados com dados reais. A força aplicada em cada matéria = força máxima × semelhança × suficiência da amostra.</p>
+
+      </details>
 
       {pv && pv.pendencias.length > 0 && (<details open><summary>{pv.pendencias.length} pendência(s)</summary><ul>{pv.pendencias.map((p, i) => <li key={i}>{p}</li>)}</ul></details>)}
 
