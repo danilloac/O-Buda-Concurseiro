@@ -2591,7 +2591,7 @@ ul.pendencias li { display: flex; gap: var(--e3); align-items: center; justify-c
 .por-concurso h2 { margin-bottom: var(--e1); }
 .pc-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--e3); margin-top: var(--e3); }
 .pc-cartao { display: flex; flex-direction: column; gap: var(--e2); padding: var(--e3); border: 1px solid var(--borda); border-radius: var(--r-md); background: var(--superficie); min-width: 0; }
-.pc-cartao.encerrado { opacity: 0.8; }
+.pc-cartao.encerrado { border-style: dashed; } /* antes: opacity 0.8, que baixava o contraste do texto para 3,6:1 (WCAG pede 4,5:1); o tracejado mantém a distinção sem perder leitura */
 .pc-cartao header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--e2); }
 .pc-cartao h3 { margin: 0; font-size: var(--t-md); }
 .pc-chips { display: flex; flex-wrap: wrap; gap: var(--e1); }

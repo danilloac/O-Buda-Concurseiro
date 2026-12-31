@@ -72,7 +72,7 @@ export function migrar(bruto: unknown): EstadoApp {
   if (depois.editalItens && incidenciaDesatualizada(depois, hoje)) e = aplicarCriterioDasProvas(depois, criterioDoPlano(depois, provasBancaDe(depois), hoje), hoje)
   // Fotos de "desfazer" vencidas saem de vez; referências a séries inexistentes são corrigidas (nada ativo aponta para o vazio).
   let fim = descartarFotosVencidas(e as EstadoApp, hoje)
-  if (fim.fontes) { const s = sanearReferencias(fim.fontes); if (s.ajustes.length) fim = { ...fim, fontes: s.fontes } }
+  if (fim.fontes) { const s = sanearReferencias(fim.fontes); if (s.ajustes.length) fim = { ...fim, fontes: { ...s.fontes, saneamento: { em: hoje, mensagens: s.ajustes } } } }
   return fim
 }
 

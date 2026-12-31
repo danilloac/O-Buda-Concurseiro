@@ -100,7 +100,7 @@ export function importar(f: EstadoFontes, p: PedidoDeImportacao): { fontes: Esta
     fingerprint: fp,
     textoOrigem: p.texto,
     ativo: true,
-    avisos: [...p.conferencia.alertas.map((a) => a.texto), ...dups.map((d) => d.texto)],
+    avisos: [...p.conferencia.alertas.map((a) => a.texto), ...dups.filter((d) => d.nivel === 'possivel').map((d) => d.texto)],
   }
   const ativas = mesmaSerie.filter((i) => i.ativo && !i.substituidoPor)
   const mesmoPeriodo = ativas.find((i) => i.periodoInicio === inst.periodoInicio && i.periodoFim === inst.periodoFim)
@@ -193,7 +193,7 @@ export function duplicidadesDaImportacao(f: EstadoFontes, serieId: string, inici
     if (!i.ativo || i.substituidoPor) continue
     const s = f.series.find((x) => x.id === i.serieId)
     const rot = s?.rotulo ?? 'outra série'
-    if (i.serieId !== serieId && conteudoDoInstantaneo(i) === meu) out.push({ nivel: 'comprovada', serieId: i.serieId, instantaneoId: i.id, texto: `Já existe em “${rot}” com o mesmo período e o mesmo conteúdo, nó a nó. Salvar guarda o registro, mas ele não será contado de novo.` })
+    if (conteudoDoInstantaneo(i) === meu) out.push({ nivel: 'comprovada', serieId: i.serieId, instantaneoId: i.id, texto: `Já existe ${i.serieId === serieId ? 'nesta série' : `em “${rot}”`} com o mesmo período e o mesmo conteúdo, nó a nó.` })
     else if (i.serieId !== serieId && corpoDoInstantaneo(i.nos) === corpo && (i.periodoInicio !== inicio || i.periodoFim !== fim)) out.push({ nivel: 'possivel', serieId: i.serieId, instantaneoId: i.id, texto: `O conteúdo é igual ao de “${rot}” (${i.periodoInicio.slice(0, 4)}), mas o período é outro. Confira se o ano está certo.` })
     else if (i.serieId !== serieId && s && filtros && chaveDosFiltros(s.filtros) === chaveDosFiltros(filtros.filtros) && i.periodoInicio <= fim && inicio <= i.periodoFim) out.push({ nivel: 'possivel', serieId: i.serieId, instantaneoId: i.id, texto: `“${rot}” tem o mesmo filtro e um período que se cruza com este. Não dá para saber se as amostras são independentes: só uma será contada.` })
   }
@@ -209,19 +209,40 @@ export function sanearReferencias(f: EstadoFontes): { fontes: EstadoFontes; ajus
   const ids = new Set(f.series.map((s) => s.id))
   const ajustes: string[] = []
   let r = f
-  const u = f.universos
+  // Registros antigos de séries copiadas podem ter o MESMO id (o código antigo gerava assim). Cada um ganha um id próprio, para que ativar,
+  // desativar, excluir ou substituir um nunca atinja o outro. Os vínculos (lotes, "substituído por") seguem a série do registro renomeado.
+  const vistos = new Set<string>()
+  const novoDe = new Map<Instantaneo, string>()
+  for (const i of f.instantaneos) {
+    if (!vistos.has(i.id)) { vistos.add(i.id); continue }
+    let n = `${i.id}-${hash(`${i.serieId}#${i.id}`).slice(0, 6)}`
+    while (vistos.has(n)) n += 'x'
+    vistos.add(n)
+    novoDe.set(i, n)
+  }
+  if (novoDe.size) {
+    r = {
+      ...r,
+      instantaneos: f.instantaneos.map((i) => (novoDe.has(i) ? { ...i, id: novoDe.get(i)! } : i)),
+      lotes: (f.lotes ?? []).map((l) => { const ren = [...novoDe.entries()].find(([i]) => i.serieId === l.serieId && i.id === l.instantaneoId); return ren ? { ...l, instantaneoId: ren[1] } : l }),
+    }
+    ajustes.push(`${novoDe.size} registro(s) de árvore tinham o mesmo código de outro (cópias antigas de séries) e receberam código próprio. Nada foi apagado.`)
+  }
+  const u = r.universos
   if (u) {
     const u2 = u.u2SerieIds.filter((x) => ids.has(x))
     const u3 = u.u3SerieIds.filter((x) => ids.has(x))
     const mudou = u2.length !== u.u2SerieIds.length || u3.length !== u.u3SerieIds.length
-    const semNada = u.ativo && !u2.length && !u3.length
+    // Só desliga quando a limpeza acima esvaziou as escolhas (nós quebramos a configuração). Ligado sem nenhuma escolha desde sempre é uma
+    // configuração consistente (não calcula nada, a incidência continua a de antes) e não é alterada em silêncio.
+    const semNada = mudou && u.ativo && !u2.length && !u3.length
     if (mudou || semNada) {
       if (mudou) ajustes.push('Séries que não existem mais saíram das escolhas de perfil histórico e tendência.')
       if (semNada) ajustes.push('O novo cálculo (histórico e tendência) foi desligado porque não resta nenhuma série escolhida: a incidência volta a vir da fonte efetiva.')
       r = { ...r, universos: { ...u, u2SerieIds: u2, u3SerieIds: u3, ativo: semNada ? false : u.ativo } }
     }
   }
-  const e = f.efetiva
+  const e = r.efetiva
   if (e && e.modo !== 'provas') {
     const sids = e.serieIds.filter((x) => ids.has(x))
     if (!sids.length && e.serieIds.length) {

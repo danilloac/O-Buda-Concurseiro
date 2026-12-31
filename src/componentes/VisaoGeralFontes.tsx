@@ -11,13 +11,21 @@ const NOME_COMPOSICAO = { provas: 'provas individuais', arvores: 'árvores do Te
 
 /** Primeira aba da Central de Fontes: o que existe, o que falta e o próximo passo. Só lê o estado; nada aqui altera estatística. */
 export function VisaoGeralFontes({ ir }: { ir: (aba: AbaFontes, ancora?: string) => void }) {
-  const { estado, cofre } = useEstado()
+  const { estado, cofre, atualizar } = useEstado()
   const hoje = hojeDoApp()
   const v = useMemo(() => visaoGeralFontes(estado, hoje), [estado, hoje])
   const principal = v.acoes[0] ?? null
   const a = v.alvo
   return (
     <>
+      {estado.fontes?.saneamento && (
+        <section className="cartao interno" role="status" aria-label="Ajuste automático">
+          <h3>O app corrigiu uma configuração ao abrir</h3>
+          <ul>{estado.fontes.saneamento.mensagens.map((m) => <li key={m}>{m}</li>)}</ul>
+          <p className="discreto">Nenhuma fonte foi apagada.</p>
+          <button type="button" className="botao secundario" onClick={() => atualizar((e) => (e.fontes ? { ...e, fontes: { ...e.fontes, saneamento: undefined } } : e))}>Entendi</button>
+        </section>
+      )}
       <section className="cartao formulario" aria-labelledby="fontes-alvo">
         <h2 id="fontes-alvo">Seu alvo</h2>
         <p>

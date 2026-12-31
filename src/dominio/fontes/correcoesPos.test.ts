@@ -349,3 +349,98 @@ describe('Fase 5: N1 a N5', () => {
     expect(r.fontes.instantaneos).toHaveLength(f.instantaneos.length)
   })
 })
+
+describe('N11: saneamento no carregamento', () => {
+  it('ligado desde sempre sem nenhuma escolha é consistente: não é alterado nem gera aviso', () => {
+    const e = montar()
+    const f = { ...e.fontes!, universos: { ...e.fontes!.universos!, ativo: true, u2SerieIds: [], u3SerieIds: [] } }
+    const r = sanearReferencias(f)
+    expect(r.fontes.universos!.ativo).toBe(true)
+    expect(r.ajustes).toEqual([])
+  })
+  it('escolhas que apontavam para série apagada: desliga, diz a causa, e o carregamento é idempotente', () => {
+    const e = montar()
+    const f = { ...e.fontes!, series: [], instantaneos: [], lotes: [], universos: { ...e.fontes!.universos!, ativo: true, u2SerieIds: ['s2'], u3SerieIds: [] } }
+    const a = migrar(JSON.parse(JSON.stringify({ ...e, fontes: f })))
+    expect(a.fontes!.universos!.ativo).toBe(false)
+    expect(a.fontes!.saneamento!.mensagens.join(' ')).toMatch(/não existem mais|desligado/)
+    const b = migrar(JSON.parse(JSON.stringify(a)))
+    expect(b.fontes).toEqual(a.fontes)
+  })
+  it('configuração válida passa intacta pela migração', () => {
+    const e = montar()
+    const a = migrar(JSON.parse(JSON.stringify(e)))
+    expect(a.fontes!.universos).toEqual(e.fontes!.universos)
+    expect(a.fontes!.saneamento).toBeUndefined()
+  })
+})
+
+describe('IDs legados colidentes: uma ação nunca atinge outro registro', () => {
+  const legado = () => {
+    const e = montar()
+    let f = e.fontes!
+    const copia = f.instantaneos.filter((i) => i.serieId === 's2').map((i) => ({ ...i, serieId: 's3' }))
+    f = { ...f, instantaneos: [...f.instantaneos.filter((i) => i.serieId !== 's3'), ...copia] }
+    return { e, f }
+  }
+  it('restaurar backup (migrar) dá id próprio a cada registro e é idempotente', () => {
+    const { e, f } = legado()
+    const antes = new Set(f.instantaneos.map((i) => i.id))
+    expect(antes.size).toBeLessThan(f.instantaneos.length)
+    const a = migrar(JSON.parse(JSON.stringify({ ...e, fontes: f })))
+    expect(new Set(a.fontes!.instantaneos.map((i) => i.id)).size).toBe(a.fontes!.instantaneos.length)
+    expect(a.fontes!.instantaneos).toHaveLength(f.instantaneos.length)
+    expect(a.fontes!.saneamento!.mensagens.join(' ')).toMatch(/mesmo código/)
+    expect(migrar(JSON.parse(JSON.stringify(a))).fontes).toEqual(a.fontes)
+  })
+  it('desativar, ativar e excluir um registro não mexem no outro', async () => {
+    const { e, f } = legado()
+    const m = migrar(JSON.parse(JSON.stringify({ ...e, fontes: f }))).fontes!
+    const { ativar, desativar, excluirInstantaneo } = await import('./serie')
+    const alvo = m.instantaneos.find((i) => i.serieId === 's3')!
+    const outro = m.instantaneos.find((i) => i.serieId === 's2' && i.periodoInicio === alvo.periodoInicio)!
+    const d = desativar(m, alvo.id)
+    expect(d.instantaneos.find((i) => i.id === alvo.id)!.ativo).toBe(false)
+    expect(d.instantaneos.find((i) => i.id === outro.id)!.ativo).toBe(true)
+    const a = ativar(d, alvo.id)
+    expect(a.instantaneos.find((i) => i.id === outro.id)!.ativo).toBe(true)
+    const x = excluirInstantaneo(m, alvo.id)
+    expect(x.instantaneos).toHaveLength(m.instantaneos.length - 1)
+    expect(x.instantaneos.some((i) => i.id === outro.id)).toBe(true)
+  })
+  it('escolher qual duplicata usar e substituir atingem só o registro certo', () => {
+    const { e, f } = legado()
+    const m = migrar(JSON.parse(JSON.stringify({ ...e, fontes: f }))).fontes!
+    const alvo = m.instantaneos.find((i) => i.serieId === 's3')!
+    const r = preferirEste(m, alvo)
+    expect(r.fontes.instantaneos.find((i) => i.id === alvo.id)!.ativo).toBe(true)
+    expect(r.desativados.every((d) => d.id !== alvo.id)).toBe(true)
+    expect(r.fontes.instantaneos).toHaveLength(m.instantaneos.length)
+    const ef = instantaneosEfetivos(r.fontes, HOJE, ['s2', 's3'])
+    expect(ef.usados).toHaveLength(4)
+  })
+  it('importar de novo o mesmo período na série copiada substitui só o dela', () => {
+    const { e, f } = legado()
+    const m = migrar(JSON.parse(JSON.stringify({ ...e, fontes: f }))).fontes!
+    const g = importa(m, 's3', [[2022, 21, 20, 10]])
+    const s2 = g.instantaneos.filter((i) => i.serieId === 's2')
+    expect(s2.every((i) => i.ativo && !i.substituidoPor)).toBe(true)
+  })
+})
+
+describe('N6/N7: mensagens distintas na importação', () => {
+  it('duplicata não diz "novo"; fonte nova, lote incompleto e já salvo ficam distintos; sem texto repetido', () => {
+    let f = { ...fontesVazias(), series: [serie('s1', {}), serie('s2', {})] }
+    const r = reconhecerColagem(`=== 2024 ===\n${ass(30)}`)
+    const l0 = simularImportacao(f, r, ent())[0]
+    expect(l0.estado).toBe('novo')
+    const ap = aplicarImportacao(f, r, ent(), new Set([r[0].chave]))
+    f = ap.fontes
+    const outra = simularImportacao(f, r, ent({ serieId: 's2' }))[0]
+    expect(outra.estado).toBe('duplicata')
+    expect(outra.efeito).not.toMatch(/Entra como novo/)
+    expect(outra.efeito.match(/Já existe/g) ?? []).toHaveLength(0) // o alerta vem à parte, uma vez só
+    expect(outra.alertas.some((a) => a.nivel === 'comprovada')).toBe(true)
+    expect(simularImportacao(f, r, ent())[0].estado).toBe('identico')
+  })
+})
