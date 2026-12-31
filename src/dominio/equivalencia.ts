@@ -321,3 +321,26 @@ export function removerItemExtra(e: EstadoApp, materiaId: string, topico: string
   const { outros: _o, ...resto } = atual
   return { ...e, equivalencias: { ...(e.equivalencias ?? {}), [k]: outros.length ? { ...resto, outros } : resto } }
 }
+
+/**
+ * Nomes do Tec ligados a um item do edital (o do próprio item ou, nos tópicos abrangentes, um dos extras), na ordem
+ * de quem tem mais questões. Vazio quando nenhum tópico do Tec foi visto para o item: aí o assunto só tem o nome do edital.
+ */
+export function nomesTecDoItem(e: Pick<EstadoApp, 'log' | 'errosTec' | 'editalItens' | 'equivalencias' | 'materias'>, materiaId: string, n: number): string[] {
+  const resolver = resolvedorDeEquivalencias(e)
+  return topicosDoTec(e)
+    .filter((t) => t.materiaId === materiaId)
+    .filter((t) => {
+      const eq = resolver(t.materiaId, t.topico)
+      return eq.item?.n === n || !!eq.extras?.some((x) => x.n === n)
+    })
+    .sort((a, b) => b.resolvidas - a.resolvidas)
+    .map((t) => t.topico)
+}
+
+/** Texto do assunto: "Nome no Tec (3.2 · Nome no edital)". Sem nome do Tec, só o do edital, sem fingir que é do Tec. */
+export function rotuloDoAssunto(tec: string[], n: number, item: string): { principal: string; entreParenteses: string | null; semTec: boolean } {
+  if (!tec.length) return { principal: item, entreParenteses: null, semTec: true }
+  const nome = tec.length > 1 ? `${tec[0]} e mais ${tec.length - 1}` : tec[0]
+  return { principal: nome, entreParenteses: `${n} · ${item}`, semTec: false }
+}

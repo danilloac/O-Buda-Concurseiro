@@ -3,6 +3,7 @@ import { emojiDoTitulo } from '../dominio/materias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
+import { nomesTecDoItem, rotuloDoAssunto } from '../dominio/equivalencia'
 import { hojeDoApp } from '../dados/hoje'
 import { filaDeBaixaEnergia } from '../dominio/baixaEnergia'
 import { somarDias } from '../dominio/evolucao'
@@ -252,6 +253,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const parteDoItem = x.frente === 'nucleo' || x.frente === 'cauda' ? x.frente : undefined
   const temCauda = linhas.find((l) => l.materia.id === x.materiaId)?.materia.temCauda
   const assuntoDoItem = parteDoItem ? assuntoSugerido(assuntos.get(x.materiaId ?? ''), temCauda ? parteDoItem : undefined) : null
+  const rotuloAssunto = assuntoDoItem ? rotuloDoAssunto(nomesTecDoItem(estado, assuntoDoItem.materiaId, assuntoDoItem.n), assuntoDoItem.n, assuntoDoItem.item) : { principal: '', entreParenteses: null, semTec: false }
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const topicoPlano = planoDoItem ? topicoDoPlano(estado, planoDoItem) : undefined
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
@@ -284,7 +286,9 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         <p className="proximo-detalhe">{x.detalhe}</p>
         {assuntoDoItem && (
           <p className="proximo-assunto" title="Assunto do edital com maior ganho de pontos por hora. Veja o porquê em Por que estudar isso agora?">
-            Assunto: <b>{assuntoDoItem.item}</b>
+            Assunto: <b>{rotuloAssunto.principal}</b>
+            {rotuloAssunto.entreParenteses && <> ({rotuloAssunto.entreParenteses})</>}
+            {rotuloAssunto.semTec && <span className="provisorio"> · nome do edital, ainda sem tópico equivalente no Tec</span>}
             {assuntoDoItem.provisorio && <span className="provisorio"> · provisório</span>}
             {assuntoDoItem.serve && <span className="provisorio"> · serve também a {assuntoDoItem.serve.join(', ')}</span>}
           </p>
