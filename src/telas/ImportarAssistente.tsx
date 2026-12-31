@@ -35,6 +35,8 @@ import {
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
 import { AjudaProvas } from '../componentes/AjudaProvas'
+import { gravarArvoresDoAssistente, lerColagemDoAssistente, retirarColagem, somarColagem } from '../dominio/fontes/doAssistente'
+import { pendenciasDasFontes } from '../dominio/fontes/pendencias'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { fontesDeProvas } from '../dominio/reaproveitarProvas'
 import { FichaDaProva } from '../componentes/FichaDaProva'
@@ -59,6 +61,11 @@ const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(mi
 const PASSOS = ['Concurso', 'Edital', 'Árvore do Tec', 'Quadro de provas', 'Prévia'] as const
 const PASSOS_RETIF = ['Retificação', 'Edital', 'Diferenças'] as const
 const CHAVE = 'buda:importar:v1'
+
+/** Órgão e cargo da série: o que a pessoa/IA informou no assistente, senão o já guardado no plano. */
+const alvoDaSerie = (e: EstadoApp, a: { orgao: string; cargo: string; area: string }) => ({ orgao: a.orgao || e.fontes?.alvoManual?.orgao || '', cargo: a.cargo || e.fontes?.alvoManual?.cargo || '', area: a.area || e.fontes?.alvoManual?.area || '' })
+/** Plano sem nenhuma prova (nem no estado, nem no rascunho): só então a árvore passa a ser a fonte das contas. */
+const semProvasNoPlano = (e: EstadoApp, r: Rascunho) => !provasDoEstado(e).some((p) => !p.semDados) && !(r.provas ?? []).length
 
 interface Salvo {
   passo: number
@@ -199,9 +206,17 @@ export function ImportarAssistente() {
       navegar('/central?aba=editais')
       return
     }
-    atualizar((e) => preencherAlvoSeVazio(aplicarRascunho(e, r, { hoje: hojeDoApp(), modo, novasNoGiro, tirarForaDoEdital: tirar }), alvoIA, hojeDoApp()))
+    const aplicar = (e: EstadoApp) => {
+      const base = preencherAlvoSeVazio(aplicarRascunho(e, r, { hoje: hojeDoApp(), modo, novasNoGiro, tirarForaDoEdital: tirar }), alvoIA, hojeDoApp())
+      if (!r.arvoresTec?.colagens.length) return base
+      return { ...base, fontes: gravarArvoresDoAssistente(base.fontes, r.arvoresTec, { banca: r.banca, ...alvoDaSerie(base, alvoIA) }, hojeDoApp(), semProvasNoPlano(base, r)).fontes }
+    }
+    const depois = aplicar(estado)
+    atualizar(aplicar)
     gravarSalvo(null)
-    navegar(temProvasParaAproveitar && aproveitar ? '/central?aba=provas&aproveitar=1' : '/giro')
+    // Árvore do Tec guardada com assuntos sem ligação: leva direto às pendências da Central, onde o app pede a equivalência à mão.
+    const pendentes = r.arvoresTec?.colagens.length && depois.fontes ? pendenciasDasFontes(depois, depois.fontes, hojeDoApp()).lista.length : 0
+    navegar(pendentes > 0 ? '/fontes?aba=qualidade' : temProvasParaAproveitar && aproveitar ? '/central?aba=provas&aproveitar=1' : '/giro')
   }
 
   return (
@@ -280,6 +295,16 @@ export function ImportarAssistente() {
         </section>
       )}
       {nomePasso === 'Árvore do Tec' && <PassoIncidencia daIA={origemIA} r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
+      {nomePasso === 'Prévia' && !!r.arvoresTec?.colagens.length && (
+        <section className="cartao" aria-label="Árvore do Tec">
+          <h3>Árvore do Tec</h3>
+          <ul className="discreto">
+            {gravarArvoresDoAssistente(estado.fontes, r.arvoresTec, { banca: r.banca, ...alvoDaSerie(estado, alvoIA) }, hojeDoApp(), semProvasNoPlano(estado, r)).avisos.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {nomePasso === 'Prévia' && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
       {!retif && passo >= 2 && r.materias.length > 0 && (
@@ -787,6 +812,8 @@ function PassoIncidencia({
   const [tipo, setTipo] = useState<TipoPrompt>('provas')
   const [resposta, setResposta] = useState('')
   const [tec, setTec] = useState('')
+  const [anosTec, setAnosTec] = useState<number | null>(r.arvoresTec?.anos ?? null)
+  const [completaTec, setCompletaTec] = useState(r.arvoresTec?.completa ?? false)
   const [soltas, setSoltas] = useState<Contagem[]>([])
   const [copiado, setCopiado] = useState(false)
   const [conferencia, setConferencia] = useState<{ erros: string[]; avisos: string[] }>({ erros: [], avisos: [] })
@@ -795,6 +822,16 @@ function PassoIncidencia({
 
   /** Soma cada prova da resposta (uma por linha "PROVA: …", ou uma só) ao rascunho, guardando a ficha dela. */
   const aplicar = (texto: string, origem: string) => {
+    if (origem === 'Tec' && lerColagemDoAssistente(texto)) {
+      if (!anosTec) { setErro('Diga antes qual período você usou no filtro do Tec (5 anos, 10 anos ou outro).'); return false }
+      const novo = somarColagem(r.arvoresTec, texto, anosTec, completaTec)
+      if (!novo) return false
+      setErro('')
+      mudarR({ ...r, arvoresTec: novo })
+      const lida = lerColagemDoAssistente(texto)!
+      setAviso(`Árvore do Tec lida: ${lida.raizes.join(', ')} (${lida.total} questões). Ela vai para a Central de Fontes ao salvar; cada assunto é ligado ao edital sozinho e o que não casar o app pede para você ligar.${(r.arvoresTec?.colagens ?? []).some((c) => lida.raizes.some((x) => c.raizes.includes(x))) ? ' A colagem anterior dessa matéria foi substituída, não somada.' : ''}`)
+      return true
+    }
     const blocos = tipo === 'provas' || origem !== 'Tec' ? dividirProvas(texto) : [{ ficha: null, texto: arvoreTecParaContagens(texto) }]
     let atual = r
     let somadas = 0
@@ -848,13 +885,13 @@ function PassoIncidencia({
       <section className="cartao formulario">
         <h2>Agora, a árvore do Tec de cada matéria</h2>
         <p className="discreto">
-          O edital já está no app. Falta dizer <b>quais assuntos mais caem</b>: item com 3% ou mais das questões vira <b>raiz</b>; abaixo disso, <b>ramos</b>. Depois de colar, o app liga sozinho cada assunto do Tec ao item do edital; o que não casar aparece em “Ficaram sem item” para você ligar à mão. Sem nenhuma fonte, vale a relevância [0 a 5] da árvore.
+          O edital já está no app. Falta dizer <b>quais assuntos mais caem</b>: item com 3% ou mais das questões vira <b>raiz</b>; abaixo disso, <b>ramos</b>. Sem nenhuma fonte, vale a relevância [0 a 5] da árvore.
         </p>
         <ol className="discreto">
           <li>No Tec, crie <b>um caderno para cada matéria do edital</b> ({materias.length ? materias.map((m) => m.nome).slice(0, 4).join(', ') + (materias.length > 4 ? '…' : '') : 'as do passo anterior'}). Não retire nenhum assunto do caderno.</li>
           <li>Em cada um, filtre pela <b>banca</b>{r.banca ? <> ({r.banca})</> : null} e pelos <b>últimos 5 anos</b>. Sugestão: 5 anos, que é o padrão do app; use 10 se a banca tiver poucas provas.</li>
-          <li>Copie a árvore de cada caderno (como o Tec exporta) e cole no quadro “Árvore do Tec” abaixo, uma matéria por vez, com o nome dela em “# Matéria” na primeira linha.</li>
-          <li>Clique em <b>Ligar ao edital</b> e confira “Ficaram sem item”. O que ficar fora do edital nunca é sugerido.</li>
+          <li>Escolha abaixo o período que você usou (o app não presume), copie a árvore de cada caderno como o Tec exporta e cole no quadro “Árvore do Tec”, uma matéria por vez.</li>
+          <li>Ao salvar, as árvores vão para a Central de Fontes, que liga os assuntos ao edital sozinha. O que não casar o app pede para você ligar à mão; o restante fica “fora do edital” e nunca é sugerido.</li>
         </ol>
         <p className="discreto">Já importou provas de outro concurso da mesma banca? Marque “Aproveitar as provas já importadas” no topo da tela. Não use o Tec e a IA com as mesmas provas: as contagens se somam.</p>
         {daIA && total > 0 && <p className="aviso-ok">A IA já trouxe a incidência dos itens ({total} questões ligadas). Só use as fontes abaixo se quiser somar mais provas.</p>}
@@ -871,11 +908,38 @@ function PassoIncidencia({
       <div className="grade-fontes">
         <section className="cartao formulario">
           <h3>Árvore do Tec</h3>
-          <p className="discreto">Cole a árvore como o Tec exporta (com os níveis) ou, mais simples, um assunto por linha: “Crase (35)”. Antes de cada matéria, ponha “# Língua Portuguesa”.</p>
+          <p className="discreto">Cole a árvore como o Tec exporta (com os níveis), uma matéria por vez. Também vale um assunto por linha, “Crase (35)”, sob “# Língua Portuguesa”, mas assim ela fica só neste plano, sem ir para a Central de Fontes.</p>
+          <fieldset className="campo">
+            <legend>Período que você usou no filtro do Tec</legend>
+            <div className="segmentado mini" role="radiogroup" aria-label="Período do filtro">
+              {[5, 10].map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={anosTec === n} onClick={() => setAnosTec(n)} disabled={!!r.arvoresTec?.colagens.length && r.arvoresTec.anos !== n} title={r.arvoresTec?.colagens.length ? 'As matérias já coladas usam este período; retire-as para trocar.' : undefined}>
+                  {n} anos
+                </button>
+              ))}
+            </div>
+            <label className="discreto"><input type="checkbox" checked={completaTec} onChange={(e) => setCompletaTec(e.target.checked)} /> Copiei com todos os ramos abertos (árvore completa)</label>
+          </fieldset>
           <textarea rows={8} value={tec} onChange={(e) => setTec(e.target.value)} placeholder={'# Língua Portuguesa\nCrase (35)\nPontuação (28)'} aria-label="Árvore do Tec" />
-          <button className="botao" disabled={!tec.trim()} onClick={() => (aplicar(tec, 'Tec'), setTec(''))}>
-            Ligar ao edital
+          <button className="botao" disabled={!tec.trim()} onClick={() => { if (aplicar(tec, 'Tec')) setTec('') }}>
+            Usar esta árvore
           </button>
+          {(r.arvoresTec?.colagens.length ?? 0) > 0 && (
+            <>
+              <h4>Árvores coladas ({r.arvoresTec!.anos} anos)</h4>
+              <ul className="discreto">
+                {r.arvoresTec!.colagens.map((c) => (
+                  <li key={c.chave}>
+                    {c.raizes.join(', ')}: {c.total} questões{' '}
+                    <button type="button" className="botao secundario pequeno" onClick={() => mudarR({ ...r, arvoresTec: retirarColagem(r.arvoresTec!, c.chave) })}>
+                      Retirar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="discreto">Matéria colada de novo substitui a anterior; nada é contado duas vezes. Estas árvores não viram prova: ficam só na Central de Fontes.</p>
+            </>
+          )}
         </section>
         <details className="cartao formulario">
           <summary><b>Alternativa: provas anteriores numa IA</b></summary>
