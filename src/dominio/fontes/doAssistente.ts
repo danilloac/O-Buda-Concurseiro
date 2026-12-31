@@ -212,3 +212,80 @@ function separarPorRaiz(texto: string): { raiz: string; texto: string }[] {
   if (raizes.length <= 1) return raizes.length ? [{ raiz: raizes[0].nome, texto: texto.trim() }] : []
   return raizes.map((r, i) => ({ raiz: r.nome, texto: linhas.slice(Math.max(0, r.linha - 1), i + 1 < raizes.length ? raizes[i + 1].linha - 1 : undefined).join('\n').trim() }))
 }
+
+// ---------------------------------------------------------------- prompt de equivalências por matéria (IA externa)
+
+const CURTO = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}…` : s)
+
+export interface PromptDaMateria {
+  texto: string
+  /** Rótulo do prompt (T1, T2…) → nó do Tec. */
+  ids: Map<string, string>
+  /** Número do item no prompt (1, 2…) → texto do item do edital. */
+  numeros: Map<number, string>
+}
+
+/**
+ * Prompt de UMA matéria: os assuntos do Tec ainda sem ligação (com o caminho e as questões) e os itens do edital dessa matéria. A pessoa leva o
+ * prompt à IA; ele já carrega a árvore, então não é preciso anexar nada. A IA só sugere destino: as quantidades vêm da árvore colada no app.
+ */
+export function promptDaMateria(materia: string, raizesTec: string[], itens: string[], assuntos: Pick<LinhaDeEquivalencia, 'noId' | 'caminho' | 'nome' | 'contagem'>[]): PromptDaMateria {
+  const ids = new Map(assuntos.map((a, k) => [`T${k + 1}`, a.noId]))
+  const numeros = new Map(itens.map((t, k) => [k + 1, t]))
+  const caminho = (a: (typeof assuntos)[number]) => (a.caminho.length > 1 ? a.caminho.slice(1) : a.caminho).join(' > ')
+  const texto = `Preciso ligar os assuntos da árvore do Tec Concursos da matéria "${raizesTec.join(', ') || materia}" aos itens do edital da matéria "${materia}" do meu concurso. Só ligue quando o conteúdo for realmente o mesmo (ou quando o assunto do Tec estiver claramente dentro do item). Não invente quantidades, não some nada e não crie itens novos.
+
+ASSUNTOS DO TEC (id | caminho na árvore | questões)
+${assuntos.map((a, k) => `T${k + 1} | ${caminho(a)} | ${a.contagem}`).join('\n')}
+
+ITENS DO EDITAL DE ${materia.toUpperCase()} (número | texto)
+${itens.map((t, k) => `${k + 1} | ${CURTO(t)}`).join('\n')}
+
+RESPONDA SÓ COM UM JSON, uma entrada por assunto do Tec:
+[{"id":"T1","destino":3,"justificativa":"mesmo tema"}, {"id":"T2","destino":"fora","justificativa":"não consta no edital"}, {"id":"T3","destino":"pendente","justificativa":"ambíguo entre 4 e 5"}]
+- "destino" é o NÚMERO de um único item do edital acima, ou "fora" (só se o conteúdo claramente não está no edital), ou "pendente" quando houver dúvida.
+- Na dúvida, use "pendente". Uma frase curta na justificativa.`
+  return { texto, ids, numeros }
+}
+
+export interface RespostaDaMateria {
+  escolhas: Record<string, EscolhaDoAssistente>
+  ligadas: number
+  fora: number
+  pendentes: number
+  /** Linhas que não puderam ser usadas (id desconhecido, item que não existe, repetida). */
+  rejeitadas: number
+  /** A resposta não era um JSON legível. */
+  ilegivel: boolean
+}
+
+/** Lê a resposta da IA para o prompt de uma matéria. "pendente" fica para a pessoa ligar à mão. */
+export function lerRespostaDaMateria(resposta: string, p: Pick<PromptDaMateria, 'ids' | 'numeros'>, materia: string): RespostaDaMateria {
+  const vazio: RespostaDaMateria = { escolhas: {}, ligadas: 0, fora: 0, pendentes: 0, rejeitadas: 0, ilegivel: true }
+  const limpa = resposta.replace(/```(?:json)?/gi, '').trim()
+  const ini = limpa.indexOf('[')
+  const fim = limpa.lastIndexOf(']')
+  let dados: unknown
+  try {
+    dados = JSON.parse(ini >= 0 && fim > ini ? limpa.slice(ini, fim + 1) : limpa)
+  } catch {
+    return vazio
+  }
+  if (!Array.isArray(dados)) return vazio
+  const r: RespostaDaMateria = { ...vazio, ilegivel: false }
+  const vistos = new Set<string>()
+  for (const d of dados) {
+    const o = (d && typeof d === 'object' ? d : {}) as { id?: unknown; destino?: unknown }
+    const rotulo = String(o.id ?? '').trim().toUpperCase()
+    const noId = p.ids.get(rotulo)
+    if (!noId || vistos.has(rotulo)) { r.rejeitadas++; continue }
+    vistos.add(rotulo)
+    if (o.destino === 'fora') { r.escolhas[noId] = { materia, item: null }; r.fora++; continue }
+    if (o.destino === 'pendente' || o.destino === null || o.destino === undefined) { r.pendentes++; continue }
+    const item = p.numeros.get(Number(o.destino))
+    if (!item) { r.rejeitadas++; continue }
+    r.escolhas[noId] = { materia, item }
+    r.ligadas++
+  }
+  return r
+}
