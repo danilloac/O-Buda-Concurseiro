@@ -329,9 +329,10 @@ export function removerItemExtra(e: EstadoApp, materiaId: string, topico: string
 export function nomesTecDoItem(e: Pick<EstadoApp, 'log' | 'errosTec' | 'editalItens' | 'equivalencias' | 'materias'>, materiaId: string, n: number): string[] {
   const resolver = resolvedorDeEquivalencias(e)
   return topicosDoTec(e)
-    .filter((t) => t.materiaId === materiaId)
     .filter((t) => {
       const eq = resolver(t.materiaId, t.topico)
+      // Tópico de outra matéria só vale quando foi ligado à mão a este assunto.
+      if (t.materiaId !== materiaId && (eq.origem === 'auto' || eq.item?.materiaId !== materiaId)) return false
       return eq.item?.n === n || !!eq.extras?.some((x) => x.n === n)
     })
     .sort((a, b) => b.resolvidas - a.resolvidas)

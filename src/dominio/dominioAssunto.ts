@@ -247,7 +247,8 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
     let semItem = 0
     const { fonte, partes } = partesDosItens(itens)
     const parteDe = new Map(itens.map((i, k) => [i.n, partes[k]]))
-    const acumula = (n: number, l: Parameters<typeof somarNaContagem>[1], topico: string, eq?: { origem: string; confianca?: string }) => {
+    // externo: questões registradas em outra matéria e ligadas a este assunto à mão; contam no assunto, mas não entram no tempo/velocidade do dia da matéria.
+    const acumula = (n: number, l: Parameters<typeof somarNaContagem>[1], topico: string, eq?: { origem: string; confianca?: string }, externo = false) => {
       const x = contagens.get(n) ?? { c: { resolvidas: 0, acertos: 0, rec: 0, acRec: 0, ultimo: null }, topicos: new Set<string>(), linhas: [], sugeridas: 0, baixa: 0 }
       // Ligação que só o app sugeriu (ninguém confirmou) não vira domínio confirmado: as questões ficam contadas à parte.
       if (eq?.origem === 'auto') {
@@ -256,15 +257,33 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
       }
       somarNaContagem(x.c, l, hoje, pesosLog)
       x.linhas.push({ data: l.data, resolvidas: l.resolvidas, acertos: l.acertos })
-      const dia = questoesDoDia.get(l.data) ?? new Map<number, number>()
-      dia.set(n, (dia.get(n) ?? 0) + l.resolvidas)
-      questoesDoDia.set(l.data, dia)
+      if (externo) {
+        const marcados = itensDoDia.get(l.data) ?? new Set<string>()
+        marcados.add('solto')
+        itensDoDia.set(l.data, marcados)
+      } else {
+        const dia = questoesDoDia.get(l.data) ?? new Map<number, number>()
+        dia.set(n, (dia.get(n) ?? 0) + l.resolvidas)
+        questoesDoDia.set(l.data, dia)
+      }
       x.topicos.add(topico)
       contagens.set(n, x)
     }
     for (const l of e.log) {
-      if (l.materiaId !== m.id || l.resolvidas <= 0) continue
-      const eq = resolver(m.id, l.topico)
+      if (l.resolvidas <= 0) continue
+      const propria = l.materiaId === m.id
+      const eq = resolver(l.materiaId, l.topico)
+      // Tópico de outra matéria ligado à mão a um assunto desta: as questões contam aqui (a conta da outra matéria não muda, cada uma
+      // mede por si). Tópico desta matéria ligado a assunto de outra: mede lá, aqui só não vira pendência nem velocidade.
+      if (!propria) {
+        if (eq.origem === 'auto' || eq.item?.materiaId !== m.id) continue
+        acumula(eq.item.n, l, l.topico.trim(), eq, true)
+        continue
+      }
+      if (eq.item && eq.item.materiaId !== m.id) {
+        itensDoDia.set(l.data, new Set(['solto']))
+        continue
+      }
       if (!eq.item) {
         if (eq.foraDoEscopo) {
           itensDoDia.set(l.data, new Set(['solto']))
@@ -295,9 +314,12 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
     const nomesLivres = new Map<string, string>() // normalizado → nome, só os que não estão ligados a nenhum item
     const ligadosNorm = new Set<string>()
     for (const t of topicosDoTec(e)) {
-      if (t.materiaId !== m.id) continue
-      const eq = resolver(m.id, t.topico)
-      for (const i of [eq.item, ...(eq.extras ?? [])]) if (i) tecPorItem.set(i.n, [...(tecPorItem.get(i.n) ?? []), t.topico])
+      const eq = resolver(t.materiaId, t.topico)
+      if (t.materiaId !== m.id) {
+        if (eq.origem !== 'auto' && eq.item?.materiaId === m.id) tecPorItem.set(eq.item.n, [...(tecPorItem.get(eq.item.n) ?? []), t.topico])
+        continue
+      }
+      for (const i of [eq.item, ...(eq.extras ?? [])]) if (i && i.materiaId === m.id) tecPorItem.set(i.n, [...(tecPorItem.get(i.n) ?? []), t.topico])
       ligadosNorm.add(normalizarTexto(t.topico))
       if (!eq.item && !eq.foraDoEscopo) nomesLivres.set(normalizarTexto(t.topico), t.topico)
     }

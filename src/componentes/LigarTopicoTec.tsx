@@ -83,7 +83,7 @@ export function LigarTopicoTec({ materiaId, n, item, fechar }: { materiaId: stri
             )}
           </select>
         </label>
-        {outraMateria && <p className="discreto">O tópico é de outra matéria: as questões dele só entram neste assunto se forem registradas na matéria do assunto.</p>}
+        {outraMateria && <p className="discreto">O tópico é de outra matéria: as questões dele contam neste assunto, e a matéria de origem continua medindo as dela.</p>}
         <div className="acoes-form">
           <button type="button" className="botao" disabled={!topico} onClick={ligar}>
             Ligar
