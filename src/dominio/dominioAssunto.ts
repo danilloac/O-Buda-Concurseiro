@@ -104,6 +104,8 @@ export interface Assunto {
   situacaoTec?: 'ligado' | 'provavel' | 'ausente' | 'desconhecido'
   /** Só 'ausente' e sem questões: com esse nome do edital o Tec não tem o que dar até alguém ligar. Só 'ausente' é rebaixado na sugestão. */
   semEquivalenteTec?: boolean
+  /** Estudado por fora do Tec (videoaula, PDF): sessões de aula/áudio registradas com o nome deste assunto. */
+  estudadoFora?: { minutos: number; ultimo: string; recente: boolean }
   /** Tópicos do Tec (soltos com questões, ou nós da árvore importada) que parecem ser este item e ainda não estão ligados a ele. */
   candidatosTec?: string[]
   /** Entrou no edital por retificação e nenhuma prova o cobrou: previsão provisória e diagnóstico reservado. */
@@ -178,6 +180,22 @@ export function nomesDaArvoreTec(e: Pick<EstadoApp, 'fontes'>): string[] {
 
 /** A árvore importada cobre o conteúdo todo (marcada como completa): só então a ausência de um nó vale como "não existe no Tec". */
 export const arvoreTecCompleta = (e: Pick<EstadoApp, 'fontes'>): boolean => (e.fontes?.instantaneos ?? []).some((i) => i.ativo && i.arvoreCompleta === true)
+
+/** Dias em que um assunto estudado por fora sem questões deixa de ser a primeira sugestão. */
+export const DIAS_ESTUDO_FORA = 14
+
+/** Estudo por fora do Tec do assunto: sessões de aula/áudio da matéria cujo tópico é o nome do item no edital. */
+export function estudoForaDoItem(e: Pick<EstadoApp, 'sessoes'>, materiaId: string, item: string, hoje: string): Assunto['estudadoFora'] {
+  const alvo = normalizarTexto(item)
+  let minutos = 0
+  let ultimo = ''
+  for (const s of e.sessoes) {
+    if (s.frente !== 'aula' || s.materiaId !== materiaId || normalizarTexto(s.topico) !== alvo) continue
+    minutos += s.minutos
+    if (s.data > ultimo) ultimo = s.data
+  }
+  return minutos > 0 && ultimo ? { minutos, ultimo, recente: diasEntre(ultimo, hoje) < DIAS_ESTUDO_FORA } : undefined
+}
 
 /** Situação do item em relação ao Tec. Só rebaixa ('ausente') quando o app conhece a árvore completa e nada nela se parece com o item. */
 function situacaoDoItem(ligados: number, resolvidas: number, candidatos: () => string[], temArvore: boolean): Pick<Assunto, 'situacaoTec' | 'semEquivalenteTec' | 'candidatosTec'> {
@@ -364,6 +382,7 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
         fraseTendencia: fraseDaTendencia(tend.porItem.get(i.n), tend, semContagemNova) ?? undefined,
         novo: semContagemNova || undefined,
         tecNomes: tecPorItem.get(i.n) ?? [],
+        estudadoFora: estudoForaDoItem(e, m.id, i.item, hoje),
         ...situacaoDoItem(tecPorItem.get(i.n)?.length ?? 0, dominio.resolvidas, () => candidatosDe(i), arvoreCompleta),
       }
     })
@@ -401,6 +420,9 @@ function aplicarFundamentos(out: Map<string, AssuntosDaMateria>, relacoes: NonNu
  * O assunto da matéria que mais vale estudar agora: maior ganho por hora. Na frente Raiz só entram os assuntos
  * da raiz (que mais caem) e nos Ramos só os dos ramos; sem nenhum na parte pedida, vale a matéria toda.
  */
+/** Estudado por fora há pouco e ainda sem questões: não volta sempre como "sem dados", só se não houver outro. */
+const foraRecente = (a: Assunto): boolean => !!a.estudadoFora?.recente && a.dominio.resolvidas === 0
+
 export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucleo' | 'cauda'): Assunto | null {
   if (!d) return null
   // Reserva de diagnóstico: assunto novo ainda sem nenhuma questão registrada vem primeiro (uma passada curta dentro do tempo
@@ -410,7 +432,7 @@ export function assuntoSugerido(d: AssuntosDaMateria | undefined, parte?: 'nucle
       .filter((a) => a.novo && a.dominio.resolvidas === 0 && a.ganho > 0 && a.faixa !== 'fora')
       .sort((a, b) => (b.incidencia.esperado ?? 0) - (a.incidencia.esperado ?? 0) || a.n - b.n)[0]
   // Assunto sem questões e sem tópico equivalente no Tec nunca vai ter dados com esse nome: só entra se não houver outro.
-  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => Number(!!a.semEquivalenteTec) - Number(!!b.semEquivalenteTec) || pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
+  const candidatos = (lista: Assunto[]) => lista.filter((a) => a.ganho > 0 && a.faixa !== 'fora').sort((a, b) => Number(!!a.semEquivalenteTec) - Number(!!b.semEquivalenteTec) || Number(foraRecente(a)) - Number(foraRecente(b)) || pontuacao(b) - pontuacao(a) || a.dominio.estimado - b.dominio.estimado || a.n - b.n)
   const daParte = parte ? d.assuntos.filter((a) => (parte === 'nucleo' ? a.faixa !== 'cauda' : a.faixa === 'cauda')) : d.assuntos
   return diagnostico(daParte) ?? candidatos(daParte)[0] ?? diagnostico(d.assuntos) ?? candidatos(d.assuntos)[0] ?? null
 }
@@ -429,7 +451,9 @@ export function frasesDeCompartilhado(concursos: string[] | undefined): string[]
 export function rotuloDoAssunto(a: Assunto): string[] {
   const d = a.dominio
   const out: string[] = []
-  if (d.resolvidas === 0 && a.situacaoTec === 'provavel')
+  if (d.resolvidas === 0 && a.estudadoFora)
+    out.push(`Assunto sugerido: ${a.item}. Você já estudou por fora do Tec (${a.estudadoFora.minutos} min, último em ${a.estudadoFora.ultimo.split('-').reverse().join('/')}), mas ainda não há questões dele no app. Ligue a um tópico do Tec em Equivalências, ou registre questões com o nome do assunto, para medir o domínio.`)
+  else if (d.resolvidas === 0 && a.situacaoTec === 'provavel')
     out.push(`Assunto sugerido: ${a.item}. Nenhum tópico do Tec está ligado a ele, mas "${(a.candidatosTec ?? []).join('" e "')}" no Tec parece ser este assunto: ligue em Equivalências para o app usar os dados do Tec. Sem questões nele, vale um diagnóstico.`)
   else if (d.resolvidas === 0 && a.situacaoTec === 'ausente')
     out.push(`Assunto sugerido: ${a.item}. A árvore do Tec importada não tem nenhum tópico parecido, então o Tec não deve ter dados com esse nome. Ligue ao tópico certo em Equivalências ou marque como fora do escopo; até lá, ele só entra se não houver outro assunto.`)

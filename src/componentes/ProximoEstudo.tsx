@@ -293,6 +293,18 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
             {assuntoDoItem.serve && <span className="provisorio"> · serve também a {assuntoDoItem.serve.join(', ')}</span>}
           </p>
         )}
+        {assuntoDoItem && assuntoDoItem.dominio.resolvidas === 0 && assuntoDoItem.situacaoTec !== 'ligado' && (
+          <p className="proximo-assunto proximo-fora">
+            {assuntoDoItem.estudadoFora
+              ? `Estudado por fora: ${assuntoDoItem.estudadoFora.minutos} min, último em ${assuntoDoItem.estudadoFora.ultimo.split('-').reverse().join('/')}. Sem questões ainda. `
+              : 'Sem tópico do Tec ligado, o caderno de questões pode não ter este assunto. '}
+            <button type="button" className="link-discreto" onClick={() => iniciar({ alvo: assuntoDoItem.materiaId, parte: 'aula', minutos: x.minutos, topico: assuntoDoItem.item, detalhe: assuntoDoItem.item })}>
+              Estudar por videoaula ou PDF
+            </button>
+            {' · '}
+            <Link to="/equivalencias">Ligar a um tópico do Tec</Link>
+          </p>
+        )}
         <div className="proximo-acoes">
           <button type="button" className="botao proximo-iniciar" onClick={() => iniciar(presetDaFila(x, topicoPlano))}>
             <IconePlay /> {focoPreset && mesmoItemDeFoco(focoPreset, presetDaFila(x, topicoPlano)) ? 'Voltar ao relógio' : 'Iniciar estudo'}
