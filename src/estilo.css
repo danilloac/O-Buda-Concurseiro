@@ -3055,3 +3055,5 @@ pre.receita { white-space: break-spaces; box-sizing: border-box; }
 .refazer-fontes .linha-acoes, .refazer-confirmacao .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); margin: var(--e3) 0 0; }
 .refazer-confirmacao { display: flex; flex-direction: column; gap: var(--e2); }
 .refazer-confirmacao h3, .refazer-confirmacao p { margin: 0; }
+.campo-editavel { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; width: 100%; flex: 1 1 220px; }
+.campo-editavel:hover, .campo-editavel:focus { border-color: var(--borda, currentColor); }

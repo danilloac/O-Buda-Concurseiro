@@ -36,6 +36,7 @@ import { fmtPct } from '../dominio/log'
 import { AjudaProvas } from '../componentes/AjudaProvas'
 import { colagemDaMateria, colarNaMateria, equivalenciasDoAssistente, gravarArvoresDoAssistente, lerRespostaDaMateria, promptDaMateria, retirarColagem, type EquivalenciasDaMateria, type LinhaDeEquivalencia } from '../dominio/fontes/doAssistente'
 import { alvoDaSerie, salvarDoAssistente, semProvasNoPlano } from '../dominio/fontes/salvarDoAssistente'
+import { adicionarItem, adicionarMateria, editarItem, excluirItem, excluirMateria, renomearMateria } from '../dominio/fontes/editarNoAssistente'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
 import { fontesDeProvas } from '../dominio/reaproveitarProvas'
 import { FichaDaProva } from '../componentes/FichaDaProva'
@@ -57,9 +58,10 @@ import { JanelaPontos } from '../componentes/MapaDePontos'
 /** 95 → "1h35"; 40 → "40 min". */
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`)
 
-// A ordem segue o caminho do edital ao ciclo: a resposta da IA traz matérias e assuntos; nas equivalências, cada matéria recebe a árvore do
-// Tec e um prompt próprio para a IA ligar os assuntos aos itens (o que ela não ligar fica para a mão, agora ou depois); por fim, quadro e prévia.
-const PASSOS = ['Concurso', 'Edital', 'Equivalências', 'Quadro de provas', 'Prévia'] as const
+// A ordem segue o caminho do edital ao ciclo: a resposta da IA traz matérias e assuntos e o assistente vai direto às equivalências, onde cada
+// matéria recebe a árvore do Tec e um prompt próprio para a IA ligar os assuntos aos itens (o resto fica para a mão, agora ou depois). Lá mesmo
+// dá para corrigir matérias e itens que a IA leu errado. Por fim, quadro e prévia.
+const PASSOS = ['Concurso', 'Equivalências', 'Quadro de provas', 'Prévia'] as const
 const PASSOS_RETIF = ['Retificação', 'Edital', 'Diferenças'] as const
 const CHAVE = 'buda:importar:v1'
 
@@ -93,7 +95,7 @@ function gravarSalvo(s: Salvo | null) {
 
 const VAZIO: Rascunho = { concurso: '', banca: '', data: '', materias: [] }
 
-/** Assistente de 5 passos: concurso (resposta da IA), edital, equivalências com o Tec por matéria, quadro de provas e prévia do balanceamento. */
+/** Assistente de 4 passos: concurso (resposta da IA), equivalências com o Tec por matéria (com a correção do edital), quadro de provas e prévia. */
 export function ImportarAssistente() {
   const { estado, atualizar, cofre } = useEstado()
   const navegar = useNavigate()
@@ -156,7 +158,7 @@ export function ImportarAssistente() {
       ? true // concurso, banca e data são opcionais: a resposta da IA pode trazê-los
       : nomePasso === 'Retificação'
         ? dadosRetif.rotulo.trim().length > 0
-        : nomePasso === 'Edital'
+        : nomePasso === 'Edital' || nomePasso === 'Equivalências'
           ? r.materias.some((m) => m.itens.length)
           : true
 
@@ -174,8 +176,7 @@ export function ImportarAssistente() {
     setOrigemIA(novo.materias.some((m) => m.itens.length))
     setDaIA({ resumo: resumoDaResposta(res), avisos: res.avisos })
     setAlvoIA((a) => ({ orgao: res.orgao || a.orgao, cargo: res.cargo || a.cargo, area: res.area || a.area }))
-    setPasso(1)
-    if (novo.materias.some((m) => m.itens.length)) setJanela('Edital e provas lidos pela IA')
+    setPasso(PASSOS.indexOf('Equivalências'))
     window.scrollTo({ top: 0 })
   }
 
@@ -198,7 +199,7 @@ export function ImportarAssistente() {
     setFonte('')
     setOrigemIA(false)
     setModo('atualizar')
-    setPasso(2)
+    setPasso(PASSOS.indexOf('Equivalências'))
   }
 
   const semDiferenca = useMemo(() => retif && nomePasso === 'Diferenças' && compararEditais(estado, r, { escopo: dadosRetif.escopo, concursoAlvo: dadosRetif.concursoAlvo, remover: dadosRetif.remover }).semMudanca, [retif, nomePasso, estado, r, dadosRetif])
@@ -254,7 +255,7 @@ export function ImportarAssistente() {
             </button>
           </div>
           <p>
-            Veio {daIA.resumo}. Confira o edital, faça as equivalências com o Tec de cada matéria e salve na prévia.
+            Veio {daIA.resumo}. Faça as equivalências com o Tec de cada matéria (e corrija ali o que a IA leu errado) e salve na prévia.
           </p>
           {daIA.avisos.length > 0 && (
             <>
@@ -279,7 +280,7 @@ export function ImportarAssistente() {
       )}
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} daIA={origemIA} retif={retif} voltarAoPrompt={() => setPasso(0)} />}
       {nomePasso === 'Quadro de provas' && <PassoQuadro r={r} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} estado={estado} cofre={cofre} />}
-      {nomePasso === 'Equivalências' && <PassoEquivalencias r={r} mudarR={mudarRascunho} grupos={simulado ? equivalenciasDoAssistente(simulado.estado, simulado.serieId, r.arvoresTec) : []} itensDe={(id) => (simulado?.estado.editalItens ?? []).filter((i) => i.materiaId === id).map((i) => i.item)} />}
+      {nomePasso === 'Equivalências' && <PassoEquivalencias voltarAoPrompt={() => setPasso(0)} r={r} mudarR={mudarRascunho} grupos={simulado ? equivalenciasDoAssistente(simulado.estado, simulado.serieId, r.arvoresTec) : []} itensDe={(id) => (simulado?.estado.editalItens ?? []).filter((i) => i.materiaId === id).map((i) => i.item)} />}
       {nomePasso === 'Equivalências' && (
         <details className="cartao">
           <summary><b>Sem o Tec: provas anteriores (opcional)</b></summary>
@@ -309,7 +310,8 @@ export function ImportarAssistente() {
       )}
       {nomePasso === 'Prévia' && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
-      {!retif && passo >= 2 && r.materias.length > 0 && (
+      {/* "Onde estão os pontos" só faz sentido com provas: as importadas neste rascunho ou as de outro plano que podem ser aproveitadas. */}
+      {!retif && passo >= 1 && r.materias.length > 0 && (temProvasParaAproveitar || (r.provas?.length ?? 0) > 0) && (
         <button type="button" className="botao secundario ver-pontos" onClick={() => setJanela('Edital e incidência até aqui')}>
           Onde estão os pontos e previsão por tópico
         </button>
@@ -795,8 +797,9 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
 
 // ---------------------------------------------------------------- 3. Equivalências: árvore do Tec e prompt por matéria
 
-function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudarR: (r: Rascunho) => void; grupos: EquivalenciasDaMateria[]; itensDe: (materiaPlanoId: string) => string[] }) {
-  const materias = r.materias.filter((m) => m.itens.length)
+function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r: Rascunho; mudarR: (r: Rascunho) => void; grupos: EquivalenciasDaMateria[]; itensDe: (materiaPlanoId: string) => string[]; voltarAoPrompt: () => void }) {
+  const materias = r.materias
+  const [erroEdicao, setErroEdicao] = useState('')
   const [textos, setTextos] = useState<Record<string, string>>({})
   const [respostas, setRespostas] = useState<Record<string, string>>({})
   const [avisos, setAvisos] = useState<Record<string, { ok?: string; erro?: string }>>({})
@@ -858,6 +861,22 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
     aviso(g.materia, { ok: `${partes.filter(Boolean).join(', ')}. Confira abaixo; dá para desfazer qualquer um.` })
   }
   const caminho = (l: LinhaDeEquivalencia) => l.caminho.slice(1).join(' › ') || l.nome
+  /** Aplica uma correção do edital; null = recusada (nome vazio ou repetido). */
+  const corrigir = (novo: Rascunho | null, erro: string) => {
+    if (!novo) { setErroEdicao(erro); return false }
+    setErroEdicao('')
+    mudarR(novo)
+    return true
+  }
+
+  if (!materias.length)
+    return (
+      <section className="cartao formulario">
+        <h2>Falta a resposta da IA</h2>
+        <p className="discreto">As matérias e os itens vêm da IA externa: copie o prompt, cole na sua IA com o edital e traga a resposta de volta.</p>
+        <button className="botao" onClick={voltarAoPrompt}>Voltar ao prompt</button>
+      </section>
+    )
 
   return (
     <>
@@ -869,6 +888,8 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
           <li>Para o resto, copie o prompt da matéria, cole na IA (ChatGPT, Claude, Gemini) e traga a resposta. O prompt já leva os assuntos do Tec e os itens do edital: não precisa anexar nada.</li>
           <li>Ajuste à mão o que sobrar, agora ou depois. O que ficar sem ligação vai para as Pendências da Central de Fontes.</li>
         </ol>
+        <p className="discreto">Se a IA leu alguma matéria ou item errado, corrija no cartão da matéria: dá para renomear, excluir e criar matérias e itens.</p>
+        {erroEdicao && <p className="erro">{erroEdicao}</p>}
         <fieldset className="campo">
           <legend>Período que você usou no filtro do Tec</legend>
           <div className="segmentado mini" role="radiogroup" aria-label="Período do filtro">
@@ -894,9 +915,28 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
         return (
           <section key={m.nome} className="cartao formulario" aria-label={`Equivalências de ${m.nome}`}>
             <div className="secao-titulo">
-              <h3>{m.nome}</h3>
+              <h3>
+                <CampoEditavel valor={m.nome} rotulo="Nome da matéria" salvar={(t) => corrigir(renomearMateria(r, m.nome, t), 'Esse nome está vazio ou já é de outra matéria.')} />
+              </h3>
               <span className="discreto">{g ? `${g.raizes.join(', ')} · ${g.questoes} questões · ${ligadas} já ligadas` : `${m.itens.length} itens no edital`}</span>
             </div>
+            <details>
+              <summary>Itens do edital ({m.itens.length}) · corrigir</summary>
+              <ul className="lista-equivalencias">
+                {m.itens.map((it, k) => (
+                  <li key={`${k}-${it.texto}`}>
+                    <CampoEditavel valor={it.texto} rotulo={`Item ${k + 1} de ${m.nome}`} salvar={(t) => corrigir(editarItem(r, m.nome, k, t), 'Esse item está vazio ou já existe nesta matéria.')} />
+                    <button type="button" className="botao secundario pequeno" aria-label={`Excluir o item ${it.texto}`} onClick={() => corrigir(excluirItem(r, m.nome, k), '')}>
+                      Excluir
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <NovoTexto rotulo={`Novo item de ${m.nome}`} botao="Adicionar item" salvar={(t) => corrigir(adicionarItem(r, m.nome, t), 'Esse item está vazio ou já existe nesta matéria.')} />
+              <button type="button" className="botao perigo pequeno" onClick={() => window.confirm(`Excluir a matéria ${m.nome}${c ? ' e a árvore do Tec colada nela' : ''}?`) && corrigir(excluirMateria(r, m.nome), '')}>
+                Excluir matéria
+              </button>
+            </details>
             {!c ? (
               <>
                 <textarea rows={5} value={textos[m.nome] ?? ''} onChange={(e) => setTextos((x) => ({ ...x, [m.nome]: e.target.value }))} placeholder={'Cole aqui a árvore do Tec desta matéria\nTI - Redes de Computadores\n196 (100.00%)\nPrincipais Protocolos de Redes\n67 (34.18%)'} aria-label={`Árvore do Tec de ${m.nome}`} spellCheck={false} />
@@ -975,7 +1015,31 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
           </section>
         )
       })}
+      <section className="cartao formulario" aria-label="Nova matéria">
+        <h3>Faltou uma matéria?</h3>
+        <NovoTexto rotulo="Nome da nova matéria" botao="Criar matéria" salvar={(t) => corrigir(adicionarMateria(r, t), 'Esse nome está vazio ou já é de outra matéria.')} />
+      </section>
     </>
+  )
+}
+
+/** Texto que se edita no lugar e vale ao sair do campo (ou Enter). Recusado, volta ao valor de antes. */
+function CampoEditavel({ valor, rotulo, salvar }: { valor: string; rotulo: string; salvar: (t: string) => boolean }) {
+  const [t, setT] = useState(valor)
+  useEffect(() => setT(valor), [valor])
+  const fim = () => { if (t.trim() !== valor && !salvar(t)) setT(valor) }
+  return <input className="campo-editavel" aria-label={rotulo} value={t} onChange={(e) => setT(e.target.value)} onBlur={fim} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+}
+
+function NovoTexto({ rotulo, botao, salvar }: { rotulo: string; botao: string; salvar: (t: string) => boolean }) {
+  const [t, setT] = useState('')
+  return (
+    <div className="acoes-form">
+      <input aria-label={rotulo} placeholder={rotulo} value={t} onChange={(e) => setT(e.target.value)} />
+      <button type="button" className="botao secundario pequeno" disabled={!t.trim()} onClick={() => { if (salvar(t)) setT('') }}>
+        {botao}
+      </button>
+    </div>
   )
 }
 
