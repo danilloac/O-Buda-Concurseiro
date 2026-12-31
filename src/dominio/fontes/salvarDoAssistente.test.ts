@@ -94,3 +94,16 @@ describe('prompt de equivalências por matéria', () => {
     expect(lerRespostaDaMateria('não sei', p, g.materia).ilegivel).toBe(true)
   })
 })
+
+describe('ajuste à mão', () => {
+  it('vários assuntos podem ir para o mesmo item, e a escolha acha o item mesmo com outra grafia', async () => {
+    const { ligarAoPlano } = await import('./doAssistente')
+    const itens = [{ n: 7, materiaId: 'm1', item: 'Cabeamento e meios de transmissão' }] as unknown as Parameters<typeof ligarAoPlano>[4]
+    const f = ligarAoPlano({ schemaVersion: 1, series: [], instantaneos: [], decisoes: {} }, undefined, () => 'm1', {
+      a: { materia: 'Redes', item: 'Cabeamento e meios de transmissão' },
+      b: { materia: 'Redes', item: 'cabeamento e meios de transmissao.' },
+    }, itens)
+    expect(f.decisoes.a).toEqual({ destino: 'item', n: 7, item: 'Cabeamento e meios de transmissão' })
+    expect(f.decisoes.b).toEqual(f.decisoes.a)
+  })
+})

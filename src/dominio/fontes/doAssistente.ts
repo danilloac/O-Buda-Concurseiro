@@ -72,7 +72,9 @@ export function ligarAoPlano(f: EstadoFontes, a: ArvoresDoAssistente | undefined
   for (const [noId, e] of Object.entries(escolhas ?? {})) {
     if (e.item === null) { decisoes[noId] = { destino: 'fora' }; continue }
     const mid = materiaIdDe(e.materia)
-    const it = itens.find((i) => i.materiaId === mid && i.item === e.item)
+    const daMateria = itens.filter((i) => i.materiaId === mid)
+    // pelo texto exato; se o app guardou o item com outra grafia (acento, espaço, pontuação), pelo texto normalizado
+    const it = daMateria.find((i) => i.item === e.item) ?? daMateria.find((i) => normChave(i.item) === normChave(e.item!))
     if (it) decisoes[noId] = { destino: 'item', n: it.n, item: it.item }
   }
   return { ...f, decisoes }
