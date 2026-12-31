@@ -170,13 +170,13 @@ export function ModoFocoTela({ foco, prefs, mudarPrefs, tocar, concluir, zerar, 
             <circle className="foco-anel-fundo" cx="130" cy="130" r={R} />
             <circle className="foco-anel-valor" cx="130" cy="130" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 130 130)" />
           </svg>
-          <div className="foco-anel-centro">
+          <button type="button" className="foco-anel-centro foco-anel-toque" onClick={tocar} aria-label={`${rotuloPlay} o relógio`} title={`Toque para ${rotuloPlay.toLowerCase()}`}>
             <div className={`foco-relogio${m.extra ? ' extra' : ''}`} role="timer" aria-label={`${m.extra ? 'Tempo extra' : 'Tempo'} ${fmtRelogio(m.ms)}`}>
               {m.extra ? '+' : ''}
               {fmtRelogio(m.ms)}
             </div>
             <div className="foco-sub">{subRelogio}</div>
-          </div>
+          </button>
         </div>
 
         <div className={`foco-situacao${foco.aviso ? ' alerta' : ''}`} aria-live="polite">
