@@ -4,7 +4,9 @@
 import { conferir } from './reconciliar'
 import { lerArvore, normChave } from './leitor'
 import { importar, novaSerie, filtrosVazios, hash } from './serie'
-import type { EstadoFontes, SerieEstatistica } from './tipos'
+import { classificarInstantaneo, type OrigemDoMapeamento } from './escopo'
+import type { EstadoApp, ItemEdital } from '../tipos'
+import type { DestinoDoNo, EstadoFontes, SerieEstatistica } from './tipos'
 
 export interface ArvoresDoAssistente {
   /** Anos do filtro de período que a pessoa usou no Tec (5, 10…). Nunca presumido: vem da escolha dela. */
@@ -12,8 +14,11 @@ export interface ArvoresDoAssistente {
   /** A pessoa confirmou que copiou com todos os ramos abertos (árvore completa). */
   completa: boolean
   /** Uma colagem por matéria (chave = raízes normalizadas). */
-  colagens: { chave: string; raizes: string[]; total: number; texto: string }[]
+  colagens: { chave: string; raizes: string[]; total: number; texto: string; /** Matéria do edital em cujo campo a árvore foi colada: a ligação já é conhecida. */ materia?: string }[]
 }
+
+/** Escolha feita na página de equivalências do assistente: item do edital (pelo texto) ou null = fora do edital. */
+export interface EscolhaDoAssistente { materia: string; item: string | null }
 
 export interface ColagemLida { raizes: string[]; total: number }
 
@@ -36,6 +41,89 @@ export function somarColagem(atual: ArvoresDoAssistente | undefined, texto: stri
   const resto = (atual?.colagens ?? []).filter((c) => !c.raizes.some((r) => chaves.includes(normChave(r))))
   const nova = { chave: [...chaves].sort().join('|'), raizes: lida.raizes, total: lida.total, texto: texto.trim() }
   return { anos, completa: (atual?.completa ?? true) && completa, colagens: [...resto, nova] }
+}
+
+/**
+ * Cola a árvore no campo de UMA matéria do edital. A colagem anterior dessa matéria (ou outra com a mesma raiz do Tec) é substituída:
+ * nunca soma duas vezes. A raiz do Tec ("TI - Redes de Computadores") fica ligada à matéria do campo, mesmo com outro nome no edital.
+ */
+export function colarNaMateria(atual: ArvoresDoAssistente | undefined, materia: string, texto: string, anos: number, completa: boolean): ArvoresDoAssistente | null {
+  const lida = lerColagemDoAssistente(texto)
+  if (!lida) return null
+  const chaves = lida.raizes.map((r) => normChave(r))
+  const alvo = normChave(materia)
+  const resto = (atual?.colagens ?? []).filter((c) => normChave(c.materia ?? '') !== alvo && !c.raizes.some((r) => chaves.includes(normChave(r))))
+  const nova = { chave: `materia:${alvo}`, materia, raizes: lida.raizes, total: lida.total, texto: texto.trim() }
+  return { anos, completa: (atual?.colagens.length ? atual.completa : true) && completa, colagens: [...resto, nova] }
+}
+
+export const colagemDaMateria = (a: ArvoresDoAssistente | undefined, materia: string) => a?.colagens.find((c) => normChave(c.materia ?? '') === normChave(materia))
+
+/**
+ * Liga ao plano o que o assistente já sabe: a raiz de cada árvore vai para a matéria em cujo campo foi colada, e as escolhas da página de
+ * equivalências viram decisões da Central de Fontes (o item é achado pelo texto, então vale mesmo se a numeração do edital mudar).
+ */
+export function ligarAoPlano(f: EstadoFontes, a: ArvoresDoAssistente | undefined, materiaIdDe: (nome: string) => string | undefined, escolhas: Record<string, EscolhaDoAssistente> | undefined, itens: ItemEdital[]): EstadoFontes {
+  const decisoes: Record<string, DestinoDoNo> = { ...f.decisoes }
+  for (const c of a?.colagens ?? []) {
+    const id = c.materia ? materiaIdDe(c.materia) : undefined
+    if (id) for (const r of c.raizes) decisoes[normChave(r)] = { destino: 'materia', materiaId: id }
+  }
+  for (const [noId, e] of Object.entries(escolhas ?? {})) {
+    if (e.item === null) { decisoes[noId] = { destino: 'fora' }; continue }
+    const mid = materiaIdDe(e.materia)
+    const it = itens.find((i) => i.materiaId === mid && i.item === e.item)
+    if (it) decisoes[noId] = { destino: 'item', n: it.n, item: it.item }
+  }
+  return { ...f, decisoes }
+}
+
+export interface LinhaDeEquivalencia {
+  noId: string
+  nome: string
+  caminho: string[]
+  contagem: number
+  /** Itens do edital que recebem o assunto (texto). */
+  itens: string[]
+  origem: OrigemDoMapeamento
+  sugestao?: string
+}
+
+export interface EquivalenciasDaMateria {
+  /** Matéria do edital (o campo onde a árvore foi colada). */
+  materia: string
+  materiaPlanoId: string | null
+  raizes: string[]
+  questoes: number
+  ligadas: LinhaDeEquivalencia[]
+  pendentes: LinhaDeEquivalencia[]
+  fora: LinhaDeEquivalencia[]
+}
+
+/** O que a árvore do assistente diz sobre cada matéria: o que o app já ligou sozinho, o que falta ligar e o que ficou fora do edital. */
+export function equivalenciasDoAssistente(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'equivalencias'> & { fontes?: EstadoFontes }, serieId: string | null, a: ArvoresDoAssistente | undefined): EquivalenciasDaMateria[] {
+  const f = e.fontes
+  const inst = f && serieId ? f.instantaneos.find((i) => i.serieId === serieId && i.ativo && !i.substituidoPor) : undefined
+  if (!f || !inst) return []
+  const c = classificarInstantaneo(e, f, inst)
+  const texto = (n: number) => e.editalItens.find((i) => i.n === n)?.item ?? `item ${n}`
+  const materiaDaRaiz = (nomeRaiz: string) => a?.colagens.find((x) => x.raizes.some((r) => normChave(r) === normChave(nomeRaiz)))?.materia ?? nomeRaiz
+  const grupos = new Map<string, EquivalenciasDaMateria>()
+  for (const p of c.parcelas) {
+    if (p.estado === 'sem-classificacao' || p.contagem <= 0) continue
+    const materia = materiaDaRaiz(p.materia)
+    const g = grupos.get(materia) ?? { materia, materiaPlanoId: p.materiaPlanoId, raizes: [], questoes: 0, ligadas: [], pendentes: [], fora: [] }
+    if (!g.raizes.includes(p.materia)) g.raizes.push(p.materia)
+    g.questoes += p.contagem
+    const base = { noId: p.noId, nome: p.nome, caminho: p.caminho, contagem: p.contagem, origem: p.origem }
+    if (p.estado === 'mapeado' && p.itemN !== null) g.ligadas.push({ ...base, itens: [texto(p.itemN)] })
+    else if (p.estado === 'agrupado') g.ligadas.push({ ...base, itens: (p.itensN ?? []).map(texto) })
+    else if (p.estado === 'fora') g.fora.push({ ...base, itens: [] })
+    else g.pendentes.push({ ...base, itens: [], ...(p.sugestao ? { sugestao: p.sugestao.item } : {}) })
+    grupos.set(materia, g)
+  }
+  const ordem = (a?.colagens ?? []).map((x) => x.materia ?? '')
+  return [...grupos.values()].sort((x, y) => (ordem.indexOf(x.materia) + 1 || 999) - (ordem.indexOf(y.materia) + 1 || 999))
 }
 
 export const retirarColagem = (a: ArvoresDoAssistente, chave: string): ArvoresDoAssistente | undefined => {
