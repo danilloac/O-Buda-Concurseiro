@@ -25,7 +25,7 @@ export function promptEditalExterno(c: ContextoPrompt): string {
 ${sabido.length ? `\n${sabido.join('\n')}\n` : ''}
 O QUE FAZER
 1. Ache o conteúdo programático ${c.cargo.trim() ? 'do meu cargo' : 'do cargo (se houver vários cargos, pergunte qual é o meu antes de responder)'}. Ignore o conteúdo de outros cargos.
-2. Liste as matérias com os itens do edital, na ordem do edital. Copie o texto de cada item como está, um item por assunto. Item que tem subitens: os subitens vão com "nivel": 2.
+2. Liste as matérias com os itens do edital, na ordem do edital. ATENÇÃO, SEPARE AS MATÉRIAS: uma disciplina do edital pode juntar várias matérias de estudo num texto corrido, com subtítulos no formato "Subtítulo: conteúdo;" (é o caso típico de "Tecnologia da Informação", que traz Banco de Dados, Redes de computadores, Sistemas Operacionais, Segurança da informação, Programação, Engenharia de Software, Governança de TI, Nuvem, Business Intelligence etc.). Nesses casos NÃO crie uma matéria só com o nome da disciplina: cada subtítulo que é uma área de estudo própria vira uma matéria (nome = o subtítulo, itens = o conteúdo dele). Percorra o texto inteiro, de ponta a ponta, sem deixar nenhum subtítulo de fora nem juntar dois numa matéria só. Subtítulo muito pequeno ou que é só um detalhe de outro (ex.: "Acesso a banco de dados" dentro de Programação) fica como item da matéria a que pertence. O nome da disciplina original não vira matéria (se quiser registrar, use o "bloco" só quando for o grupo do quadro de provas). Copie o texto de cada item como está, um item por assunto. Item que tem subitens: os subitens vão com "nivel": 2.
 3. Ache o quadro de provas: quantas questões e qual o peso de cada matéria (ou de cada bloco) na prova objetiva.
 4. Ache as regras de aprovação da prova objetiva: como a nota é calculada, se uma errada anula uma certa, a nota mínima geral, a mínima de cada bloco e o corte das cotas.
 5. Para cada item, dê uma "relevancia" de 0 a 5: o quanto essa banca costuma cobrar esse assunto nesse tipo de cargo (5 = cai sempre, 0 = quase nunca).
@@ -34,7 +34,7 @@ O QUE FAZER
 REGRAS DO JSON
 - "bloco": o grupo da matéria no edital ("Conhecimentos Gerais", "Conhecimentos Específicos", "Discursiva"…). Se o edital não agrupa, use "".
 - Regra geral: o que o edital NÃO traz explicitamente vai como null (ou fica de fora). Ausente nunca é 0, e você nunca deve presumir um total de prova (como 60 questões) nem dividir questões por matéria pela quantidade de itens. Zero só se o edital disser que é zero.
-- "questoes": nº de questões da matéria na prova objetiva; null se o edital só dá o total do bloco ou não diz. Se der o número, ele deve constar no edital; na dúvida, use null (o app prevê pelas provas e marca como previsão).
+- "questoes": nº de questões da matéria na prova objetiva; null se o edital só dá o total do bloco ou não diz. Quando você separou uma disciplina em várias matérias (regra 2) e o edital dá as questões só da disciplina inteira, use null em todas elas: nunca repita o total da disciplina em cada matéria nem o divida igualmente. Se der o número, ele deve constar no edital; na dúvida, use null (o app prevê pelas provas e marca como previsão).
 - "regras.blocos[].questoes": total oficial do bloco, só se constar no edital; senão null.
 - "peso": peso de cada questão da matéria (1, 2…). Sem peso no edital, use 1.
 - "orgao" (quem abre o concurso), "banca" (quem aplica a prova), "cargo" e "area" (área ou especialidade do cargo): só o que o edital diz; o que não constar vai como "". Não invente.

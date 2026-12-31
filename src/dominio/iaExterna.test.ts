@@ -50,6 +50,13 @@ const RESPOSTA = `Claro! Aqui está:
 Espero ter ajudado!`
 
 describe('IA por fora: edital', () => {
+  it('o prompt manda separar as matérias dentro de uma disciplina como Tecnologia da Informação', () => {
+    const p = promptEditalExterno({ concurso: 'X', banca: 'FCC', cargo: 'Analista de TI' })
+    expect(p).toContain('SEPARE AS MATÉRIAS')
+    expect(p).toContain('Banco de Dados, Redes de computadores')
+    expect(p).toContain('nunca repita o total da disciplina')
+  })
+
   it('o prompt leva o que já se sabe e o formato', () => {
     const p = promptEditalExterno({ concurso: 'TRT 4', banca: 'FCC', cargo: 'Analista de TI' })
     expect(p).toContain('Banca: FCC')
