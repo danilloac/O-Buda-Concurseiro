@@ -1169,6 +1169,10 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .grade-fontes .botao { align-self: flex-start; }
 @media (max-width: 1023px) { .grade-fontes { grid-template-columns: 1fr; } }
 .soltas { margin: var(--e2) 0 0; padding-left: var(--e4); font-size: var(--t-sm); columns: 2 240px; }
+.lista-equivalencias { list-style: none; margin: var(--e2) 0 0; padding: 0; display: grid; gap: var(--e2); }
+.lista-equivalencias li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.lista-equivalencias li > span { flex: 1 1 220px; }
+.lista-equivalencias select { max-width: 100%; flex: 1 1 200px; }
 .chip.faixa-nucleo { background: color-mix(in srgb, var(--ideal) 16%, transparent); color: var(--ideal-tx); margin-left: 6px; }
 .chip.faixa-cauda { background: color-mix(in srgb, var(--cauda) 16%, transparent); color: var(--cauda-tx); margin-left: 6px; }
 .chip.faixa-fora { background: var(--superficie-2); color: var(--texto-3); margin-left: 6px; }

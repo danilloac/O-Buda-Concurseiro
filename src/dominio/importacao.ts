@@ -62,6 +62,8 @@ export interface Rascunho {
   provas?: ProvaRascunho[]
   /** Árvores do Tec coladas no assistente (uma por matéria): vão para a Central de Fontes ao salvar, sem virar prova. */
   arvoresTec?: import('./fontes/doAssistente').ArvoresDoAssistente
+  /** Escolhas da página de equivalências do assistente (nó do Tec → item do edital ou fora). Viram decisões da Central ao salvar. */
+  equivalenciasTec?: Record<string, import('./fontes/doAssistente').EscolhaDoAssistente>
 }
 
 /** As regras do rascunho entram no plano? Ao somar outro concurso, só se o plano ainda não tem regras. */
