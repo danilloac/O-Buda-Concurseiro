@@ -3,6 +3,7 @@ import { emojiDoTitulo } from '../dominio/materias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
+import { LigarTopicoTec } from './LigarTopicoTec'
 import { agendarAutomatico } from '../dominio/agendadas'
 import { nomesTecDoItem, rotuloDoAssunto } from '../dominio/equivalencia'
 import { hojeDoApp } from '../dados/hoje'
@@ -163,6 +164,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const [tenho, setTenho] = useState<number | null>(null)
   const [porQueAberto, setPorQueAberto] = useState(false)
   const [objetivoAberto, setObjetivoAberto] = useState(false)
+  const [ligando, setLigando] = useState(false)
   const [trocas, setTrocas] = useState(0)
   // "Outra opção" troca o item da frente; "Tenho X min" corta a fila no tempo que a pessoa tem agora.
   const ordenada = comAlternativa(fila, trocas)
@@ -311,7 +313,10 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
               </>
             )}
             {' · '}
-            <Link to="/equivalencias">Ligar a um tópico do Tec</Link>
+            <button type="button" className="link-discreto" onClick={() => setLigando(true)}>
+              Ligar a um tópico do Tec
+            </button>
+            {ligando && <LigarTopicoTec materiaId={assuntoDoItem.materiaId} n={assuntoDoItem.n} item={assuntoDoItem.item} fechar={() => setLigando(false)} />}
           </p>
         )}
         <div className="proximo-acoes">
