@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { estadoSemente as estadoInicial } from '../teste/semente/inicial'
 import { assuntoSugerido, assuntosDoEstado, grupoDoAssunto, matrizDeAssuntos, rotuloDoAssunto } from './dominioAssunto'
-import { definirEquivalencia } from './equivalencia'
+import { definirEquivalencia, nomesTecDoItem } from './equivalencia'
 import { prioridadesDasMaterias } from './dominioMateria'
 import { linhasDoGiro } from './giro'
 import type { EstadoApp, ItemEdital, LogQuestao } from './tipos'
@@ -235,5 +235,24 @@ describe('Por que esta? com o assunto', () => {
     expect(depois.dominio.resolvidas).toBe(20)
     expect(depois.situacaoTec).toBe('ligado')
     expect(rotuloDoAssunto(depois).join(' ')).not.toContain('estudou por fora')
+  })
+
+  it('tópico de outra matéria ligado à mão ao assunto conta no assunto, sem mudar a conta da matéria de origem', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    const outra = e.materias.find((m) => m.id !== id)!
+    const base = { ...e, log: [reg(outra.id, 'Tópico em outra matéria', 20, 14)] }
+    const antes = assuntosDoEstado(base, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!
+    expect(antes.dominio.resolvidas).toBe(0)
+    const ligado = definirEquivalencia(base, outra.id, 'Tópico em outra matéria', e.editalItens[0])
+    const depois = assuntosDoEstado(ligado, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!
+    expect(depois.dominio.resolvidas).toBe(20)
+    expect(depois.situacaoTec).toBe('ligado')
+    // Cada questão conta uma vez por assunto: nenhum outro assunto da matéria recebe essas 20.
+    const total = assuntosDoEstado(ligado, HOJE).get(id)!.assuntos.reduce((s, a) => s + a.dominio.resolvidas, 0)
+    expect(total).toBe(20)
+    // A matéria de origem não ganha nem perde questões por causa da ligação.
+    const logOrigem = ligado.log.filter((l) => l.materiaId === outra.id).reduce((s, l) => s + l.resolvidas, 0)
+    expect(logOrigem).toBe(20)
+    expect(nomesTecDoItem(ligado, id, 1)).toEqual(['Tópico em outra matéria'])
   })
 })
