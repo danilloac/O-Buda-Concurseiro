@@ -69,3 +69,28 @@ describe('assistente: árvore do Tec colada no campo de cada matéria', () => {
     expect(g.fora.map((x) => x.nome)).toEqual([wlan.nome])
   })
 })
+
+describe('prompt de equivalências por matéria', () => {
+  it('leva os assuntos sem ligação e os itens da matéria; a resposta vira escolhas, e "pendente" fica para a mão', async () => {
+    const { promptDaMateria, lerRespostaDaMateria } = await import('./doAssistente')
+    const r = rascunho()
+    r.arvoresTec = colarNaMateria(undefined, 'Redes de computadores', REDES, 5, true)!
+    const s = salvarDoAssistente(estadoSemente(), r, opcoes)
+    const [g] = equivalenciasDoAssistente(s.estado, s.serieId, r.arvoresTec)
+    const itens = s.estado.editalItens.filter((i) => i.materiaId === g.materiaPlanoId).map((i) => i.item)
+    const p = promptDaMateria(g.materia, g.raizes, itens, g.pendentes)
+    expect(p.texto).toContain('TI - Redes de Computadores')
+    expect(p.texto).toContain('Máscara e Endereçamento IP')
+    expect(p.texto).not.toContain('| DHCP |') // já ligado sozinho: não vai ao prompt
+    const ad = [...p.ids].find(([, id]) => id.endsWith('active directory e administracao de usuarios'))![0]
+    const wlan = [...p.ids].find(([, id]) => id.includes('wlan'))![0]
+    const nAD = [...p.numeros].find(([, t]) => t === 'Active Directory')![0]
+    const resp = lerRespostaDaMateria('```json\n' + JSON.stringify([{ id: ad, destino: nAD }, { id: wlan, destino: 'fora' }, { id: 'T99', destino: 1 }, { id: 'T1', destino: 'pendente' }]) + '\n```', p, g.materia)
+    expect(resp).toMatchObject({ ligadas: 1, fora: 1, pendentes: 1, rejeitadas: 1, ilegivel: false })
+    r.equivalenciasTec = resp.escolhas
+    const depois = salvarDoAssistente(estadoSemente(), r, opcoes)
+    const [g2] = equivalenciasDoAssistente(depois.estado, depois.serieId, r.arvoresTec)
+    expect(g2.pendentes.length).toBe(g.pendentes.length - 2)
+    expect(lerRespostaDaMateria('não sei', p, g.materia).ilegivel).toBe(true)
+  })
+})
