@@ -183,6 +183,8 @@ export interface EstadoFontes {
    */
   alvoManual?: { orgao?: string; cargo?: string; area?: string }
   /** Contexto escolhido para planejar e importar quando o plano tem vários concursos (ausente = plano). Só orienta a coleta e as telas; não entra em conta. */
+  /** Correções automáticas feitas ao carregar (referência a série que não existe mais). Aparece na Visão geral até a pessoa dispensar. */
+  saneamento?: { em: string; mensagens: string[] }
   contextoColeta?: { tipo: 'plano' | 'concurso'; provaId?: string }
   /** Órgão, cargo e área confirmados para um concurso individual do plano (chave = id da prova/concurso). Só apresentação e pedidos. */
   alvoPorConcurso?: Record<string, { orgao?: string; cargo?: string; area?: string }>

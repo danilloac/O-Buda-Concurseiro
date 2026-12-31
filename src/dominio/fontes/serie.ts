@@ -214,7 +214,9 @@ export function sanearReferencias(f: EstadoFontes): { fontes: EstadoFontes; ajus
     const u2 = u.u2SerieIds.filter((x) => ids.has(x))
     const u3 = u.u3SerieIds.filter((x) => ids.has(x))
     const mudou = u2.length !== u.u2SerieIds.length || u3.length !== u.u3SerieIds.length
-    const semNada = u.ativo && !u2.length && !u3.length
+    // Só desliga quando a limpeza acima esvaziou as escolhas (nós quebramos a configuração). Ligado sem nenhuma escolha desde sempre é uma
+    // configuração consistente (não calcula nada, a incidência continua a de antes) e não é alterada em silêncio.
+    const semNada = mudou && u.ativo && !u2.length && !u3.length
     if (mudou || semNada) {
       if (mudou) ajustes.push('Séries que não existem mais saíram das escolhas de perfil histórico e tendência.')
       if (semNada) ajustes.push('O novo cálculo (histórico e tendência) foi desligado porque não resta nenhuma série escolhida: a incidência volta a vir da fonte efetiva.')

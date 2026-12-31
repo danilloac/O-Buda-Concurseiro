@@ -349,3 +349,28 @@ describe('Fase 5: N1 a N5', () => {
     expect(r.fontes.instantaneos).toHaveLength(f.instantaneos.length)
   })
 })
+
+describe('N11: saneamento no carregamento', () => {
+  it('ligado desde sempre sem nenhuma escolha é consistente: não é alterado nem gera aviso', () => {
+    const e = montar()
+    const f = { ...e.fontes!, universos: { ...e.fontes!.universos!, ativo: true, u2SerieIds: [], u3SerieIds: [] } }
+    const r = sanearReferencias(f)
+    expect(r.fontes.universos!.ativo).toBe(true)
+    expect(r.ajustes).toEqual([])
+  })
+  it('escolhas que apontavam para série apagada: desliga, diz a causa, e o carregamento é idempotente', () => {
+    const e = montar()
+    const f = { ...e.fontes!, series: [], instantaneos: [], lotes: [], universos: { ...e.fontes!.universos!, ativo: true, u2SerieIds: ['s2'], u3SerieIds: [] } }
+    const a = migrar(JSON.parse(JSON.stringify({ ...e, fontes: f })))
+    expect(a.fontes!.universos!.ativo).toBe(false)
+    expect(a.fontes!.saneamento!.mensagens.join(' ')).toMatch(/não existem mais|desligado/)
+    const b = migrar(JSON.parse(JSON.stringify(a)))
+    expect(b.fontes).toEqual(a.fontes)
+  })
+  it('configuração válida passa intacta pela migração', () => {
+    const e = montar()
+    const a = migrar(JSON.parse(JSON.stringify(e)))
+    expect(a.fontes!.universos).toEqual(e.fontes!.universos)
+    expect(a.fontes!.saneamento).toBeUndefined()
+  })
+})
