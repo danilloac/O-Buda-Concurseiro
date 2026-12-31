@@ -388,3 +388,15 @@ describe('Edital FCC do TRT 4', () => {
     expect(t.match(/Linha igual no meio/g)).toHaveLength(4)
   })
 })
+
+describe('arvoreTecParaContagens', () => {
+  it('converte a árvore exportada do Tec em linhas "Assunto (n)" por matéria, só com as folhas', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { arvoreTecParaContagens, lerContagens } = await import('./importacao')
+    const t = readFileSync(new URL('./fontes/fixtures/Markdown colado(1).md', import.meta.url), 'utf8')
+    const o = arvoreTecParaContagens(t)
+    expect(o.startsWith('# Direito Administrativo')).toBe(true)
+    expect(lerContagens(o).porTexto.length).toBeGreaterThan(20)
+    expect(arvoreTecParaContagens('Crase (35)')).toBe('Crase (35)')
+  })
+})

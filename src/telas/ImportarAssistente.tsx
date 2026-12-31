@@ -8,6 +8,7 @@ import { TresTempos } from '../componentes/TresTempos'
 import {
   aplicarRascunho,
   arvoreParaTexto,
+  arvoreTecParaContagens,
   faixas,
   forcaDaMateria,
   pctDosItens,
@@ -55,7 +56,7 @@ import { JanelaPontos } from '../componentes/MapaDePontos'
 /** 95 → "1h35"; 40 → "40 min". */
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`)
 
-const PASSOS = ['Concurso', 'Edital', 'Incidência', 'Quadro de provas', 'Prévia'] as const
+const PASSOS = ['Concurso', 'Edital', 'Árvore do Tec', 'Quadro de provas', 'Prévia'] as const
 const PASSOS_RETIF = ['Retificação', 'Edital', 'Diferenças'] as const
 const CHAVE = 'buda:importar:v1'
 
@@ -267,7 +268,7 @@ export function ImportarAssistente() {
       )}
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} daIA={origemIA} retif={retif} voltarAoPrompt={() => setPasso(0)} />}
       {nomePasso === 'Quadro de provas' && <PassoQuadro r={r} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} estado={estado} cofre={cofre} />}
-      {nomePasso === 'Incidência' && temProvasParaAproveitar && (
+      {nomePasso === 'Árvore do Tec' && temProvasParaAproveitar && (
         <section className="cartao formulario">
           <h3>Provas que você já importou</h3>
           <p className="discreto">
@@ -278,7 +279,7 @@ export function ImportarAssistente() {
           </label>
         </section>
       )}
-      {nomePasso === 'Incidência' && <PassoIncidencia daIA={origemIA} r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
+      {nomePasso === 'Árvore do Tec' && <PassoIncidencia daIA={origemIA} r={r} mudarR={mudarRascunho} noPlano={provasDoEstado(estado)} verPontos={setJanela} />}
       {nomePasso === 'Prévia' && <PassoPrevia r={r} mudar={mudarMaterias} modo={modo} novasNoGiro={novasNoGiro} setNovasNoGiro={setNovasNoGiro} tirar={tirar} setTirar={setTirar} />}
 
       {!retif && passo >= 2 && r.materias.length > 0 && (
@@ -794,7 +795,7 @@ function PassoIncidencia({
 
   /** Soma cada prova da resposta (uma por linha "PROVA: …", ou uma só) ao rascunho, guardando a ficha dela. */
   const aplicar = (texto: string, origem: string) => {
-    const blocos = tipo === 'provas' || origem !== 'Tec' ? dividirProvas(texto) : [{ ficha: null, texto }]
+    const blocos = tipo === 'provas' || origem !== 'Tec' ? dividirProvas(texto) : [{ ficha: null, texto: arvoreTecParaContagens(texto) }]
     let atual = r
     let somadas = 0
     let ligadas = 0
@@ -845,16 +846,17 @@ function PassoIncidencia({
   return (
     <>
       <section className="cartao formulario">
-        <h2>O que mais cai</h2>
+        <h2>Agora, a árvore do Tec de cada matéria</h2>
         <p className="discreto">
-          Esta etapa diz ao app <b>quais assuntos mais caem</b>. Item com 3% ou mais das questões vira <b>raiz</b>; abaixo disso, <b>ramos</b>. Sem nenhuma fonte, vale a relevância [0 a 5] da árvore.
+          O edital já está no app. Falta dizer <b>quais assuntos mais caem</b>: item com 3% ou mais das questões vira <b>raiz</b>; abaixo disso, <b>ramos</b>. Depois de colar, o app liga sozinho cada assunto do Tec ao item do edital; o que não casar aparece em “Ficaram sem item” para você ligar à mão. Sem nenhuma fonte, vale a relevância [0 a 5] da árvore.
         </p>
         <ol className="discreto">
-          <li>Já importou provas de outro concurso da mesma banca? Marque “Aproveitar as provas já importadas” no topo da tela e <b>pule os dois quadros</b>.</li>
-          <li>Para somar provas novas, use <b>um</b> dos quadros abaixo: o da IA (recomendado) ou o do Tec.</li>
-          <li>Confira as provas na lista “Provas anteriores” e avance.</li>
+          <li>No Tec, crie <b>um caderno para cada matéria do edital</b> ({materias.length ? materias.map((m) => m.nome).slice(0, 4).join(', ') + (materias.length > 4 ? '…' : '') : 'as do passo anterior'}). Não retire nenhum assunto do caderno.</li>
+          <li>Em cada um, filtre pela <b>banca</b>{r.banca ? <> ({r.banca})</> : null} e pelos <b>últimos 5 anos</b>. Sugestão: 5 anos, que é o padrão do app; use 10 se a banca tiver poucas provas.</li>
+          <li>Copie a árvore de cada caderno (como o Tec exporta) e cole no quadro “Árvore do Tec” abaixo, uma matéria por vez, com o nome dela em “# Matéria” na primeira linha.</li>
+          <li>Clique em <b>Ligar ao edital</b> e confira “Ficaram sem item”. O que ficar fora do edital nunca é sugerido.</li>
         </ol>
-        <p className="discreto">Não use os dois quadros com as mesmas provas: as contagens se somam e a prova pode ser contada duas vezes.</p>
+        <p className="discreto">Já importou provas de outro concurso da mesma banca? Marque “Aproveitar as provas já importadas” no topo da tela. Não use o Tec e a IA com as mesmas provas: as contagens se somam.</p>
         {daIA && total > 0 && <p className="aviso-ok">A IA já trouxe a incidência dos itens ({total} questões ligadas). Só use as fontes abaixo se quiser somar mais provas.</p>}
         {aviso && <p className="aviso-ok" aria-live="polite">{aviso}</p>}
         {erro && <p className="erro">{erro}</p>}
@@ -868,7 +870,15 @@ function PassoIncidencia({
 
       <div className="grade-fontes">
         <section className="cartao formulario">
-          <h3>Provas anteriores, na sua IA</h3>
+          <h3>Árvore do Tec</h3>
+          <p className="discreto">Cole a árvore como o Tec exporta (com os níveis) ou, mais simples, um assunto por linha: “Crase (35)”. Antes de cada matéria, ponha “# Língua Portuguesa”.</p>
+          <textarea rows={8} value={tec} onChange={(e) => setTec(e.target.value)} placeholder={'# Língua Portuguesa\nCrase (35)\nPontuação (28)'} aria-label="Árvore do Tec" />
+          <button className="botao" disabled={!tec.trim()} onClick={() => (aplicar(tec, 'Tec'), setTec(''))}>
+            Ligar ao edital
+          </button>
+        </section>
+        <details className="cartao formulario">
+          <summary><b>Alternativa: provas anteriores numa IA</b></summary>
           <div className="segmentado mini" role="radiogroup" aria-label="Material">
             <button role="radio" aria-checked={tipo === 'provas'} onClick={() => setTipo('provas')}>
               Provas
@@ -906,21 +916,8 @@ function PassoIncidencia({
               {x}
             </p>
           ))}
-        </section>
+        </details>
 
-        <section className="cartao formulario">
-          <h3>Árvore do Tec</h3>
-          <p className="discreto">Alternativa sem IA, só se você não usou o quadro ao lado com as mesmas provas.</p>
-          <ol className="discreto">
-            <li>No Tec, filtre pela banca e veja quantas questões há em cada assunto.</li>
-            <li>Cole um assunto por linha, com o número entre parênteses: “Crase (35)”. Antes de cada grupo, ponha a matéria: “# Língua Portuguesa”.</li>
-            <li>Clique em <b>Ligar ao edital</b>. O que não casar aparece em “Ficaram sem item”.</li>
-          </ol>
-          <textarea rows={4} value={tec} onChange={(e) => setTec(e.target.value)} placeholder={'# Língua Portuguesa\nCrase (35)\nPontuação (28)'} aria-label="Árvore do Tec" />
-          <button className="botao" disabled={!tec.trim()} onClick={() => (aplicar(tec, 'Tec'), setTec(''))}>
-            Ligar ao edital
-          </button>
-        </section>
       </div>
 
       {((r.provas?.length ?? 0) > 0 || noPlano.length > 0 || retiradas.length > 0) && (
@@ -1202,8 +1199,7 @@ function CartaoIAExterna({ r, aberto, usar, cargoInicial, aoMudarCargo }: { r: R
         </li>
         <li>
           <p>
-            <b>Na IA:</b> cole o prompt e anexe o PDF do edital. Se quiser a incidência de verdade, anexe também as últimas provas da banca: a IA conta
-            as questões de cada item.
+            <b>Na IA:</b> cole o prompt e anexe só o PDF do edital. A incidência (o que mais cai) vem no passo seguinte, pela árvore do Tec de cada matéria.
           </p>
         </li>
         <li>

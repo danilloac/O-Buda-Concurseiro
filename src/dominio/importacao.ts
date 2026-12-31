@@ -1,4 +1,5 @@
 import { religar } from './planos'
+import { lerArvore } from './fontes/leitor'
 import { emprestimosValidos } from './emprestimos'
 import type { EstadoApp, ItemEdital, Materia, RegrasNota } from './tipos'
 import { regrasDe } from './notaSimulada'
@@ -574,6 +575,31 @@ export interface Contagem {
   materia: string // '' quando não veio agrupada
   texto: string
   questoes: number
+}
+
+/** Converte a árvore exportada do Tec (Markdown colado) em "Assunto (n)" por "# Matéria", só com as folhas (o pai soma os filhos). Texto que não é árvore volta igual. */
+export function arvoreTecParaContagens(texto: string): string {
+  const a = lerArvore(texto)
+  if (!a.temHierarquia || !a.nos.some((n) => n.contagem !== null)) return texto
+  const porId = new Map(a.nos.map((n) => [n.id, n]))
+  const linhas: string[] = []
+  const descer = (id: string) => {
+    const n = porId.get(id)
+    if (!n) return
+    if (n.filhos.length === 0) {
+      if (n.contagem) linhas.push(`${n.nome} (${n.contagem})`)
+      return
+    }
+    n.filhos.forEach(descer)
+  }
+  for (const id of a.raizes) {
+    const raiz = porId.get(id)
+    if (!raiz) continue
+    linhas.push(`# ${raiz.nome}`)
+    if (raiz.filhos.length === 0 && raiz.contagem) linhas.push(`${raiz.nome} (${raiz.contagem})`)
+    else raiz.filhos.forEach(descer)
+  }
+  return linhas.length ? linhas.join('\n') : texto
 }
 
 /**
