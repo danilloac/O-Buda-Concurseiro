@@ -3,6 +3,7 @@ import { emojiDoTitulo } from '../dominio/materias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
+import { agendarAutomatico } from '../dominio/agendadas'
 import { nomesTecDoItem, rotuloDoAssunto } from '../dominio/equivalencia'
 import { hojeDoApp } from '../dados/hoje'
 import { filaDeBaixaEnergia } from '../dominio/baixaEnergia'
@@ -296,11 +297,19 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
         {assuntoDoItem && assuntoDoItem.dominio.resolvidas === 0 && assuntoDoItem.situacaoTec !== 'ligado' && (
           <p className="proximo-assunto proximo-fora">
             {assuntoDoItem.estudadoFora
-              ? `Estudado por fora: ${assuntoDoItem.estudadoFora.minutos} min, último em ${assuntoDoItem.estudadoFora.ultimo.split('-').reverse().join('/')}. Sem questões ainda. `
+              ? `Estudado por fora: ${assuntoDoItem.estudadoFora.minutos} min, último em ${assuntoDoItem.estudadoFora.ultimo.split('-').reverse().join('/')}. Sem questões ainda. ${assuntoDoItem.estudadoFora.proximaRevisao ? `Próxima revisão em ${assuntoDoItem.estudadoFora.proximaRevisao.split('-').reverse().join('/')}. ` : ''}`
               : 'Sem tópico do Tec ligado, o caderno de questões pode não ter este assunto. '}
             <button type="button" className="link-discreto" onClick={() => iniciar({ alvo: assuntoDoItem.materiaId, parte: 'aula', minutos: x.minutos, topico: assuntoDoItem.item, detalhe: assuntoDoItem.item })}>
               Estudar por videoaula ou PDF
             </button>
+            {assuntoDoItem.estudadoFora && !assuntoDoItem.estudadoFora.proximaRevisao && (
+              <>
+                {' · '}
+                <button type="button" className="link-discreto" onClick={() => atualizar((e) => agendarAutomatico(e, { materiaId: assuntoDoItem.materiaId, topico: assuntoDoItem.item, estudadoEm: assuntoDoItem.estudadoFora!.ultimo }, hojeDoApp()))}>
+                  Lembrar de revisar
+                </button>
+              </>
+            )}
             {' · '}
             <Link to="/equivalencias">Ligar a um tópico do Tec</Link>
           </p>
