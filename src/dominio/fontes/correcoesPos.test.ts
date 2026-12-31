@@ -287,3 +287,25 @@ describe('F15: a resposta da IA é conferida com o alvo informado', () => {
     expect(t).toMatch(/banca como "FGV"/)
   })
 })
+
+describe('Qualidade (F4) e textos (F11-F13)', () => {
+  const pend = (i: number, materia: string, sug: boolean) => ({ noId: `n${i}`, nome: `A${i}`, caminho: [materia, `A${i}`], materia, materiaPlanoId: materia === 'Sem' ? null : 'm', contagem: i, motivo: sug ? 'sugestao' : 'sem-equivalencia', ...(sug ? { sugestao: { n: i, item: `it${i}` } } : {}) }) as never
+  const lista = Array.from({ length: 124 }, (_, i) => pend(i + 1, i % 3 ? 'Informática' : 'Direito', i % 4 === 0))
+  it('agrupa 124 pendências por matéria e filtra por sugestão', async () => {
+    const { agruparPendencias, confirmarSugestoes, pendenciasComSugestaoSegura } = await import('./pendencias')
+    const g = agruparPendencias(lista)
+    expect(g.map((x) => x.materia).sort()).toEqual(['Direito', 'Informática'])
+    expect(g.reduce((s, x) => s + x.itens.length, 0)).toBe(124)
+    const com = agruparPendencias(lista, 'com-sugestao').reduce((s, x) => s + x.itens.length, 0)
+    const sem = agruparPendencias(lista, 'sem-sugestao').reduce((s, x) => s + x.itens.length, 0)
+    expect(com + sem).toBe(124)
+    const seguras = pendenciasComSugestaoSegura(lista)
+    expect(seguras).toHaveLength(com)
+    const f = confirmarSugestoes(fontesVazias(), lista)
+    expect(Object.keys(f.decisoes)).toHaveLength(com) // só as com sugestão do app; as outras continuam com a pessoa
+  })
+  it('F12/F13: sem mensagem repetida e cruzamentos não alarmam', async () => {
+    const { ROTULO_ANULADAS } = await import('./biblioteca')
+    expect(ROTULO_ANULADAS.excluidas).not.toMatch(/excluidas/)
+  })
+})

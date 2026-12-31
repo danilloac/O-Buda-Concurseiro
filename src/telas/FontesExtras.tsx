@@ -207,13 +207,16 @@ export function AnaliseDasFontes({ estado, fontes, gravar, hoje }: Base) {
       {comp.aplicavel ? (
         <>
           <p className="discreto">{comp.motivo} A quantidade de questões por matéria do app continua vindo das provas reais.</p>
-          <ul className="eq-lista">
-            {comp.linhas.map((l) => (
-              <li key={l.materiaId}>
-                {l.nome}: {l.questoes} q ({pct(l.participacao)})
-              </li>
-            ))}
-          </ul>
+          <details>
+            <summary>Ver as {comp.linhas.length} matérias</summary>
+            <ul className="eq-lista">
+              {comp.linhas.map((l) => (
+                <li key={l.materiaId}>
+                  {l.nome}: {l.questoes} q ({pct(l.participacao)})
+                </li>
+              ))}
+            </ul>
+          </details>
         </>
       ) : (
         <p className="discreto">Não calculada: {comp.motivo} Marque a série como “conteúdo completo” e a árvore como completa só se isso for verdade.</p>
@@ -222,6 +225,8 @@ export function AnaliseDasFontes({ estado, fontes, gravar, hoje }: Base) {
         <>
           <h3>Comparar: provas × árvores</h3>
           <p className="discreto">{cmp.provasNaConta} prova(s) na conta e {cmp.periodosArvores} período(s) de árvore. Parte de cada assunto dentro da matéria; nada é somado.</p>
+          <details>
+          <summary>Ver a tabela ({Math.min(cmp.linhas.length, 80)} assuntos)</summary>
           <div className="tabela-rolagem" tabIndex={0} role="region" aria-label="Provas e árvores lado a lado">
           <table className="tabela">
             <thead>
@@ -244,6 +249,7 @@ export function AnaliseDasFontes({ estado, fontes, gravar, hoje }: Base) {
             </tbody>
           </table>
           </div>
+          </details>
         </>
       )}
       <p className="discreto">
