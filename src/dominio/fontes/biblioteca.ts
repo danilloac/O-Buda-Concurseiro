@@ -61,7 +61,7 @@ export function bibliotecaDeFontes(e: Pick<EstadoApp, 'provasAnteriores' | 'font
       id: `arvore:${i.id}`, tipo: 'arvore', titulo: `${s?.rotulo ?? 'Série removida'} · ${ano(i.periodoInicio)}`, detalhe: `Árvore de assuntos; ${ROTULO_ANULADAS[i.anuladas] ?? i.anuladas}`,
       periodo: `${i.periodoInicio} a ${i.periodoFim}${i.parcial ? ' (parcial)' : ''}`, quantidade: q(i.totalDeclarado ?? i.totalReconstruido),
       situacao: vale ? 'Vale nas contas' : conflito ? `Ativa, mas fora das contas: ${motivo.get(i.id) ?? 'sobreposição'}` : 'Desativada', ativa: vale,
-      incompleta: i.parcial || i.arvoreCompleta !== true, conflito, origemId: i.id, serieId: i.serieId, alertas: i.avisos.slice(0, 4),
+      incompleta: i.parcial || i.arvoreCompleta !== true, conflito, origemId: i.id, serieId: i.serieId, alertas: conflito ? [] : i.avisos.slice(0, 4),
     })
   }
   for (const l of lotesAtivos(f)) {

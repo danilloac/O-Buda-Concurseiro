@@ -9,7 +9,7 @@ import { corpoDoInstantaneo, duplicidadesDaImportacao, filtrosVazios, hash, nova
 import type { EstadoFontes, FiltrosDaSerie, SerieEstatistica, StatusDoLote } from './tipos'
 
 const ANO = /^(19|20)\d\d$/
-const NOME_STATUS: Record<StatusDoLote, string> = { pareado: 'par confirmado', incompleto: 'incompleto', incompativel: 'incompatível', 'nao-confirmado': 'aguardando confirmação' }
+const NOME_STATUS: Record<StatusDoLote, string> = { pareado: 'par confirmado', incompleto: 'incompleto (falta uma das árvores)', incompativel: 'incompatível', 'nao-confirmado': 'aguardando confirmação' }
 
 export interface AnoReconhecido {
   /** Identificador estável do ano dentro da colagem. */
@@ -73,7 +73,7 @@ export interface EntradaImportacao {
   /** Anos (chaves) em que a pessoa confirmou que expandiu todos os ramos antes de copiar. */
   completa: Set<string>
 }
-export type EstadoDaLinha = 'novo' | 'atualizado' | 'identico' | 'erro'
+export type EstadoDaLinha = 'novo' | 'atualizado' | 'identico' | 'duplicata' | 'erro'
 export interface LinhaDaImportacao {
   chave: string
   rotulo: string
@@ -170,14 +170,13 @@ export function simularImportacao(f0: EstadoFontes, reconhecidos: AnoReconhecido
     if (res.resultado.tipo === 'erro') return { ...base, alertas, estado: 'erro', status: null, efeito: res.resultado.texto, salvavel: false }
     const l = res.resultado.lote
     const tipo = res.resultado.tipo
-    const extra = alertas.map((a) => a.texto).join(' ')
     return {
       ...base,
       alertas,
       ...(rep ? { repetidoCom: rep.com.rotulo } : {}),
-      estado: tipo === 'novo' ? 'novo' : tipo === 'atualizado' ? 'atualizado' : 'identico',
+      estado: alertas.some((a) => a.nivel === 'comprovada') && tipo !== 'identico' ? 'duplicata' : tipo === 'novo' ? 'novo' : tipo === 'atualizado' ? 'atualizado' : 'identico',
       status: l.status,
-      efeito: (tipo === 'identico' ? 'Já estava salvo com o mesmo conteúdo e a mesma confirmação. Nada muda.' : `${tipo === 'novo' ? '' : 'A versão anterior fica no histórico. '}${NOME_STATUS[l.status]}. ${l.motivo}`) + (destino !== serie ? ` Vai para a série à parte “${destino.rotulo}”.` : '') + (extra ? ` ${extra}` : ''),
+      efeito: (tipo === 'identico' ? 'Já estava salvo com o mesmo conteúdo e a mesma confirmação. Nada muda.' : `${tipo === 'novo' ? '' : 'A versão anterior fica no histórico. '}${alertas.some((a) => a.nivel === 'comprovada') ? 'Se salvar, o registro fica guardado, mas não conta de novo. ' : ''}Situação do par: ${NOME_STATUS[l.status]}. ${l.motivo}`) + (destino !== serie ? ` Vai para a série à parte “${destino.rotulo}”.` : ''),
       salvavel: tipo !== 'identico',
     }
   })

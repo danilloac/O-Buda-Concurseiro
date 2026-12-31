@@ -427,3 +427,20 @@ describe('IDs legados colidentes: uma ação nunca atinge outro registro', () =>
     expect(s2.every((i) => i.ativo && !i.substituidoPor)).toBe(true)
   })
 })
+
+describe('N6/N7: mensagens distintas na importação', () => {
+  it('duplicata não diz "novo"; fonte nova, lote incompleto e já salvo ficam distintos; sem texto repetido', () => {
+    let f = { ...fontesVazias(), series: [serie('s1', {}), serie('s2', {})] }
+    const r = reconhecerColagem(`=== 2024 ===\n${ass(30)}`)
+    const l0 = simularImportacao(f, r, ent())[0]
+    expect(l0.estado).toBe('novo')
+    const ap = aplicarImportacao(f, r, ent(), new Set([r[0].chave]))
+    f = ap.fontes
+    const outra = simularImportacao(f, r, ent({ serieId: 's2' }))[0]
+    expect(outra.estado).toBe('duplicata')
+    expect(outra.efeito).not.toMatch(/Entra como novo/)
+    expect(outra.efeito.match(/Já existe/g) ?? []).toHaveLength(0) // o alerta vem à parte, uma vez só
+    expect(outra.alertas.some((a) => a.nivel === 'comprovada')).toBe(true)
+    expect(simularImportacao(f, r, ent())[0].estado).toBe('identico')
+  })
+})

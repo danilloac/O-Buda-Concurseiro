@@ -7,7 +7,8 @@ import { useEstado } from '../dados/Estado'
 import { useLembrado } from './lembrarDaTela'
 
 const TIPOS = { par: 'As duas árvores (Matéria e Assunto e Concursos e Provas)', 'so-assuntos': 'Só a árvore Matéria e Assunto', 'so-provas': 'Só a árvore Concursos e Provas', vazio: 'Nada reconhecido' } as const
-const ESTADOS = { novo: 'Entra como novo', atualizado: 'Substitui a versão anterior', identico: 'Já estava salvo', erro: 'Precisa de ajuste' } as const
+const ESTADOS = { novo: 'Fonte nova', atualizado: 'Atualização: substitui a versão anterior', identico: 'Já estava salvo', duplicata: 'Duplicata: já existe evidência equivalente', erro: 'Precisa de ajuste' } as const
+const rotuloDaLinha = (l: { estado: keyof typeof ESTADOS; status: string | null }) => (l.estado === 'novo' && l.status === 'incompleto' ? 'Fonte nova, lote incompleto' : ESTADOS[l.estado])
 
 /**
  * Importação única de árvores do Tec: cole o que copiou (uma árvore, o par, ou vários anos) e o app reconhece o tipo, o ano e o total.
@@ -136,7 +137,7 @@ export function ImportarFonteUnica({ fontes, gravar, hoje, serie, alvo, ir, rasc
             {l?.alertas.map((a) => <p key={a.instantaneoId} className="aviso" role="alert">{a.nivel === 'comprovada' ? 'Duplicata comprovada. ' : 'Possível sobreposição. '}{a.texto}</p>)}
             {l && (
               <p role="status">
-                <b>{ESTADOS[l.estado]}.</b> {l.efeito}
+                <b>{rotuloDaLinha(l)}.</b> {l.efeito}
               </p>
             )}
             {l?.salvavel && (

@@ -100,7 +100,7 @@ export function importar(f: EstadoFontes, p: PedidoDeImportacao): { fontes: Esta
     fingerprint: fp,
     textoOrigem: p.texto,
     ativo: true,
-    avisos: [...p.conferencia.alertas.map((a) => a.texto), ...dups.map((d) => d.texto)],
+    avisos: [...p.conferencia.alertas.map((a) => a.texto), ...dups.filter((d) => d.nivel === 'possivel').map((d) => d.texto)],
   }
   const ativas = mesmaSerie.filter((i) => i.ativo && !i.substituidoPor)
   const mesmoPeriodo = ativas.find((i) => i.periodoInicio === inst.periodoInicio && i.periodoFim === inst.periodoFim)
@@ -193,7 +193,7 @@ export function duplicidadesDaImportacao(f: EstadoFontes, serieId: string, inici
     if (!i.ativo || i.substituidoPor) continue
     const s = f.series.find((x) => x.id === i.serieId)
     const rot = s?.rotulo ?? 'outra série'
-    if (i.serieId !== serieId && conteudoDoInstantaneo(i) === meu) out.push({ nivel: 'comprovada', serieId: i.serieId, instantaneoId: i.id, texto: `Já existe em “${rot}” com o mesmo período e o mesmo conteúdo, nó a nó. Salvar guarda o registro, mas ele não será contado de novo.` })
+    if (conteudoDoInstantaneo(i) === meu) out.push({ nivel: 'comprovada', serieId: i.serieId, instantaneoId: i.id, texto: `Já existe ${i.serieId === serieId ? 'nesta série' : `em “${rot}”`} com o mesmo período e o mesmo conteúdo, nó a nó.` })
     else if (i.serieId !== serieId && corpoDoInstantaneo(i.nos) === corpo && (i.periodoInicio !== inicio || i.periodoFim !== fim)) out.push({ nivel: 'possivel', serieId: i.serieId, instantaneoId: i.id, texto: `O conteúdo é igual ao de “${rot}” (${i.periodoInicio.slice(0, 4)}), mas o período é outro. Confira se o ano está certo.` })
     else if (i.serieId !== serieId && s && filtros && chaveDosFiltros(s.filtros) === chaveDosFiltros(filtros.filtros) && i.periodoInicio <= fim && inicio <= i.periodoFim) out.push({ nivel: 'possivel', serieId: i.serieId, instantaneoId: i.id, texto: `“${rot}” tem o mesmo filtro e um período que se cruza com este. Não dá para saber se as amostras são independentes: só uma será contada.` })
   }
