@@ -1,0 +1,102 @@
+TI - Banco de Dados
+752 (100.00%)
+Conceitos Iniciais de Bancos de Dados
+2 (0.27%)
+Projeto e Modelagem de Dados
+140 (18.62%)
+Conceitos e Fases de Projeto e Modelagem de Dados
+2 (0.27%)
+Modelo Entidade-Relacionamento (MER)
+37 (4.92%)
+Modelo Relacional
+101 (13.43%)
+Conceitos e Fundamentos de Modelo Relacional
+35 (4.65%)
+Normalização
+41 (5.45%)
+Modelagem e Mapeamento ER-relacional
+25 (3.32%)
+Linguagem SQL
+282 (37.50%)
+Consultas e Comandos em SQL
+201 (26.73%)
+Sublinguagens SQL (DDL, DML, DQL, DCL e DTL)
+15 (1.99%)
+PL/SQL e Outras Extensões SQL
+63 (8.38%)
+Procedimentos armazenados (Stored Procedures)
+3 (0.40%)
+Sistema de Gerenciamento de Banco de Dados Relacionais (SGBD)
+233 (30.98%)
+Definições e Propriedades do SGBD
+8 (1.06%)
+Catálogo e Dicionário de Dados
+5 (0.66%)
+Visão (View)
+3 (0.40%)
+Transações (Locks, ACID, etc.)
+15 (1.99%)
+Triggers
+7 (0.93%)
+Principais SGBDs Relacionais
+195 (25.93%)
+SQL Server
+28 (3.72%)
+Oracle
+84 (11.17%)
+MySQL
+21 (2.79%)
+PostgreSQL
+51 (6.78%)
+ADABAS
+1 (0.13%)
+Access
+5 (0.66%)
+Access 2010
+1 (0.13%)
+Access 365 (e versões 2016 em diante)
+4 (0.53%)
+Outros SGBDs e Questões Mescladas
+5 (0.66%)
+Outros Modelos de Bancos de Dados (Bancos de Dados Especializados)
+22 (2.93%)
+Banco de Dados Orientado a Objetos e Objeto-Relacional
+1 (0.13%)
+Banco de Dados Hierárquico e em Rede
+1 (0.13%)
+Banco de Dados Distribuídos
+3 (0.40%)
+Bancos de Dados Não Relacionais (NoSQL)
+12 (1.60%)
+Conceitos Gerais de NoSQL
+2 (0.27%)
+Documentos (MongoDB e CouchDB)
+5 (0.66%)
+Família de Colunas (Cassandra)
+1 (0.13%)
+Grafos (Neo4j)
+1 (0.13%)
+Chave-Valor (Redis, DynamoDB)
+2 (0.27%)
+Questões Mescladas de SGBDs NoSQL
+1 (0.13%)
+Bancos de Dados Espaciais
+1 (0.13%)
+Tópicos Mesclados de Outros Tipos e Modelos de Banco de Dados
+4 (0.53%)
+Organização de Arquivos e Métodos de Acesso
+4 (0.53%)
+Otimização (Tuning) em Banco de Dados
+14 (1.86%)
+Recuperação de Dados em SGBDs
+5 (0.66%)
+Segurança em Banco de Dados
+12 (1.60%)
+Administração de Banco de Dados (DBA) e do Administrador de Dados (DA)
+3 (0.40%)
+Versionamento e Migração de Banco de Dados
+4 (0.53%)
+Tópicos Mesclados e Outros Assuntos de Banco de Dados
+1 (0.13%)
+Sem Classificação
+30 (3.99%)
