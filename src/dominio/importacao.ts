@@ -60,6 +60,8 @@ export interface Rascunho {
    * Contagem sem prova (resposta da IA com total só por item, itens editados) entra como "sem dados da prova".
    */
   provas?: ProvaRascunho[]
+  /** Árvores do Tec coladas no assistente (uma por matéria): vão para a Central de Fontes ao salvar, sem virar prova. */
+  arvoresTec?: import('./fontes/doAssistente').ArvoresDoAssistente
 }
 
 /** As regras do rascunho entram no plano? Ao somar outro concurso, só se o plano ainda não tem regras. */

@@ -1,0 +1,126 @@
+// Árvores do Tec coladas no assistente de importar edital: viram UMA árvore da Central de Fontes (uma série, um instantâneo com o período
+// do filtro que a pessoa disse ter usado). A colagem de cada matéria é guardada no rascunho; ao salvar, tudo entra junto. Nada é contado duas vezes:
+// a mesma matéria colada de novo substitui a anterior, e esta via nunca cria prova nem mexe nas provas já importadas.
+import { conferir } from './reconciliar'
+import { lerArvore, normChave } from './leitor'
+import { importar, novaSerie, filtrosVazios, hash } from './serie'
+import type { EstadoFontes, SerieEstatistica } from './tipos'
+
+export interface ArvoresDoAssistente {
+  /** Anos do filtro de período que a pessoa usou no Tec (5, 10…). Nunca presumido: vem da escolha dela. */
+  anos: number
+  /** A pessoa confirmou que copiou com todos os ramos abertos (árvore completa). */
+  completa: boolean
+  /** Uma colagem por matéria (chave = raízes normalizadas). */
+  colagens: { chave: string; raizes: string[]; total: number; texto: string }[]
+}
+
+export interface ColagemLida { raizes: string[]; total: number }
+
+/** A colagem é uma árvore do Tec com níveis e contagens? Senão volta null (o assistente cai no caminho antigo, "Assunto (n)"). */
+export function lerColagemDoAssistente(texto: string): ColagemLida | null {
+  if (!texto.trim()) return null
+  const a = lerArvore(texto)
+  if (!a.temHierarquia || !a.nos.length) return null
+  const c = conferir(a)
+  if (!c.nos.length || c.totalReconstruido <= 0) return null
+  const raizes = a.raizes.map((id) => a.nos.find((n) => n.id === id)?.nome ?? '').filter(Boolean)
+  return raizes.length ? { raizes, total: c.totalReconstruido } : null
+}
+
+/** Soma a colagem de uma matéria. Colagem com a mesma matéria (mesma raiz) substitui a anterior: nunca soma duas vezes. */
+export function somarColagem(atual: ArvoresDoAssistente | undefined, texto: string, anos: number, completa: boolean): ArvoresDoAssistente | null {
+  const lida = lerColagemDoAssistente(texto)
+  if (!lida) return null
+  const chaves = lida.raizes.map((r) => normChave(r))
+  const resto = (atual?.colagens ?? []).filter((c) => !c.raizes.some((r) => chaves.includes(normChave(r))))
+  const nova = { chave: [...chaves].sort().join('|'), raizes: lida.raizes, total: lida.total, texto: texto.trim() }
+  return { anos, completa: (atual?.completa ?? true) && completa, colagens: [...resto, nova] }
+}
+
+export const retirarColagem = (a: ArvoresDoAssistente, chave: string): ArvoresDoAssistente | undefined => {
+  const colagens = a.colagens.filter((c) => c.chave !== chave)
+  return colagens.length ? { ...a, colagens } : undefined
+}
+
+const somaDias = (iso: string, dias: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10) }
+/** Período de `anos` anos terminando em `hoje`: de (hoje − anos + 1 dia) a hoje. */
+export function periodoDeAnos(hoje: string, anos: number): { inicio: string; fim: string } {
+  const d = new Date(`${hoje}T12:00:00Z`)
+  d.setUTCFullYear(d.getUTCFullYear() - anos)
+  return { inicio: somaDias(d.toISOString().slice(0, 10), 1), fim: hoje }
+}
+const spanEmAnos = (ini: string, fim: string) => Math.round((new Date(`${fim}T12:00:00Z`).getTime() - new Date(`${ini}T12:00:00Z`).getTime()) / (365.25 * 86400000))
+
+export interface AlvoDaSerie { banca: string; orgao: string; cargo: string; area: string }
+
+export interface ResultadoDoAssistente {
+  fontes: EstadoFontes
+  /** O que aconteceu, em palavras, para o aviso depois de salvar. */
+  avisos: string[]
+  /** A incidência do plano passou a vir da árvore (só quando o plano não tinha provas nem escolha anterior). */
+  passouParaArvores: boolean
+  serieId: string | null
+}
+
+/**
+ * Grava as árvores do assistente na Central: série por banca/cargo, um instantâneo com todas as matérias coladas. Se a série já tem árvore ativa
+ * com o mesmo período, as matérias que não foram coladas agora continuam e as coladas agora substituem as antigas. Não altera provas.
+ * `semProvas`: o plano (e o rascunho) não têm prova nenhuma; só então a fonte efetiva passa para "árvores" quando ainda não havia escolha.
+ */
+export function gravarArvoresDoAssistente(f0: EstadoFontes | undefined, a: ArvoresDoAssistente | undefined, alvo: AlvoDaSerie, hoje: string, semProvas: boolean): ResultadoDoAssistente {
+  const f = f0 ?? { schemaVersion: 1 as const, series: [], instantaneos: [], decisoes: {} }
+  if (!a?.colagens.length) return { fontes: f, avisos: [], passouParaArvores: false, serieId: null }
+  const partes = [alvo.banca, alvo.orgao, alvo.area || alvo.cargo].map((x) => x.trim()).filter(Boolean)
+  const rotulo = (partes.join(' · ') || 'Árvore do Tec') + ' · assistente'
+  const id = `serie-${hash(rotulo.trim()).slice(0, 8)}`
+  const filtros = { ...filtrosVazios(), bancas: alvo.banca.trim() ? [alvo.banca.trim()] : [], orgaos: alvo.orgao.trim() ? [alvo.orgao.trim()] : [], cargos: alvo.cargo.trim() ? [alvo.cargo.trim()] : [], area: alvo.area.trim() }
+  let fontes: EstadoFontes = f
+  let serie: SerieEstatistica | undefined = fontes.series.find((s) => s.id === id)
+  if (!serie) { serie = novaSerie(rotulo, filtros, hoje, id); fontes = { ...fontes, series: [...fontes.series, serie] } }
+
+  // Árvore já guardada desta série: o mesmo período é reaproveitado e as matérias de antes que não foram coladas agora continuam.
+  const ativa = fontes.instantaneos.find((i) => i.serieId === id && i.ativo && !i.substituidoPor)
+  const avisos: string[] = []
+  let periodo = periodoDeAnos(hoje, a.anos)
+  let colagens = a.colagens.map((c) => c.texto)
+  if (ativa) {
+    if (spanEmAnos(ativa.periodoInicio, ativa.periodoFim) === a.anos) {
+      periodo = { inicio: ativa.periodoInicio, fim: ativa.periodoFim }
+      const novas = new Set(a.colagens.flatMap((c) => c.raizes.map((r) => normChave(r))))
+      const antigas = separarPorRaiz(ativa.textoOrigem).filter((b) => !novas.has(normChave(b.raiz)))
+      colagens = [...antigas.map((b) => b.texto), ...colagens]
+    } else avisos.push(`A árvore que já estava guardada cobre outro período (${ativa.periodoInicio.slice(0, 4)} a ${ativa.periodoFim.slice(0, 4)}). A nova fica guardada à parte e só uma delas conta; escolha qual na Central de Fontes, em Previsão e ativação.`)
+  }
+  const texto = colagens.join('\n\n')
+  const arvore = lerArvore(texto)
+  const conferencia = conferir(arvore)
+  const r = importar(fontes, { serieId: id, periodoInicio: periodo.inicio, periodoFim: periodo.fim, capturadoEm: hoje, hoje, arvore, conferencia, texto, arvoreCompleta: a.completa ? true : null })
+  fontes = r.fontes
+  avisos.push(
+    r.resultado.tipo === 'identico'
+      ? 'Essa árvore do Tec já estava na Central de Fontes: nada foi contado de novo.'
+      : `Árvore do Tec guardada na Central de Fontes (${arvore.raizes.length} matéria(s), ${conferencia.totalReconstruido} questões, filtro de ${a.anos} anos).`,
+  )
+
+  let passou = false
+  const efet = fontes.efetiva
+  if (!efet && semProvas) {
+    fontes = { ...fontes, efetiva: { modo: 'arvores', serieIds: [id], desde: hoje } }
+    passou = true
+  } else if (efet?.modo === 'arvores' && !efet.serieIds.includes(id)) {
+    fontes = { ...fontes, efetiva: { ...efet, serieIds: [...efet.serieIds, id] } }
+  } else if (!(efet?.modo === 'arvores')) {
+    avisos.push('O plano já tem provas importadas (ou uma escolha de fonte): as contas continuam pelas provas e nada foi somado. Para usar a árvore, escolha “Árvores do Tec” em Previsão e ativação.')
+  }
+  return { fontes, avisos, passouParaArvores: passou, serieId: id }
+}
+
+/** Separa o texto de uma colagem com várias matérias em blocos por raiz (nível 0), pelas linhas lidas. */
+function separarPorRaiz(texto: string): { raiz: string; texto: string }[] {
+  const a = lerArvore(texto)
+  const linhas = texto.replace(/\r/g, '').split('\n')
+  const raizes = a.raizes.map((id) => a.nos.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n).sort((x, y) => x.linha - y.linha)
+  if (raizes.length <= 1) return raizes.length ? [{ raiz: raizes[0].nome, texto: texto.trim() }] : []
+  return raizes.map((r, i) => ({ raiz: r.nome, texto: linhas.slice(Math.max(0, r.linha - 1), i + 1 < raizes.length ? raizes[i + 1].linha - 1 : undefined).join('\n').trim() }))
+}
