@@ -256,7 +256,7 @@ export function ProximoEstudo({ depois = 3 }: { depois?: number }) {
   const parteDoItem = x.frente === 'nucleo' || x.frente === 'cauda' ? x.frente : undefined
   const temCauda = linhas.find((l) => l.materia.id === x.materiaId)?.materia.temCauda
   const assuntoDoItem = parteDoItem ? assuntoSugerido(assuntos.get(x.materiaId ?? ''), temCauda ? parteDoItem : undefined) : null
-  const rotuloAssunto = assuntoDoItem ? rotuloDoAssunto(nomesTecDoItem(estado, assuntoDoItem.materiaId, assuntoDoItem.n), assuntoDoItem.n, assuntoDoItem.item) : { principal: '', entreParenteses: null, semTec: false }
+  const rotuloAssunto = assuntoDoItem ? rotuloDoAssunto([...new Set([...nomesTecDoItem(estado, assuntoDoItem.materiaId, assuntoDoItem.n), ...(assuntoDoItem.tecNomes ?? [])])], assuntoDoItem.n, assuntoDoItem.item) : { principal: '', entreParenteses: null, semTec: false }
   const planoDoItem = assuntoDoItem ? planos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined
   const topicoPlano = planoDoItem ? topicoDoPlano(estado, planoDoItem) : undefined
   const diagnosticoDoItem = assuntoDoItem ? diagnosticos.get(chavePlano(assuntoDoItem.materiaId, assuntoDoItem.n)) : undefined

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EstadoApp } from '../dominio/tipos'
-import { agruparPendencias, confirmarSugestoes, decidirNos, pendenciasComSugestaoSegura, type FiltroDePendencias, type PendenciaDoNo } from '../dominio/fontes/pendencias'
+import { agruparPendencias, confirmarSugestoes, decidirNos, marcarForaDoEdital, pendenciasComSugestaoSegura, pendenciasSemSugestao, type FiltroDePendencias, type PendenciaDoNo } from '../dominio/fontes/pendencias'
 import type { EstadoFontes } from '../dominio/fontes/tipos'
 
 const CHAVE = 'buda-fontes-pendencias-filtro'
@@ -19,6 +19,8 @@ export function ListaDePendencias({ estado, fontes, lista, aplicar }: { estado: 
   useEffect(() => { sessionStorage.setItem(CHAVE, filtro) }, [filtro])
   const grupos = useMemo(() => agruparPendencias(lista, filtro), [lista, filtro])
   const seguras = useMemo(() => pendenciasComSugestaoSegura(lista), [lista])
+  const semSugestao = useMemo(() => pendenciasSemSugestao(lista), [lista])
+  const [confirmandoFora, setConfirmandoFora] = useState(false)
   const feitas = Math.max(0, inicial.current - lista.length)
   return (
     <div className="lista-pendencias">
@@ -37,6 +39,27 @@ export function ListaDePendencias({ estado, fontes, lista, aplicar }: { estado: 
           </button>
         )}
       </div>
+      {semSugestao.length > 0 && (
+        <div className="acoes-form">
+          {confirmandoFora ? (
+            <>
+              <span className="discreto">
+                Marcar {semSugestao.length} assunto(s) do Tec sem sugestão como fora do edital? O app não os sugere e eles saem da estratégia. Dá para desfazer logo depois, ou religar um a um.
+              </span>
+              <button type="button" className="botao" onClick={() => (aplicar(marcarForaDoEdital(fontes, semSugestao)), setConfirmandoFora(false))}>
+                Sim, marcar como fora
+              </button>
+              <button type="button" className="botao secundario" onClick={() => setConfirmandoFora(false)}>
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <button type="button" className="botao secundario" onClick={() => setConfirmandoFora(true)}>
+              Marcar as {semSugestao.length} sem sugestão como fora do edital
+            </button>
+          )}
+        </div>
+      )}
       {seguras.length > 0 && <p className="discreto">O lote só usa sugestões que o próprio app calculou; as sem sugestão continuam com você. Dá para desfazer logo depois.</p>}
       {grupos.map((g, gi) => {
         const qtd = mostrar[g.materia] ?? POR_PAGINA

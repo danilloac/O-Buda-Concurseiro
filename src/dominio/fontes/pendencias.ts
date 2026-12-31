@@ -126,6 +126,14 @@ export function agruparPendencias(lista: PendenciaDoNo[], filtro: FiltroDePenden
 /** Só as que têm sugestão do próprio app (revisáveis: a decisão pode ser desfeita). Nenhuma sem sugestão entra no lote. */
 export const pendenciasComSugestaoSegura = (lista: PendenciaDoNo[]) => lista.filter((p) => !!p.sugestao)
 
+/** As sem sugestão do app: as que precisam de uma decisão da pessoa e, sem ela, ficariam aguardando para sempre. */
+export const pendenciasSemSugestao = (lista: PendenciaDoNo[]) => lista.filter((p) => !p.sugestao)
+
+/** Marca vários nós de uma vez como fora do edital (a pessoa confirma antes; desfazível logo depois, e cada nó pode ser religado depois). */
+export function marcarForaDoEdital(f: EstadoFontes, lista: PendenciaDoNo[]): EstadoFontes {
+  return decidirNos(f, lista.map((p) => p.noId), { destino: 'fora' })
+}
+
 /** Confirma várias sugestões de uma vez. */
 export function confirmarSugestoes(f: EstadoFontes, lista: PendenciaDoNo[]): EstadoFontes {
   return lista.reduce((g, p) => (p.sugestao ? decidirNos(g, [p.noId], { destino: 'item', n: p.sugestao.n, item: p.sugestao.item }) : g), f)
