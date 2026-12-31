@@ -1356,6 +1356,9 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); font-weight: 
 .foco-anel-valor { fill: none; stroke: var(--acao); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
 .foco.pausa .foco-anel-valor { stroke: var(--primaria); }
 .foco-anel-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.foco-anel-toque { background: none; border: 0; border-radius: 50%; padding: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.foco-anel-toque:active { opacity: .85; }
+.foco-anel-toque:focus-visible { outline: 2px solid var(--acao-tx); outline-offset: -6px; }
 .foco-relogio { font-family: var(--fonte-titulo); font-weight: 700; font-size: clamp(40px, 13vw, 56px); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--texto); }
 .foco-relogio.extra { color: var(--acao-tx); }
 .foco-sub { font-size: var(--t-md); color: var(--texto-2); }
