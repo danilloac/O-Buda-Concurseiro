@@ -10,6 +10,7 @@ import {
   type ContagemQuestoes,
   type Dominio,
 } from './dominioMateria'
+import { chavePonte, ligacaoDaArvore } from './fontes/ligacaoArvore'
 import { candidatosDoTopico, normalizarTexto, resolvedorDeEquivalencias, topicosDoTec } from './equivalencia'
 import { linhasDoGiro } from './giro'
 import { faixaDoItem, type Faixa } from './importacao'
@@ -178,9 +179,6 @@ export function nomesDaArvoreTec(e: Pick<EstadoApp, 'fontes'>): string[] {
   return [...nomes]
 }
 
-/** A árvore importada cobre o conteúdo todo (marcada como completa): só então a ausência de um nó vale como "não existe no Tec". */
-export const arvoreTecCompleta = (e: Pick<EstadoApp, 'fontes'>): boolean => (e.fontes?.instantaneos ?? []).some((i) => i.ativo && i.arvoreCompleta === true)
-
 /** Dias em que um assunto estudado por fora sem questões deixa de ser a primeira sugestão. */
 export const DIAS_ESTUDO_FORA = 14
 
@@ -233,8 +231,9 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
   const minutosPorDia = minutosDeQuestoesPorDia(e)
   const mediaSeg = mediaSegPorQuestao(e)
   const captura = capturaDaIntervencao(e)
-  const nosDaArvore = nomesDaArvoreTec(e)
-  const arvoreCompleta = arvoreTecCompleta(e)
+  // Árvore do Tec importada: nós ligados a cada item (por decisão, equivalência ou nome) e nós que aguardam decisão.
+  const arvore = ligacaoDaArvore(e, hoje)
+  const arvoreCompleta = arvore.completa
   const out = new Map<string, AssuntosDaMateria>()
   for (const m of e.materias) {
     const itens = e.editalItens.filter((i) => i.materiaId === m.id)
@@ -272,7 +271,13 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
     for (const l of e.log) {
       if (l.resolvidas <= 0) continue
       const propria = l.materiaId === m.id
-      const eq = resolver(l.materiaId, l.topico)
+      let eq = resolver(l.materiaId, l.topico)
+      // Nó da árvore do Tec ligado a um item na Central de Fontes: o tópico do Log de mesmo nome mede esse item (sem equivalência própria).
+      if (!eq.item && !eq.foraDoEscopo && !eq.rejeitada) {
+        const n = arvore.pontes.get(chavePonte(l.materiaId, l.topico))
+        const alvo = n !== undefined ? e.editalItens.find((i) => i.n === n) : undefined
+        if (alvo) eq = { item: alvo, origem: 'manual' }
+      }
       // Tópico de outra matéria ligado à mão a um assunto desta: as questões contam aqui (a conta da outra matéria não muda, cada uma
       // mede por si). Tópico desta matéria ligado a assunto de outra: mede lá, aqui só não vira pendência nem velocidade.
       if (!propria) {
@@ -323,11 +328,23 @@ export function assuntosDoPlano(estadoBruto: EstadoApp, hoje: string): Map<strin
       ligadosNorm.add(normalizarTexto(t.topico))
       if (!eq.item && !eq.foraDoEscopo) nomesLivres.set(normalizarTexto(t.topico), t.topico)
     }
-    for (const nome of nosDaArvore) {
-      const k = normalizarTexto(nome)
-      if (!ligadosNorm.has(k) && !nomesLivres.has(k)) nomesLivres.set(k, nome)
+    // Nós da árvore ligados a itens desta matéria contam como tópico do Tec ligado; os que aguardam decisão são candidatos.
+    const dosItens = new Set(itens.map((i) => i.n))
+    for (const [n, nomes] of arvore.mapeados) {
+      if (!dosItens.has(n)) continue
+      const atual = tecPorItem.get(n) ?? []
+      const vistos = new Set(atual.map(normalizarTexto))
+      tecPorItem.set(n, [...atual, ...nomes.filter((x) => !vistos.has(normalizarTexto(x)))])
+    }
+    const sugeridos = new Map<number, string[]>()
+    for (const l of arvore.livres) {
+      if (l.materiaPlanoId && l.materiaPlanoId !== m.id) continue
+      const k = normalizarTexto(l.nome)
+      if (!ligadosNorm.has(k) && !nomesLivres.has(k)) nomesLivres.set(k, l.nome)
+      if (l.sugestaoN !== undefined && dosItens.has(l.sugestaoN)) sugeridos.set(l.sugestaoN, [...(sugeridos.get(l.sugestaoN) ?? []), l.nome])
     }
     const candidatosDe = (i: ItemEdital): string[] => {
+      if (sugeridos.has(i.n)) return sugeridos.get(i.n)!.slice(0, 2)
       const achados: { nome: string; nota: number }[] = []
       for (const nome of nomesLivres.values()) {
         const c = candidatosDoTopico([i], nome, m.nome, 0.3, 1)[0]
