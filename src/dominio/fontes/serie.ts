@@ -209,7 +209,26 @@ export function sanearReferencias(f: EstadoFontes): { fontes: EstadoFontes; ajus
   const ids = new Set(f.series.map((s) => s.id))
   const ajustes: string[] = []
   let r = f
-  const u = f.universos
+  // Registros antigos de séries copiadas podem ter o MESMO id (o código antigo gerava assim). Cada um ganha um id próprio, para que ativar,
+  // desativar, excluir ou substituir um nunca atinja o outro. Os vínculos (lotes, "substituído por") seguem a série do registro renomeado.
+  const vistos = new Set<string>()
+  const novoDe = new Map<Instantaneo, string>()
+  for (const i of f.instantaneos) {
+    if (!vistos.has(i.id)) { vistos.add(i.id); continue }
+    let n = `${i.id}-${hash(`${i.serieId}#${i.id}`).slice(0, 6)}`
+    while (vistos.has(n)) n += 'x'
+    vistos.add(n)
+    novoDe.set(i, n)
+  }
+  if (novoDe.size) {
+    r = {
+      ...r,
+      instantaneos: f.instantaneos.map((i) => (novoDe.has(i) ? { ...i, id: novoDe.get(i)! } : i)),
+      lotes: (f.lotes ?? []).map((l) => { const ren = [...novoDe.entries()].find(([i]) => i.serieId === l.serieId && i.id === l.instantaneoId); return ren ? { ...l, instantaneoId: ren[1] } : l }),
+    }
+    ajustes.push(`${novoDe.size} registro(s) de árvore tinham o mesmo código de outro (cópias antigas de séries) e receberam código próprio. Nada foi apagado.`)
+  }
+  const u = r.universos
   if (u) {
     const u2 = u.u2SerieIds.filter((x) => ids.has(x))
     const u3 = u.u3SerieIds.filter((x) => ids.has(x))
@@ -223,7 +242,7 @@ export function sanearReferencias(f: EstadoFontes): { fontes: EstadoFontes; ajus
       r = { ...r, universos: { ...u, u2SerieIds: u2, u3SerieIds: u3, ativo: semNada ? false : u.ativo } }
     }
   }
-  const e = f.efetiva
+  const e = r.efetiva
   if (e && e.modo !== 'provas') {
     const sids = e.serieIds.filter((x) => ids.has(x))
     if (!sids.length && e.serieIds.length) {
