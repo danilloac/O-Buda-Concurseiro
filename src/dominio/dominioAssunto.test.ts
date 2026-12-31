@@ -163,21 +163,46 @@ describe('Por que esta? com o assunto', () => {
     expect(motivos.join(' ')).toMatch(/Assunto sugerido: Assunto Alfa/)
   })
 
-  it('assunto sem questões e sem tópico do Tec ligado só é sugerido se não houver outro', () => {
+  const comArvore = (e: EstadoApp, nomes: string[]): EstadoApp => ({
+    ...e,
+    fontes: { schemaVersion: 1, series: [], instantaneos: [{ ativo: true, arvoreCompleta: true, nos: nomes.map((nome, k) => ({ id: String(k), nome, paiId: null, nivel: 1, contagem: null, percentual: null })) }] },
+  } as unknown as EstadoApp)
+
+  it('sem árvore do Tec conhecida, item sem ligação não é rebaixado (pode existir no Tec e nunca ter sido feito)', () => {
     const { e, id } = comEdital([6, 3, 1, 0])
-    // Só Beta e Gama têm tópico do Tec com questões; Alfa (o de maior ganho) não tem equivalente.
     const e2 = { ...e, log: [reg(id, 'Assunto Beta', 20, 10), reg(id, 'Assunto Gama', 20, 10)] }
     const d = assuntosDoEstado(e2, HOJE).get(id)!
     const alfa = d.assuntos.find((a) => a.n === 1)!
-    expect(alfa.semEquivalenteTec).toBe(true)
-    expect(assuntoSugerido(d)?.n).not.toBe(1)
-    expect(rotuloDoAssunto(alfa).join(' ')).toContain('Nenhum tópico do Tec está ligado')
+    expect(alfa.situacaoTec).toBe('desconhecido')
+    expect(alfa.semEquivalenteTec).toBeFalsy()
+    expect(assuntoSugerido(d)?.n).toBe(1)
   })
 
-  it('aponta o tópico solto do Tec que parece ser o assunto sem ligação', () => {
+  it('com a árvore importada e nada parecido nela, o item vai para o fim e o texto explica', () => {
     const { e, id } = comEdital([6, 3, 1, 0])
-    const e2 = { ...e, log: [reg(id, 'Alfa conceitos gerais', 12, 6)] }
-    const alfa = assuntosDoEstado(e2, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!
-    expect(alfa.candidatosTec ?? alfa.tecNomes).toBeTruthy()
+    const e2 = comArvore({ ...e, log: [reg(id, 'Assunto Beta', 20, 10), reg(id, 'Assunto Gama', 20, 10)] }, ['Outra coisa qualquer'])
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    const alfa = d.assuntos.find((a) => a.n === 1)!
+    expect(alfa.situacaoTec).toBe('ausente')
+    expect(assuntoSugerido(d)?.n).not.toBe(1)
+    expect(rotuloDoAssunto(alfa).join(' ')).toContain('árvore do Tec importada não tem nenhum tópico parecido')
+  })
+
+  it('árvore não marcada como completa não rebaixa ninguém', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    const e2 = comArvore({ ...e, log: [reg(id, 'Assunto Beta', 20, 10)] }, ['Outra coisa qualquer'])
+    ;(e2.fontes!.instantaneos[0] as { arvoreCompleta: boolean | null }).arvoreCompleta = null
+    expect(assuntosDoEstado(e2, HOJE).get(id)!.assuntos.find((a) => a.n === 1)!.situacaoTec).toBe('desconhecido')
+  })
+
+  it('tópico da árvore parecido com o item não rebaixa e é apontado como provável', () => {
+    const { e, id } = comEdital([6, 3, 1, 0])
+    const e2 = comArvore({ ...e, log: [reg(id, 'Assunto Beta', 20, 10), reg(id, 'Assunto Gama', 20, 10)] }, ['Assunto Alfa (Tec)'])
+    const d = assuntosDoEstado(e2, HOJE).get(id)!
+    const alfa = d.assuntos.find((a) => a.n === 1)!
+    expect(alfa.situacaoTec).toBe('provavel')
+    expect(alfa.candidatosTec).toEqual(['Assunto Alfa (Tec)'])
+    expect(alfa.semEquivalenteTec).toBeFalsy()
+    expect(assuntoSugerido(d)?.n).toBe(1)
   })
 })
