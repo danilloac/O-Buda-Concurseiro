@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ClipboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEstado } from '../dados/Estado'
 import { hojeDoApp } from '../dados/hoje'
+import { resolverAlvo } from '../dominio/fontes/alvoUnico'
 import { IntroTela } from '../componentes/Ajuda'
 import { classificar, classificarInstantaneo, marcarMateriasSemCorrespondenciaComoFora } from '../dominio/fontes/escopo'
 import { incidenciaDasFontes } from '../dominio/fontes/incidencia'
@@ -35,6 +36,7 @@ export function FontesEstatisticas() {
   const { estado, atualizar } = useEstado()
   const hoje = hojeDoApp()
   const fontes = estado.fontes ?? fontesVazias()
+  const alvoImportacao = useMemo(() => { const r = resolverAlvo(estado, hoje); return { banca: r.banca.valor, orgao: r.orgao.valor, cargo: r.cargo.valor, area: r.area.valor } }, [estado, hoje])
   const gravar = (f: EstadoFontes) => atualizar((e) => ({ ...e, fontes: f }))
   const [params, setParams] = useSearchParams()
   const aba = abaDeParametro(params.get('aba'))
@@ -165,9 +167,9 @@ export function FontesEstatisticas() {
 
       {/* Esta aba fica montada (só escondida) para o texto colado e os rascunhos dos lotes não se perderem ao olhar outra aba. */}
       <div hidden={aba !== 'coletar'}>
-        {destino}
-        <ImportarFonteUnica fontes={fontes} gravar={gravar} hoje={hoje} serie={serie} ir={ir} />
+        <ImportarFonteUnica fontes={fontes} gravar={gravar} hoje={hoje} serie={null} alvo={alvoImportacao} ir={ir} />
         <h2 className="sobre">Importações avançadas</h2>
+        {destino}
       <IntroTela id="fontes-estatisticas" titulo="Como importar a árvore do Tec">
         <ol>
           <li>No Tec, monte o filtro (banca, cargo, órgão, ano). Para medir a banca, não remova anuladas e não restrinja a erradas, resolvidas ou favoritas.</li>

@@ -3,7 +3,7 @@
 // Tudo aqui é local e determinístico. O prompt é copiado pela pessoa para qualquer IA com pesquisa web e a resposta volta colada.
 // NADA daqui é estatística: a lista de coleta não alimenta DPQ, incidência, tendência nem PPH. Só dados reais importados e ativados pelo fluxo normal alimentam.
 import type { EstadoApp } from './tipos'
-import { alvoDoPlano } from './dpqProvas'
+import { resolverAlvo } from './fontes/alvoUnico'
 import { norm, provasDoEstadoSeguro } from './planejarFontesBase'
 
 export const VERSAO_PLANO_FONTES = 'buda-plano-fontes-v1'
@@ -57,10 +57,9 @@ const ano = (d: string) => (/^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null)
 
 /** Alvo sugerido a partir do plano; cada campo continua editável. Nada é inventado: o que não existe fica vazio (banca: null). */
 export function alvoSugerido(e: Partial<EstadoApp>, hoje: string): AlvoDoPlanejamento {
-  const a = alvoDoPlano(e, hoje)
-  const banca = (e.provas?.[0]?.banca || a.banca || '').trim()
-  // Órgão e cargo: o critério do plano (único lugar quando ele existe); sem critério, o que foi informado na Central. Só apresentação.
-  return { concurso: e.parametros?.concurso ?? '', orgao: e.criterioProvas?.alvo.orgao || a.orgao || e.fontes?.alvoManual?.orgao || '', banca: banca || null, cargo: e.criterioProvas?.alvo.cargo || a.cargo || e.fontes?.alvoManual?.cargo || '', area: e.fontes?.alvoManual?.area ?? '', dataCorte: hoje }
+  // Fonte única: `resolverAlvo` (precedência documentada em alvoUnico.ts). Só apresentação e pedidos; nenhuma conta lê isto.
+  const r = resolverAlvo(e, hoje)
+  return { concurso: r.concurso.valor, orgao: r.orgao.valor, banca: r.banca.valor || null, cargo: r.cargo.valor, area: r.area.valor, dataCorte: hoje }
 }
 
 /** O que já existe, só com metadados públicos das provas e dos filtros. Nunca inclui logs, acertos ou dados de conta. */
@@ -235,6 +234,22 @@ export function extrairJson(texto: string): unknown {
   throw new Error('Não encontrei o JSON na resposta. Cole a resposta inteira da IA, com as chaves { } do começo e do fim.')
 }
 
+export type CorrespondenciaDoAlvo = 'exata' | 'parcial' | 'incompativel' | 'desconhecida'
+/**
+ * Compara um campo do alvo que a pessoa informou com o que a IA entendeu. Exata: igual (sem acento e caixa). Parcial: um contém o outro
+ * (a IA entendeu parte do alvo, ou escreveu por extenso). Incompatível: diferentes. Desconhecida: um dos dois não disse. Só informa: não troca nada.
+ */
+export function compararCampoDoAlvo(nome: string, informado: string | null | undefined, ia: string | null, sugerivel = false): { tipo: CorrespondenciaDoAlvo; aviso: Bloqueio | null } {
+  const a = norm(informado ?? ''), n = norm(ia ?? '')
+  if (!a && !n) return { tipo: 'desconhecida', aviso: null }
+  if (!a) return { tipo: 'desconhecida', aviso: { id: null, nivel: 'saber', motivo: `Você não informou ${nome}, e a IA entendeu "${ia}". Se estiver certo, confirme no alvo.`, ...(sugerivel && ia ? { sugestao: { campo: 'orgao' as const, valor: ia } } : {}) } }
+  if (!n) return { tipo: 'desconhecida', aviso: { id: null, nivel: 'saber', motivo: `A IA não disse ${nome}; não dá para conferir se ela entendeu "${informado}".` } }
+  if (a === n) return { tipo: 'exata', aviso: null }
+  if (n.includes(a)) return { tipo: 'parcial', aviso: { id: null, nivel: 'saber', motivo: `A IA escreveu ${nome} por extenso: "${ia}". Parece ser o mesmo que "${informado}".`, ...(sugerivel ? { sugestao: { campo: 'orgao' as const, valor: ia as string } } : {}) } }
+  if (a.includes(n)) return { tipo: 'parcial', aviso: { id: null, motivo: `A IA entendeu só parte do seu alvo: ${nome} dela é "${ia}", e o seu é "${informado}". Confira se ela considerou tudo o que você quer coletar.` } }
+  return { tipo: 'incompativel', aviso: { id: null, motivo: `A IA entendeu ${nome} como "${ia}", mas o informado é "${informado}". Confira qual está certo antes de seguir.` } }
+}
+
 export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): ResultadoDaValidacao {
   const falha = (e: string): ResultadoDaValidacao => ({ ok: false, erros: [e], bloqueios: [], avisos: [], plano: null })
   if (texto.length > LIMITES_PLANO.tamanhoTexto) return falha('A resposta é grande demais para ser lida com segurança. Peça à IA uma lista menor.')
@@ -252,13 +267,9 @@ export function validarResposta(texto: string, alvo: AlvoDoPlanejamento): Result
   const bancaAlvo = alvo.banca ? norm(alvo.banca) : null
 
   if (eObj(j.alvo)) {
-    const b = txtOuNulo(j.alvo.banca)
-    if (bancaAlvo && b && norm(b) !== bancaAlvo) avisos.push({ id: null, motivo: `A IA entendeu a banca como "${b}", mas o concurso informado é de "${alvo.banca}". Vale conferir antes de seguir.` })
-    const o = txtOuNulo(j.alvo.orgao)
-    if (alvo.orgao && o && norm(o) !== norm(alvo.orgao)) {
-      const a = norm(alvo.orgao), n = norm(o)
-      if (n.includes(a)) avisos.push({ id: null, nivel: 'saber', motivo: `A IA escreveu o órgão por extenso: "${o}". É o mesmo órgão que "${alvo.orgao}".`, sugestao: { campo: 'orgao', valor: o } })
-      else if (!a.includes(n)) avisos.push({ id: null, motivo: `A IA entendeu o órgão como "${o}", mas o informado é "${alvo.orgao}". Confira qual está certo.` })
+    for (const c of [{ k: 'banca', nome: 'a banca', v: alvo.banca }, { k: 'orgao', nome: 'o órgão', v: alvo.orgao }, { k: 'cargo', nome: 'o cargo', v: alvo.cargo }] as const) {
+      const r = compararCampoDoAlvo(c.nome, c.v, txtOuNulo(j.alvo[c.k]) ?? null, c.k === 'orgao')
+      if (r.aviso) avisos.push(r.aviso)
     }
   } else avisos.push({ id: null, motivo: 'A resposta não repete o concurso; não dá para conferir se a IA entendeu o mesmo.', nivel: 'saber' })
 

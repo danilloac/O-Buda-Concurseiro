@@ -4,6 +4,8 @@ import { parametrosIniciais } from './inicial'
 import { aplicarCriterioDasProvas, provasBancaDe } from '../dominio/importacao'
 import { incidenciaDesatualizada } from '../dominio/tendenciaPlano'
 import { criterioDoPlano } from '../dominio/incidencia'
+import { descartarFotosVencidas } from '../dominio/fontes/refazer'
+import { sanearReferencias } from '../dominio/fontes/serie'
 
 /** Atualiza um estado salvo por uma versão anterior do app. */
 export function migrar(bruto: unknown): EstadoApp {
@@ -68,7 +70,10 @@ export function migrar(bruto: unknown): EstadoApp {
   // Só deriva das provas guardadas, não apaga nada e volta ao anterior com o botão "Voltar ao critério anterior".
   const depois = e as EstadoApp
   if (depois.editalItens && incidenciaDesatualizada(depois, hoje)) e = aplicarCriterioDasProvas(depois, criterioDoPlano(depois, provasBancaDe(depois), hoje), hoje)
-  return e as EstadoApp
+  // Fotos de "desfazer" vencidas saem de vez; referências a séries inexistentes são corrigidas (nada ativo aponta para o vazio).
+  let fim = descartarFotosVencidas(e as EstadoApp, hoje)
+  if (fim.fontes) { const s = sanearReferencias(fim.fontes); if (s.ajustes.length) fim = { ...fim, fontes: s.fontes } }
+  return fim
 }
 
 type EstadoV7 = Omit<EstadoApp, 'versao' | 'parametros' | 'materias' | 'giro'> & {

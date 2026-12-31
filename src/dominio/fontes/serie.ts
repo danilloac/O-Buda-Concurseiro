@@ -77,9 +77,14 @@ export function importar(f: EstadoFontes, p: PedidoDeImportacao): { fontes: Esta
   const igual = mesmaSerie.find((i) => i.fingerprint === fp)
   if (igual) return { fontes: f, resultado: { tipo: 'identico', existente: igual } }
 
+  const dups = duplicidadesDaImportacao(f, serie.id, p.periodoInicio, p.periodoFim, nos)
+  // O id nasce do conteúdo + filtro; se OUTRA série já tem o mesmo (cópia de configuração com o mesmo texto), o id inclui a série: dois registros
+  // com o mesmo id se confundiriam em tudo que é indexado por id (pesos, decisões, lotes).
+  const idBase = `snap-${fp.slice(0, 10)}`
+  const idLivre = f.instantaneos.some((i) => i.id === idBase) ? `snap-${hash(`${fp}#${serie.id}`).slice(0, 10)}` : idBase
   const inst: Instantaneo = {
     schemaVersion: SCHEMA_FONTES,
-    id: `snap-${fp.slice(0, 10)}`,
+    id: idLivre,
     serieId: serie.id,
     parserVersao: VERSAO_PARSER,
     periodoInicio: p.periodoInicio,
@@ -95,7 +100,7 @@ export function importar(f: EstadoFontes, p: PedidoDeImportacao): { fontes: Esta
     fingerprint: fp,
     textoOrigem: p.texto,
     ativo: true,
-    avisos: p.conferencia.alertas.map((a) => a.texto),
+    avisos: [...p.conferencia.alertas.map((a) => a.texto), ...dups.map((d) => d.texto)],
   }
   const ativas = mesmaSerie.filter((i) => i.ativo && !i.substituidoPor)
   const mesmoPeriodo = ativas.find((i) => i.periodoInicio === inst.periodoInicio && i.periodoFim === inst.periodoFim)
@@ -137,13 +142,95 @@ export function instantaneosEfetivos(f: EstadoFontes, hoje: string, serieIds?: s
     }
     return true
   })
+  const rotuloDe = (i: Instantaneo) => f.series.find((s) => s.id === i.serieId)?.rotulo ?? 'outra série'
+  const chaveDe = (i: Instantaneo) => { const s = f.series.find((x) => x.id === i.serieId); return s ? chaveDosFiltros(s.filtros) : `?${i.serieId}` }
+  // 1) Duplicata COMPROVADA: mesmo período e mesmo conteúdo, nó a nó (qualquer série). A primeira guardada vale; a repetida não conta.
+  const ordemDeGuarda = [...validos].sort((a, b) => (a.capturadoEm === b.capturadoEm ? 0 : a.capturadoEm < b.capturadoEm ? -1 : 1))
+  const vistos = new Map<string, Instantaneo>()
+  const repetidos = new Set<string>()
+  for (const i of ordemDeGuarda) {
+    const k = conteudoDoInstantaneo(i)
+    const antes = vistos.get(k)
+    if (antes && antes !== i) {
+      repetidos.add(i.id)
+      descartados.push({ instantaneo: i, motivo: `Duplicata comprovada: mesmo período e mesmo conteúdo, nó a nó, de “${rotuloDe(antes)}”. A mesma evidência conta uma vez só (o registro fica guardado).` })
+    } else vistos.set(k, i)
+  }
+  const unicos = validos.filter((i) => !repetidos.has(i.id))
+  // 2) Possível sobreposição: períodos que se cruzam na mesma série, ou em séries de filtros iguais (mesma população). Não há prova de que sejam
+  //    independentes; por isso não se somam. Fica o de período mais curto; o outro é dito, com o motivo, e continua guardado.
   const usados: Instantaneo[] = []
-  const duracao = (i: Instantaneo) => i.periodoFim.localeCompare(i.periodoInicio) + (i.periodoFim > i.periodoInicio ? 1 : 0)
-  for (const i of [...validos].sort((a, b) => (a.periodoFim === b.periodoFim ? (a.periodoInicio < b.periodoInicio ? 1 : -1) : a.periodoFim > b.periodoFim ? 1 : -1))) {
-    void duracao
-    const conflito = usados.find((u) => u.serieId === i.serieId && dentro(u, i))
-    if (conflito) descartados.push({ instantaneo: i, motivo: 'Sobrepõe outro período ativo da mesma série.' })
-    else usados.push(i)
+  for (const i of [...unicos].sort((a, b) => (a.periodoFim === b.periodoFim ? (a.periodoInicio < b.periodoInicio ? 1 : -1) : a.periodoFim > b.periodoFim ? 1 : -1))) {
+    const mesma = usados.find((u) => u.serieId === i.serieId && dentro(u, i))
+    if (mesma) { descartados.push({ instantaneo: i, motivo: 'Sobrepõe outro período ativo da mesma série.' }); continue }
+    const outra = usados.find((u) => u.serieId !== i.serieId && chaveDe(u) === chaveDe(i) && dentro(u, i))
+    if (outra) { descartados.push({ instantaneo: i, motivo: `Possível sobreposição com “${rotuloDe(outra)}” (mesmo filtro e períodos que se cruzam). Não há prova de que sejam amostras independentes, então não foram somadas. Revise qual das duas usar.` }); continue }
+    usados.push(i)
   }
   return { usados: usados.sort((a, b) => (a.periodoInicio < b.periodoInicio ? -1 : 1)), descartados }
+}
+
+/** Identidade do CONTEÚDO de um período: período + cada nó (id, contagem, percentual). Não depende da série nem do rótulo. */
+export function conteudoDoInstantaneo(i: Pick<Instantaneo, 'periodoInicio' | 'periodoFim' | 'nos'>): string {
+  return conteudoDosNos(i.periodoInicio, i.periodoFim, i.nos)
+}
+export function conteudoDosNos(inicio: string, fim: string, nos: { id: string; contagem: number | null; percentual: number | null }[]): string {
+  return hash(`${inicio}#${fim}#${[...nos].sort((a, b) => (a.id < b.id ? -1 : 1)).map((n) => `${n.id}=${n.contagem ?? '?'}/${n.percentual ?? '?'}`).join(';')}`)
+}
+/** Só o conteúdo, sem o período: o mesmo texto guardado com outro ano é suspeito (provável ano trocado), mas não é duplicata provada. */
+export function corpoDoInstantaneo(nos: { id: string; contagem: number | null; percentual: number | null }[]): string {
+  return hash([...nos].sort((a, b) => (a.id < b.id ? -1 : 1)).map((n) => `${n.id}=${n.contagem ?? '?'}/${n.percentual ?? '?'}`).join(';'))
+}
+
+export interface AlertaDeDuplicidade { nivel: 'comprovada' | 'possivel'; texto: string; serieId: string; instantaneoId: string }
+/** O que já existe em OUTRAS séries (ou na mesma, outro período) que repete ou pode repetir o que vai ser importado. Não grava nada. */
+export function duplicidadesDaImportacao(f: EstadoFontes, serieId: string, inicio: string, fim: string, nos: { id: string; contagem: number | null; percentual: number | null }[]): AlertaDeDuplicidade[] {
+  const out: AlertaDeDuplicidade[] = []
+  const meu = conteudoDosNos(inicio, fim, nos)
+  const corpo = corpoDoInstantaneo(nos)
+  const filtros = f.series.find((s) => s.id === serieId)
+  for (const i of f.instantaneos) {
+    if (!i.ativo || i.substituidoPor) continue
+    const s = f.series.find((x) => x.id === i.serieId)
+    const rot = s?.rotulo ?? 'outra série'
+    if (i.serieId !== serieId && conteudoDoInstantaneo(i) === meu) out.push({ nivel: 'comprovada', serieId: i.serieId, instantaneoId: i.id, texto: `Já existe em “${rot}” com o mesmo período e o mesmo conteúdo, nó a nó. Salvar guarda o registro, mas ele não será contado de novo.` })
+    else if (i.serieId !== serieId && corpoDoInstantaneo(i.nos) === corpo && (i.periodoInicio !== inicio || i.periodoFim !== fim)) out.push({ nivel: 'possivel', serieId: i.serieId, instantaneoId: i.id, texto: `O conteúdo é igual ao de “${rot}” (${i.periodoInicio.slice(0, 4)}), mas o período é outro. Confira se o ano está certo.` })
+    else if (i.serieId !== serieId && s && filtros && chaveDosFiltros(s.filtros) === chaveDosFiltros(filtros.filtros) && i.periodoInicio <= fim && inicio <= i.periodoFim) out.push({ nivel: 'possivel', serieId: i.serieId, instantaneoId: i.id, texto: `“${rot}” tem o mesmo filtro e um período que se cruza com este. Não dá para saber se as amostras são independentes: só uma será contada.` })
+  }
+  return out
+}
+
+/**
+ * Nenhuma configuração ativa pode apontar para série que não existe mais. Devolve o estado coerente e, em palavras, o que foi ajustado:
+ * escolhas dos universos e da fonte efetiva sem série saem da lista; sem nenhuma série restante o novo cálculo é desligado (preferências
+ * de modelo e parâmetros ficam) e a fonte da incidência volta às provas, que é o comportamento de antes das árvores.
+ */
+export function sanearReferencias(f: EstadoFontes): { fontes: EstadoFontes; ajustes: string[] } {
+  const ids = new Set(f.series.map((s) => s.id))
+  const ajustes: string[] = []
+  let r = f
+  const u = f.universos
+  if (u) {
+    const u2 = u.u2SerieIds.filter((x) => ids.has(x))
+    const u3 = u.u3SerieIds.filter((x) => ids.has(x))
+    const mudou = u2.length !== u.u2SerieIds.length || u3.length !== u.u3SerieIds.length
+    const semNada = u.ativo && !u2.length && !u3.length
+    if (mudou || semNada) {
+      if (mudou) ajustes.push('Séries que não existem mais saíram das escolhas de perfil histórico e tendência.')
+      if (semNada) ajustes.push('O novo cálculo (histórico e tendência) foi desligado porque não resta nenhuma série escolhida: a incidência volta a vir da fonte efetiva.')
+      r = { ...r, universos: { ...u, u2SerieIds: u2, u3SerieIds: u3, ativo: semNada ? false : u.ativo } }
+    }
+  }
+  const e = f.efetiva
+  if (e && e.modo !== 'provas') {
+    const sids = e.serieIds.filter((x) => ids.has(x))
+    if (!sids.length && e.serieIds.length) {
+      ajustes.push('A incidência dos assuntos voltou a vir das provas individuais, porque as séries escolhidas não existem mais.')
+      r = { ...r, efetiva: undefined }
+    } else if (sids.length !== e.serieIds.length) {
+      ajustes.push('Séries que não existem mais saíram da fonte efetiva da incidência.')
+      r = { ...r, efetiva: { ...e, serieIds: sids } }
+    }
+  }
+  return { fontes: r, ajustes }
 }
