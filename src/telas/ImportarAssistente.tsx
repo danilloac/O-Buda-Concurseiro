@@ -832,7 +832,14 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
     const { [noId]: _sai, ...resto } = escolhas
     mudarR({ ...r, equivalenciasTec: resto })
   }
-  const promptDe = (g: EquivalenciasDaMateria) => promptDaMateria(g.materia, g.raizes, g.materiaPlanoId ? itensDe(g.materiaPlanoId) : [], g.pendentes)
+  // Todos os itens da matéria, sempre, para cada assunto (vários assuntos podem ir para o mesmo item). Texto repetido aparece uma vez só:
+  // a escolha é guardada pelo texto, e duas opções iguais na mesma lista faziam o React perder opções ao redesenhar.
+  const itensDaMateria = (nome: string, materiaPlanoId: string | null) => {
+    const doPlano = materiaPlanoId ? itensDe(materiaPlanoId) : []
+    const base = doPlano.length ? doPlano : (r.materias.find((m) => m.nome === nome)?.itens.map((i) => i.texto) ?? [])
+    return [...new Set(base.map((t) => t.trim()).filter(Boolean))]
+  }
+  const promptDe = (g: EquivalenciasDaMateria) => promptDaMateria(g.materia, g.raizes, itensDaMateria(g.materia, g.materiaPlanoId), g.pendentes)
   const copiar = async (g: EquivalenciasDaMateria) => {
     try {
       await navigator.clipboard.writeText(promptDe(g).texto)
@@ -881,7 +888,7 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
       {materias.map((m) => {
         const c = colagemDaMateria(r.arvoresTec, m.nome)
         const g = grupos.find((x) => x.materia === m.nome)
-        const itens = g?.materiaPlanoId ? itensDe(g.materiaPlanoId) : []
+        const itens = g ? itensDaMateria(g.materia, g.materiaPlanoId) : []
         const ligadas = g ? g.ligadas.reduce((s, l) => s + l.contagem, 0) : 0
         const av = avisos[m.nome]
         return (
@@ -926,8 +933,8 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe }: { r: Rascunho; mudar
                       <span>{caminho(p)} <span className="discreto">({p.contagem})</span></span>
                       <select aria-label={`Item do edital para ${p.nome}`} value="" onChange={(e) => escolher(g.materia, p.noId, e.target.value)}>
                         <option value="">Ligar depois</option>
-                        {itens.map((i) => (
-                          <option key={i} value={i}>{i === p.sugestao ? `${i} (sugerido)` : i}</option>
+                        {itens.map((i, k) => (
+                          <option key={`item-${k}`} value={i}>{i === p.sugestao ? `${i} (sugerido)` : i}</option>
                         ))}
                         <option value="__fora__">Fora do edital</option>
                       </select>
