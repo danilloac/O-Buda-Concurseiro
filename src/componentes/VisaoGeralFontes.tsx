@@ -22,7 +22,7 @@ export function VisaoGeralFontes({ ir }: { ir: (aba: AbaFontes, ancora?: string)
         <section className="cartao interno" role="status" aria-label="Ajuste automático">
           <h3>O app corrigiu uma configuração ao abrir</h3>
           <ul>{estado.fontes.saneamento.mensagens.map((m) => <li key={m}>{m}</li>)}</ul>
-          <p className="discreto">Nenhuma fonte foi apagada. Você pode refazer a escolha em Previsão e ativação.</p>
+          <p className="discreto">Nenhuma fonte foi apagada.</p>
           <button type="button" className="botao secundario" onClick={() => atualizar((e) => (e.fontes ? { ...e, fontes: { ...e.fontes, saneamento: undefined } } : e))}>Entendi</button>
         </section>
       )}
