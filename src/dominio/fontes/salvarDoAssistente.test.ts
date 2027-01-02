@@ -139,3 +139,22 @@ describe('ajuste à mão', () => {
     expect(f.decisoes.b).toEqual(f.decisoes.a)
   })
 })
+
+describe('Sem Classificação do Tec', () => {
+  it('pode ser somado a um item, como qualquer assunto', async () => {
+    const { coberturaDoAssistente, ligarAssuntoAoItem } = await import('./doAssistente')
+    const r = rascunho()
+    const comSem = REDES.replace('196 (100.00%)', '232 (100.00%)').trimEnd() + '\n   * [Sem Classificação](https://www.tecconcursos.com.br/questoes/)\n36 (15.52%)\n'
+    r.arvoresTec = colarNaMateria(undefined, 'Redes de computadores', comSem, 5, true)!
+    const itensDe = (e: ReturnType<typeof salvarDoAssistente>['estado']) => (_m: string, id: string | null) => e.editalItens.filter((i) => i.materiaId === id).map((i) => i.item)
+    const s = salvarDoAssistente(estadoSemente(), r, opcoes)
+    const [c] = coberturaDoAssistente(s.estado, s.serieId, r.arvoresTec, undefined, itensDe(s.estado))
+    const sem = c.assuntosTec.find((a) => a.nome === 'Sem Classificação')!
+    expect(sem).toBeTruthy()
+    const ligadas = c.itens.flatMap((x) => x.assuntos.map((a) => ({ noId: a.noId, itens: a.itens })))
+    r.equivalenciasTec = ligarAssuntoAoItem(undefined, c.materia, sem.noId, 'DHCP', ligadas)
+    const d = salvarDoAssistente(estadoSemente(), r, opcoes)
+    const [c2] = coberturaDoAssistente(d.estado, d.serieId, r.arvoresTec, r.equivalenciasTec, itensDe(d.estado))
+    expect(c2.itens.find((x) => x.item === 'DHCP')!.assuntos.map((a) => a.nome)).toContain('Sem Classificação')
+  })
+})
