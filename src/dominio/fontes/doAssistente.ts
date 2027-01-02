@@ -18,7 +18,14 @@ export interface ArvoresDoAssistente {
 }
 
 /** Escolha feita na página de equivalências do assistente: item do edital (pelo texto) ou null = fora do edital. */
-export interface EscolhaDoAssistente { materia: string; item: string | null }
+/**
+ * Escolha feita na página de equivalências do assistente para UM assunto do Tec: os itens do edital que ele cobre (pelo texto), ou
+ * `item: null` = fora do edital. `itens` vale quando há; `item` sozinho é o formato antigo (um item só), ainda aceito.
+ */
+export interface EscolhaDoAssistente { materia: string; item: string | null; itens?: string[] }
+
+/** Itens do edital de uma escolha (vazio = fora do edital). */
+export const itensDaEscolha = (e: EscolhaDoAssistente): string[] => (e.itens?.length ? e.itens : e.item ? [e.item] : [])
 
 export interface ColagemLida { raizes: string[]; total: number }
 
@@ -70,12 +77,15 @@ export function ligarAoPlano(f: EstadoFontes, a: ArvoresDoAssistente | undefined
     if (id) for (const r of c.raizes) decisoes[normChave(r)] = { destino: 'materia', materiaId: id }
   }
   for (const [noId, e] of Object.entries(escolhas ?? {})) {
-    if (e.item === null) { decisoes[noId] = { destino: 'fora' }; continue }
+    const textos = itensDaEscolha(e)
+    if (!textos.length) { decisoes[noId] = { destino: 'fora' }; continue }
     const mid = materiaIdDe(e.materia)
     const daMateria = itens.filter((i) => i.materiaId === mid)
     // pelo texto exato; se o app guardou o item com outra grafia (acento, espaço, pontuação), pelo texto normalizado
-    const it = daMateria.find((i) => i.item === e.item) ?? daMateria.find((i) => normChave(i.item) === normChave(e.item!))
-    if (it) decisoes[noId] = { destino: 'item', n: it.n, item: it.item }
+    const achados = textos.map((t) => daMateria.find((i) => i.item === t) ?? daMateria.find((i) => normChave(i.item) === normChave(t))).filter((i): i is ItemEdital => !!i)
+    const unicos = [...new Map(achados.map((i) => [i.n, i])).values()]
+    if (unicos.length === 1) decisoes[noId] = { destino: 'item', n: unicos[0].n, item: unicos[0].item }
+    else if (unicos.length > 1) decisoes[noId] = { destino: 'itens', ns: unicos.map((i) => i.n) }
   }
   return { ...f, decisoes }
 }
@@ -215,55 +225,146 @@ function separarPorRaiz(texto: string): { raiz: string; texto: string }[] {
   return raizes.map((r, i) => ({ raiz: r.nome, texto: linhas.slice(Math.max(0, r.linha - 1), i + 1 < raizes.length ? raizes[i + 1].linha - 1 : undefined).join('\n').trim() }))
 }
 
-// ---------------------------------------------------------------- prompt de equivalências por matéria (IA externa)
+// ---------------------------------------------------------------- cobertura do edital (cada item recebe assuntos do Tec)
+
+export interface AssuntoDoTec { noId: string; nome: string; caminho: string[]; contagem: number; nivel: number }
+
+export interface CoberturaDoItem {
+  item: string
+  /** Assuntos do Tec que caem neste item (ligados pelo nome, pela IA ou à mão). */
+  assuntos: (LinhaDeEquivalencia & { escolhido: boolean })[]
+  questoes: number
+}
+
+export interface CoberturaDaMateria {
+  materia: string
+  materiaPlanoId: string | null
+  raizes: string[]
+  questoes: number
+  itens: CoberturaDoItem[]
+  /** Itens do edital que ainda não têm nenhum assunto do Tec. */
+  descobertos: string[]
+  /** Assuntos do Tec que não cobrem nenhum item: ao salvar, ficam fora do edital. */
+  sobrando: LinhaDeEquivalencia[]
+  /** Todos os assuntos da árvore colada (menos a raiz), na ordem do Tec, para escolher. */
+  assuntosTec: AssuntoDoTec[]
+}
+
+/**
+ * A página de equivalências vista pelo edital: para cada item da matéria, os assuntos do Tec que o cobrem. O edital é a referência: todo item
+ * precisa de pelo menos um assunto; assuntos do Tec que não entram em nenhum item sobram e ficam fora do edital.
+ */
+export function coberturaDoAssistente(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'equivalencias'> & { fontes?: EstadoFontes }, serieId: string | null, a: ArvoresDoAssistente | undefined, escolhas: Record<string, EscolhaDoAssistente> | undefined, itensDe: (materia: string, materiaPlanoId: string | null) => string[]): CoberturaDaMateria[] {
+  const grupos = equivalenciasDoAssistente(e, serieId, a)
+  const inst = e.fontes && serieId ? e.fontes.instantaneos.find((i) => i.serieId === serieId && i.ativo && !i.substituidoPor) : undefined
+  return grupos.map((g) => {
+    const itens = itensDe(g.materia, g.materiaPlanoId)
+    const porItem = new Map(itens.map((t) => [t, [] as (LinhaDeEquivalencia & { escolhido: boolean })[]]))
+    for (const l of g.ligadas) for (const t of l.itens) {
+      const alvo = porItem.get(t) ?? [...porItem.entries()].find(([k]) => normChave(k) === normChave(t))?.[1]
+      alvo?.push({ ...l, escolhido: !!escolhas?.[l.noId] })
+    }
+    const raizIds = new Set(g.raizes.map((r) => normChave(r)))
+    const assuntosTec: AssuntoDoTec[] = (inst?.nos ?? [])
+      .filter((n) => n.paiId !== null && raizIds.has(n.id.split(' › ')[0]))
+      .map((n) => ({ noId: n.id, nome: n.nome, caminho: caminhoDoNo(inst!.nos, n.id), contagem: n.contagem ?? 0, nivel: n.nivel }))
+    const cobertura = itens.map((t) => {
+      const assuntos = porItem.get(t) ?? []
+      return { item: t, assuntos, questoes: assuntos.reduce((s, x) => s + x.contagem, 0) }
+    })
+    return { materia: g.materia, materiaPlanoId: g.materiaPlanoId, raizes: g.raizes, questoes: g.questoes, itens: cobertura, descobertos: cobertura.filter((c) => !c.assuntos.length).map((c) => c.item), sobrando: g.pendentes, assuntosTec }
+  })
+}
+
+function caminhoDoNo(nos: { id: string; nome: string; paiId: string | null }[], id: string): string[] {
+  const porId = new Map(nos.map((n) => [n.id, n]))
+  const out: string[] = []
+  let atual = porId.get(id)
+  while (atual) { out.unshift(atual.nome); atual = atual.paiId ? porId.get(atual.paiId) : undefined }
+  return out
+}
+
+/** O que cada assunto do Tec cobre agora (as linhas "ligadas" da matéria). */
+export type LigadasAgora = Pick<LinhaDeEquivalencia, 'noId' | 'itens'>[]
+
+/**
+ * Liga o assunto do Tec a mais um item, sem tirar os itens que ele já cobre. Se o assunto tem subassuntos já ligados a outros itens (pelo
+ * nome, por exemplo), essas ligações ficam guardadas como escolhas: a decisão do assunto de cima não pode descobrir um item de baixo.
+ */
+export function ligarAssuntoAoItem(escolhas: Record<string, EscolhaDoAssistente> | undefined, materia: string, noId: string, item: string, ligadas: LigadasAgora): Record<string, EscolhaDoAssistente> {
+  const out = { ...(escolhas ?? {}) }
+  for (const l of ligadas) if (l.noId.startsWith(`${noId} › `) && !out[l.noId] && l.itens.length) out[l.noId] = { materia, item: l.itens[0], itens: l.itens }
+  const atual = out[noId]
+  const base = atual ? itensDaEscolha(atual) : (ligadas.find((l) => l.noId === noId)?.itens ?? [])
+  const itens = [...new Set([...base, item])]
+  out[noId] = { materia, item: itens[0], itens }
+  return out
+}
+
+/** Tira o item da escolha do assunto; sem mais itens, a escolha sai (o assunto volta ao que o app liga sozinho). */
+export function desligarAssuntoDoItem(escolhas: Record<string, EscolhaDoAssistente> | undefined, noId: string, item: string): Record<string, EscolhaDoAssistente> {
+  const { [noId]: atual, ...resto } = escolhas ?? {}
+  if (!atual) return resto
+  const itens = itensDaEscolha(atual).filter((t) => t !== item)
+  return itens.length ? { ...resto, [noId]: { ...atual, item: itens[0], itens } } : resto
+}
+
+/** Ao salvar: o que o Tec tem e não cobre nenhum item do edital fica fora do edital (dá para religar na Central de Fontes). */
+export function sobrasForaDoEdital(f: EstadoFontes, cobertura: Pick<CoberturaDaMateria, 'sobrando'>[]): EstadoFontes {
+  const decisoes = { ...f.decisoes }
+  for (const c of cobertura) for (const s of c.sobrando) if (!decisoes[s.noId]) decisoes[s.noId] = { destino: 'fora' }
+  return { ...f, decisoes }
+}
+
+// ---------------------------------------------------------------- prompt por matéria (IA externa): para cada item, os assuntos do Tec
 
 const CURTO = (s: string) => (s.length > 120 ? `${s.slice(0, 120)}…` : s)
 
 export interface PromptDaMateria {
   texto: string
-  /** Rótulo do prompt (T1, T2…) → nó do Tec. */
-  ids: Map<string, string>
-  /** Número do item no prompt (1, 2…) → texto do item do edital. */
-  numeros: Map<number, string>
+  /** Rótulo do item no prompt (I1, I2…) → texto do item do edital. */
+  itens: Map<string, string>
+  /** Rótulo do assunto no prompt (T1, T2…) → nó do Tec. */
+  assuntos: Map<string, string>
 }
 
 /**
- * Prompt de UMA matéria: os assuntos do Tec ainda sem ligação (com o caminho e as questões) e os itens do edital dessa matéria. A pessoa leva o
- * prompt à IA; ele já carrega a árvore, então não é preciso anexar nada. A IA só sugere destino: as quantidades vêm da árvore colada no app.
+ * Prompt de UMA matéria, do edital para o Tec: os itens do edital ainda sem assunto e todos os assuntos da árvore do Tec colada. A IA diz, para
+ * cada item, quais assuntos do Tec o cobrem. Ela não recebe nem devolve quantidades: as contagens vêm da árvore colada no app.
  */
-export function promptDaMateria(materia: string, raizesTec: string[], itens: string[], assuntos: Pick<LinhaDeEquivalencia, 'noId' | 'caminho' | 'nome' | 'contagem'>[]): PromptDaMateria {
-  const ids = new Map(assuntos.map((a, k) => [`T${k + 1}`, a.noId]))
-  const numeros = new Map(itens.map((t, k) => [k + 1, t]))
+export function promptDaMateria(materia: string, raizesTec: string[], itens: string[], assuntos: Pick<AssuntoDoTec, 'noId' | 'caminho' | 'contagem'>[]): PromptDaMateria {
+  const rotItens = new Map(itens.map((t, k) => [`I${k + 1}`, t]))
+  const rotAssuntos = new Map(assuntos.map((a, k) => [`T${k + 1}`, a.noId]))
   const caminho = (a: (typeof assuntos)[number]) => (a.caminho.length > 1 ? a.caminho.slice(1) : a.caminho).join(' > ')
-  const texto = `Preciso ligar os assuntos da árvore do Tec Concursos da matéria "${raizesTec.join(', ') || materia}" aos itens do edital da matéria "${materia}" do meu concurso. Só ligue quando o conteúdo for realmente o mesmo (ou quando o assunto do Tec estiver claramente dentro do item). Não invente quantidades, não some nada e não crie itens novos.
+  const texto = `Preciso que todos os itens do edital da matéria "${materia}" do meu concurso fiquem cobertos por assuntos da árvore do Tec Concursos ("${raizesTec.join(', ') || materia}"). Para CADA item do edital abaixo, diga quais assuntos do Tec tratam desse conteúdo. Um item pode ter vários assuntos, e um assunto pode servir a mais de um item. Se um assunto tem subassuntos e todos servem ao item, basta o assunto de cima. Assuntos do Tec que não servem a nenhum item ficam de fora. Não invente assuntos, não crie itens e não traga quantidades.
 
-ASSUNTOS DO TEC (id | caminho na árvore | questões)
-${assuntos.map((a, k) => `T${k + 1} | ${caminho(a)} | ${a.contagem}`).join('\n')}
+ITENS DO EDITAL (id | texto)
+${itens.map((t, k) => `I${k + 1} | ${CURTO(t)}`).join('\n')}
 
-ITENS DO EDITAL DE ${materia.toUpperCase()} (número | texto)
-${itens.map((t, k) => `${k + 1} | ${CURTO(t)}`).join('\n')}
+ASSUNTOS DO TEC (id | caminho na árvore)
+${assuntos.map((a, k) => `T${k + 1} | ${caminho(a)}`).join('\n')}
 
-RESPONDA SÓ COM UM JSON, uma entrada por assunto do Tec:
-[{"id":"T1","destino":3,"justificativa":"mesmo tema"}, {"id":"T2","destino":"fora","justificativa":"não consta no edital"}, {"id":"T3","destino":"pendente","justificativa":"ambíguo entre 4 e 5"}]
-- "destino" é o NÚMERO de um único item do edital acima, ou "fora" (só se o conteúdo claramente não está no edital), ou "pendente" quando houver dúvida.
-- Na dúvida, use "pendente". Uma frase curta na justificativa.`
-  return { texto, ids, numeros }
+RESPONDA SÓ COM UM JSON, uma entrada por item do edital:
+[{"item":"I1","assuntos":["T3","T7"],"justificativa":"mesmo tema"}, {"item":"I2","assuntos":[],"justificativa":"o Tec não tem esse conteúdo"}]
+- "assuntos" traz os ids dos assuntos do Tec que cobrem o item; lista vazia quando nenhum serve ou houver dúvida.
+- Uma frase curta na justificativa.`
+  return { texto, itens: rotItens, assuntos: rotAssuntos }
 }
 
 export interface RespostaDaMateria {
   escolhas: Record<string, EscolhaDoAssistente>
-  ligadas: number
-  fora: number
-  pendentes: number
-  /** Linhas que não puderam ser usadas (id desconhecido, item que não existe, repetida). */
+  /** Itens que a IA cobriu com pelo menos um assunto. */
+  cobertos: number
+  /** Itens que a IA deixou sem assunto: ficam para a mão. */
+  semAssunto: number
+  /** Linhas ou ids que não puderam ser usados (item ou assunto que não estava no prompt, repetidos). */
   rejeitadas: number
-  /** A resposta não era um JSON legível. */
   ilegivel: boolean
 }
 
-/** Lê a resposta da IA para o prompt de uma matéria. "pendente" fica para a pessoa ligar à mão. */
-export function lerRespostaDaMateria(resposta: string, p: Pick<PromptDaMateria, 'ids' | 'numeros'>, materia: string): RespostaDaMateria {
-  const vazio: RespostaDaMateria = { escolhas: {}, ligadas: 0, fora: 0, pendentes: 0, rejeitadas: 0, ilegivel: true }
+/** Lê a resposta da IA. Cada assunto citado passa a cobrir os itens da resposta, somados aos que ele já cobria. */
+export function lerRespostaDaMateria(resposta: string, p: Pick<PromptDaMateria, 'itens' | 'assuntos'>, materia: string, escolhas: Record<string, EscolhaDoAssistente> | undefined, ligadas: LigadasAgora): RespostaDaMateria {
+  const vazio: RespostaDaMateria = { escolhas: escolhas ?? {}, cobertos: 0, semAssunto: 0, rejeitadas: 0, ilegivel: true }
   const limpa = resposta.replace(/```(?:json)?/gi, '').trim()
   const ini = limpa.indexOf('[')
   const fim = limpa.lastIndexOf(']')
@@ -275,19 +376,25 @@ export function lerRespostaDaMateria(resposta: string, p: Pick<PromptDaMateria, 
   }
   if (!Array.isArray(dados)) return vazio
   const r: RespostaDaMateria = { ...vazio, ilegivel: false }
+  let atual = escolhas ?? {}
   const vistos = new Set<string>()
   for (const d of dados) {
-    const o = (d && typeof d === 'object' ? d : {}) as { id?: unknown; destino?: unknown }
-    const rotulo = String(o.id ?? '').trim().toUpperCase()
-    const noId = p.ids.get(rotulo)
-    if (!noId || vistos.has(rotulo)) { r.rejeitadas++; continue }
-    vistos.add(rotulo)
-    if (o.destino === 'fora') { r.escolhas[noId] = { materia, item: null }; r.fora++; continue }
-    if (o.destino === 'pendente' || o.destino === null || o.destino === undefined) { r.pendentes++; continue }
-    const item = p.numeros.get(Number(o.destino))
-    if (!item) { r.rejeitadas++; continue }
-    r.escolhas[noId] = { materia, item }
-    r.ligadas++
+    const o = (d && typeof d === 'object' ? d : {}) as { item?: unknown; assuntos?: unknown }
+    const rot = String(o.item ?? '').trim().toUpperCase()
+    const item = p.itens.get(rot)
+    if (!item || vistos.has(rot)) { r.rejeitadas++; continue }
+    vistos.add(rot)
+    const lista = Array.isArray(o.assuntos) ? o.assuntos : []
+    let usados = 0
+    for (const x of lista) {
+      const noId = p.assuntos.get(String(x).trim().toUpperCase())
+      if (!noId) { r.rejeitadas++; continue }
+      atual = ligarAssuntoAoItem(atual, materia, noId, item, ligadas)
+      usados++
+    }
+    if (usados) r.cobertos++
+    else r.semAssunto++
   }
+  r.escolhas = atual
   return r
 }

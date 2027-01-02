@@ -5,7 +5,7 @@ import { materiaPeloNome } from '../edital'
 import { aplicarRascunho, provasDoEstado, vinculos, type OpcoesAplicar, type Rascunho } from '../importacao'
 import type { EstadoApp } from '../tipos'
 import { preencherAlvoSeVazio } from './alvoDaColeta'
-import { gravarArvoresDoAssistente, ligarAoPlano } from './doAssistente'
+import { equivalenciasDoAssistente, gravarArvoresDoAssistente, ligarAoPlano, sobrasForaDoEdital } from './doAssistente'
 
 export interface AlvoInformado { orgao: string; cargo: string; area: string }
 
@@ -14,7 +14,12 @@ export const alvoDaSerie = (e: EstadoApp, a: AlvoInformado) => ({ orgao: a.orgao
 /** Plano sem nenhuma prova (nem no estado, nem no rascunho): só então a árvore passa a ser a fonte das contas. */
 export const semProvasNoPlano = (e: EstadoApp, r: Rascunho) => !provasDoEstado(e).some((p) => !p.semDados) && !(r.provas ?? []).length
 
-export interface OpcoesDoAssistente extends Pick<OpcoesAplicar, 'modo' | 'novasNoGiro' | 'tirarForaDoEdital'> { hoje: string; alvo: AlvoInformado }
+export interface OpcoesDoAssistente extends Pick<OpcoesAplicar, 'modo' | 'novasNoGiro' | 'tirarForaDoEdital'> {
+  hoje: string
+  alvo: AlvoInformado
+  /** Só no salvamento de verdade: assuntos do Tec que não cobrem nenhum item do edital ficam fora do edital (a prévia das equivalências os mostra como sobra). */
+  sobrasForaDoEdital?: boolean
+}
 
 export function salvarDoAssistente(e: EstadoApp, r: Rascunho, o: OpcoesDoAssistente): { estado: EstadoApp; serieId: string | null; avisos: string[] } {
   const base = preencherAlvoSeVazio(aplicarRascunho(e, r, { hoje: o.hoje, modo: o.modo, novasNoGiro: o.novasNoGiro, tirarForaDoEdital: o.tirarForaDoEdital }), o.alvo, o.hoje)
@@ -27,6 +32,11 @@ export function salvarDoAssistente(e: EstadoApp, r: Rascunho, o: OpcoesDoAssiste
     const v = k >= 0 ? vinc[k] : ''
     return v && base.materias.some((m) => m.id === v) ? v : materiaPeloNome(base.materias, nome)?.id
   }
-  const fontes = ligarAoPlano(g.fontes, r.arvoresTec, materiaIdDe, r.equivalenciasTec, base.editalItens)
+  let fontes = ligarAoPlano(g.fontes, r.arvoresTec, materiaIdDe, r.equivalenciasTec, base.editalItens)
+  if (o.sobrasForaDoEdital) {
+    const coladas = new Set(r.arvoresTec.colagens.map((c) => c.materia).filter(Boolean))
+    const grupos = equivalenciasDoAssistente({ ...base, fontes }, g.serieId, r.arvoresTec).filter((x) => coladas.has(x.materia))
+    fontes = sobrasForaDoEdital(fontes, grupos.map((x) => ({ sobrando: x.pendentes })))
+  }
   return { estado: { ...base, fontes }, serieId: g.serieId, avisos: g.avisos }
 }

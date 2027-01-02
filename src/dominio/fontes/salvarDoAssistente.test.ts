@@ -70,28 +70,60 @@ describe('assistente: árvore do Tec colada no campo de cada matéria', () => {
   })
 })
 
-describe('prompt de equivalências por matéria', () => {
-  it('leva os assuntos sem ligação e os itens da matéria; a resposta vira escolhas, e "pendente" fica para a mão', async () => {
-    const { promptDaMateria, lerRespostaDaMateria } = await import('./doAssistente')
+describe('equivalências pelo edital: cada item recebe assuntos do Tec', () => {
+  it('mostra a cobertura por item, o prompt pede assuntos para os itens descobertos e a resposta os cobre', async () => {
+    const { coberturaDoAssistente, promptDaMateria, lerRespostaDaMateria } = await import('./doAssistente')
     const r = rascunho()
     r.arvoresTec = colarNaMateria(undefined, 'Redes de computadores', REDES, 5, true)!
+    const itensDe = (e: ReturnType<typeof salvarDoAssistente>['estado']) => (_m: string, id: string | null) => e.editalItens.filter((i) => i.materiaId === id).map((i) => i.item)
     const s = salvarDoAssistente(estadoSemente(), r, opcoes)
-    const [g] = equivalenciasDoAssistente(s.estado, s.serieId, r.arvoresTec)
-    const itens = s.estado.editalItens.filter((i) => i.materiaId === g.materiaPlanoId).map((i) => i.item)
-    const p = promptDaMateria(g.materia, g.raizes, itens, g.pendentes)
-    expect(p.texto).toContain('TI - Redes de Computadores')
-    expect(p.texto).toContain('Máscara e Endereçamento IP')
-    expect(p.texto).not.toContain('| DHCP |') // já ligado sozinho: não vai ao prompt
-    const ad = [...p.ids].find(([, id]) => id.endsWith('active directory e administracao de usuarios'))![0]
-    const wlan = [...p.ids].find(([, id]) => id.includes('wlan'))![0]
-    const nAD = [...p.numeros].find(([, t]) => t === 'Active Directory')![0]
-    const resp = lerRespostaDaMateria('```json\n' + JSON.stringify([{ id: ad, destino: nAD }, { id: wlan, destino: 'fora' }, { id: 'T99', destino: 1 }, { id: 'T1', destino: 'pendente' }]) + '\n```', p, g.materia)
-    expect(resp).toMatchObject({ ligadas: 1, fora: 1, pendentes: 1, rejeitadas: 1, ilegivel: false })
+    const [c] = coberturaDoAssistente(s.estado, s.serieId, r.arvoresTec, r.equivalenciasTec, itensDe(s.estado))
+    expect(c.itens.find((x) => x.item === 'DHCP')!.assuntos.map((a) => a.nome)).toEqual(['DHCP'])
+    expect(c.descobertos).toEqual(expect.arrayContaining(['Cloud computing', 'Active Directory']))
+    expect(c.assuntosTec.some((a) => a.nome === 'Protocolo IP')).toBe(true) // assunto de cima também pode ser escolhido
+
+    const p = promptDaMateria(c.materia, c.raizes, c.descobertos, c.assuntosTec)
+    expect(p.texto).toContain('I1 | ')
+    expect(p.texto).not.toContain('I1 | DHCP') // já coberto: não vai ao prompt
+    const rotulo = (m: Map<string, string>, f: (v: string) => boolean) => [...m].find(([, v]) => f(v))![0]
+    const iAD = rotulo(p.itens, (v) => v === 'Active Directory')
+    const iCloud = rotulo(p.itens, (v) => v === 'Cloud computing')
+    const tAD = rotulo(p.assuntos, (v) => v.endsWith('active directory e administracao de usuarios'))
+    const tCloud = rotulo(p.assuntos, (v) => v.endsWith('cloud computing computacao em nuvem'))
+    const ligadas = c.itens.flatMap((x) => x.assuntos.map((a) => ({ noId: a.noId, itens: a.itens })))
+    const resp = lerRespostaDaMateria('```json\n' + JSON.stringify([{ item: iAD, assuntos: [tAD] }, { item: iCloud, assuntos: [tCloud, 'T999'] }, { item: 'I99', assuntos: [] }]) + '\n```', p, c.materia, undefined, ligadas)
+    expect(resp).toMatchObject({ cobertos: 2, rejeitadas: 2, ilegivel: false })
     r.equivalenciasTec = resp.escolhas
     const depois = salvarDoAssistente(estadoSemente(), r, opcoes)
-    const [g2] = equivalenciasDoAssistente(depois.estado, depois.serieId, r.arvoresTec)
-    expect(g2.pendentes.length).toBe(g.pendentes.length - 2)
-    expect(lerRespostaDaMateria('não sei', p, g.materia).ilegivel).toBe(true)
+    const [c2] = coberturaDoAssistente(depois.estado, depois.serieId, r.arvoresTec, r.equivalenciasTec, itensDe(depois.estado))
+    expect(c2.descobertos).not.toContain('Active Directory')
+    expect(c2.itens.find((x) => x.item === 'Cloud computing')!.assuntos[0].escolhido).toBe(true)
+    expect(lerRespostaDaMateria('não sei', p, c.materia, undefined, []).ilegivel).toBe(true)
+  })
+
+  it('ligar um assunto de cima não descobre o item que um subassunto já cobria', async () => {
+    const { coberturaDoAssistente, ligarAssuntoAoItem } = await import('./doAssistente')
+    const r = rascunho()
+    r.arvoresTec = colarNaMateria(undefined, 'Redes de computadores', REDES, 5, true)!
+    const itensDe = (e: ReturnType<typeof salvarDoAssistente>['estado']) => (_m: string, id: string | null) => e.editalItens.filter((i) => i.materiaId === id).map((i) => i.item)
+    const s = salvarDoAssistente(estadoSemente(), r, opcoes)
+    const [c] = coberturaDoAssistente(s.estado, s.serieId, r.arvoresTec, undefined, itensDe(s.estado))
+    const pai = c.assuntosTec.find((a) => a.nome === 'Principais Protocolos de Redes')!
+    const ligadas = c.itens.flatMap((x) => x.assuntos.map((a) => ({ noId: a.noId, itens: a.itens })))
+    r.equivalenciasTec = ligarAssuntoAoItem(undefined, c.materia, pai.noId, 'Cloud computing', ligadas)
+    const depois = salvarDoAssistente(estadoSemente(), r, opcoes)
+    const [c2] = coberturaDoAssistente(depois.estado, depois.serieId, r.arvoresTec, r.equivalenciasTec, itensDe(depois.estado))
+    expect(c2.itens.find((x) => x.item === 'DHCP')!.assuntos.length).toBeGreaterThan(0)
+    expect(c2.itens.find((x) => x.item === 'Cloud computing')!.assuntos.length).toBeGreaterThan(0)
+  })
+
+  it('ao salvar, o que o Tec tem e não cobre item nenhum fica fora do edital', () => {
+    const r = rascunho()
+    r.arvoresTec = colarNaMateria(undefined, 'Redes de computadores', REDES, 5, true)!
+    const s = salvarDoAssistente(estadoSemente(), r, { ...opcoes, sobrasForaDoEdital: true })
+    expect(pendenciasDasFontes(s.estado, s.estado.fontes!, HOJE).lista).toHaveLength(0)
+    const wlan = Object.entries(s.estado.fontes!.decisoes).find(([k]) => k.includes('wlan'))
+    expect(wlan?.[1]).toEqual({ destino: 'fora' })
   })
 })
 
