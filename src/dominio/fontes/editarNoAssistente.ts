@@ -2,6 +2,7 @@
 // matérias e itens. A árvore do Tec colada e as escolhas de equivalência acompanham: renomear leva junto, excluir tira o que dependia.
 import { normChave } from './leitor'
 import type { MateriaRascunho, Rascunho } from '../importacao'
+import { itensDaEscolha, type EscolhaDoAssistente } from './doAssistente'
 
 const mesmoNome = (a: string, b: string) => normChave(a) === normChave(b)
 
@@ -48,13 +49,21 @@ export function editarItem(r: Rascunho, materia: string, indice: number, texto: 
   const m = r.materias.find((x) => x.nome === materia)
   const antigo = m?.itens[indice]?.texto
   if (!t || !m || antigo === undefined || m.itens.some((i, k) => k !== indice && mesmoNome(i.texto, t))) return null
-  const equivalenciasTec = r.equivalenciasTec && Object.fromEntries(Object.entries(r.equivalenciasTec).map(([k, e]) => [k, e.materia === materia && e.item === antigo ? { ...e, item: t } : e]))
+  const troca = (x: string) => (x === antigo ? t : x)
+  const equivalenciasTec = r.equivalenciasTec && Object.fromEntries(Object.entries(r.equivalenciasTec).map(([k, e]) => [k, e.materia === materia ? { ...e, item: e.item === null ? null : troca(e.item), ...(e.itens ? { itens: e.itens.map(troca) } : {}) } : e]))
   return { ...comItens(r, materia, (itens) => itens.map((i, k) => (k === indice ? { ...i, texto: t } : i))), ...(equivalenciasTec ? { equivalenciasTec } : {}) }
 }
 
 /** Exclui o item; os assuntos do Tec que tinham sido ligados a ele voltam para o ajuste à mão. */
 export function excluirItem(r: Rascunho, materia: string, indice: number): Rascunho {
   const antigo = r.materias.find((x) => x.nome === materia)?.itens[indice]?.texto
-  const equivalenciasTec = r.equivalenciasTec && Object.fromEntries(Object.entries(r.equivalenciasTec).filter(([, e]) => !(e.materia === materia && e.item === antigo)))
+  // O assunto do Tec deixa de cobrir o item excluído; se não cobria outro, volta para ser ligado de novo.
+  const equivalenciasTec = r.equivalenciasTec && Object.fromEntries(
+    Object.entries(r.equivalenciasTec).flatMap(([k, e]): [string, EscolhaDoAssistente][] => {
+      if (e.materia !== materia || e.item === null) return [[k, e]]
+      const itens = itensDaEscolha(e).filter((x) => x !== antigo)
+      return itens.length ? [[k, { ...e, item: itens[0], ...(e.itens ? { itens } : {}) }]] : []
+    }),
+  )
   return { ...comItens(r, materia, (itens) => itens.filter((_, k) => k !== indice)), ...(equivalenciasTec ? { equivalenciasTec } : {}) }
 }

@@ -34,7 +34,7 @@ import {
 } from '../dominio/importacao'
 import { fmtPct } from '../dominio/log'
 import { AjudaProvas } from '../componentes/AjudaProvas'
-import { colagemDaMateria, colarNaMateria, equivalenciasDoAssistente, gravarArvoresDoAssistente, lerRespostaDaMateria, promptDaMateria, retirarColagem, type EquivalenciasDaMateria, type LinhaDeEquivalencia } from '../dominio/fontes/doAssistente'
+import { colagemDaMateria, colarNaMateria, coberturaDoAssistente, desligarAssuntoDoItem, gravarArvoresDoAssistente, lerRespostaDaMateria, ligarAssuntoAoItem, promptDaMateria, retirarColagem, type CoberturaDaMateria } from '../dominio/fontes/doAssistente'
 import { alvoDaSerie, salvarDoAssistente, semProvasNoPlano } from '../dominio/fontes/salvarDoAssistente'
 import { adicionarItem, adicionarMateria, editarItem, excluirItem, excluirMateria, renomearMateria } from '../dominio/fontes/editarNoAssistente'
 import { PlanejarFontes } from '../componentes/PlanejarFontes'
@@ -64,6 +64,16 @@ const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${String(mi
 const PASSOS = ['Concurso', 'Equivalências', 'Quadro de provas', 'Prévia'] as const
 const PASSOS_RETIF = ['Retificação', 'Edital', 'Diferenças'] as const
 const CHAVE = 'buda:importar:v1'
+
+/**
+ * Itens do edital de cada matéria para as equivalências: os do plano simulado (os que o salvamento grava), senão os do rascunho. Texto repetido
+ * aparece uma vez só, porque a escolha é guardada pelo texto (e opções iguais numa lista faziam o React perder opções ao redesenhar).
+ */
+const itensDoEdital = (e: EstadoApp, r: Rascunho) => (nome: string, materiaPlanoId: string | null) => {
+  const doPlano = materiaPlanoId ? e.editalItens.filter((i) => i.materiaId === materiaPlanoId).map((i) => i.item) : []
+  const base = doPlano.length ? doPlano : (r.materias.find((m) => m.nome === nome)?.itens.map((i) => i.texto) ?? [])
+  return [...new Set(base.map((t) => t.trim()).filter(Boolean))]
+}
 
 interface Salvo {
   passo: number
@@ -210,7 +220,7 @@ export function ImportarAssistente() {
       navegar('/central?aba=editais')
       return
     }
-    atualizar((e) => salvarDoAssistente(e, r, opcoesSalvar).estado)
+    atualizar((e) => salvarDoAssistente(e, r, { ...opcoesSalvar, sobrasForaDoEdital: true }).estado)
     gravarSalvo(null)
     // As equivalências que ficaram para depois seguem nas Pendências da Central de Fontes; o app não obriga a ligar tudo agora.
     navegar(temProvasParaAproveitar && aproveitar ? '/central?aba=provas&aproveitar=1' : '/giro')
@@ -280,7 +290,7 @@ export function ImportarAssistente() {
       )}
       {nomePasso === 'Edital' && <PassoEdital r={r} arvore={arvore} mudarArvore={mudarArvore} daIA={origemIA} retif={retif} voltarAoPrompt={() => setPasso(0)} />}
       {nomePasso === 'Quadro de provas' && <PassoQuadro r={r} mudar={mudarMaterias} fonte={fonte} daIA={origemIA} doApp={estado.materias} estado={estado} cofre={cofre} />}
-      {nomePasso === 'Equivalências' && <PassoEquivalencias voltarAoPrompt={() => setPasso(0)} r={r} mudarR={mudarRascunho} grupos={simulado ? equivalenciasDoAssistente(simulado.estado, simulado.serieId, r.arvoresTec) : []} itensDe={(id) => (simulado?.estado.editalItens ?? []).filter((i) => i.materiaId === id).map((i) => i.item)} />}
+      {nomePasso === 'Equivalências' && <PassoEquivalencias voltarAoPrompt={() => setPasso(0)} r={r} mudarR={mudarRascunho} coberturas={simulado ? coberturaDoAssistente(simulado.estado, simulado.serieId, r.arvoresTec, r.equivalenciasTec, itensDoEdital(simulado.estado, r)) : []} />}
       {nomePasso === 'Equivalências' && (
         <details className="cartao">
           <summary><b>Sem o Tec: provas anteriores (opcional)</b></summary>
@@ -797,7 +807,7 @@ function PassoQuadro({ r, mudar, fonte, daIA, doApp, estado, cofre }: { r: Rascu
 
 // ---------------------------------------------------------------- 3. Equivalências: árvore do Tec e prompt por matéria
 
-function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r: Rascunho; mudarR: (r: Rascunho) => void; grupos: EquivalenciasDaMateria[]; itensDe: (materiaPlanoId: string) => string[]; voltarAoPrompt: () => void }) {
+function PassoEquivalencias({ r, mudarR, coberturas, voltarAoPrompt }: { r: Rascunho; mudarR: (r: Rascunho) => void; coberturas: CoberturaDaMateria[]; voltarAoPrompt: () => void }) {
   const materias = r.materias
   const [erroEdicao, setErroEdicao] = useState('')
   const [textos, setTextos] = useState<Record<string, string>>({})
@@ -809,7 +819,7 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r:
   const escolhas = r.equivalenciasTec ?? {}
   const travado = !!r.arvoresTec?.colagens.length
   const coladas = materias.filter((m) => colagemDaMateria(r.arvoresTec, m.nome)).length
-  const faltam = grupos.reduce((s, g) => s + g.pendentes.length, 0)
+  const faltam = coberturas.reduce((s, c) => s + c.descobertos.length, 0)
   const aviso = (nome: string, a: { ok?: string; erro?: string }) => setAvisos((x) => ({ ...x, [nome]: a }))
 
   const usarArvore = (nome: string) => {
@@ -827,40 +837,32 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r:
     const resto = Object.fromEntries(Object.entries(escolhas).filter(([, e]) => e.materia !== nome))
     mudarR({ ...r, arvoresTec: retirarColagem(r.arvoresTec, c.chave), equivalenciasTec: resto })
   }
-  const escolher = (materia: string, noId: string, valor: string) => {
-    const { [noId]: _sai, ...resto } = escolhas
-    mudarR({ ...r, equivalenciasTec: valor === '' ? resto : { ...resto, [noId]: { materia, item: valor === '__fora__' ? null : valor } } })
-  }
-  const desfazer = (noId: string) => {
-    const { [noId]: _sai, ...resto } = escolhas
-    mudarR({ ...r, equivalenciasTec: resto })
-  }
-  // Todos os itens da matéria, sempre, para cada assunto (vários assuntos podem ir para o mesmo item). Texto repetido aparece uma vez só:
-  // a escolha é guardada pelo texto, e duas opções iguais na mesma lista faziam o React perder opções ao redesenhar.
-  const itensDaMateria = (nome: string, materiaPlanoId: string | null) => {
-    const doPlano = materiaPlanoId ? itensDe(materiaPlanoId) : []
-    const base = doPlano.length ? doPlano : (r.materias.find((m) => m.nome === nome)?.itens.map((i) => i.texto) ?? [])
-    return [...new Set(base.map((t) => t.trim()).filter(Boolean))]
-  }
-  const promptDe = (g: EquivalenciasDaMateria) => promptDaMateria(g.materia, g.raizes, itensDaMateria(g.materia, g.materiaPlanoId), g.pendentes)
-  const copiar = async (g: EquivalenciasDaMateria) => {
+  const ligadasDe = (c: CoberturaDaMateria) => c.itens.flatMap((x) => x.assuntos.map((a) => ({ noId: a.noId, itens: a.itens })))
+  const ligar = (c: CoberturaDaMateria, item: string, noId: string) => noId && mudarR({ ...r, equivalenciasTec: ligarAssuntoAoItem(escolhas, c.materia, noId, item, ligadasDe(c)) })
+  const desligar = (noId: string, item: string) => mudarR({ ...r, equivalenciasTec: desligarAssuntoDoItem(escolhas, noId, item) })
+  const promptDe = (c: CoberturaDaMateria) => promptDaMateria(c.materia, c.raizes, c.descobertos, c.assuntosTec)
+  const copiar = async (c: CoberturaDaMateria) => {
     try {
-      await navigator.clipboard.writeText(promptDe(g).texto)
-      setCopiado(g.materia)
+      await navigator.clipboard.writeText(promptDe(c).texto)
+      setCopiado(c.materia)
       setTimeout(() => setCopiado(''), 2500)
     } catch {
-      aviso(g.materia, { erro: 'Não consegui copiar o prompt. Tente de novo.' })
+      aviso(c.materia, { erro: 'Não consegui copiar o prompt. Tente de novo.' })
     }
   }
-  const usarResposta = (g: EquivalenciasDaMateria) => {
-    const res = lerRespostaDaMateria(respostas[g.materia] ?? '', promptDe(g), g.materia)
-    if (res.ilegivel) return aviso(g.materia, { erro: 'Não consegui ler a resposta. Cole a resposta inteira da IA (o JSON com "id" e "destino").' })
-    mudarR({ ...r, equivalenciasTec: { ...escolhas, ...res.escolhas } })
-    setRespostas((x) => ({ ...x, [g.materia]: '' }))
-    const partes = [`${res.ligadas} ligado(s) pela IA`, res.fora ? `${res.fora} fora do edital` : '', res.pendentes ? `${res.pendentes} ficaram para você ligar` : '', res.rejeitadas ? `${res.rejeitadas} linha(s) ignorada(s)` : '']
-    aviso(g.materia, { ok: `${partes.filter(Boolean).join(', ')}. Confira abaixo; dá para desfazer qualquer um.` })
+  const usarResposta = (c: CoberturaDaMateria) => {
+    const res = lerRespostaDaMateria(respostas[c.materia] ?? '', promptDe(c), c.materia, escolhas, ligadasDe(c))
+    if (res.ilegivel) return aviso(c.materia, { erro: 'Não consegui ler a resposta. Cole a resposta inteira da IA (o JSON com "item" e "assuntos").' })
+    mudarR({ ...r, equivalenciasTec: res.escolhas })
+    setRespostas((x) => ({ ...x, [c.materia]: '' }))
+    const partes = [`${res.cobertos} item(ns) coberto(s) pela IA`, res.semAssunto ? `${res.semAssunto} ficaram para você escolher` : '', res.rejeitadas ? `${res.rejeitadas} id(s) ignorado(s)` : '']
+    aviso(c.materia, { ok: `${partes.filter(Boolean).join(', ')}. Confira abaixo; dá para tirar qualquer assunto.` })
   }
-  const caminho = (l: LinhaDeEquivalencia) => l.caminho.slice(1).join(' › ') || l.nome
+  /** Lista de assuntos do Tec para escolher: recuo pelo nível, com as questões. */
+  const opcoesTec = (c: CoberturaDaMateria, fora: string[] = []) =>
+    c.assuntosTec.filter((a) => !fora.includes(a.noId)).map((a) => (
+      <option key={a.noId} value={a.noId}>{`${'\u00a0\u00a0'.repeat(Math.max(0, a.nivel - 1))}${a.nome} (${a.contagem})`}</option>
+    ))
   /** Aplica uma correção do edital; null = recusada (nome vazio ou repetido). */
   const corrigir = (novo: Rascunho | null, erro: string) => {
     if (!novo) { setErroEdicao(erro); return false }
@@ -884,9 +886,9 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r:
         <h2>Equivalências com o Tec, matéria por matéria</h2>
         <ol className="discreto">
           <li>No Tec, crie <b>um caderno para cada matéria</b> abaixo, sem retirar nenhum assunto, com o filtro da <b>banca</b>{r.banca ? <> ({r.banca})</> : null} e dos <b>últimos 5 ou 10 anos</b>.</li>
-          <li>Copie a árvore do caderno e cole no campo da matéria. O app já liga sozinho os assuntos de mesmo nome.</li>
-          <li>Para o resto, copie o prompt da matéria, cole na IA (ChatGPT, Claude, Gemini) e traga a resposta. O prompt já leva os assuntos do Tec e os itens do edital: não precisa anexar nada.</li>
-          <li>Ajuste à mão o que sobrar, agora ou depois. O que ficar sem ligação vai para as Pendências da Central de Fontes.</li>
+          <li>Copie a árvore do caderno e cole no campo da matéria. O app já liga sozinho os itens do edital que têm um assunto do Tec de mesmo nome.</li>
+          <li>Para os itens que ficaram sem assunto, copie o prompt da matéria, cole na IA (ChatGPT, Claude, Gemini) e traga a resposta. O prompt já leva os itens e os assuntos do Tec: não precisa anexar nada.</li>
+          <li>Escolha à mão o assunto do Tec dos itens que sobrarem. Todo item do edital precisa de pelo menos um; assuntos do Tec que não servem a nenhum item ficam fora do edital ao salvar.</li>
         </ol>
         <p className="discreto">Se a IA leu alguma matéria ou item errado, corrija no cartão da matéria: dá para renomear, excluir e criar matérias e itens.</p>
         {erroEdicao && <p className="erro">{erroEdicao}</p>}
@@ -902,15 +904,14 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r:
           <label className="discreto"><input type="checkbox" checked={completa} onChange={(e) => setCompleta(e.target.checked)} /> Copiei com todos os ramos abertos (árvore completa)</label>
         </fieldset>
         <p className="discreto" aria-live="polite">
-          {coladas} de {materias.length} matéria(s) com árvore{grupos.length ? ` · ${faltam} assunto(s) sem ligação` : ''}. Pode seguir sem alguma: ela fica com a relevância do edital.
+          {coladas} de {materias.length} matéria(s) com árvore{coberturas.length ? ` · ${faltam} item(ns) do edital sem assunto do Tec` : ''}. Pode seguir sem alguma: ela fica com a relevância do edital.
         </p>
       </section>
 
       {materias.map((m) => {
         const c = colagemDaMateria(r.arvoresTec, m.nome)
-        const g = grupos.find((x) => x.materia === m.nome)
-        const itens = g ? itensDaMateria(g.materia, g.materiaPlanoId) : []
-        const ligadas = g ? g.ligadas.reduce((s, l) => s + l.contagem, 0) : 0
+        const cob = coberturas.find((x) => x.materia === m.nome)
+        const cobertos = cob ? cob.itens.length - cob.descobertos.length : 0
         const av = avisos[m.nome]
         return (
           <section key={m.nome} className="cartao formulario" aria-label={`Equivalências de ${m.nome}`}>
@@ -918,7 +919,7 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r:
               <h3>
                 <CampoEditavel valor={m.nome} rotulo="Nome da matéria" salvar={(t) => corrigir(renomearMateria(r, m.nome, t), 'Esse nome está vazio ou já é de outra matéria.')} />
               </h3>
-              <span className="discreto">{g ? `${g.raizes.join(', ')} · ${g.questoes} questões · ${ligadas} já ligadas` : `${m.itens.length} itens no edital`}</span>
+              <span className="discreto">{cob ? `${cob.raizes.join(', ')} · ${cob.questoes} questões · ${cobertos} de ${cob.itens.length} itens com assunto do Tec` : `${m.itens.length} itens no edital`}</span>
             </div>
             <details>
               <summary>Itens do edital ({m.itens.length}) · corrigir</summary>
@@ -955,59 +956,62 @@ function PassoEquivalencias({ r, mudarR, grupos, itensDe, voltarAoPrompt }: { r:
             {av?.erro && <p className="erro">{av.erro}</p>}
             {av?.ok && <p className="aviso-ok" aria-live="polite">{av.ok}</p>}
 
-            {g && g.pendentes.length > 0 && (
+            {cob && cob.descobertos.length > 0 && (
               <>
                 <div className="acoes-form">
-                  <button type="button" className="botao secundario" onClick={() => copiar(g)}>
-                    {copiado === g.materia ? 'Prompt copiado' : `Copiar prompt (${g.pendentes.length} assuntos)`}
+                  <button type="button" className="botao secundario" onClick={() => copiar(cob)}>
+                    {copiado === cob.materia ? 'Prompt copiado' : `Copiar prompt (${cob.descobertos.length} itens sem assunto)`}
                   </button>
                 </div>
-                <textarea rows={4} value={respostas[g.materia] ?? ''} onChange={(e) => setRespostas((x) => ({ ...x, [g.materia]: e.target.value }))} placeholder={'Cole aqui a resposta da IA\n[{"id":"T1","destino":3,"justificativa":"mesmo tema"}]'} aria-label={`Resposta da IA para ${g.materia}`} spellCheck={false} />
-                <button className="botao" disabled={!(respostas[g.materia] ?? '').trim()} onClick={() => usarResposta(g)}>
+                <textarea rows={4} value={respostas[cob.materia] ?? ''} onChange={(e) => setRespostas((x) => ({ ...x, [cob.materia]: e.target.value }))} placeholder={'Cole aqui a resposta da IA\n[{"item":"I1","assuntos":["T3","T7"],"justificativa":"mesmo tema"}]'} aria-label={`Resposta da IA para ${cob.materia}`} spellCheck={false} />
+                <button className="botao" disabled={!(respostas[cob.materia] ?? '').trim()} onClick={() => usarResposta(cob)}>
                   Usar a resposta
                 </button>
-                <h4>Ajuste à mão ({g.pendentes.length})</h4>
+                <h4>Itens do edital sem assunto do Tec ({cob.descobertos.length})</h4>
                 <ul className="lista-equivalencias">
-                  {g.pendentes.map((p) => (
-                    <li key={p.noId}>
-                      <span>{caminho(p)} <span className="discreto">({p.contagem})</span></span>
-                      <select aria-label={`Item do edital para ${p.nome}`} value="" onChange={(e) => escolher(g.materia, p.noId, e.target.value)}>
-                        <option value="">Ligar depois</option>
-                        {itens.map((i, k) => (
-                          <option key={`item-${k}`} value={i}>{i === p.sugestao ? `${i} (sugerido)` : i}</option>
-                        ))}
-                        <option value="__fora__">Fora do edital</option>
+                  {cob.descobertos.map((item, k) => (
+                    <li key={`sem-${k}`}>
+                      <span>{item}</span>
+                      <select aria-label={`Assunto do Tec para ${item}`} value="" onChange={(e) => ligar(cob, item, e.target.value)}>
+                        <option value="">Escolher assunto do Tec…</option>
+                        {opcoesTec(cob)}
                       </select>
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            {g && g.pendentes.length === 0 && <p className="aviso-ok">Todos os assuntos desta matéria estão ligados.</p>}
-            {g && g.ligadas.length > 0 && (
+            {cob && cob.descobertos.length === 0 && <p className="aviso-ok">Todos os itens do edital desta matéria têm assunto do Tec.</p>}
+            {cob && cob.itens.length > cob.descobertos.length && (
               <details>
-                <summary>Ligados ({g.ligadas.length})</summary>
-                <ul className="discreto">
-                  {g.ligadas.map((l) => (
-                    <li key={l.noId}>
-                      {caminho(l)} ({l.contagem}) → {l.itens.join(', ')}
-                      {escolhas[l.noId] ? (
-                        <> · escolhido <button type="button" className="botao secundario pequeno" onClick={() => desfazer(l.noId)}>Desfazer</button></>
-                      ) : l.origem === 'decisao' ? ' · ligado antes' : ' · automático'}
+                <summary>Itens com assunto do Tec ({cobertos})</summary>
+                <ul className="lista-equivalencias">
+                  {cob.itens.filter((x) => x.assuntos.length).map((x, k) => (
+                    <li key={`com-${k}`}>
+                      <span>
+                        <b>{x.item}</b>
+                        {x.assuntos.map((a) => (
+                          <span key={a.noId} className="discreto">
+                            {' '}· {a.nome} ({a.contagem}){a.escolhido ? <> <button type="button" className="botao secundario pequeno" aria-label={`Tirar ${a.nome} de ${x.item}`} onClick={() => desligar(a.noId, x.item)}>Tirar</button></> : a.origem === 'decisao' ? ' (ligado antes)' : ' (mesmo nome)'}
+                          </span>
+                        ))}
+                      </span>
+                      <select aria-label={`Somar outro assunto do Tec a ${x.item}`} value="" onChange={(e) => ligar(cob, x.item, e.target.value)}>
+                        <option value="">Somar outro assunto…</option>
+                        {opcoesTec(cob, x.assuntos.map((a) => a.noId))}
+                      </select>
                     </li>
                   ))}
                 </ul>
               </details>
             )}
-            {g && g.fora.length > 0 && (
+            {cob && cob.sobrando.length > 0 && (
               <details>
-                <summary>Fora do edital ({g.fora.length})</summary>
+                <summary>Assuntos do Tec fora do edital ({cob.sobrando.length})</summary>
+                <p className="discreto">Não servem a nenhum item do edital. Ao salvar, ficam fora do edital; dá para religar depois na Central de Fontes.</p>
                 <ul className="discreto">
-                  {g.fora.map((l) => (
-                    <li key={l.noId}>
-                      {caminho(l)} ({l.contagem})
-                      {escolhas[l.noId] && <> <button type="button" className="botao secundario pequeno" onClick={() => desfazer(l.noId)}>Desfazer</button></>}
-                    </li>
+                  {cob.sobrando.map((l) => (
+                    <li key={l.noId}>{l.caminho.slice(1).join(' › ') || l.nome} ({l.contagem})</li>
                   ))}
                 </ul>
               </details>
