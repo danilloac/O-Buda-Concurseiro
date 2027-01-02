@@ -77,8 +77,14 @@ export function classificar(e: Pick<EstadoApp, 'materias' | 'editalItens' | 'equ
     const base = { ...p, materiaPlanoId: m.materiaPlanoId, itemN: null as number | null }
     let r: ParcelaClassificada
     if (m.fora) r = { ...base, estado: 'fora', origem: 'decisao' }
-    else if (p.semClassificacao) r = { ...base, estado: 'sem-classificacao', origem: 'nenhuma' }
-    else {
+    else if (p.semClassificacao) {
+      // "Sem Classificação" do Tec fica de fora das contas, a não ser que a pessoa o ligue a itens (ou o marque fora) por decisão própria.
+      const dec = f.decisoes[p.noId]
+      if (dec?.destino === 'item') r = { ...base, estado: 'mapeado', itemN: dec.n, origem: 'decisao' }
+      else if (dec?.destino === 'itens') r = { ...base, estado: 'agrupado', itensN: dec.ns, origem: 'decisao' }
+      else if (dec?.destino === 'fora') r = { ...base, estado: 'fora', origem: 'decisao' }
+      else r = { ...base, estado: 'sem-classificacao', origem: 'nenhuma' }
+    } else {
       const dec = decisaoDe(p.noId, porId, f.decisoes)
       if (dec?.d.destino === 'fora') r = { ...base, estado: 'fora', origem: 'decisao' }
       else if (dec?.d.destino === 'item') r = { ...base, estado: 'mapeado', itemN: dec.d.n, origem: 'decisao' }
